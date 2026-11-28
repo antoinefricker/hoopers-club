@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build output and caches
+.turbo/
+.react-router/
+build/
+dist/
+coverage/
+
+# Test output
+playwright-report/
+test-results/
+
+# Environment files (keep the example)
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# OS and editors
+.DS_Store
+
+# Local Claude settings
+.claude/settings.local.json
