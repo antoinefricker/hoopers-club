@@ -1,0 +1,342 @@
+# HoopersClub
+
+## Claude guidelines
+
+### Communication
+
+- Write all documents and written deliverables in English: documentation, plans, commit messages, PR descriptions and code comments.
+
+### Before coding
+
+- Always ask the user whether a plan is required before starting non-trivial work.
+- When a plan is requested, write it to `documentation/plans/<index>-<topic>-<MM-YYYY>.md` so the user can review it.
+- Update `documentation/plans/index.md` to list the new plan file.
+
+### Commits
+
+- Use conventional commits (e.g. `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`).
+- Do not add co-author lines to commits.
+- Always propose the commit message and wait for user approval before committing.
+- When implementing a plan from `documentation/plans/`, split the work into one commit per top-level section of the plan (e.g. a separate commit for the domain module change, its tests, the route loader/action, the route view, etc.) rather than bundling everything into one commit.
+- Commit the plan file (and the `index.md` entry) as `docs: add plan NNN — Title` BEFORE the implementation commits, so the plan is visible to anyone bisecting the branch.
+
+### Code Quality
+
+- Always run linter and prettier after editing a file.
+- Always run `pnpm lint` before committing to catch unused imports and other issues.
+
+### Makefile
+
+- The Makefile is the single go-to entry point for everyday tasks (setup, run, test, database, build). Prefer `make <target>` over remembering `pnpm`, `turbo` or `docker compose` commands. The full target list is in Developer entry point (Makefile).
+- Running `make` with no argument runs `make help`. Every target has a `## description` comment so that `make help` lists it.
+- Targets stay thin: they call `pnpm` scripts, `turbo` or `docker compose` and hold no business logic.
+- When creating or editing a Makefile target, always update the Makefile documentation in `README.md` in the same commit.
+
+### Pull Requests
+
+- Do not create a PR unless the user explicitly asks for it.
+- Do not add Claude co-authoring or attribution in the PR description.
+- When creating a PR, generate a summary section and a test plan section formatted as a todo checklist. Leave all test plan items unchecked.
+- Before writing the PR body, run the test suite and record the current test instrumentation in the summary: total tests passing (e.g. `308 passing`) and how many tests this PR adds, so reviewers can see how coverage moved.
+
+### Language (PWA)
+
+- The product is French only: the interface (public site and admin) and the content are in French. There is no i18n library and there are no translation files.
+- Write user-facing strings directly in French in the code (JSX text and props such as `label`, `placeholder`, `description`, `title`, `aria-label`).
+- Code, identifiers and code comments stay in English.
+- Set `<html lang="fr">` and use `Intl` with the `fr-FR` locale for dates and numbers.
+- Use a global date format defined as `DD/MM/YYYY`.
+
+### Documentation
+
+#### Database
+
+When creating or editing a migration or any database schema change:
+
+- **Update `documentation/database-diagram.mermaid`** at the project root to reflect the new or modified tables, columns, and relationships.
+- **Display the updated diagram** to the user so they can review it visually.
+
+## Technical decisions
+
+### Technical stack
+
+| Layer                     | Choice                                                                                                                                                                                                                                                                                                                                | Motivations                                                                                                                                                                                                                                                                                                                                                                                             | Alternatives                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Hosting                   | Scaleway                                                                                                                                                                                                                                                                                                                              | EU/French provider (GDPR, data sovereignty). Managed Postgres, S3-compatible Object Storage, Transactional Email, Serverless Jobs, Secret Manager and container registry on one platform. Low cost for a club-sized project. The Node server runs as a plain container.                                                                                                                                 | Vercel (US-based, costlier), Clever Cloud / OVH (French), Hetzner + Coolify (cheapest, more ops)                   |
+| Monorepo tooling          | Turborepo + pnpm workspaces                                                                                                                                                                                                                                                                                                           | Task caching and `--filter` (already used by the guidelines), strict dependency isolation with pnpm, simple setup for shared packages (`db`, `core`, `config`).                                                                                                                                                                                                                                         | Nx (heavier), plain pnpm workspaces (no caching)                                                                   |
+| Formatting + git hooks    | Prettier + ESLint + Husky + lint-staged + commitlint                                                                                                                                                                                                                                                                                  | Matches the guidelines: lint and prettier on every edit, `pnpm lint` before commit, conventional commits.                                                                                                                                                                                                                                                                                               | Biome (replaces Prettier + ESLint), Lefthook instead of Husky                                                      |
+| PWA                       | React Router v7 in framework mode (the successor to Remix v2) + Vite + TypeScript; vite-plugin-pwa for the manifest and a minimal service worker (installable plus push; offline support is out of scope, so the service worker only handles push events and pages are never cached, which keeps restricted content out of any cache) | Loaders and actions with nested routes fit a CMS and admin well, SSR for public-site SEO, `meta` exports and resource routes for `sitemap.xml` and RSS, progressive-enhancement forms. Matches the project's original file tree.                                                                                                                                                                        | Next.js App Router (Server Components, but more framework surface), Astro (content-first, React islands for admin) |
+| Client-side forms         | React Hook Form + Zod (v4)                                                                                                                                                                                                                                                                                                            | Performant uncontrolled forms, Zod schemas shared between client, route actions and DB inputs.                                                                                                                                                                                                                                                                                                          | TanStack Form, Conform (action first), Valibot                                                                     |
+| Client-side data fetching | Route loaders and fetchers; TanStack Query only where needed                                                                                                                                                                                                                                                                          | Loaders cover page data and revalidate after actions. TanStack Query is kept for heavy admin interactivity (drag-and-drop reorder, optimistic updates) and can be dropped if fetchers are enough.                                                                                                                                                                                                       | TanStack Query everywhere, SWR                                                                                     |
+| Styling                   | shadcn/ui + Tailwind CSS v4                                                                                                                                                                                                                                                                                                           | Accessible Radix-based components owned in the repo, easy to customize for the admin and blocks.                                                                                                                                                                                                                                                                                                        | Mantine (faster admin screens), Park UI / Ark UI                                                                   |
+| Database                  | PostgreSQL 17 (Scaleway Managed Database)                                                                                                                                                                                                                                                                                             | JSONB for layout blocks, `parent_id` plus a stored `path` for the page tree, built-in full-text search, strong relational model for roles, scopes and assignments.                                                                                                                                                                                                                                      | MySQL, SQLite/Turso (too limited for the access model)                                                             |
+| ORM                       | Drizzle ORM + drizzle-kit                                                                                                                                                                                                                                                                                                             | Typed, SQL-close, SQL migrations, `drizzle-zod` links DB and validation schemas. Schema can feed `database-diagram.mermaid`.                                                                                                                                                                                                                                                                            | Prisma (larger ecosystem, heavier runtime), Kysely                                                                 |
+| Authentication            | Better Auth with the Drizzle adapter; Google OAuth, email one-time password and email + password                                                                                                                                                                                                                                      | Identity and cookie sessions in one self-hosted library; no separate JWT layer. Built-in email verification and password reset; passwords need rate limiting and strength rules. Open sign-up is disabled; invite-only sign-up is handled by an invitations flow on top. Roles, scopes and assignments stay in our own tables, with the evaluation logic in `packages/core/access`, not in the library. | Auth.js, remix-auth (more DIY), Arctic + own sessions, Clerk / WorkOS (hosted, not EU-hosted), Lucia (deprecated)  |
+| Media storage             | Scaleway Object Storage (S3) + sharp                                                                                                                                                                                                                                                                                                  | Signed uploads for `seoImage` and galleries, image variants, same provider as hosting. A public and a private bucket; restricted images are served through short-lived presigned URLs.                                                                                                                                                                                                                  | Cloudinary, UploadThing                                                                                            |
+| Transactional email       | Scaleway Transactional Email + React Email templates; Mailpit locally                                                                                                                                                                                                                                                                 | Needed for invitations, one-time passwords and password reset. Same provider and EU data; typed React templates.                                                                                                                                                                                                                                                                                        | Resend (best DX), Postmark, Brevo (French)                                                                         |
+| Cron / background jobs    | pg-boss in a small worker app                                                                                                                                                                                                                                                                                                         | Postgres-backed queue and scheduler, no Redis to run. Retries and uniqueness for the FFBB sync, expiring OTPs/sessions, scheduled publish/unpublish and sending push notifications. Avoids duplicate runs across replicas, unlike in-process cron.                                                                                                                                                      | Scaleway Serverless Jobs (cron-triggered container), BullMQ (needs Redis)                                          |
+| Unit testing / components | Vitest + React Testing Library + MSW                                                                                                                                                                                                                                                                                                  | Fast ESM/TypeScript tests; MSW mocks the FFBB API. DB integration tests via Testcontainers or PGlite.                                                                                                                                                                                                                                                                                                   | Jest                                                                                                               |
+| Component catalog         | Storybook                                                                                                                                                                                                                                                                                                                             | Documents each layout block type in its view and edit states. Can be introduced once the first blocks exist.                                                                                                                                                                                                                                                                                            | Ladle                                                                                                              |
+| E2E testing               | Playwright                                                                                                                                                                                                                                                                                                                            | Multi-browser, traces, strong CI support. Covers login, create page, reorder blocks, publish.                                                                                                                                                                                                                                                                                                           | Cypress                                                                                                            |
+| CI testing                | GitHub Actions                                                                                                                                                                                                                                                                                                                        | Lint, typecheck, tests, build and deploy to Scaleway; Turborepo remote cache; Renovate for dependency updates.                                                                                                                                                                                                                                                                                          | GitLab CI                                                                                                          |
+| Error monitoring          | Sentry (EU region)                                                                                                                                                                                                                                                                                                                    | Mature, source maps, React Router support.                                                                                                                                                                                                                                                                                                                                                              | GlitchTip (self-hosted, Sentry-compatible), Highlight                                                              |
+
+### Supporting choices
+
+| Concern                | Choice                                                                                                     | Notes                                                                                                                                 |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Layout editor          | dnd-kit + a block registry                                                                                 | Blocks stored as JSONB; the registry lets additional modules declare new block types.                                                 |
+| Markdown               | Milkdown or MDXEditor (edit), react-markdown + rehype-sanitize (render)                                    | Sanitizing is required because editors author the content.                                                                            |
+| RSS                    | `feed` package in a resource route                                                                         | One feed per category plus a global feed.                                                                                             |
+| FFBB integration       | Scheduled sync job (pg-boss) calling the FFBB API                                                          | Planned after the first release; to be specified as its own module.                                                                   |
+| Env validation         | Zod-validated `env.server.ts`                                                                              | Fails at startup on missing variables.                                                                                                |
+| Logging                | pino                                                                                                       | Structured logs, shipped to Scaleway Cockpit.                                                                                         |
+| Infrastructure as code | OpenTofu (Scaleway provider) + Docker Compose for local Postgres and Mailpit                               | Keeps environments reproducible; documented in the Makefile and `README.md`.                                                          |
+| Push notifications     | Web Push (VAPID) with the `web-push` library; subscriptions stored in Postgres; sent by the pg-boss worker | Required by the PWA scope. iOS only delivers push to an installed PWA (16.4+), so installability matters. Needs explicit user opt-in. |
+| Analytics              | Plausible or Umami                                                                                         | Cookie-free, avoids a consent banner.                                                                                                 |
+| Tooling                | `mise` or `.nvmrc` for Node version, Renovate                                                              | Pins the toolchain across machines and CI.                                                                                            |
+
+### File tree
+
+```
+hoopers-club/
+├── apps/
+│   ├── pwa/                              ← React Router v7 (framework mode)
+│   │   ├── app/
+│   │   │   ├── routes/
+│   │   │   │   ├── _public._index.tsx        ← home page (empty path)
+│   │   │   │   ├── _public.blog._index.tsx   ← post feed
+│   │   │   │   ├── _public.blog.$slug.tsx    ← post
+│   │   │   │   ├── _public.$.tsx             ← pages resolved by path
+│   │   │   │   ├── auth.login.tsx, auth.invitation.$token.tsx, auth.reset-password.tsx
+│   │   │   │   ├── admin.*.tsx               ← pages, posts, menus, users, scopes, layouts
+│   │   │   │   ├── api.auth.$.ts             ← Better Auth handler
+│   │   │   │   ├── api.push.subscribe.ts     ← push subscription
+│   │   │   │   └── sitemap[.]xml.ts, rss[.]xml.ts, healthz.ts   ← resource routes
+│   │   │   ├── features/                 ← UI per domain: components, form schemas
+│   │   │   │   └── layouts/ pages/ posts/ menus/ media/ users/ scopes/ push/
+│   │   │   ├── components/ui/            ← shadcn/ui and cross-feature UI
+│   │   │   ├── emails/                   ← React Email templates (French)
+│   │   │   ├── lib/                      ← auth.server.ts, auth.client.ts, env.server.ts, mail.server.ts, storage.server.ts, logger.server.ts
+│   │   │   ├── sw.ts                     ← service worker (push only)
+│   │   │   └── entry.client.tsx, entry.server.tsx, root.tsx
+│   │   ├── public/                       ← icons
+│   │   ├── e2e/                          ← Playwright
+│   │   ├── .storybook/
+│   │   └── react-router.config.ts, vite.config.ts, vitest.config.ts
+│   └── worker/                           ← pg-boss jobs (scheduled publishing, push sending, FFBB sync)
+├── packages/
+│   ├── db/                               ← Drizzle schema, migrations, drizzle.config.ts, seed
+│   ├── core/                             ← framework-agnostic domain modules, shared by pwa and worker
+│   │   └── access/ pages/ posts/ menus/ media/ push/ ffbb/
+│   │       └── queries.server.ts, mutations.server.ts, schemas.ts, types.ts
+│   └── config/                           ← tsconfig, eslint, prettier
+├── documentation/
+│   ├── plans/ (index.md)
+│   ├── database-diagram.mermaid
+│   └── kickoff.md
+├── infra/                                ← Dockerfiles, OpenTofu
+├── .github/workflows/, .husky/
+└── Makefile, README.md, turbo.json, pnpm-workspace.yaml, docker-compose.yml, .env.example, commitlint.config.*, renovate.json, .nvmrc
+```
+
+Design rule: the modules in `packages/core` (`queries.server.ts`, `mutations.server.ts`) never touch `Request` or `Response`. Route loaders and actions in `apps/pwa` parse input, check access, call these modules and return the result, and the worker calls the same modules. This keeps the domain logic shared and reusable if an API is ever needed.
+
+Changes from the initial tree: no separate backend, so `api.server.ts`, `http.server.ts` and `session.server.ts` (JWT handling) are gone and the auth library manages cookie sessions. Domain logic moved from the app into `packages/core` because the worker needs access evaluation and publishing logic too. Added `packages/`, `worker/`, `infra/` and `documentation/`, plus routes for the auth handler, invitations and push subscriptions, a service worker, and places for e2e tests, Storybook and email templates.
+
+### Architecture
+
+There is no separate API. Route loaders and actions call Drizzle through the framework-agnostic domain modules in `packages/core`. Revisit this only for a mobile app, a second consumer or independent scaling; the modules can then be wrapped in an API (for example Hono) without rewriting business logic.
+
+### Developer entry point (Makefile)
+
+The Makefile is the go-to file for developers, and `make` with no argument runs `make help`. Proposed targets:
+
+| Target                        | What it does                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `help`                        | List all targets with their description (default)                                                       |
+| `setup`                       | First-time setup: install dependencies, copy `.env.example` to `.env`, start services, migrate and seed |
+| `dev`                         | Run the PWA and the worker in watch mode                                                                |
+| `services-up`, `services-down` | Start or stop local Postgres and Mailpit (Docker Compose)                                              |
+| `build`, `start`              | Build all apps and packages; run the production build locally                                           |
+| `lint`, `format`, `typecheck` | ESLint and Prettier check; format all files; TypeScript check across the monorepo                       |
+| `test`, `test-e2e`            | Unit and component tests (Vitest); end-to-end tests (Playwright)                                        |
+| `storybook`                   | Run Storybook                                                                                           |
+| `check`                       | `lint` + `typecheck` + `test`; run before committing                                                    |
+| `db-generate`                 | Generate a migration from schema changes (drizzle-kit); update `documentation/database-diagram.mermaid` at the same time |
+| `db-migrate`, `db-seed`       | Apply migrations; seed local data (admin user, scopes, sample content)                                  |
+| `db-reset`, `db-studio`       | Drop, migrate and seed the local database; open Drizzle Studio                                          |
+| `infra-plan`, `infra-apply`   | Preview and apply infrastructure changes with OpenTofu from `infra/`                                    |
+| `clean`                       | Remove build output and caches                                                                          |
+
+Deployment is handled by CI (GitHub Actions), so there are no deploy targets.
+
+# Overview
+
+The HoopersClub application is a CMS for managing a basketball club's website. It allows content to be created through pages and posts.
+
+It also includes an administration area.
+
+The product is French only: the interface and the content are in French. There is no i18n library, no locale in URLs and no `hreflang`, and validation messages, authentication errors and email templates are written in French.
+
+The first release covers layouts, access, pages, posts (with push notifications), menus and media. The FFBB module (calendar synchronization) is planned for a later release.
+
+# Main modules
+
+## 1. Layouts module
+
+The Layouts module defines the layout of a piece of content as a list of blocks stacked vertically. Blocks can be reordered by drag and drop. Block content can be edited at any time. Each block can have a minimum role required to see it; the server filters out blocks the user's rank does not allow.
+
+Each block defines a specific content type; here is a non-exhaustive list:
+
+- text formatted in markdown
+- separator
+- image gallery
+- …
+
+Each Layout instance is defined by the content type (Post, Page, etc.) that "carries" it. To define which blocks may appear for a given content type, the administrator has an association area. The system must allow additional modules to create new blocks, which will be configured in this area.
+
+## 2. Access module
+
+The Access module defines access rights to the site's pages and publications. It is based on roles and scopes. Roles are fixed and ranked, each inheriting the rights of the roles that follow it:
+
+1. `admin`
+2. `manager`
+3. `editor`
+4. `user`
+5. `public` (unauthenticated)
+
+Scopes are named and created by an administrator in the global configuration (unique name). A scope is applied to content: on a page, children inherit their parent's scope and a child can override it (`inherit`, `none` or a specific scope); a post carries its scope directly. A scope cannot be deleted while content or assignments still use it; the admin lists what blocks the deletion, and there is no automatic cascade.
+
+A user has one or more assignments, each a `{role, scope}` pair. A null scope applies globally, for example `{ role: user, scope: null }`; `{ role: editor, scope: 'partners' }` makes the user an editor on content in the `partners` scope. Every authenticated user is at least `user` everywhere. The effective rank on a piece of content is the highest role among the user's assignments that have no scope or that match the content's effective scope.
+
+### Viewing
+
+- A page or post has a minimum role to view it (inherited with override on pages), and a layout block can have its own minimum role. The server filters out blocks the user's rank does not allow, so hidden blocks are never sent to the client.
+- A visitor without an account who requests restricted content is redirected to the login page and returned to the page after signing in. A signed-in user whose rank is too low sees an explicit "access denied" page.
+- Menus and listings only show items the user can view.
+- Limitation: since every authenticated user is at least `user`, content meant only for a scope's members needs a minimum role above `user` (for example `editor` on the `partners` scope). A per-scope "members only" setting that ignores the global `user` floor can be added later without changing the model.
+
+### Rights by role
+
+Edit rights come from the user's effective rank, set globally and not per page.
+
+- `editor` creates and edits content within its scope and can delete their own drafts.
+- `manager` also publishes, withdraws and deletes content, and manages role assignments, within its scope. With a global assignment it also edits menus.
+- `admin` also manages scopes, layouts and settings globally, and can do everything.
+- A scoped user can create a page only under a parent whose effective scope they hold; a top-level page needs a global role. On a post they must choose one of their own scopes (not `none`).
+- Changing an element's scope needs `manager` or above, and only to a scope the user holds. Moving a page under another parent shows a warning when its inherited scope would change.
+
+### Assigning roles
+
+A user may assign role R on scope S to someone else if they hold a role H with R ≤ H on scope S, or globally. A scoped user can never assign a global role. Users cannot change their own assignments or those of users who outrank them.
+
+### Features
+
+The Access module also requires the following features:
+
+- invite-only account creation: an invitation sent by email fixes the invitee's role assignments
+- user authentication via OAuth (Google first), a one-time password sent by email, or email and password
+- password change handling via email (reset link) and from the account page
+- editing of account information (except role assignments)
+- role assignment by other users, within the limits described in Assigning roles
+- management of users, role assignments and scopes through the administration area
+
+## 3. Pages module
+
+The Pages module allows pages to be created:
+
+- a **page** is intended for **static**, relatively timeless content
+  For example: `Home`, `About`…
+- pages have no facets (or tags)
+- pages can be organized hierarchically as a tree, a page being able to have a parent page. The hierarchy uses `parent_id` plus a stored, unique `path` (for example `club/teams/u13`) and a `position` for sibling order. It is limited to 3 levels and page URLs mirror it. The home page is a page with an empty path. Moving or renaming a page rewrites its descendants' paths in one transaction and records the old paths in a redirects table.
+- Each page is associated with a Layout instance
+
+Pages have the following information:
+
+- `publicationStartDate`: publication start date
+- `publicationEndDate`: publication end date
+- `publicationStatus`: publication status (draft / published / withdrawn)
+- `scope`: `inherit` (default), `none` or a scope (see the Access module)
+- `minRole`: minimum role to view the page (inherited from the parent unless overridden; the default at the root is `public`)
+- `slug`: URL segment, unique among siblings; the top-level slugs `blog`, `admin`, `auth`, `api`, `sitemap.xml`, `rss.xml` and `healthz` are reserved
+- `parentId`: parent page (maximum depth of 3 levels)
+- `position`: order among siblings
+- `path`: derived, stored, unique full path (e.g. `club/teams/u13`); empty for the home page
+- `title`: title
+- `seoTitle` (optional): recommended length 60 characters
+- `seoDescription`: recommended length 160 characters
+- `seoImage`: recommended size 1200 × 630 pixels, JPG or PNG format
+
+### Publication
+
+These rules apply to pages and posts. Content is visible to the public when `publicationStatus` is `published` and now is between `publicationStartDate` and `publicationEndDate` (both optional). Once the end date has passed the content is simply hidden and its status is left unchanged. `draft` and `withdrawn` content is never public. Users who can edit the content still see it in the admin.
+
+## 4. Posts module (Articles)
+
+A **post** is intended for **chronological** content that is updated regularly (_Press releases_, _Technical publications_, …)
+
+- they are inherently associated with a **publication date**
+- they usually appear in a blog feed, often from most recent to oldest
+- they can be classified by facets
+  - categories
+  - tags
+- they can be syndicated via RSS feeds
+- Each post is associated with a Layout instance
+
+Posts have the following information:
+
+- `publicationStartDate`: publication start date
+- `publicationEndDate`: publication end date
+- `publicationStatus`: publication status (draft / published / withdrawn)
+- `scope`: `none` (default) or a scope (see the Access module)
+- `minRole`: minimum role to view the post (default `public`)
+- `slug`: URL segment, unique
+- `notifySubscribers`: send a push notification when the post is published (default off, see Push notifications)
+- `title`: title
+- `seoTitle` (optional): recommended length 60 characters
+- `seoDescription`: recommended length 160 characters
+- `seoImage`: recommended size 1200 × 630 pixels, JPG or PNG format
+
+### URLs
+
+Posts live under `/blog`: the feed at `/blog` and a post at `/blog/:slug`. Visibility follows the Publication rules in the Pages module.
+
+### Push notifications
+
+- The only push trigger is the publication of a new post. A post has a `notifySubscribers` toggle, off by default, set by someone allowed to publish (`manager` or above within the post's scope).
+- The notification is sent once, when the post is published (at `publicationStartDate` for scheduled posts), never on later edits.
+- There is a single topic (new posts).
+- Anonymous visitors can subscribe and are treated as rank `public`, so they only receive public posts. Signed-in subscribers are checked against their rank, scope and `minRole` at send time.
+- The payload is a short French title, body and URL, never content from restricted blocks.
+- Manual announcements, match reminders and FFBB-driven notifications are out of scope for the first release.
+
+## 5. Menus module
+
+The site has two fixed menus, `main` and `footer`, created by the seed. Creating additional menus is not planned for the first release. They are configured through the administration area by `manager` and `admin` users who hold a global role. Changes apply immediately.
+
+A menu is a tree of items with at most two levels, in both menus. Each item has a French `label`, a `position` among its siblings, an optional parent, and at most one target:
+
+- `page` or `post`: stored by id, so renaming or moving content never breaks the link
+- `url`: an external URL, opened in a new tab with `rel="noopener noreferrer"`
+- `route`: a built-in route such as the blog feed or the login page
+
+A parent item may have no target and then only acts as a heading. It is shown only if at least one of its children is visible.
+
+Items are shown only to users who can view their target (publication status and dates, and `minRole`). The admin flags items whose target is unpublished, expired or deleted. The server caches the menu tree and filters it for each request.
+
+The admin edits menus with a drag-and-drop tree editor. Footer links such as legal notices and the privacy policy are regular pages linked from the footer.
+
+## 6. Media module
+
+The Media module is a library of images used by `seoImage` fields and by layout blocks such as the image gallery.
+
+- users who can create content (`editor` and above) can upload images
+- each image has an alternative text
+- accepted formats and the maximum size are configured in the application (proposed: JPG, PNG and WebP, 10 MB)
+- image variants are generated on upload
+- layout blocks pick images from the library through a picker
+- each image has `minRole` (default `user`) and an optional `scope` (default `null`), evaluated like content
+- public images (`minRole` `public`) are stored in a public bucket and cached through the CDN; restricted images are stored in a private bucket and served through the app, which checks the user's rank and redirects to a short-lived presigned URL
+- a block can only use images whose `minRole` is at or below the block's own; the admin warns when a public image is used only in restricted blocks
+- `seoImage` must be a public image
