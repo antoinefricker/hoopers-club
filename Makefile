@@ -1,0 +1,78 @@
+# Go-to entry point for everyday tasks. Run `make` to list the targets.
+# Targets stay thin: they call pnpm scripts, turbo or docker compose.
+# Every target has a `## description` comment, which `make help` prints.
+
+.DEFAULT_GOAL := help
+
+DB = pnpm --filter @hoopers-club/db
+
+# Extra arguments for a script, for example: make db-generate ARGS="--custom --name=seed"
+ARGS ?=
+
+.PHONY: help setup dev services-up services-down build start lint format typecheck test test-e2e check \
+	db-generate db-migrate db-seed db-reset db-studio clean
+
+help: ## List all targets
+	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
+
+setup: ## First-time setup: dependencies, .env, services, migrations and seed
+	pnpm install
+	@test -f .env || { cp .env.example .env && echo "Created .env from .env.example"; }
+	$(MAKE) services-up
+	$(MAKE) db-migrate
+	$(MAKE) db-seed
+
+dev: services-up ## Start the services if needed, then run the app and the worker in watch mode
+	pnpm dev
+
+services-up: ## Start local Postgres and Mailpit and wait until they are healthy
+	docker compose up -d --wait
+
+services-down: ## Stop local Postgres and Mailpit (data is kept)
+	docker compose down
+
+build: ## Build all apps and packages
+	pnpm build
+
+start: ## Build, then run the production build of the app and the worker locally
+	pnpm start
+
+lint: ## Run ESLint on every package
+	pnpm lint
+
+format: ## Format all files with Prettier
+	pnpm format
+
+typecheck: ## Run the TypeScript check on every package
+	pnpm typecheck
+
+test: ## Run unit and component tests (Vitest)
+	pnpm test
+
+test-e2e: services-up ## Run end-to-end tests (Playwright, uses the installed Chrome)
+	pnpm test:e2e
+
+check: lint typecheck test ## Run lint, typecheck and tests: run before committing
+
+db-generate: ## Generate a migration from schema changes (pass ARGS="--custom --name=..." if needed)
+	$(DB) db:generate $(ARGS)
+	@echo "Remember to update documentation/database-diagram.mermaid"
+
+db-migrate: services-up ## Apply migrations to the local database
+	$(DB) db:migrate
+
+db-seed: services-up ## Seed the local database
+	$(DB) db:seed
+
+db-reset: ## Delete the local database and its data, then migrate and seed again
+	docker compose down -v
+	$(MAKE) db-migrate
+	$(MAKE) db-seed
+
+db-studio: services-up ## Open Drizzle Studio on the local database
+	$(DB) db:studio
+
+clean: ## Remove build output, test reports and caches (keeps dependencies and .env)
+	rm -rf .turbo apps/*/.turbo packages/*/.turbo
+	rm -rf apps/pwa/build apps/pwa/.react-router
+	rm -rf apps/pwa/test-results apps/pwa/playwright-report apps/pwa/blob-report
