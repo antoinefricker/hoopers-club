@@ -2,59 +2,7 @@
 
 ## Claude guidelines
 
-### Communication
-
-- Write all documents and written deliverables in English: documentation, plans, commit messages, PR descriptions and code comments.
-
-### Before coding
-
-- Always ask the user whether a plan is required before starting non-trivial work.
-- When a plan is requested, write it to `documentation/plans/<index>-<topic>-<MM-YYYY>.md` so the user can review it.
-- Update `documentation/plans/index.md` to list the new plan file.
-
-### Commits
-
-- Use conventional commits (e.g. `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`).
-- Do not add co-author lines to commits.
-- Always propose the commit message and wait for user approval before committing.
-- When implementing a plan from `documentation/plans/`, split the work into one commit per top-level section of the plan (e.g. a separate commit for the domain module change, its tests, the route loader/action, the route view, etc.) rather than bundling everything into one commit.
-- Commit the plan file (and the `index.md` entry) as `docs: add plan NNN — Title` BEFORE the implementation commits, so the plan is visible to anyone bisecting the branch.
-
-### Code Quality
-
-- Always run linter and prettier after editing a file.
-- Always run `pnpm lint` before committing to catch unused imports and other issues.
-
-### Makefile
-
-- The Makefile is the single go-to entry point for everyday tasks (setup, run, test, database, build). Prefer `make <target>` over remembering `pnpm`, `turbo` or `docker compose` commands. The full target list is in Developer entry point (Makefile).
-- Running `make` with no argument runs `make help`. Every target has a `## description` comment so that `make help` lists it.
-- Targets stay thin: they call `pnpm` scripts, `turbo` or `docker compose` and hold no business logic.
-- When creating or editing a Makefile target, always update the Makefile documentation in `README.md` in the same commit.
-
-### Pull Requests
-
-- Do not create a PR unless the user explicitly asks for it.
-- Do not add Claude co-authoring or attribution in the PR description.
-- When creating a PR, generate a summary section and a test plan section formatted as a todo checklist. Leave all test plan items unchecked.
-- Before writing the PR body, run the test suite and record the current test instrumentation in the summary: total tests passing (e.g. `308 passing`) and how many tests this PR adds, so reviewers can see how coverage moved.
-
-### Language (PWA)
-
-- The product is French only: the interface (public site and admin) and the content are in French. There is no i18n library and there are no translation files.
-- Write user-facing strings directly in French in the code (JSX text and props such as `label`, `placeholder`, `description`, `title`, `aria-label`).
-- Code, identifiers and code comments stay in English.
-- Set `<html lang="fr">` and use `Intl` with the `fr-FR` locale for dates and numbers.
-- Use a global date format defined as `DD/MM/YYYY`.
-
-### Documentation
-
-#### Database
-
-When creating or editing a migration or any database schema change:
-
-- **Update `documentation/database-diagram.mermaid`** at the project root to reflect the new or modified tables, columns, and relationships.
-- **Display the updated diagram** to the user so they can review it visually.
+The conventions Claude follows in this repository (communication, planning, commits, code quality, Makefile, pull requests, language and database documentation) live in [`CLAUDE.md`](../CLAUDE.md) at the repository root.
 
 ## Technical decisions
 
