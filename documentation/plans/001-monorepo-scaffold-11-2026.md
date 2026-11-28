@@ -86,11 +86,11 @@ Done when: the package builds, is importable from `pwa` and `worker`, and the im
 
 Commit: `feat: add react router app with tailwind and shadcn`
 
-- `apps/pwa` created from React Router v7 in framework mode (Vite, TypeScript, SSR), with the route layout from the kickoff: `_public._index.tsx` (placeholder home page), `healthz.ts` (checks the database and returns 200 with a short JSON body).
+- `apps/pwa` created from React Router in framework mode (Vite, TypeScript, SSR; version 8, the current release) with file routes from `@react-router/fs-routes`, with the route layout from the kickoff: `_public._index.tsx` (placeholder home page), `healthz.ts` (checks the database and returns 200 with a short JSON body).
 - Tailwind CSS v4 and shadcn/ui initialized, with one component (Button) used on the home page.
 - `root.tsx` sets `<html lang="fr">`; a shared date helper using `Intl` with `fr-FR` and the `DD/MM/YYYY` format.
 - `app/lib/env.server.ts` with Zod-validated environment variables, failing at startup when one is missing.
-- `vite-plugin-pwa` configured with a manifest and icons placeholder only; the service worker is added with the push feature.
+- A static `public/manifest.webmanifest` with placeholder icons, linked from `root.tsx`. `vite-plugin-pwa` is added with the push feature, together with the service worker: it injects its manifest link into an `index.html`, which an SSR app does not have.
 
 Done when: `pnpm --filter @hoopers-club/pwa dev` serves the home page in French and `/healthz` returns 200 with the local database up.
 
