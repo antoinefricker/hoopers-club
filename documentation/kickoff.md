@@ -100,22 +100,22 @@ There is no separate API. Route loaders and actions call Drizzle through the fra
 
 The Makefile is the go-to file for developers, and `make` with no argument runs `make help`. Proposed targets:
 
-| Target                        | What it does                                                                                            |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `help`                        | List all targets with their description (default)                                                       |
-| `setup`                       | First-time setup: install dependencies, copy `.env.example` to `.env`, start services, migrate and seed |
-| `dev`                         | Run the PWA and the worker in watch mode                                                                |
-| `services-up`, `services-down` | Start or stop local Postgres and Mailpit (Docker Compose)                                              |
-| `build`, `start`              | Build all apps and packages; run the production build locally                                           |
-| `lint`, `format`, `typecheck` | ESLint and Prettier check; format all files; TypeScript check across the monorepo                       |
-| `test`, `test-e2e`            | Unit and component tests (Vitest); end-to-end tests (Playwright)                                        |
-| `storybook`                   | Run Storybook                                                                                           |
-| `check`                       | `lint` + `typecheck` + `test`; run before committing                                                    |
-| `db-generate`                 | Generate a migration from schema changes (drizzle-kit); update `documentation/database-diagram.mermaid` at the same time |
-| `db-migrate`, `db-seed`       | Apply migrations; seed local data (admin user, scopes, sample content)                                  |
-| `db-reset`, `db-studio`       | Drop, migrate and seed the local database; open Drizzle Studio                                          |
-| `infra-plan`, `infra-apply`   | Preview and apply infrastructure changes with OpenTofu from `infra/`                                    |
-| `clean`                       | Remove build output and caches                                                                          |
+| Target                         | What it does                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `help`                         | List all targets with their description (default)                                                                        |
+| `setup`                        | First-time setup: install dependencies, copy `.env.example` to `.env`, start services, migrate and seed                  |
+| `dev`                          | Run the PWA and the worker in watch mode                                                                                 |
+| `services-up`, `services-down` | Start or stop local Postgres and Mailpit (Docker Compose)                                                                |
+| `build`, `start`               | Build all apps and packages; run the production build locally                                                            |
+| `lint`, `format`, `typecheck`  | ESLint and Prettier check; format all files; TypeScript check across the monorepo                                        |
+| `test`, `test-e2e`             | Unit and component tests (Vitest); end-to-end tests (Playwright)                                                         |
+| `storybook`                    | Run Storybook                                                                                                            |
+| `check`                        | `lint` + `typecheck` + `test`; run before committing                                                                     |
+| `db-generate`                  | Generate a migration from schema changes (drizzle-kit); update `documentation/database-diagram.mermaid` at the same time |
+| `db-migrate`, `db-seed`        | Apply migrations; seed local data (admin user, scopes, sample content)                                                   |
+| `db-reset`, `db-studio`        | Drop, migrate and seed the local database; open Drizzle Studio                                                           |
+| `infra-plan`, `infra-apply`    | Preview and apply infrastructure changes with OpenTofu from `infra/`                                                     |
+| `clean`                        | Remove build output and caches                                                                                           |
 
 Deployment is handled by CI (GitHub Actions), so there are no deploy targets.
 
