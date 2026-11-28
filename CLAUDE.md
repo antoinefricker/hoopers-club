@@ -44,6 +44,7 @@ The source of truth for the stack, architecture, access model and module specifi
 
 - Do not create a PR unless the user explicitly asks for it.
 - Do not add Claude co-authoring or attribution in the PR description.
+- Use `.github/pull_request_template.md` as the structure of the PR body and fill in every section.
 - When creating a PR, generate a summary section and a test plan section formatted as a todo checklist. Leave all test plan items unchecked.
 - Before writing the PR body, run the test suite and record the current test instrumentation in the summary: total tests passing (e.g. `308 passing`) and how many tests this PR adds, so reviewers can see how coverage moved.
 

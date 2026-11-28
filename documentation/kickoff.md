@@ -31,18 +31,19 @@ The conventions Claude follows in this repository (communication, planning, comm
 
 ### Supporting choices
 
-| Concern                | Choice                                                                                                     | Notes                                                                                                                                 |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Layout editor          | dnd-kit + a block registry                                                                                 | Blocks stored as JSONB; the registry lets additional modules declare new block types.                                                 |
-| Markdown               | Milkdown or MDXEditor (edit), react-markdown + rehype-sanitize (render)                                    | Sanitizing is required because editors author the content.                                                                            |
-| RSS                    | `feed` package in a resource route                                                                         | One feed per category plus a global feed.                                                                                             |
-| FFBB integration       | Scheduled sync job (pg-boss) calling the FFBB API                                                          | Planned after the first release; to be specified as its own module.                                                                   |
-| Env validation         | Zod-validated `env.server.ts`                                                                              | Fails at startup on missing variables.                                                                                                |
-| Logging                | pino                                                                                                       | Structured logs, shipped to Scaleway Cockpit.                                                                                         |
-| Infrastructure as code | OpenTofu (Scaleway provider) + Docker Compose for local Postgres and Mailpit                               | Keeps environments reproducible; documented in the Makefile and `README.md`.                                                          |
-| Push notifications     | Web Push (VAPID) with the `web-push` library; subscriptions stored in Postgres; sent by the pg-boss worker | Required by the PWA scope. iOS only delivers push to an installed PWA (16.4+), so installability matters. Needs explicit user opt-in. |
-| Analytics              | Plausible or Umami                                                                                         | Cookie-free, avoids a consent banner.                                                                                                 |
-| Tooling                | `mise` or `.nvmrc` for Node version, Renovate                                                              | Pins the toolchain across machines and CI.                                                                                            |
+| Concern                | Choice                                                                                                     | Notes                                                                                                                                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layout editor          | dnd-kit + a block registry                                                                                 | Blocks stored as JSONB; the registry lets additional modules declare new block types.                                                                                                  |
+| Markdown               | Milkdown or MDXEditor (edit), react-markdown + rehype-sanitize (render)                                    | Sanitizing is required because editors author the content.                                                                                                                             |
+| RSS                    | `feed` package in a resource route                                                                         | One feed per category plus a global feed.                                                                                                                                              |
+| FFBB integration       | Scheduled sync job (pg-boss) calling the FFBB API                                                          | Planned after the first release; to be specified as its own module.                                                                                                                    |
+| Env validation         | Zod-validated `env.server.ts`                                                                              | Fails at startup on missing variables.                                                                                                                                                 |
+| Logging                | pino                                                                                                       | Structured logs, shipped to Scaleway Cockpit.                                                                                                                                          |
+| Infrastructure as code | OpenTofu (Scaleway provider) + Docker Compose for local Postgres and Mailpit                               | Keeps environments reproducible; documented in the Makefile and `README.md`.                                                                                                           |
+| Push notifications     | Web Push (VAPID) with the `web-push` library; subscriptions stored in Postgres; sent by the pg-boss worker | Required by the PWA scope. iOS only delivers push to an installed PWA (16.4+), so installability matters. Needs explicit user opt-in.                                                  |
+| Analytics              | Plausible or Umami                                                                                         | Cookie-free, avoids a consent banner.                                                                                                                                                  |
+| Tooling                | `mise` or `.nvmrc` for Node version, Renovate                                                              | Pins the toolchain across machines and CI.                                                                                                                                             |
+| Pull request template  | `.github/pull_request_template.md`                                                                         | Gives every PR the same sections: summary, test counts, an unchecked test plan and a short checklist of what must change with the code. Mirrors the pull request rules in `CLAUDE.md`. |
 
 ### File tree
 
@@ -84,7 +85,7 @@ hoopers-club/
 │   ├── database-diagram.mermaid
 │   └── kickoff.md
 ├── infra/                                ← Dockerfiles, OpenTofu
-├── .github/workflows/, .husky/
+├── .github/workflows/, .github/pull_request_template.md, .husky/
 └── Makefile, README.md, turbo.json, pnpm-workspace.yaml, docker-compose.yml, .env.example, commitlint.config.*, renovate.json, .nvmrc
 ```
 
