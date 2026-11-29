@@ -69,6 +69,18 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+      # Receives the emails of the authentication flows. The tests read them through its API.
+      mailpit:
+        image: axllent/mailpit:v1.34.0
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "/mailpit readyz"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
       DATABASE_URL: postgres://hoopers:hoopers@localhost:5432/hoopers_club
       APP_URL: http://localhost:5273
@@ -76,6 +88,7 @@ jobs:
       SESSION_SECRET: ci-only-secret-ci-only-secret-ci-only-secret
       SMTP_HOST: localhost
       SMTP_PORT: '1025'
+      MAILPIT_URL: http://localhost:8025
 
     steps:
       - uses: actions/checkout@v7
@@ -88,6 +101,11 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @hoopers-club/db db:migrate
+
+      # The tests sign in with the seeded account (local values). The second run checks that
+      # seeding twice changes nothing and does not fail.
+      - run: pnpm --filter @hoopers-club/db db:seed
+      - run: pnpm --filter @hoopers-club/db db:seed
 
       # Playwright drives the Google Chrome preinstalled on the runner.
       - run: pnpm test:e2e
