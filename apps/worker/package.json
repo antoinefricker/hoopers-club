@@ -7,11 +7,13 @@
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "start": "tsx --env-file-if-exists=../../.env src/index.ts",
     "lint": "eslint .",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@hoopers-club/core": "workspace:^",
     "@hoopers-club/db": "workspace:^",
+    "drizzle-orm": "^0.45.4",
     "pg-boss": "^12.40.0"
   },
   "devDependencies": {
@@ -19,6 +21,7 @@
     "@types/node": "24",
     "eslint": "9.39.5",
     "tsx": "^4.23.15",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "^5.1.2"
   }
 }

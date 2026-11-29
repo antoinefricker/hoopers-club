@@ -4,6 +4,6 @@ import { defineConfig } from 'vitest/config';
 // The scripts used by CI (`pnpm test`) run each package's own Vitest through Turborepo.
 export default defineConfig({
   test: {
-    projects: ['packages/db', 'packages/core', 'apps/pwa'],
+    projects: ['packages/db', 'packages/core', 'apps/pwa', 'apps/worker'],
   },
 });
