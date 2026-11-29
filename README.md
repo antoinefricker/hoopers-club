@@ -2,12 +2,6 @@
 
 CMS for a basketball club's website: pages, posts, menus, media, a layout block editor and an administration area. Accounts are invite-only and the product is French only.
 
-## Documentation
-
-- [Project kickoff](documentation/kickoff.md): stack, architecture, access model and module specifications.
-- [Implementation plans](documentation/plans/index.md)
-- [Claude conventions](CLAUDE.md)
-
 ## Getting started
 
 Prerequisites:
@@ -70,3 +64,8 @@ The Makefile is the go-to entry point for everyday tasks. Running `make` with no
 Pass extra arguments to a script with `ARGS`, for example `make db-generate ARGS="--custom --name=seed"`.
 
 The `db-*` targets and `test-e2e` start the local services first when they are not running. Deployment is handled by CI, so there are no deploy targets.
+
+## Documentation
+
+- [Documentation index](documentation/index.md)
+- [Implementation plans](documentation/plans/index.md)
