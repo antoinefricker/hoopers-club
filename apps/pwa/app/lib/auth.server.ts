@@ -3,6 +3,12 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { emailOTP } from 'better-auth/plugins';
 
+import {
+  ApproveEmailChangeEmail,
+  approveEmailChangeSubject,
+  VerifyNewEmailEmail,
+  verifyNewEmailSubject,
+} from '~/emails/change-email-emails';
 import { OtpEmail, otpEmailSubject } from '~/emails/otp-email';
 import { ResetPasswordEmail, resetPasswordEmailSubject } from '~/emails/reset-password-email';
 
@@ -15,6 +21,7 @@ const DAY = 24 * 60 * MINUTE;
 
 const OTP_EXPIRES_IN = 5 * MINUTE;
 const RESET_PASSWORD_EXPIRES_IN = 60 * MINUTE;
+const EMAIL_CHANGE_EXPIRES_IN = 60 * MINUTE;
 
 /**
  * Emails are sent without waiting for the SMTP server: awaiting would make the response time
@@ -45,6 +52,42 @@ export const auth = betterAuth({
     expiresIn: 30 * DAY,
     // The expiry is pushed back once a day while the user is active.
     updateAge: DAY,
+  },
+
+  // Changing the address takes two confirmations: a link sent to the current address approves
+  // the change, then a link sent to the new one verifies it. The address only changes after the
+  // second, so a stolen session alone cannot take the account over. Better Auth answers the same
+  // way when the new address is already taken.
+  user: {
+    changeEmail: {
+      enabled: true,
+      sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
+        sendInBackground(
+          sendMail({
+            to: user.email,
+            subject: approveEmailChangeSubject,
+            react: ApproveEmailChangeEmail({
+              newEmail,
+              url,
+              expiresInMinutes: EMAIL_CHANGE_EXPIRES_IN / MINUTE,
+            }),
+          }),
+        );
+      },
+    },
+  },
+  emailVerification: {
+    expiresIn: EMAIL_CHANGE_EXPIRES_IN,
+    // Used for the second confirmation of an email change: `user.email` is the new address.
+    sendVerificationEmail: async ({ user, url }) => {
+      sendInBackground(
+        sendMail({
+          to: user.email,
+          subject: verifyNewEmailSubject,
+          react: VerifyNewEmailEmail({ url, expiresInMinutes: EMAIL_CHANGE_EXPIRES_IN / MINUTE }),
+        }),
+      );
+    },
   },
 
   emailAndPassword: {
@@ -112,6 +155,8 @@ export const auth = betterAuth({
       '/email-otp/send-verification-otp': { window: 5 * MINUTE, max: 5 },
       '/request-password-reset': { window: 5 * MINUTE, max: 3 },
       '/reset-password': { window: 5 * MINUTE, max: 10 },
+      '/change-email': { window: 5 * MINUTE, max: 3 },
+      '/change-password': { window: 5 * MINUTE, max: 5 },
     },
   },
 });

@@ -44,6 +44,16 @@ export async function getAccess(request: Request): Promise<Access | null> {
 }
 
 /**
+ * The signed-in user of a request and their assignments. A visitor is redirected to the login
+ * page, which brings them back after signing in.
+ */
+export async function requireAccess(request: Request): Promise<Access> {
+  const access = await getAccess(request);
+  if (!access) throw redirectToLogin(request);
+  return access;
+}
+
+/**
  * The signed-in user of a request and their assignments, who must have at least `minimum`:
  * on the scope given in `options.scopeId` (null for global rights), or, when it is left out,
  * anywhere (the highest role they hold in any scope).
@@ -57,8 +67,7 @@ export async function requireRole(
   minimum: Role,
   options: { scopeId?: string | null } = {},
 ): Promise<Access & { role: Role }> {
-  const access = await getAccess(request);
-  if (!access) throw redirectToLogin(request);
+  const access = await requireAccess(request);
 
   const role =
     options.scopeId === undefined

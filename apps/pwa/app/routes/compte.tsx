@@ -1,7 +1,9 @@
-import { Form } from 'react-router';
+import { listScopes } from '@hoopers-club/core/access/queries.server';
 
-import { Button } from '~/components/ui/button';
-import { requireUser } from '~/lib/session.server';
+import { assignmentLabel } from '~/features/access/roles';
+import { AccountPage } from '~/features/account/account-page';
+import { database } from '~/lib/db.server';
+import { requireAccess } from '~/lib/session.server';
 
 import type { Route } from './+types/compte';
 
@@ -10,22 +12,22 @@ export function meta(_args: Route.MetaArgs) {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireUser(request);
-  return { email: user.email, name: user.name };
+  const { user, actor } = await requireAccess(request);
+  const scopes = await listScopes(database.db);
+  const scopeName = new Map(scopes.map((scope) => [scope.id, scope.name]));
+
+  return {
+    user: { name: user.name, email: user.email },
+    roles: actor.assignments.map((assignment) =>
+      assignmentLabel(
+        assignment,
+        assignment.scopeId ? (scopeName.get(assignment.scopeId) ?? null) : null,
+      ),
+    ),
+    emailConfirmed: new URL(request.url).searchParams.get('email') === 'confirm',
+  };
 }
 
 export default function Account({ loaderData }: Route.ComponentProps) {
-  return (
-    <main className="container mx-auto max-w-2xl p-4 pt-16">
-      <h1 className="text-3xl font-bold">Mon compte</h1>
-      <p className="mt-4">
-        Connecté en tant que <strong>{loaderData.email}</strong>.
-      </p>
-      <Form method="post" action="/auth/logout" className="mt-6">
-        <Button type="submit" variant="outline">
-          Se déconnecter
-        </Button>
-      </Form>
-    </main>
-  );
+  return <AccountPage {...loaderData} />;
 }

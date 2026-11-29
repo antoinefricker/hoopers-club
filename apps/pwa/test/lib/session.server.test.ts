@@ -3,7 +3,7 @@ import type { Assignment } from '@hoopers-club/core/access/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { auth } from '~/lib/auth.server';
-import { getAccess, requireRole, requireUser } from '~/lib/session.server';
+import { getAccess, requireAccess, requireRole, requireUser } from '~/lib/session.server';
 
 vi.mock('~/lib/auth.server', () => ({ auth: { api: { getSession: vi.fn() } } }));
 vi.mock('~/lib/db.server', () => ({ database: { db: {} } }));
@@ -70,6 +70,26 @@ describe('getAccess', () => {
     expect(await getAccess(request())).toMatchObject({
       user: { id: 'user-1' },
       actor: { userId: 'user-1', assignments: [global('editor'), on('manager', S1)] },
+    });
+  });
+});
+
+describe('requireAccess', () => {
+  it('sends a visitor to the login page', async () => {
+    visitor();
+
+    const { thrown } = await outcome(requireAccess(request('/compte')));
+
+    expect(thrown!.status).toBe(302);
+    expect(thrown!.headers.get('Location')).toBe('/auth/login?redirectTo=%2Fcompte');
+  });
+
+  it('gives a signed-in user and their assignments, whatever their rank', async () => {
+    signedInAs([]);
+
+    expect(await requireAccess(request())).toMatchObject({
+      user: { id: 'user-1' },
+      actor: { userId: 'user-1', assignments: [] },
     });
   });
 });

@@ -2,6 +2,7 @@
 import { render } from 'react-email';
 import { describe, expect, it } from 'vitest';
 
+import { ApproveEmailChangeEmail, VerifyNewEmailEmail } from './change-email-emails';
 import { InvitationEmail } from './invitation-email';
 import { OtpEmail } from './otp-email';
 import { ResetPasswordEmail } from './reset-password-email';
@@ -76,5 +77,36 @@ describe('InvitationEmail', () => {
 
     expect(withRole).toContain('Rôle prévu : Éditeur · Partenaires.');
     expect(without).not.toContain('Rôle prévu');
+  });
+});
+
+describe('change of email address', () => {
+  const url = 'http://localhost:5173/api/auth/verify-email?token=abc';
+
+  it('asks the current address to approve, naming the new one', async () => {
+    const element = (
+      <ApproveEmailChangeEmail newEmail="new@club.example" url={url} expiresInMinutes={60} />
+    );
+
+    const html = await render(element);
+    const text = await render(element, { plainText: true });
+
+    expect(html).toContain('lang="fr"');
+    expect(html).toContain(`href="${url}"`);
+    expect(text).toContain('new@club.example');
+    expect(text).toContain('Approuver le changement');
+    expect(text).toContain('Ce lien est valable 60 minutes');
+    expect(text).toContain('ne faites rien : votre adresse ne changera pas');
+  });
+
+  it('asks the new address to confirm', async () => {
+    const element = <VerifyNewEmailEmail url={url} expiresInMinutes={60} />;
+
+    const html = await render(element);
+    const text = await render(element, { plainText: true });
+
+    expect(html).toContain(`href="${url}"`);
+    expect(text).toContain('Confirmer mon adresse');
+    expect(text).toContain('Ce lien est valable 60 minutes');
   });
 });

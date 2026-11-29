@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getUser, requireUser } from '~/lib/session.server';
+import { getUser } from '~/lib/session.server';
 
 import { loader as loginLoader } from '../../app/routes/auth.login';
 import { action as logoutAction, loader as logoutLoader } from '../../app/routes/auth.logout';
 import { loader as resetLoader } from '../../app/routes/auth.reset-password';
-import { loader as accountLoader } from '../../app/routes/compte';
 
-vi.mock('~/lib/session.server', () => ({ getUser: vi.fn(), requireUser: vi.fn() }));
+vi.mock('~/lib/session.server', () => ({ getUser: vi.fn() }));
 const signOut = vi.fn();
 vi.mock('~/lib/auth.server', () => ({
   auth: { api: { signOut: (...args: unknown[]) => signOut(...args) } },
@@ -70,21 +69,6 @@ describe('reset password loader', () => {
       token: null,
       error: 'INVALID_TOKEN',
     });
-  });
-});
-
-describe('account loader', () => {
-  it('returns the signed-in user', async () => {
-    vi.mocked(requireUser).mockResolvedValue({ email: 'a@b.example', name: 'A' } as never);
-
-    expect(await accountLoader(args(get('/compte')))).toEqual({ email: 'a@b.example', name: 'A' });
-  });
-
-  it('lets the redirect of a visitor through', async () => {
-    const redirect = new Response(null, { status: 302, headers: { Location: '/auth/login' } });
-    vi.mocked(requireUser).mockRejectedValue(redirect);
-
-    await expect(accountLoader(args(get('/compte')))).rejects.toBe(redirect);
   });
 });
 
