@@ -1,0 +1,380 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  assignableAssignments,
+  atLeast,
+  canAssign,
+  canDeleteUser,
+  canInvite,
+  canManageScopes,
+  canManageUsers,
+  canRevoke,
+  canView,
+  effectiveRole,
+  highestRole,
+  roleRank,
+} from './rules';
+import type { Actor, Assignment, DenialReason, Role } from './types';
+
+const S1 = '11111111-1111-4111-8111-111111111111';
+const S2 = '22222222-2222-4222-8222-222222222222';
+
+const admin: Assignment = { role: 'admin', scopeId: null };
+const globalManager: Assignment = { role: 'manager', scopeId: null };
+const globalEditor: Assignment = { role: 'editor', scopeId: null };
+const managerOn = (scopeId: string): Assignment => ({ role: 'manager', scopeId });
+const editorOn = (scopeId: string): Assignment => ({ role: 'editor', scopeId });
+
+const person = (userId: string, ...assignments: Assignment[]): Actor => ({ userId, assignments });
+
+const refused = (reason: DenialReason) => ({ allowed: false, reason });
+const allowed = { allowed: true };
+
+describe('roleRank and atLeast', () => {
+  it('ranks the roles from admin to public', () => {
+    const ranked: Role[] = ['admin', 'manager', 'editor', 'user', 'public'];
+
+    for (let i = 0; i < ranked.length - 1; i++) {
+      expect(roleRank(ranked[i]!)).toBeGreaterThan(roleRank(ranked[i + 1]!));
+    }
+  });
+
+  it.each<[Role, Role, boolean]>([
+    ['admin', 'manager', true],
+    ['manager', 'manager', true],
+    ['editor', 'manager', false],
+    ['user', 'editor', false],
+    ['user', 'user', true],
+    ['public', 'user', false],
+    ['public', 'public', true],
+  ])('%s is at least %s: %s', (role, minimum, expected) => {
+    expect(atLeast(role, minimum)).toBe(expected);
+  });
+});
+
+describe('effectiveRole', () => {
+  it('is public for a visitor', () => {
+    expect(effectiveRole(null, null)).toBe('public');
+    expect(effectiveRole(null, S1)).toBe('public');
+  });
+
+  it('is at least user for a signed-in user without assignments', () => {
+    expect(effectiveRole([], null)).toBe('user');
+    expect(effectiveRole([], S1)).toBe('user');
+  });
+
+  it('uses global assignments everywhere', () => {
+    expect(effectiveRole([globalEditor], null)).toBe('editor');
+    expect(effectiveRole([globalEditor], S1)).toBe('editor');
+  });
+
+  it('uses a scoped assignment only on its scope', () => {
+    const assignments = [editorOn(S1)];
+
+    expect(effectiveRole(assignments, S1)).toBe('editor');
+    expect(effectiveRole(assignments, S2)).toBe('user');
+    // Content without a scope is only reached by global assignments.
+    expect(effectiveRole(assignments, null)).toBe('user');
+  });
+
+  it('takes the highest of the global and scoped assignments', () => {
+    const assignments = [globalEditor, managerOn(S1)];
+
+    expect(effectiveRole(assignments, S1)).toBe('manager');
+    expect(effectiveRole(assignments, S2)).toBe('editor');
+    expect(effectiveRole(assignments, null)).toBe('editor');
+  });
+
+  it('takes the highest of several roles on the same scope', () => {
+    expect(effectiveRole([editorOn(S1), managerOn(S1)], S1)).toBe('manager');
+    expect(effectiveRole([admin, managerOn(S1)], S1)).toBe('admin');
+  });
+});
+
+describe('highestRole', () => {
+  it('is user without assignments', () => {
+    expect(highestRole([])).toBe('user');
+  });
+
+  it('looks at every assignment, global or scoped', () => {
+    expect(highestRole([editorOn(S1), managerOn(S2)])).toBe('manager');
+    expect(highestRole([globalEditor])).toBe('editor');
+    expect(highestRole([admin, managerOn(S1)])).toBe('admin');
+  });
+});
+
+describe('canView', () => {
+  it.each<[Role, Role, boolean]>([
+    ['public', 'public', true],
+    ['public', 'user', false],
+    ['user', 'user', true],
+    ['user', 'editor', false],
+    ['editor', 'user', true],
+    ['manager', 'editor', true],
+  ])('%s viewing something for %s: %s', (effective, minRole, expected) => {
+    expect(canView(effective, minRole)).toBe(expected);
+  });
+});
+
+describe('canAssign and canRevoke', () => {
+  const target = person('target');
+
+  describe.each([
+    ['canAssign', canAssign],
+    ['canRevoke', canRevoke],
+  ])('%s', (_name, can) => {
+    it.each<[string, Actor, Assignment, unknown]>([
+      // A global admin may give anything.
+      ['an admin gives a global admin', person('a', admin), admin, allowed],
+      ['an admin gives a global manager', person('a', admin), globalManager, allowed],
+      ['an admin gives a scoped editor', person('a', admin), editorOn(S1), allowed],
+      // A global manager gives up to manager, globally or on any scope.
+      [
+        'a global manager gives a global manager',
+        person('a', globalManager),
+        globalManager,
+        allowed,
+      ],
+      ['a global manager gives a global editor', person('a', globalManager), globalEditor, allowed],
+      [
+        'a global manager gives a manager on a scope',
+        person('a', globalManager),
+        managerOn(S2),
+        allowed,
+      ],
+      ['a global manager gives admin', person('a', globalManager), admin, refused('out_of_scope')],
+      // A scoped manager stays inside their scope and never gives a global role.
+      [
+        'a scoped manager gives an editor on their scope',
+        person('a', managerOn(S1)),
+        editorOn(S1),
+        allowed,
+      ],
+      [
+        'a scoped manager gives a manager on their scope',
+        person('a', managerOn(S1)),
+        managerOn(S1),
+        allowed,
+      ],
+      [
+        'a scoped manager gives an editor on another scope',
+        person('a', managerOn(S1)),
+        editorOn(S2),
+        refused('out_of_scope'),
+      ],
+      [
+        'a scoped manager gives a global editor',
+        person('a', managerOn(S1)),
+        globalEditor,
+        refused('out_of_scope'),
+      ],
+      [
+        'a scoped manager gives a global manager',
+        person('a', managerOn(S1)),
+        globalManager,
+        refused('out_of_scope'),
+      ],
+      ['a scoped manager gives admin', person('a', managerOn(S1)), admin, refused('out_of_scope')],
+      // Editors and plain users do not manage assignments, even for a role they hold.
+      [
+        'an editor gives an editor',
+        person('a', globalEditor),
+        globalEditor,
+        refused('insufficient_role'),
+      ],
+      [
+        'a scoped editor gives an editor on their scope',
+        person('a', editorOn(S1)),
+        editorOn(S1),
+        refused('insufficient_role'),
+      ],
+      ['a plain user gives an editor', person('a'), editorOn(S1), refused('insufficient_role')],
+      // An admin has no scope.
+      [
+        'an admin on a scope is invalid',
+        person('a', admin),
+        { role: 'admin', scopeId: S1 },
+        refused('invalid_assignment'),
+      ],
+      [
+        'even for a manager',
+        person('a', globalManager),
+        { role: 'admin', scopeId: S1 },
+        refused('invalid_assignment'),
+      ],
+    ])('%s', (_label, actor, assignment, expected) => {
+      expect(can(actor, target, assignment)).toEqual(expected);
+    });
+
+    it('refuses to change your own assignments, even as an admin', () => {
+      const actor = person('me', admin);
+
+      expect(can(actor, actor, globalEditor)).toEqual(refused('self'));
+      expect(can(actor, person('me'), globalEditor)).toEqual(refused('self'));
+    });
+
+    it('refuses to touch a user who outranks the actor', () => {
+      const manager = person('a', globalManager);
+
+      expect(can(manager, person('t', admin), globalEditor)).toEqual(refused('outranked'));
+      expect(can(person('a', managerOn(S1)), person('t', admin), editorOn(S1))).toEqual(
+        refused('outranked'),
+      );
+    });
+
+    it('looks at the highest role of the target in any scope', () => {
+      const scopedManager = person('a', managerOn(S1));
+
+      // The target is a manager somewhere else: equal to the actor, so allowed on the actor's scope.
+      expect(can(scopedManager, person('t', managerOn(S2)), editorOn(S1))).toEqual(allowed);
+      // The target is a global admin: higher, whatever the scope concerned.
+      expect(can(scopedManager, person('t', admin), editorOn(S1))).toEqual(refused('outranked'));
+    });
+
+    it('allows a manager to manage another manager', () => {
+      expect(can(person('a', globalManager), person('t', globalManager), globalEditor)).toEqual(
+        allowed,
+      );
+      expect(can(person('a', managerOn(S1)), person('t', managerOn(S1)), editorOn(S1))).toEqual(
+        allowed,
+      );
+    });
+
+    it('allows an admin to manage another admin', () => {
+      expect(can(person('a', admin), person('t', admin), globalManager)).toEqual(allowed);
+    });
+
+    it('checks the role before the rank of the target', () => {
+      // An editor cannot manage anyone, whoever the target is.
+      expect(can(person('a', globalEditor), person('t', admin), globalEditor)).toEqual(
+        refused('insufficient_role'),
+      );
+    });
+  });
+});
+
+describe('canInvite', () => {
+  it.each<[string, Actor, Assignment | null, unknown]>([
+    ['a manager invites a plain user', person('a', managerOn(S1)), null, allowed],
+    ['an admin invites a plain user', person('a', admin), null, allowed],
+    ['an editor cannot invite', person('a', globalEditor), null, refused('insufficient_role')],
+    ['a plain user cannot invite', person('a'), null, refused('insufficient_role')],
+    [
+      'a scoped manager invites an editor on their scope',
+      person('a', managerOn(S1)),
+      editorOn(S1),
+      allowed,
+    ],
+    [
+      'a scoped manager cannot invite on another scope',
+      person('a', managerOn(S1)),
+      editorOn(S2),
+      refused('out_of_scope'),
+    ],
+    [
+      'a scoped manager cannot invite a global role',
+      person('a', managerOn(S1)),
+      globalEditor,
+      refused('out_of_scope'),
+    ],
+    ['a global manager invites a manager', person('a', globalManager), managerOn(S2), allowed],
+    [
+      'a manager cannot invite an admin',
+      person('a', globalManager),
+      admin,
+      refused('out_of_scope'),
+    ],
+    ['an admin invites an admin', person('a', admin), admin, allowed],
+    [
+      'an admin on a scope is invalid',
+      person('a', admin),
+      { role: 'admin', scopeId: S1 },
+      refused('invalid_assignment'),
+    ],
+  ])('%s', (_label, actor, assignment, expected) => {
+    expect(canInvite(actor, assignment)).toEqual(expected);
+  });
+});
+
+describe('canDeleteUser', () => {
+  const target = person('target');
+
+  it('lets an admin delete someone else', () => {
+    expect(canDeleteUser(person('a', admin), target)).toEqual(allowed);
+    expect(canDeleteUser(person('a', admin), person('t', admin))).toEqual(allowed);
+  });
+
+  it('never lets anyone delete their own account', () => {
+    const me = person('me', admin);
+
+    expect(canDeleteUser(me, me)).toEqual(refused('self'));
+  });
+
+  it.each<[string, Actor]>([
+    ['a global manager', person('a', globalManager)],
+    ['a scoped manager', person('a', managerOn(S1))],
+    ['an editor', person('a', globalEditor)],
+    ['a plain user', person('a')],
+  ])('refuses %s', (_label, actor) => {
+    expect(canDeleteUser(actor, target)).toEqual(refused('insufficient_role'));
+  });
+});
+
+describe('canManageScopes and canManageUsers', () => {
+  it.each<[string, Actor, boolean, boolean]>([
+    ['an admin', person('a', admin), true, true],
+    ['a global manager', person('a', globalManager), false, true],
+    ['a scoped manager', person('a', managerOn(S1)), false, true],
+    ['an editor', person('a', globalEditor), false, false],
+    ['a plain user', person('a'), false, false],
+  ])('%s: scopes %s, users %s', (_label, actor, scopes, users) => {
+    expect(canManageScopes(actor)).toBe(scopes);
+    expect(canManageUsers(actor)).toBe(users);
+  });
+});
+
+describe('assignableAssignments', () => {
+  const key = (assignment: Assignment) => `${assignment.role}:${assignment.scopeId ?? 'global'}`;
+  const keys = (actor: Actor, scopes: string[]) =>
+    assignableAssignments(actor, scopes).map(key).sort();
+
+  it('offers everything to an admin, with a global admin and no scoped admin', () => {
+    expect(keys(person('a', admin), [S1, S2])).toEqual(
+      [
+        'admin:global',
+        'manager:global',
+        'editor:global',
+        `manager:${S1}`,
+        `editor:${S1}`,
+        `manager:${S2}`,
+        `editor:${S2}`,
+      ].sort(),
+    );
+  });
+
+  it('offers a global manager everything but admin', () => {
+    expect(keys(person('a', globalManager), [S1])).toEqual(
+      ['manager:global', 'editor:global', `manager:${S1}`, `editor:${S1}`].sort(),
+    );
+  });
+
+  it('offers a scoped manager only their scope', () => {
+    expect(keys(person('a', managerOn(S1)), [S1, S2])).toEqual(
+      [`manager:${S1}`, `editor:${S1}`].sort(),
+    );
+  });
+
+  it('offers nothing to an editor or a plain user', () => {
+    expect(keys(person('a', globalEditor), [S1])).toEqual([]);
+    expect(keys(person('a'), [S1])).toEqual([]);
+  });
+
+  it('offers only what canAssign accepts', () => {
+    const actor = person('a', managerOn(S1), globalEditor);
+    const target = person('t');
+
+    for (const option of assignableAssignments(actor, [S1, S2])) {
+      expect(canAssign(actor, target, option)).toEqual(allowed);
+    }
+  });
+});

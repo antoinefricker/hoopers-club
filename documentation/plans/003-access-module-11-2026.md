@@ -29,7 +29,7 @@ These refine the kickoff. Each is listed again under "Points to confirm" because
 - **Stored roles.** Only `admin`, `manager` and `editor` are stored. `user` is implicit for every account and `public` is a visitor, so neither has a row. A scoped `user` assignment would add nothing, and the kickoff example `{ role: user, scope: null }` is represented by having an account.
 - **`admin` is global.** An `admin` assignment never has a scope (a database check enforces it). `manager` and `editor` can be global or scoped.
 - **Effective role.** For a scope S, the effective role is the highest role among the user's assignments that have no scope or that have scope S; at least `user` for a signed-in user, `public` for a visitor.
-- **Assigning.** The actor may assign role R on scope S when their effective role on S is at least R. Assigning a global role (no scope) needs a global assignment of at least R. A scoped actor never assigns a global role. Nobody changes their own assignments.
+- **Assigning.** The actor must be a manager or an admin (an `editor` never manages assignments, even for the role they hold), and may assign role R on scope S when their effective role on S is at least R. Assigning a global role (no scope) needs a global assignment of at least R. A scoped actor never assigns a global role. Nobody changes their own assignments.
 - **"Outranks".** An actor cannot change the assignments of a user whose highest role (in any scope) is strictly above the actor's highest role (in any scope). Equal ranks are allowed, inside the actor's own scopes.
 - **Last admin.** The last global `admin` assignment cannot be removed, so the site can never be left without an administrator.
 - **Invitations.** An invitation carries an email address, one role with an optional scope (or none, meaning a plain user), the inviter and an expiry of 7 days. Only a hash of its token is stored. It can be resent (a new token replaces the old one) or revoked, and it works once. The kickoff says an invitation fixes the invitee's role assignments; a user needing several can be given the others from the users screen.
@@ -59,7 +59,7 @@ Done when: `make db-reset` applies the migration, and the check and unique const
 Commit: `feat: add access rules to core`
 
 - `packages/core/access/types.ts`: `Role` (`admin`, `manager`, `editor`, `user`, `public`), `Assignment` (`{ role, scopeId }`), the rank of each role and `Actor` (the user id and their assignments).
-- `packages/core/access/rules.ts`, pure functions with no database:
+- `packages/core/access/rules.ts`, pure functions with no database. The `can*` checks return a decision (`allowed`, or refused with a reason: `invalid_assignment`, `self`, `outranked`, `insufficient_role` or `out_of_scope`), so the app maps each reason to a French message. An extra `assignableAssignments(actor, scopeIds)` lists what the actor may give, for the choices offered by the screens:
   - `roleRank`, `atLeast(role, minimum)`;
   - `effectiveRole(assignments, scopeId)` and `highestRole(assignments)`;
   - `canView(effectiveRole, minRole)`;
