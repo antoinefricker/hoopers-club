@@ -1,5 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// The tests read the database and Mailpit, so they need the same settings as the app.
+try {
+  process.loadEnvFile('../../.env');
+} catch {
+  // No .env file (CI): rely on the process environment.
+}
+
 // A dedicated port, so end-to-end runs never clash with a dev server on the default one.
 const port = Number(process.env.E2E_PORT ?? 5273);
 
@@ -23,7 +30,8 @@ export default defineConfig({
   webServer: {
     // The production build is what ships, and it avoids dev-server flakiness on a cold start.
     command: 'pnpm build && pnpm start',
-    env: { PORT: String(port) },
+    // APP_URL must match the address of the browser, or Better Auth rejects the requests.
+    env: { PORT: String(port), APP_URL: `http://localhost:${port}` },
     url: `http://localhost:${port}/`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

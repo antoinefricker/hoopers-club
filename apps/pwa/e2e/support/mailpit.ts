@@ -1,0 +1,48 @@
+import { expect } from '@playwright/test';
+
+const baseUrl =
+  process.env.MAILPIT_URL ?? `http://localhost:${process.env.MAILPIT_UI_PORT ?? 8026}`;
+
+type MailpitMessage = { ID: string; Subject: string };
+
+async function search(to: string): Promise<MailpitMessage[]> {
+  const response = await fetch(`${baseUrl}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`);
+  expect(response.ok, 'Mailpit must be running (make services-up)').toBe(true);
+  return ((await response.json()) as { messages: MailpitMessage[] }).messages;
+}
+
+/** Waits for an email to this address and returns its plain-text body. */
+export async function waitForEmail(to: string, subject: RegExp): Promise<string> {
+  let found: MailpitMessage | undefined;
+  await expect
+    .poll(
+      async () => {
+        found = (await search(to)).find((message) => subject.test(message.Subject));
+        return found !== undefined;
+      },
+      { message: `an email "${subject}" to ${to}`, timeout: 10_000 },
+    )
+    .toBe(true);
+
+  const response = await fetch(`${baseUrl}/api/v1/message/${found!.ID}`);
+  return ((await response.json()) as { Text: string }).Text;
+}
+
+/** How many emails were sent to this address. */
+export async function countEmails(to: string): Promise<number> {
+  return (await search(to)).length;
+}
+
+/** The 6-digit code of a one-time password email. */
+export function extractCode(body: string): string {
+  const code = body.match(/\b\d{6}\b/)?.[0];
+  expect(code, 'a 6-digit code in the email').toBeDefined();
+  return code!;
+}
+
+/** The link of a password reset email. */
+export function extractResetLink(body: string): string {
+  const link = body.match(/https?:\/\/\S+\/api\/auth\/reset-password\/\S+/)?.[0];
+  expect(link, 'a reset link in the email').toBeDefined();
+  return link!;
+}
