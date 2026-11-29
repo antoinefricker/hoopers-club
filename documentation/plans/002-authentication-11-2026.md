@@ -1,6 +1,6 @@
 # Plan 002 — Authentication
 
-Status: draft, waiting for review
+Status: implemented, waiting for review of the pull request
 
 Source: `documentation/kickoff.md` (Technical stack: Authentication and Transactional email; Access module: Features) and `documentation/roadmap.md` (plans 002 and 003).
 
@@ -148,6 +148,20 @@ Commit: included in the plan commit (`docs: add plan 002 — Authentication`), b
 - CI is green, including the end-to-end job with Mailpit.
 - `pnpm lint` before every commit.
 - The database diagram was shown and reviewed.
+
+## Deviations and findings
+
+Recorded while implementing, so that the plan and the code agree.
+
+- **Email package (section 1):** `react-email`, the unified package, replaces `@react-email/components` and `@react-email/render`. The old package is no longer supported on npm and pulls deprecated sub-packages; the new one exports the components and `render`.
+- **Schema (section 2):** timestamps are stored with their time zone, and index names are snake_case (`session_user_id_idx`). The Better Auth generator already produced snake_case columns. The migration is named `0001_auth`.
+- **Mail (section 3):** `SMTP_USER` and `SMTP_PASSWORD` are optional and must be set together, ready for Scaleway Transactional Email.
+- **Server (section 4):** authentication emails are sent in the background, so that the response time does not reveal whether an address has an account. Only sign-in one-time passwords send an email; password reset uses a link.
+- **Seed (section 5):** outside production the seed falls back to the local account when the variables are missing, which keeps a `.env` created before this plan working. `seedAdmin` is exported as `@hoopers-club/db/seed-admin` so that the end-to-end tests reuse it, and the db package loads the repository `.env` in its tests.
+- **Pages (section 6):** the forms call the browser auth client rather than server actions. French error messages live in `features/auth/auth-errors.ts`. After signing in, the default destination is `/compte`.
+- **Worker (section 7):** the job also purges stale `rate_limit` rows (older than one hour), which would otherwise grow forever. The schedule uses `missed: 'once'` so a restart after downtime still purges. The worker gained a Vitest setup and a direct `drizzle-orm` dependency.
+- **Tests and CI (section 8):** each end-to-end test signs in with its own throwaway account, and the Playwright config loads `.env` and sets `APP_URL` to the test port (Better Auth rejects a browser origin that differs from it). The CI environment list was not extended in section 1, since nothing needed it yet. It was extended here with `MAILPIT_URL`, together with the Turborepo pass-through list.
+- **Finding: rate limits and the client address.** Better Auth rate limits only in production, and tells clients apart by the first address of `X-Forwarded-For`. Without that header every visitor shares one counter per route. Because the header is trusted as received, the reverse proxy must overwrite it. This is a requirement for the infrastructure plan, and it is recorded in the kickoff.
 
 ## Risks and points to confirm
 
