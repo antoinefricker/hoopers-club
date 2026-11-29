@@ -1,12 +1,19 @@
 import { randomUUID } from 'node:crypto';
 
 import { verifyPassword } from 'better-auth/crypto';
-import { eq } from 'drizzle-orm';
+import { eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createDb } from './client';
-import { account, user } from './schema';
-import { LOCAL_ADMIN_EMAIL, LOCAL_ADMIN_PASSWORD, parseSeedEnv, seedAdmin } from './seed-admin';
+import { account, roleAssignments, user } from './schema';
+import {
+  createAccount,
+  grantAdmin,
+  LOCAL_ADMIN_EMAIL,
+  LOCAL_ADMIN_PASSWORD,
+  parseSeedEnv,
+  seedAdmin,
+} from './seed-admin';
 
 describe('parseSeedEnv', () => {
   const password = 'a-password-of-12-chars-or-more';
@@ -69,34 +76,93 @@ describe('parseSeedEnv', () => {
 });
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
-describe.skipIf(!process.env.DATABASE_URL)('seedAdmin', () => {
+describe.skipIf(!process.env.DATABASE_URL)('seed (database)', () => {
   // Created in a hook: the body of a skipped `describe` still runs, and `createDb` needs the URL.
   let db: ReturnType<typeof createDb>['db'];
   let close: () => Promise<void>;
   beforeAll(() => {
     ({ db, close } = createDb());
   });
-  const email = `seed-test-${randomUUID()}@hoopers-club.local`;
+
+  const suffix = randomUUID();
+  const emailOf = (label: string) => `seed-test-${label}-${suffix}@hoopers-club.local`;
   const password = 'a-password-of-12-chars-or-more';
 
   afterAll(async () => {
-    // The account rows go with the user (cascade).
-    await db.delete(user).where(eq(user.email, email));
+    // The account rows and the assignments go with the user (cascade).
+    await db.delete(user).where(like(user.email, `%-${suffix}@%`));
     await close();
   });
 
-  it('creates a verified user with a password that can sign in, then does nothing twice', async () => {
-    expect(await seedAdmin(db, { email: email.toUpperCase(), password })).toBe('created');
-    expect(await seedAdmin(db, { email, password: 'another-password-entirely' })).toBe('exists');
+  const assignmentsOf = (userId: string) =>
+    db.select().from(roleAssignments).where(eq(roleAssignments.userId, userId));
 
-    const users = await db.select().from(user).where(eq(user.email, email));
-    expect(users).toHaveLength(1);
-    expect(users[0]!.emailVerified).toBe(true);
+  describe('createAccount', () => {
+    it('creates a verified user with a password that can sign in, and no role', async () => {
+      const email = emailOf('plain');
 
-    const accounts = await db.select().from(account).where(eq(account.userId, users[0]!.id));
-    expect(accounts).toHaveLength(1);
-    expect(accounts[0]!.providerId).toBe('credential');
-    // The second run did not replace the password.
-    expect(await verifyPassword({ hash: accounts[0]!.password!, password })).toBe(true);
+      const { userId, result } = await createAccount(db, { email: email.toUpperCase(), password });
+
+      expect(result).toBe('created');
+      const [created] = await db.select().from(user).where(eq(user.id, userId));
+      expect(created).toMatchObject({ email, emailVerified: true });
+      const [credential] = await db.select().from(account).where(eq(account.userId, userId));
+      expect(credential!.providerId).toBe('credential');
+      expect(await verifyPassword({ hash: credential!.password!, password })).toBe(true);
+      expect(await assignmentsOf(userId)).toEqual([]);
+    });
+
+    it('does nothing when the account exists, and never replaces a password', async () => {
+      const email = emailOf('again');
+      const first = await createAccount(db, { email, password });
+
+      const second = await createAccount(db, { email, password: 'another-password-entirely' });
+
+      expect(second).toEqual({ userId: first.userId, result: 'exists' });
+      const accounts = await db.select().from(account).where(eq(account.userId, first.userId));
+      expect(accounts).toHaveLength(1);
+      expect(await verifyPassword({ hash: accounts[0]!.password!, password })).toBe(true);
+    });
+  });
+
+  describe('grantAdmin', () => {
+    it('gives the global admin role once', async () => {
+      const { userId } = await createAccount(db, { email: emailOf('grant'), password });
+
+      expect(await grantAdmin(db, userId)).toBe('granted');
+      expect(await grantAdmin(db, userId)).toBe('kept');
+
+      expect(await assignmentsOf(userId)).toEqual([
+        expect.objectContaining({ role: 'admin', scopeId: null }),
+      ]);
+    });
+  });
+
+  describe('seedAdmin', () => {
+    it('creates the account with the admin role, then does nothing twice', async () => {
+      const email = emailOf('first');
+
+      const first = await seedAdmin(db, { email, password });
+      const second = await seedAdmin(db, { email, password: 'another-password-entirely' });
+
+      expect(first).toEqual({ account: 'created', admin: 'granted' });
+      expect(second).toEqual({ account: 'exists', admin: 'kept' });
+      const [found] = await db.select().from(user).where(eq(user.email, email));
+      expect(await assignmentsOf(found!.id)).toHaveLength(1);
+      const accounts = await db.select().from(account).where(eq(account.userId, found!.id));
+      expect(accounts).toHaveLength(1);
+      expect(await verifyPassword({ hash: accounts[0]!.password!, password })).toBe(true);
+    });
+
+    it('gives the role to an account that was seeded before roles existed', async () => {
+      const email = emailOf('legacy');
+      const { userId } = await createAccount(db, { email, password });
+      expect(await assignmentsOf(userId)).toEqual([]);
+
+      const result = await seedAdmin(db, { email, password });
+
+      expect(result).toEqual({ account: 'exists', admin: 'granted' });
+      expect(await assignmentsOf(userId)).toHaveLength(1);
+    });
   });
 });

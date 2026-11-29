@@ -37,7 +37,7 @@ If port 5173 is taken, Vite picks the next free one and prints it.
 
 ### First account
 
-`make db-seed` (run by `make setup` and `make db-reset`) creates the first account from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`. Without them, outside production, it uses the local account `admin@hoopers-club.local` with the password `change-me-local-password`. The password needs 12 to 128 characters. Running the seed again changes nothing, and never resets a password. In production both variables are required and the local password is refused.
+`make db-seed` (run by `make setup` and `make db-reset`) creates the first account from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`. Without them, outside production, it uses the local account `admin@hoopers-club.local` with the password `change-me-local-password`. The password needs 12 to 128 characters. The account is given the global `admin` role, which an account created by an earlier version of the seed also gets on the next run. Running the seed again changes nothing, and never resets a password. In production both variables are required and the local password is refused.
 
 ### Signing in locally
 

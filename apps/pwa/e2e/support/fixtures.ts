@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { createDb } from '@hoopers-club/db';
-import { seedAdmin } from '@hoopers-club/db/seed-admin';
+import { createAccount } from '@hoopers-club/db/seed-admin';
 import { test as base } from '@playwright/test';
 
 export type Account = { email: string; password: string };
@@ -37,7 +37,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       password: 'a-test-password-with-12-chars',
     };
     await database.pool.query('delete from rate_limit');
-    await seedAdmin(database.db, account);
+    await createAccount(database.db, account, 'Compte de test');
 
     await provide(account);
 
