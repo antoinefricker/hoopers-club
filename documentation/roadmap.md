@@ -22,11 +22,11 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 006 | Pages                         | 005        |             |
 | 007 | Posts                         | 005        |             |
 | 008 | Menus                         | 006, 007   |             |
-| 009 | Push notifications            | 007        |             |
-| 010 | Observability and hardening   | 002        |             |
-| 011 | Infrastructure and deployment | 001        |             |
+| 009 | Infrastructure and deployment | 008        |             |
+| 010 | Push notifications            | 007        |             |
+| 011 | Observability and hardening   | 002        |             |
 
-Plans 006 and 007 can run in parallel, since both only depend on 005. Plan 011 only depends on the scaffold, so it can be moved earlier (for example right after 002) if a staging environment is wanted sooner.
+Plans 006 and 007 can run in parallel, since both only depend on 005. Infrastructure only needs the scaffold technically, but it is sequenced after the menus so that the first deployment ships a complete public site.
 
 ## Scope of each plan
 
@@ -37,18 +37,21 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 ### 002 Authentication
 
 - Better Auth with the Drizzle adapter: Google OAuth, email one-time password and email with password.
-- Invite-only sign-up, and the French email templates (React Email, Mailpit locally).
+- Sign-up is closed: until plan 003 only the seeded account can sign in. Invitations arrive with the access module, so no role or invitation columns need to be migrated later.
+- The French email templates (React Email, Mailpit locally).
 - Login and password reset routes, and rate limiting on sign-in.
-- Seed of the first admin account.
-- Schema: the Better Auth tables (`user`, `session`, `account`, `verification`) and `invitations`. An invitation carries its target role and scope as plain columns until plan 003 turns them into role assignments.
+- Seed of the first admin account. Roles are not stored yet, so every signed-in user is a plain user until plan 003.
+- Schema: the Better Auth tables (`user`, `session`, `account`, `verification`).
 - First version of `documentation/database-diagram.mermaid`.
 
 ### 003 Access module and admin shell
 
 - `packages/core/access`: effective rank, scope inheritance, assignment rules and rights checks.
+- Invite-only sign-up: an invitation carries a role and an optional scope, and accepting it creates the role assignment.
 - The admin layout and navigation, and route guards.
 - Admin screens for users, invitations, role assignments and scopes.
-- Schema: `scopes` and `role_assignments`.
+- The seed grants the first account the global `admin` role.
+- Schema: `scopes`, `role_assignments` and `invitations`.
 
 ### 004 Media
 
@@ -81,26 +84,21 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 - Visibility filtering by role. Seed of the two menus.
 - Schema: `menus` and `menu_items`.
 
-### 009 Push notifications
+### 009 Infrastructure and deployment
+
+Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Email, Secret Manager), continuous deployment and the infrastructure targets of the Makefile. A staging environment comes first, production later. It comes after the menus rather than right after authentication, so until then everything is verified locally and in CI. This plan is also where the first real-environment checks happen: Google OAuth redirect URLs, email deliverability and secure cookies. No schema.
+
+### 010 Push notifications
 
 - The service worker with `vite-plugin-pwa`, subscriptions, the `notifySubscribers` toggle and the worker job that sends on publication.
 - Schema: `push_subscriptions`.
 
-### 010 Observability and hardening
+### 011 Observability and hardening
 
 Sentry (EU region), `pino` logging, security headers and CSP, and a review of rate limits. No schema.
-
-### 011 Infrastructure and deployment
-
-Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Email, Secret Manager), continuous deployment and the infrastructure targets of the Makefile. No schema.
 
 ## Not in the first release
 
 - FFBB module (calendar synchronization), which needs its own design.
 - Analytics (Plausible or Umami).
 - Legal pages and consent, which are regular pages once plan 006 exists.
-
-## Open questions
-
-- Invitations in plan 002 carry their role and scope as plain columns. The alternative is to leave invitations to plan 003 and rely on the seeded admin until then.
-- Whether plan 011 moves right after plan 002 to get a staging environment early.
