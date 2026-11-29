@@ -8,7 +8,14 @@ export type AccessErrorCode =
   | 'scope_name_taken'
   | 'scope_in_use'
   | 'assignment_not_found'
-  | 'last_admin';
+  | 'last_admin'
+  | 'invitation_not_found'
+  /** The link is unknown, used, expired, revoked, or its sender can no longer grant the role. */
+  | 'invitation_invalid'
+  /** The address already has a pending invitation: resend or revoke it. */
+  | 'invitation_pending'
+  /** The address already belongs to an account. */
+  | 'email_in_use';
 
 /** What still uses a scope, listed when its deletion is refused. */
 export type ScopeBlockers = { assignments: number; invitations: number };

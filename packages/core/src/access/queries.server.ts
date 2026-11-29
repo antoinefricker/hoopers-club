@@ -1,6 +1,8 @@
 import { type Database, schema } from '@hoopers-club/db';
 import { and, asc, count, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 
+import { canInvite, canManageInvitation } from './rules';
+import { hashToken } from './tokens';
 import type { Actor, Assignment } from './types';
 
 const { user, roleAssignments, scopes, invitations } = schema;
@@ -159,4 +161,93 @@ export async function countAdmins(db: Executor): Promise<number> {
     .from(roleAssignments)
     .where(and(eq(roleAssignments.role, 'admin'), isNull(roleAssignments.scopeId)));
   return counted?.total ?? 0;
+}
+
+export type InvitationSummary = {
+  id: string;
+  email: string;
+  role: Assignment['role'] | null;
+  scopeId: string | null;
+  scopeName: string | null;
+  invitedBy: string | null;
+  inviterName: string | null;
+  expiresAt: Date;
+  createdAt: Date;
+  /** `expired` invitations still hold their address: they must be resent or revoked. */
+  status: 'pending' | 'expired';
+};
+
+const invitationColumns = {
+  id: invitations.id,
+  email: invitations.email,
+  role: invitations.role,
+  scopeId: invitations.scopeId,
+  scopeName: scopes.name,
+  invitedBy: invitations.invitedBy,
+  inviterName: user.name,
+  expiresAt: invitations.expiresAt,
+  createdAt: invitations.createdAt,
+};
+
+function withStatus(row: Omit<InvitationSummary, 'status'>, now: Date): InvitationSummary {
+  return { ...row, status: row.expiresAt.getTime() > now.getTime() ? 'pending' : 'expired' };
+}
+
+/**
+ * The invitations that are not accepted yet and that this user may manage, oldest first:
+ * a global manager sees them all, a scoped manager the ones they sent and the ones on their scopes.
+ */
+export async function listInvitations(
+  db: Executor,
+  actorId: string,
+  now = new Date(),
+): Promise<InvitationSummary[]> {
+  const actor = await getActor(db, actorId);
+  if (!actor) return [];
+
+  const rows = await db
+    .select(invitationColumns)
+    .from(invitations)
+    .leftJoin(scopes, eq(scopes.id, invitations.scopeId))
+    .leftJoin(user, eq(user.id, invitations.invitedBy))
+    .where(isNull(invitations.acceptedAt))
+    .orderBy(asc(invitations.createdAt));
+
+  return rows
+    .filter((row) => canManageInvitation(actor, row).allowed)
+    .map((row) => withStatus(row, now));
+}
+
+/**
+ * What the acceptance page shows for a token, or null when the link is unknown, used, expired,
+ * revoked, or when its sender can no longer grant what it offers (the same answer for all of them).
+ */
+export async function findInvitationByToken(
+  db: Executor,
+  token: string,
+  now = new Date(),
+): Promise<InvitationSummary | null> {
+  const [row] = await db
+    .select(invitationColumns)
+    .from(invitations)
+    .leftJoin(scopes, eq(scopes.id, invitations.scopeId))
+    .leftJoin(user, eq(user.id, invitations.invitedBy))
+    .where(and(eq(invitations.tokenHash, hashToken(token)), isNull(invitations.acceptedAt)));
+  if (!row || row.expiresAt.getTime() <= now.getTime()) return null;
+  if (!(await senderCanStillInvite(db, row))) return null;
+  return withStatus(row, now);
+}
+
+/** Whether the person who sent an invitation may still grant what it offers. */
+export async function senderCanStillInvite(
+  db: Executor,
+  invitation: { invitedBy: string | null; role: Assignment['role'] | null; scopeId: string | null },
+): Promise<boolean> {
+  if (invitation.invitedBy === null) return false;
+  const sender = await getActor(db, invitation.invitedBy);
+  if (!sender) return false;
+  return canInvite(
+    sender,
+    invitation.role === null ? null : { role: invitation.role, scopeId: invitation.scopeId },
+  ).allowed;
 }

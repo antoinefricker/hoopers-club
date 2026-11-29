@@ -123,6 +123,35 @@ export function canInvite(actor: Actor, assignment: Assignment | null): Decision
   return checkAssignment(actor, assignment);
 }
 
+/** What the rules need to know about an invitation. */
+export type InvitationSubject = {
+  invitedBy: string | null;
+  role: AssignableRole | null;
+  scopeId: string | null;
+};
+
+/**
+ * Whether the actor may resend or revoke an invitation. They must be allowed to give what it
+ * grants, and it must be within their reach: a global manager reaches every invitation, a scoped
+ * manager the ones they sent and the ones on their scopes.
+ */
+export function canManageInvitation(actor: Actor, invitation: InvitationSubject): Decision {
+  const grants =
+    invitation.role === null ? null : { role: invitation.role, scopeId: invitation.scopeId };
+  const decision = canInvite(actor, grants);
+  if (!decision.allowed) return decision;
+
+  if (atLeast(effectiveRole(actor.assignments, null), 'manager')) return allow;
+  if (invitation.invitedBy === actor.userId) return allow;
+  if (
+    invitation.scopeId !== null &&
+    atLeast(effectiveRole(actor.assignments, invitation.scopeId), 'manager')
+  ) {
+    return allow;
+  }
+  return deny('out_of_scope');
+}
+
 /** Only an admin deletes an account, and never their own. */
 export function canDeleteUser(actor: Actor, target: Target): Decision {
   if (actor.userId === target.userId) return deny('self');

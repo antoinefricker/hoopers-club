@@ -88,6 +88,9 @@ Commit: `feat: add invitations to core`
 - `mutations.server.ts`: `createInvitation` (checks `canInvite`, refuses an address that already has an account or a pending invitation, stores the token hash and returns the token once), `resendInvitation` (new token and expiry), `revokeInvitation`, and `acceptInvitation` (checks the token, the expiry and that it was not used; in one transaction creates the verified user and its credential account with a hashed password, creates the assignment and marks the invitation accepted).
 - `queries.server.ts`: `listInvitations(db, actor)` and `findInvitationByToken(db, token)`.
 - Tokens: 32 random bytes, base64url, compared by their SHA-256 hash.
+- `canManageInvitation` (in `rules.ts`) decides who may resend or revoke an invitation: the actor must be allowed to grant what it carries, and it must be within reach (a global manager reaches all, a scoped manager the ones they sent and the ones on their scopes). `listInvitations` filters with it.
+- `acceptInvitation` takes the password hasher as a parameter, so that `packages/core` never imports Better Auth: the web app passes Better Auth's own hash function. It is refused, with one answer (`invitation_invalid`) for every reason, when the link is unknown, used, expired or revoked, and also when its sender is gone or can no longer grant the role: an invitation never outlives the authority of the person who sent it.
+- A pending invitation holds its address even once expired: the admin resends or revokes it.
 - Tests against the database: the whole life of an invitation, an expired, used, revoked or replaced token is refused, an existing address is refused, and two simultaneous acceptances create one account.
 
 Done when: accepting an invitation yields a user that can sign in with the chosen password and holds the invited role.

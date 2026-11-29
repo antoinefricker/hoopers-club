@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { type Database, schema } from '@hoopers-club/db';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 
@@ -7,12 +9,29 @@ import {
   isConstraintViolation,
   UNIQUE_VIOLATION,
 } from './errors';
-import { countAdmins, type Executor, getActor, getAssignments } from './queries.server';
-import { canAssign, canDeleteUser, canManageScopes, canRevoke } from './rules';
-import { scopeNameSchema } from './schemas';
+import {
+  countAdmins,
+  type Executor,
+  getActor,
+  getAssignments,
+  senderCanStillInvite,
+} from './queries.server';
+import {
+  canAssign,
+  canDeleteUser,
+  canInvite,
+  canManageInvitation,
+  canManageScopes,
+  canRevoke,
+} from './rules';
+import { acceptInvitationSchema, invitationSchema, scopeNameSchema } from './schemas';
+import { generateToken, hashToken } from './tokens';
 import type { Actor, Assignment } from './types';
 
-const { user, roleAssignments, scopes, invitations } = schema;
+const { user, account, roleAssignments, scopes, invitations } = schema;
+
+export const INVITATION_VALIDITY_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -236,5 +255,198 @@ export async function deleteUser(db: Database, actorId: string, targetId: string
     if (isAdmin && (await countAdmins(tx)) <= 1) throw new AccessError('last_admin');
 
     await tx.delete(user).where(eq(user.id, targetId));
+  });
+}
+
+// --- Invitations ----------------------------------------------------------------------------
+
+export type CreatedInvitation = {
+  id: string;
+  email: string;
+  role: Assignment['role'] | null;
+  scopeId: string | null;
+  expiresAt: Date;
+  /** The secret of the link. It is shown once: only its hash is stored. */
+  token: string;
+};
+
+const expiryFrom = (now: Date) => new Date(now.getTime() + INVITATION_VALIDITY_DAYS * DAY_MS);
+
+/**
+ * Invites an address to create an account, with at most one role (no role means a plain user).
+ * The actor must be allowed to give that role: see `canInvite`. An address that already has an
+ * account or a pending invitation is refused.
+ */
+export async function createInvitation(
+  db: Database,
+  actorId: string,
+  input: { email: string; role: Assignment['role'] | null; scopeId: string | null },
+  now = new Date(),
+): Promise<CreatedInvitation> {
+  const parsed = invitationSchema.parse(input);
+  const token = generateToken();
+
+  return db.transaction(async (tx) => {
+    const actor = await requireActor(tx, actorId);
+    const decision = canInvite(
+      actor,
+      parsed.role === null ? null : { role: parsed.role, scopeId: parsed.scopeId },
+    );
+    if (!decision.allowed) throw new AccessError(decision.reason);
+
+    if (parsed.scopeId !== null) {
+      const [scope] = await tx
+        .select({ id: scopes.id })
+        .from(scopes)
+        .where(eq(scopes.id, parsed.scopeId));
+      if (!scope) throw new AccessError('scope_not_found');
+    }
+
+    const [existing] = await tx
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, parsed.email));
+    if (existing) throw new AccessError('email_in_use');
+
+    try {
+      const [created] = await tx
+        .insert(invitations)
+        .values({
+          email: parsed.email,
+          tokenHash: hashToken(token),
+          role: parsed.role,
+          scopeId: parsed.scopeId,
+          invitedBy: actorId,
+          expiresAt: expiryFrom(now),
+        })
+        .returning();
+      return {
+        id: created!.id,
+        email: created!.email,
+        role: created!.role,
+        scopeId: created!.scopeId,
+        expiresAt: created!.expiresAt,
+        token,
+      };
+    } catch (error) {
+      if (isConstraintViolation(error, UNIQUE_VIOLATION, 'invitations_pending_email_unique')) {
+        throw new AccessError('invitation_pending');
+      }
+      throw error;
+    }
+  });
+}
+
+/** Loads a pending invitation the actor may manage, locked until the end of the transaction. */
+async function loadManagedInvitation(tx: Transaction, actorId: string, invitationId: string) {
+  const actor = await requireActor(tx, actorId);
+  const [invitation] = await tx
+    .select()
+    .from(invitations)
+    .where(and(eq(invitations.id, invitationId), isNull(invitations.acceptedAt)))
+    .for('update');
+  if (!invitation) throw new AccessError('invitation_not_found');
+
+  const decision = canManageInvitation(actor, invitation);
+  if (!decision.allowed) throw new AccessError(decision.reason);
+  return invitation;
+}
+
+/**
+ * Gives a pending invitation a new link and a new expiry. The old link stops working. The
+ * actor must be allowed to manage it: see `canManageInvitation`.
+ */
+export async function resendInvitation(
+  db: Database,
+  actorId: string,
+  invitationId: string,
+  now = new Date(),
+): Promise<CreatedInvitation> {
+  const token = generateToken();
+
+  return db.transaction(async (tx) => {
+    const invitation = await loadManagedInvitation(tx, actorId, invitationId);
+    const [updated] = await tx
+      .update(invitations)
+      .set({ tokenHash: hashToken(token), expiresAt: expiryFrom(now) })
+      .where(eq(invitations.id, invitation.id))
+      .returning();
+    return {
+      id: updated!.id,
+      email: updated!.email,
+      role: updated!.role,
+      scopeId: updated!.scopeId,
+      expiresAt: updated!.expiresAt,
+      token,
+    };
+  });
+}
+
+/** Withdraws a pending invitation. Its link stops working. */
+export async function revokeInvitation(db: Database, actorId: string, invitationId: string) {
+  await db.transaction(async (tx) => {
+    const invitation = await loadManagedInvitation(tx, actorId, invitationId);
+    await tx.delete(invitations).where(eq(invitations.id, invitation.id));
+  });
+}
+
+/** Hashes a password the way the sign-in does. Provided by the web app, which owns Better Auth. */
+export type PasswordHasher = (password: string) => Promise<string>;
+
+/**
+ * Accepts an invitation: in one transaction, creates the account (email already verified, with a
+ * password), gives it the invited role and marks the invitation used. The link works once and
+ * only until it expires. It is refused, with one answer for every reason, when the link is
+ * unknown, used, expired or revoked, and when its sender can no longer grant the role.
+ * Returns the new user, so that the caller can sign them in.
+ */
+export async function acceptInvitation(
+  db: Database,
+  input: { token: string; name: string; password: string },
+  hashPassword: PasswordHasher,
+  now = new Date(),
+): Promise<{ userId: string; email: string }> {
+  const { name, password } = acceptInvitationSchema.parse(input);
+  const passwordHash = await hashPassword(password);
+
+  return db.transaction(async (tx) => {
+    // The lock makes two simultaneous acceptances of one link take turns.
+    const [invitation] = await tx
+      .select()
+      .from(invitations)
+      .where(and(eq(invitations.tokenHash, hashToken(input.token)), isNull(invitations.acceptedAt)))
+      .for('update');
+    if (!invitation || invitation.expiresAt.getTime() <= now.getTime()) {
+      throw new AccessError('invitation_invalid');
+    }
+    if (!(await senderCanStillInvite(tx, invitation))) throw new AccessError('invitation_invalid');
+
+    const [existing] = await tx
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, invitation.email));
+    if (existing) throw new AccessError('email_in_use');
+
+    const userId = randomUUID();
+    await tx
+      .insert(user)
+      .values({ id: userId, name, email: invitation.email, emailVerified: true });
+    await tx.insert(account).values({
+      id: randomUUID(),
+      accountId: userId,
+      providerId: 'credential',
+      userId,
+      password: passwordHash,
+    });
+    if (invitation.role !== null) {
+      await tx.insert(roleAssignments).values({
+        userId,
+        role: invitation.role,
+        scopeId: invitation.scopeId,
+        createdBy: invitation.invitedBy,
+      });
+    }
+    await tx.update(invitations).set({ acceptedAt: now }).where(eq(invitations.id, invitation.id));
+    return { userId, email: invitation.email };
   });
 }
