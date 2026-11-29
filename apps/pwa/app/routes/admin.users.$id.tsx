@@ -1,0 +1,125 @@
+import { AccessError } from '@hoopers-club/core/access/errors';
+import { assignRole, deleteUser, revokeRole } from '@hoopers-club/core/access/mutations.server';
+import { getUser as findUser, listScopes } from '@hoopers-club/core/access/queries.server';
+import {
+  assignableAssignments,
+  canAssign,
+  canDeleteUser,
+  canRevoke,
+} from '@hoopers-club/core/access/rules';
+import { assignmentSchema } from '@hoopers-club/core/access/schemas';
+import { data, redirect } from 'react-router';
+
+import { actionErrorMessage } from '~/features/access/access-errors';
+import { assignmentLabel, assignmentValue, parseAssignmentValue } from '~/features/access/roles';
+import { UserPage } from '~/features/users/user-page';
+import { database } from '~/lib/db.server';
+import { requireRole } from '~/lib/session.server';
+
+import type { Route } from './+types/admin.users.$id';
+
+export function meta(_args: Route.MetaArgs) {
+  return [{ title: 'Utilisateur – Administration – HoopersClub' }];
+}
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const { actor } = await requireRole(request, 'manager');
+  const user = await findUser(database.db, params.id);
+  if (!user) throw new Response('Not Found', { status: 404, statusText: 'Not Found' });
+
+  const scopes = await listScopes(database.db);
+  const scopeName = new Map(scopes.map((scope) => [scope.id, scope.name]));
+  const target = {
+    userId: user.id,
+    assignments: user.assignments.map(({ role, scopeId }) => ({ role, scopeId })),
+  };
+  const held = new Set(target.assignments.map(assignmentValue));
+
+  // The screen offers what the rules allow, and the mutations check it again.
+  const options = assignableAssignments(
+    actor,
+    scopes.map((scope) => scope.id),
+  )
+    .filter(
+      (option) => !held.has(assignmentValue(option)) && canAssign(actor, target, option).allowed,
+    )
+    .map((option) => ({
+      value: assignmentValue(option),
+      label: assignmentLabel(
+        option,
+        option.scopeId ? (scopeName.get(option.scopeId) ?? null) : null,
+      ),
+    }));
+
+  return {
+    user: { id: user.id, name: user.name, email: user.email, createdAt: user.createdAt },
+    assignments: user.assignments.map((assignment) => ({
+      id: assignment.id,
+      value: assignmentValue(assignment),
+      label: assignmentLabel(assignment, assignment.scopeName),
+      canRevoke: canRevoke(actor, target, assignment).allowed,
+    })),
+    options,
+    canDelete: canDeleteUser(actor, target).allowed,
+    isSelf: actor.userId === user.id,
+  };
+}
+
+/** The role and scope of a form field, checked like any other input. */
+function readAssignment(value: FormDataEntryValue | null) {
+  return assignmentSchema.parse(parseAssignmentValue(value) ?? {});
+}
+
+export async function action({ request, params }: Route.ActionArgs) {
+  const { actor } = await requireRole(request, 'manager');
+  const form = await request.formData();
+
+  try {
+    switch (form.get('intent')) {
+      case 'assign':
+        await assignRole(
+          database.db,
+          actor.userId,
+          params.id,
+          readAssignment(form.get('assignment')),
+        );
+        return { ok: true, message: 'Le rôle a été attribué.' };
+
+      case 'revoke':
+        await revokeRole(
+          database.db,
+          actor.userId,
+          params.id,
+          readAssignment(form.get('assignment')),
+        );
+        return { ok: true, message: 'Le rôle a été retiré.' };
+
+      case 'delete': {
+        const user = await findUser(database.db, params.id);
+        if (!user) throw new AccessError('user_not_found');
+        // The confirmation is checked here too: a form can be sent without the dialog.
+        if (
+          String(form.get('confirmation') ?? '')
+            .trim()
+            .toLowerCase() !== user.email
+        ) {
+          return data(
+            { ok: false, message: 'L’adresse saisie ne correspond pas à celle du compte.' },
+            { status: 400 },
+          );
+        }
+        await deleteUser(database.db, actor.userId, params.id);
+        return redirect('/admin/users?deleted=1');
+      }
+
+      default:
+        return data({ ok: false, message: 'Action inconnue.' }, { status: 400 });
+    }
+  } catch (error) {
+    return data({ ok: false, message: actionErrorMessage(error) }, { status: 400 });
+  }
+}
+
+export default function User({ loaderData, actionData }: Route.ComponentProps) {
+  return <UserPage {...loaderData} result={actionData} />;
+}
