@@ -35,6 +35,10 @@ The ports below are the defaults of `.env.example`. They avoid the usual 5432, 1
 
 If port 5173 is taken, Vite picks the next free one and prints it.
 
+### First account
+
+`make db-seed` (run by `make setup` and `make db-reset`) creates the first account from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`. Without them, outside production, it uses the local account `admin@hoopers-club.local` with the password `change-me-local-password`. The password needs 12 to 128 characters. Running the seed again changes nothing, and never resets a password. In production both variables are required and the local password is refused.
+
 ## Makefile
 
 The Makefile is the go-to entry point for everyday tasks. Running `make` with no argument prints the list below. Targets only call `pnpm`, `turbo` or `docker compose`.
@@ -56,7 +60,7 @@ The Makefile is the go-to entry point for everyday tasks. Running `make` with no
 | `check`         | Run `lint`, `typecheck` and `test`: run before committing                                                  |
 | `db-generate`   | Generate a migration from schema changes; update `documentation/database-diagram.mermaid` at the same time |
 | `db-migrate`    | Apply migrations to the local database                                                                     |
-| `db-seed`       | Seed the local database                                                                                    |
+| `db-seed`       | Create the first account in the local database (see First account)                                         |
 | `db-reset`      | Delete the local database and its data, then migrate and seed again                                        |
 | `db-studio`     | Open Drizzle Studio on the local database                                                                  |
 | `clean`         | Remove build output, test reports and caches (keeps dependencies and `.env`)                               |
