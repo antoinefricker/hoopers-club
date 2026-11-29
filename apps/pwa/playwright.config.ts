@@ -13,6 +13,9 @@ const port = Number(process.env.E2E_PORT ?? 5273);
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  // The authentication tests share the rate limit counters and the mailbox, so they run one at
+  // a time: a test that clears the counters must not do it in the middle of another.
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',

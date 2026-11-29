@@ -46,3 +46,24 @@ export function extractResetLink(body: string): string {
   expect(link, 'a reset link in the email').toBeDefined();
   return link!;
 }
+
+/** Forgets the emails sent to this address, so that the next wait only sees new ones. */
+export async function clearEmails(to: string): Promise<void> {
+  await fetch(`${baseUrl}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`, {
+    method: 'DELETE',
+  });
+}
+
+/** The link of an invitation email. */
+export function extractInvitationLink(body: string): string {
+  const link = body.match(/https?:\/\/\S+\/auth\/invitation\/\S+/)?.[0];
+  expect(link, 'an invitation link in the email').toBeDefined();
+  return link!;
+}
+
+/** The link of an email-change email (the approval, then the confirmation of the new address). */
+export function extractEmailChangeLink(body: string): string {
+  const link = body.match(/https?:\/\/\S+\/api\/auth\/verify-email\S+/)?.[0];
+  expect(link, 'a confirmation link in the email').toBeDefined();
+  return link!;
+}

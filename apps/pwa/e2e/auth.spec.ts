@@ -2,19 +2,13 @@ import type { Page } from '@playwright/test';
 
 import { countUsers, expect, test } from './support/fixtures';
 import { countEmails, extractCode, extractResetLink, waitForEmail } from './support/mailpit';
+import { signInWithPassword } from './support/pages';
 
 // The tests share the rate limit counters, so they run one after the other.
 test.describe.configure({ mode: 'serial' });
 
 const OTP_SUBJECT = /code de connexion/;
 const RESET_SUBJECT = /Réinitialisation de votre mot de passe/;
-
-async function signInWithPassword(page: Page, email: string, password: string) {
-  const panel = page.getByRole('tabpanel');
-  await panel.getByLabel('Adresse email').fill(email);
-  await panel.getByLabel('Mot de passe').fill(password);
-  await panel.getByRole('button', { name: 'Se connecter' }).click();
-}
 
 async function requestCode(page: Page, email: string) {
   await page.getByRole('tab', { name: 'Code par email' }).click();
