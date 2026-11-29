@@ -2,13 +2,18 @@ import { randomUUID } from 'node:crypto';
 
 import { createDb, schema } from '@hoopers-club/db';
 import { eq, inArray } from 'drizzle-orm';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createPurgeHandler, purgeExpiredAuthData } from './purge-expired-auth-data';
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('purgeExpiredAuthData', () => {
-  const { db, close } = createDb();
+  // Created in a hook: the body of a skipped `describe` still runs, and `createDb` needs the URL.
+  let db: ReturnType<typeof createDb>['db'];
+  let close: () => Promise<void>;
+  beforeAll(() => {
+    ({ db, close } = createDb());
+  });
   const suffix = randomUUID();
   const userId = `purge-test-${suffix}`;
   const now = new Date('2026-12-01T03:00:00Z');

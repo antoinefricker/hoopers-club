@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { verifyPassword } from 'better-auth/crypto';
 import { eq } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createDb } from './client';
 import { account, user } from './schema';
@@ -70,7 +70,12 @@ describe('parseSeedEnv', () => {
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('seedAdmin', () => {
-  const { db, close } = createDb();
+  // Created in a hook: the body of a skipped `describe` still runs, and `createDb` needs the URL.
+  let db: ReturnType<typeof createDb>['db'];
+  let close: () => Promise<void>;
+  beforeAll(() => {
+    ({ db, close } = createDb());
+  });
   const email = `seed-test-${randomUUID()}@hoopers-club.local`;
   const password = 'a-password-of-12-chars-or-more';
 
