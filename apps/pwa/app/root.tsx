@@ -2,6 +2,7 @@ import './app.css';
 
 import {
   isRouteErrorResponse,
+  Link,
   Links,
   Meta,
   Outlet,
@@ -42,10 +43,16 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   let details = "Une erreur inattendue s'est produite.";
   let stack: string | undefined;
 
+  let denied = false;
+
   if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? '404' : 'Erreur';
-    details =
-      error.status === 404 ? "La page demandée n'a pas été trouvée." : error.statusText || details;
+    denied = error.status === 403;
+    message = denied ? 'Accès refusé' : error.status === 404 ? '404' : 'Erreur';
+    details = denied
+      ? "Vous n'avez pas les droits nécessaires pour accéder à cette page."
+      : error.status === 404
+        ? "La page demandée n'a pas été trouvée."
+        : error.statusText || details;
   } else if (import.meta.env.DEV && error && error instanceof Error) {
     details = error.message;
     stack = error.stack;
@@ -55,6 +62,13 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     <main className="container mx-auto p-4 pt-16">
       <h1>{message}</h1>
       <p>{details}</p>
+      {denied && (
+        <p className="mt-4">
+          <Link to="/" className="underline underline-offset-4">
+            Retour à l’accueil
+          </Link>
+        </p>
+      )}
       {stack && (
         <pre className="w-full overflow-x-auto p-4">
           <code>{stack}</code>
