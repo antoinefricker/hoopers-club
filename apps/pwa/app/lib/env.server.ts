@@ -1,20 +1,43 @@
 import { parseDatabaseUrl } from '@hoopers-club/db';
 import { z } from 'zod';
 
-const schema = z.object({
-  DATABASE_URL: z.custom<string>((value) => {
-    try {
-      parseDatabaseUrl(value);
-      return true;
-    } catch {
-      return false;
+/** An empty value in `.env` (for example `GOOGLE_CLIENT_ID=`) means "not set". */
+const optional = <T extends z.ZodType>(type: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), type.optional());
+
+const schema = z
+  .object({
+    DATABASE_URL: z.custom<string>((value) => {
+      try {
+        parseDatabaseUrl(value);
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'must be a postgres:// URL'),
+    APP_URL: z.url(),
+    SESSION_SECRET: z.string().min(32),
+    SMTP_HOST: z.string().min(1),
+    SMTP_PORT: z.coerce.number().int().positive(),
+    MAIL_FROM: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.email().default('no-reply@hoopers-club.local'),
+    ),
+    // Google sign-in is enabled when both values are set.
+    GOOGLE_CLIENT_ID: optional(z.string().min(1)),
+    GOOGLE_CLIENT_SECRET: optional(z.string().min(1)),
+  })
+  .superRefine((value, context) => {
+    const hasId = value.GOOGLE_CLIENT_ID !== undefined;
+    const hasSecret = value.GOOGLE_CLIENT_SECRET !== undefined;
+    if (hasId !== hasSecret) {
+      context.addIssue({
+        code: 'custom',
+        path: [hasId ? 'GOOGLE_CLIENT_SECRET' : 'GOOGLE_CLIENT_ID'],
+        message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together',
+      });
     }
-  }, 'must be a postgres:// URL'),
-  APP_URL: z.url(),
-  SESSION_SECRET: z.string().min(32),
-  SMTP_HOST: z.string().min(1),
-  SMTP_PORT: z.coerce.number().int().positive(),
-});
+  });
 
 export type Env = z.infer<typeof schema>;
 

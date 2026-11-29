@@ -6,6 +6,11 @@
     "SESSION_SECRET",
     "SMTP_HOST",
     "SMTP_PORT",
+    "MAIL_FROM",
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "SEED_ADMIN_EMAIL",
+    "SEED_ADMIN_PASSWORD",
     "PORT",
     "E2E_PORT"
   ],
