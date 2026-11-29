@@ -5,6 +5,23 @@ import { z } from 'zod';
 const optional = <T extends z.ZodType>(type: T) =>
   z.preprocess((value) => (value === '' ? undefined : value), type.optional());
 
+/** Reports the missing variable when only one of two related optional variables is set. */
+function requireTogether(
+  context: z.RefinementCtx,
+  value: Record<string, unknown>,
+  first: string,
+  second: string,
+) {
+  const hasFirst = value[first] !== undefined;
+  if (hasFirst !== (value[second] !== undefined)) {
+    context.addIssue({
+      code: 'custom',
+      path: [hasFirst ? second : first],
+      message: `${first} and ${second} must be set together`,
+    });
+  }
+}
+
 const schema = z
   .object({
     DATABASE_URL: z.custom<string>((value) => {
@@ -23,20 +40,16 @@ const schema = z
       (value) => (value === '' ? undefined : value),
       z.email().default('no-reply@hoopers-club.local'),
     ),
+    // SMTP credentials, needed by Scaleway Transactional Email but not by Mailpit.
+    SMTP_USER: optional(z.string().min(1)),
+    SMTP_PASSWORD: optional(z.string().min(1)),
     // Google sign-in is enabled when both values are set.
     GOOGLE_CLIENT_ID: optional(z.string().min(1)),
     GOOGLE_CLIENT_SECRET: optional(z.string().min(1)),
   })
   .superRefine((value, context) => {
-    const hasId = value.GOOGLE_CLIENT_ID !== undefined;
-    const hasSecret = value.GOOGLE_CLIENT_SECRET !== undefined;
-    if (hasId !== hasSecret) {
-      context.addIssue({
-        code: 'custom',
-        path: [hasId ? 'GOOGLE_CLIENT_SECRET' : 'GOOGLE_CLIENT_ID'],
-        message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together',
-      });
-    }
+    requireTogether(context, value, 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET');
+    requireTogether(context, value, 'SMTP_USER', 'SMTP_PASSWORD');
   });
 
 export type Env = z.infer<typeof schema>;

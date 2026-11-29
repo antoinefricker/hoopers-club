@@ -46,6 +46,8 @@ describe('parseEnv', () => {
   it.each([
     ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
     ['GOOGLE_CLIENT_SECRET', 'GOOGLE_CLIENT_ID'],
+    ['SMTP_USER', 'SMTP_PASSWORD'],
+    ['SMTP_PASSWORD', 'SMTP_USER'],
   ])('rejects %s without %s, naming the missing one', (given, missing) => {
     expect(() => parseEnv({ ...valid, [given]: 'value' })).toThrow(missing);
   });
