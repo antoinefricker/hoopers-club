@@ -2,6 +2,7 @@
 import { render } from 'react-email';
 import { describe, expect, it } from 'vitest';
 
+import { InvitationEmail } from './invitation-email';
 import { OtpEmail } from './otp-email';
 import { ResetPasswordEmail } from './reset-password-email';
 
@@ -36,5 +37,44 @@ describe('ResetPasswordEmail', () => {
 
     expect(text).toContain(url);
     expect(text).toContain('Ce lien est valable 60 minutes');
+  });
+});
+
+describe('InvitationEmail', () => {
+  const url = 'http://localhost:5173/auth/invitation/abc123';
+
+  it('names the sender and links the button to the invitation', async () => {
+    const element = (
+      <InvitationEmail inviterName="Camille Martin" roleLabel={null} url={url} expiresInDays={7} />
+    );
+
+    const html = await render(element);
+    const text = await render(element, { plainText: true });
+
+    expect(html).toContain('lang="fr"');
+    expect(html).toContain(`href="${url}"`);
+    expect(html).toContain('Créer mon compte');
+    expect(text).toContain('Camille Martin vous invite à créer un compte sur HoopersClub');
+    expect(text).toContain('Ce lien est valable 7 jours');
+    expect(text).toContain(url);
+  });
+
+  it('mentions the role only when the invitation gives one', async () => {
+    const withRole = await render(
+      <InvitationEmail
+        inviterName="C"
+        roleLabel="Éditeur · Partenaires"
+        url={url}
+        expiresInDays={7}
+      />,
+      { plainText: true },
+    );
+    const without = await render(
+      <InvitationEmail inviterName="C" roleLabel={null} url={url} expiresInDays={7} />,
+      { plainText: true },
+    );
+
+    expect(withRole).toContain('Rôle prévu : Éditeur · Partenaires.');
+    expect(without).not.toContain('Rôle prévu');
   });
 });

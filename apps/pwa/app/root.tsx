@@ -47,12 +47,20 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 
   if (isRouteErrorResponse(error)) {
     denied = error.status === 403;
-    message = denied ? 'Accès refusé' : error.status === 404 ? '404' : 'Erreur';
+    message = denied
+      ? 'Accès refusé'
+      : error.status === 404
+        ? '404'
+        : error.status === 429
+          ? 'Trop de tentatives'
+          : 'Erreur';
     details = denied
       ? "Vous n'avez pas les droits nécessaires pour accéder à cette page."
       : error.status === 404
         ? "La page demandée n'a pas été trouvée."
-        : error.statusText || details;
+        : error.status === 429
+          ? 'Réessayez dans quelques instants.'
+          : error.statusText || details;
   } else if (import.meta.env.DEV && error && error instanceof Error) {
     details = error.message;
     stack = error.stack;

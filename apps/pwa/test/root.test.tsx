@@ -35,6 +35,13 @@ describe('root error boundary', () => {
     expect(screen.getByRole('link', { name: 'Retour à l’accueil' })).toHaveAttribute('href', '/');
   });
 
+  it('tells the visitor in French that there were too many requests', () => {
+    renderBoundary(errorResponse(429, 'Too Many Requests'));
+
+    expect(screen.getByRole('heading', { name: 'Trop de tentatives' })).toBeInTheDocument();
+    expect(screen.getByText('Réessayez dans quelques instants.')).toBeInTheDocument();
+  });
+
   it('still shows the 404 page without the way back link', () => {
     renderBoundary(errorResponse(404, 'Not Found'));
 
