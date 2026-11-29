@@ -41,11 +41,31 @@ If port 5173 is taken, Vite picks the next free one and prints it.
 
 ### Signing in locally
 
-Open `/auth/login` and sign in with the first account, either with its password or with a code sent by email. Sign-up is closed: there is no way to create another account yet.
+Open `/auth/login` and sign in with the first account, either with its password or with a code sent by email. Sign-up is closed: other accounts are created by invitation (see below).
 
 - **Emails:** Mailpit catches every email the app sends (one-time codes, password reset links). Read them at `http://localhost:8026` (see the ports table).
 - **Password reset:** `/auth/reset-password` sends a link by email. Resetting the password of the seeded account changes it, so run `make db-reset` to get the local password back.
-- **Account page:** `/compte` shows the signed-in account and a sign-out button. Visiting it without a session redirects to the login page, which brings you back after signing in.
+- **Account page:** `/compte` shows the signed-in account and its roles, and lets you change your name, your email address (two confirmations by email: one from each address) and your password. Visiting it without a session redirects to the login page, which brings you back after signing in.
+
+#### Roles, scopes and invitations
+
+Every account is at least a `user`. The roles above it, from the most to the least powerful, are:
+
+| Role      | What it can do                                                             |
+| --------- | -------------------------------------------------------------------------- |
+| `admin`   | Everything, always global: scopes, users, invitations and, later, settings |
+| `manager` | Manages users and invitations (and, later, publishes content) in its scope |
+| `editor`  | Creates and edits content (later plans) in its scope                       |
+
+A **scope** is a named group of content, created by an admin. A `manager` or `editor` can be global or limited to one scope, and a manager can only give roles inside their own scopes.
+
+The administration lives at `/admin` (for `editor` and above; the navigation shows what your role allows):
+
+- **Utilisateurs** (`/admin/users`): search, give or take back roles, and (admin only) delete an account.
+- **Invitations** (`/admin/invitations`): invite an address with an optional role. The link is valid 7 days and works once.
+- **Périmètres** (`/admin/scopes`, admin only): create, rename and delete scopes.
+
+To invite someone locally, sign in as the first account, open **Invitations**, enter an address and a role, then open the email in Mailpit and follow its link. The invitee chooses a name and a password and is signed in.
 
 #### Google sign-in
 

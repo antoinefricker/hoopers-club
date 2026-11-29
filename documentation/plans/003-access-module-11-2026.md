@@ -1,6 +1,6 @@
 # Plan 003 — Access module and admin shell
 
-Status: draft, waiting for review
+Status: implemented, waiting for review of the pull request
 
 Source: `documentation/kickoff.md` (Access module: roles, scopes, Viewing, Rights by role, Assigning roles, Authentication, Features; File tree) and `documentation/roadmap.md` (plan 003). It builds on plan 002 (authentication).
 
@@ -195,6 +195,24 @@ Commit: included in the plan commit (`docs: add plan 003 — Access module and a
 - `make db-reset`, then `make dev`: sign in as the seeded admin, create a scope, invite an address, open the email in Mailpit, accept the invitation in a private window, and check the new user's rights.
 - `make check` and `make test-e2e` pass, and the CI is green, including the end-to-end job.
 - `pnpm lint` before every commit, and the database diagram shown after the schema change.
+
+## Deviations and findings
+
+Recorded while implementing, so that the plan and the code agree.
+
+- **Rules (section 2):** the `can*` checks return a decision with a reason (`invalid_assignment`, `self`, `outranked`, `insufficient_role`, `out_of_scope`), and a manager or admin rank is required before anything else, so an `editor` never manages assignments. `assignableAssignments` and `canManageInvitation` were added.
+- **Mutations (sections 3 and 4):** they take the actor's id and load the actor and the target fresh inside a transaction, rather than receiving a loaded actor. Giving a role the user already has is a no-op. `deleteScope` also deletes the accepted invitations that mention the scope (history), and refuses on pending ones. The operations that can remove an admin lock the admin rows first. `acceptInvitation` takes the password hasher as a parameter so that `packages/core` never imports Better Auth.
+- **Invitations (section 4):** an invitation is refused at acceptance when its sender no longer exists or can no longer give the role. An expired invitation still holds its address until it is resent or cancelled.
+- **Seed (section 5):** `seedAdmin` was split into `createAccount` (a verified account with a password and no role, also used by the end-to-end fixtures) and `grantAdmin`. The purge job also deletes accepted invitations once they expired more than 30 days ago.
+- **Guards (sections 6 and 10):** `requireAccess` was added next to `requireRole`, for pages that need the assignments but no rank.
+- **Shell (section 7):** the shadcn sidebar's `use-mobile` hook was rewritten with `useSyncExternalStore`, which also satisfies the React hooks lint rule. The admin URLs are in English (`/admin/users`, `/admin/invitations`, `/admin/scopes`) like the rest of the routes, with French labels.
+- **Screens (sections 8 and 9):** deleting an account needs the account's email typed, checked on the server too. Invitations are emailed from the admin action itself, so that a failure can be shown ("Renvoyer"). A rate limiter backed by the `rate_limit` table was added for the invitation page. The root error page shows a French message for a 429.
+- **Email change (section 10):** it uses Better Auth's change-email flow with both confirmations. The confirmation message says "Si le changement est possible…", since nothing is sent when the new address is already taken.
+- **End-to-end tests (section 11):** the Playwright config runs one worker, since the tests share the rate limit counters and the mailbox. Each test deletes what carries its own id.
+- **Finding: refused forms answer 200.** A form returns the page again with the French message and a 200 status: React Router keeps the status of the loaders for a document post, not the 400 returned by the action. The tests check the message and the unchanged database.
+- **Finding: Better Auth's change-email is enumeration-safe.** Asked to change to a taken address, it answers like a success and sends nothing. The seed finds the first account by its address, so after that account changes its address `make db-seed` would create a second one: the infrastructure plan must run the seed once, at the first deployment.
+- **Finding: database tests skip in the CI `check` job.** It has no Postgres, so the database-backed tests of `packages/core`, `packages/db` and `apps/worker` (about 70) are skipped there. The end-to-end job covers the same behaviour through the screens, but a Postgres service in the `check` job would run them as unit tests too.
+- **Finding: the client-address requirement applies to the invitation page** as well (see plan 002): the proxy must overwrite `X-Forwarded-For`.
 
 ## Risks and points to confirm
 

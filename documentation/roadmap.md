@@ -16,7 +16,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | --- | ----------------------------- | ---------- | ----------- |
 | 001 | Monorepo scaffold             | none       | yes         |
 | 002 | Authentication                | 001        | yes         |
-| 003 | Access module and admin shell | 002        |             |
+| 003 | Access module and admin shell | 002        | yes         |
 | 004 | Media                         | 003        |             |
 | 005 | Layouts                       | 004        |             |
 | 006 | Pages                         | 005        |             |

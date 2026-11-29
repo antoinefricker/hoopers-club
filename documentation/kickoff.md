@@ -59,15 +59,16 @@ hoopers-club/
 │   │   │   │   ├── _public.$.tsx             ← pages resolved by path
 │   │   │   │   ├── auth.login.tsx, auth.logout.ts, auth.invitation.$token.tsx, auth.reset-password.tsx
 │   │   │   │   ├── compte.tsx                ← account page of the signed-in user
-│   │   │   │   ├── admin.*.tsx               ← pages, posts, menus, users, scopes, layouts
+│   │   │   │   ├── admin.tsx, admin._index.tsx, admin.users._index.tsx, admin.users.$id.tsx, admin.invitations.tsx, admin.scopes.tsx
+│   │   │   │   ├── admin.*.tsx               ← later: pages, posts, menus, layouts
 │   │   │   │   ├── api.auth.$.ts             ← Better Auth handler
 │   │   │   │   ├── api.push.subscribe.ts     ← push subscription
 │   │   │   │   └── sitemap[.]xml.ts, rss[.]xml.ts, healthz.ts   ← resource routes
 │   │   │   ├── features/                 ← UI per domain: components, form schemas
-│   │   │   │   └── auth/ layouts/ pages/ posts/ menus/ media/ users/ scopes/ push/
+│   │   │   │   └── access/ account/ admin/ auth/ invitations/ scopes/ users/ layouts/ pages/ posts/ menus/ media/ push/
 │   │   │   ├── components/ui/            ← shadcn/ui and cross-feature UI
 │   │   │   ├── emails/                   ← React Email templates (French)
-│   │   │   ├── lib/                      ← auth.server.ts, auth.client.ts, session.server.ts, safe-redirect.ts, env.server.ts, mail.server.ts, storage.server.ts, logger.server.ts
+│   │   │   ├── lib/                      ← auth.server.ts, auth.client.ts, session.server.ts, safe-redirect.ts, password.server.ts, rate-limit.server.ts, env.server.ts, mail.server.ts, storage.server.ts, logger.server.ts
 │   │   │   ├── sw.ts                     ← service worker (push only)
 │   │   │   └── entry.client.tsx, entry.server.tsx, root.tsx
 │   │   ├── public/                       ← icons
@@ -79,7 +80,7 @@ hoopers-club/
 │   ├── db/                               ← Drizzle schema, migrations, drizzle.config.ts, seed
 │   ├── core/                             ← framework-agnostic domain modules, shared by pwa and worker
 │   │   └── access/ pages/ posts/ menus/ media/ push/ ffbb/
-│   │       └── queries.server.ts, mutations.server.ts, schemas.ts, types.ts
+│   │       └── queries.server.ts, mutations.server.ts, schemas.ts, types.ts   (access also has rules.ts, errors.ts, tokens.ts)
 │   └── config/                           ← tsconfig, eslint, prettier
 ├── documentation/
 │   ├── plans/ (index.md)
@@ -158,7 +159,7 @@ The Access module defines access rights to the site's pages and publications. It
 
 Scopes are named and created by an administrator in the global configuration (unique name). A scope is applied to content: on a page, children inherit their parent's scope and a child can override it (`inherit`, `none` or a specific scope); a post carries its scope directly. A scope cannot be deleted while content or assignments still use it; the admin lists what blocks the deletion, and there is no automatic cascade.
 
-A user has one or more assignments, each a `{role, scope}` pair. A null scope applies globally, for example `{ role: user, scope: null }`; `{ role: editor, scope: 'partners' }` makes the user an editor on content in the `partners` scope. Every authenticated user is at least `user` everywhere. The effective rank on a piece of content is the highest role among the user's assignments that have no scope or that match the content's effective scope.
+A user has zero or more assignments, each a `{role, scope}` pair. A null scope applies globally, for example `{ role: manager, scope: null }`; `{ role: editor, scope: 'partners' }` makes the user an editor on content in the `partners` scope. Only `admin`, `manager` and `editor` are stored: `user` is implicit for every account (so every signed-in user is at least `user` everywhere) and `public` is a visitor. An `admin` is always global (a database check enforces it), while `manager` and `editor` can be global or scoped, and the same role on the same scope is given once. The effective rank on a piece of content is the highest role among the user's assignments that have no scope or that match the content's effective scope; on content without a scope, only global assignments count.
 
 ### Viewing
 
@@ -172,20 +173,52 @@ A user has one or more assignments, each a `{role, scope}` pair. A null scope ap
 Edit rights come from the user's effective rank, set globally and not per page.
 
 - `editor` creates and edits content within its scope and can delete their own drafts.
-- `manager` also publishes, withdraws and deletes content, and manages role assignments, within its scope. With a global assignment it also edits menus.
+- `manager` also publishes, withdraws and deletes content, and manages role assignments and invitations, within its scope. An `editor` never manages assignments, even for the role they hold. With a global assignment it also edits menus.
 - `admin` also manages scopes, layouts and settings globally, and can do everything.
 - A scoped user can create a page only under a parent whose effective scope they hold; a top-level page needs a global role. On a post they must choose one of their own scopes (not `none`).
 - Changing an element's scope needs `manager` or above, and only to a scope the user holds. Moving a page under another parent shows a warning when its inherited scope would change.
 
 ### Assigning roles
 
-A user may assign role R on scope S to someone else if they hold a role H with R ≤ H on scope S, or globally. A scoped user can never assign a global role. Users cannot change their own assignments or those of users who outrank them.
+The rules live in `packages/core/access/rules.ts`, as pure functions that return a decision (allowed, or refused with a reason the web app translates into French). The mutations load the actor and the target fresh from the database, apply the rules and change nothing when they refuse. The screens only offer what the rules allow, and the server checks again, so a forged request is refused too.
+
+- The actor must be a `manager` or an `admin`, and must hold at least role R on scope S to give R on S. Giving a global role needs a global assignment of at least that rank, so a scoped user can never give a global role.
+- Nobody changes their own assignments, nor those of a user who outranks them. A user "outranks" another when their highest role in any scope is strictly higher; equal ranks may manage each other inside the actor's scopes.
+- The same rules apply to taking a role back.
+- The last global `admin` cannot be removed. The operations that could remove an admin lock the admin assignments first, so two admins removing each other at once leave exactly one.
+
+### Invitations
+
+An invitation is the only way to create an account after the seed. It holds an email address (lower case), at most one role with an optional scope (no role means a plain user), the person who sent it and an expiry of 7 days. Only a hash of its token is stored.
+
+- Who may invite: a manager or admin, for a role they could give. A global manager manages every invitation except those that give a role above theirs; a scoped manager manages the ones they sent and the ones on their scopes. An address has at most one pending invitation (an expired one still holds it: it is resent or cancelled), and an address that already has an account cannot be invited.
+- Resending gives the invitation a new link and expiry and kills the old link. Cancelling deletes it.
+- The invitee opens `/auth/invitation/<token>`, chooses a name and a password, and the account is created with a verified email, the invited role and a session, in one transaction. The password is hashed with Better Auth's own function, passed to `packages/core`, which never imports Better Auth.
+- The link works once. A link that is unknown, used, expired or cancelled shows the same page (404). It is also refused when its sender no longer exists or can no longer give the role, so an invitation never outlives the authority of the person who sent it.
+- The invitation page is rate limited per client (60 views and 10 attempts per 5 minutes), with the counters in the `rate_limit` table.
+- Accepted and expired invitations are purged by the worker 30 days after they expire.
+
+### Users
+
+Managers and admins reach the users screen. It lists every user (name, email, roles) ordered by name, 20 per page, with a search on name or email (partial, case-insensitive) kept in the URL. A manager sees every user but can only give or take back roles inside their own scopes. Only an `admin` deletes an account, never their own and never the last admin, after typing the account's email. Deleting removes the account, its sessions, its credentials and its assignments for good; the invitations it sent and, in later plans, its content are kept, with the author cleared.
+
+### Account page
+
+`/compte` shows the user, their roles (read-only) and three forms:
+
+- the name;
+- the password, with the current password, which closes the other sessions;
+- the email address, in two confirmations by email: a link sent to the current address approves the change, then a link sent to the new address confirms it, and the address only changes after the second. The answer is identical whether or not the new address is taken, and nothing is sent in that case. A Google account already linked keeps working, since it is linked by its own identifier. An admin cannot change another person's address.
+
+### Administration area
+
+`/admin` is for `editor` and above. Its navigation is filtered by rank (users and invitations for managers, scopes for admins) and becomes a drawer on small screens. Every route checks its own rank, since a child loader can be called without the layout: a visitor is redirected to the login page, and a signed-in user whose rank is too low gets a 403 shown as an "Accès refusé" page.
 
 ### Authentication
 
 Better Auth handles identity and sessions only; roles and scopes stay in our tables.
 
-- Sign-up is closed on every path (password, one-time password, Google). Accounts come from the seed (the first account, from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`) and, once invitations exist, from an invitation. Email verification is not required, since an invitation proves the address by being delivered to it.
+- Sign-up is closed on every path (password, one-time password, Google). Accounts come from the seed (the first account, from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`) and from an invitation. Email verification is not required, since an invitation proves the address by being delivered to it.
 - Passwords have 12 to 128 characters. A reset link is valid for one hour and signs the account out everywhere.
 - A one-time password has 6 digits, is valid for 5 minutes and allows 3 attempts.
 - Requesting a one-time password or a password reset answers the same way for every address, so the response never reveals which addresses have an account. Emails are sent in the background for the same reason.
@@ -198,10 +231,10 @@ Better Auth handles identity and sessions only; roles and scopes stay in our tab
 
 The Access module also requires the following features:
 
-- invite-only account creation: an invitation sent by email fixes the invitee's role assignments
+- invite-only account creation: an invitation sent by email fixes the invitee's role (one role, with an optional scope; more can be given afterwards)
 - user authentication via OAuth (Google first), a one-time password sent by email, or email and password
 - password change handling via email (reset link) and from the account page
-- editing of account information (except role assignments)
+- editing of account information from the account page: name, email address (two confirmations) and password; roles are read-only
 - role assignment by other users, within the limits described in Assigning roles
 - management of users, role assignments and scopes through the administration area
 
