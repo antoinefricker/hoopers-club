@@ -1,0 +1,157 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createRoutesStub, useActionData } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+
+import { type ScopesActionData, ScopesScreen } from './scopes-screen';
+
+const scopes = [
+  { id: 'scope-1', name: 'Partenaires', assignmentCount: 2, invitationCount: 1 },
+  { id: 'scope-2', name: 'Jeunes', assignmentCount: 0, invitationCount: 0 },
+];
+
+/** Renders the screen and records the form data of each submission. */
+function renderScreen(
+  options: { result?: ScopesActionData; list?: typeof scopes; answer?: ScopesActionData } = {},
+) {
+  const submissions: Record<string, string>[] = [];
+  const Stub = createRoutesStub([
+    {
+      path: '/admin/scopes',
+      Component: () => {
+        const answered = useActionData() as ScopesActionData;
+        return <ScopesScreen scopes={options.list ?? scopes} result={answered ?? options.result} />;
+      },
+      action: async ({ request }) => {
+        submissions.push(Object.fromEntries(await request.formData()) as Record<string, string>);
+        return options.answer ?? null;
+      },
+    },
+  ]);
+  render(<Stub initialEntries={['/admin/scopes']} />);
+  return submissions;
+}
+
+describe('ScopesScreen', () => {
+  it('lists the scopes with what uses each', () => {
+    renderScreen();
+
+    const row = screen.getByRole('row', { name: /Partenaires/ });
+    expect(
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Partenaires', '2', '1', 'RenommerSupprimer']);
+  });
+
+  it('says so when there is no scope', () => {
+    renderScreen({ list: [] });
+
+    expect(screen.getByText('Aucun périmètre pour le moment.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('shows the answer of an action as a status when it worked', () => {
+    renderScreen({ result: { ok: true, message: 'Le périmètre « Jeunes » a été créé.' } });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Le périmètre « Jeunes » a été créé.');
+  });
+
+  it('shows a failure as an alert', () => {
+    renderScreen({ result: { ok: false, message: 'Un périmètre porte déjà ce nom.' } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Un périmètre porte déjà ce nom.');
+  });
+
+  it('creates a scope', async () => {
+    const person = userEvent.setup();
+    const submissions = renderScreen();
+
+    await person.type(screen.getByLabelText('Nom du nouveau périmètre'), 'Partenaires 2');
+    await person.click(screen.getByRole('button', { name: 'Créer le périmètre' }));
+
+    await vi.waitFor(() =>
+      expect(submissions).toEqual([{ intent: 'create', name: 'Partenaires 2' }]),
+    );
+  });
+
+  it('empties the field once a scope is created, but not after a failure', async () => {
+    const person = userEvent.setup();
+    renderScreen({
+      answer: { ok: true, intent: 'create', message: 'Le périmètre « X » a été créé.' },
+    });
+
+    await person.type(screen.getByLabelText('Nom du nouveau périmètre'), 'X');
+    await person.click(screen.getByRole('button', { name: 'Créer le périmètre' }));
+
+    await screen.findByRole('status');
+    expect(screen.getByLabelText('Nom du nouveau périmètre')).toHaveValue('');
+  });
+
+  it('keeps what was typed when the creation fails', async () => {
+    const person = userEvent.setup();
+    renderScreen({
+      answer: { ok: false, intent: 'create', message: 'Un périmètre porte déjà ce nom.' },
+    });
+
+    await person.type(screen.getByLabelText('Nom du nouveau périmètre'), 'Jeunes');
+    await person.click(screen.getByRole('button', { name: 'Créer le périmètre' }));
+
+    await screen.findByRole('alert');
+    expect(screen.getByLabelText('Nom du nouveau périmètre')).toHaveValue('Jeunes');
+  });
+
+  it('renames a scope from a dialog, keeping its id', async () => {
+    const person = userEvent.setup();
+    const submissions = renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Renommer le périmètre Jeunes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Renommer le périmètre' });
+    const field = within(dialog).getByLabelText('Nom');
+    expect(field).toHaveValue('Jeunes');
+    await person.clear(field);
+    await person.type(field, 'Jeunes U13');
+    await person.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+
+    await vi.waitFor(() =>
+      expect(submissions).toEqual([{ intent: 'rename', id: 'scope-2', name: 'Jeunes U13' }]),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('disables deletion while a scope is in use, and explains why', () => {
+    renderScreen();
+
+    const button = screen.getByRole('button', { name: 'Supprimer le périmètre Partenaires' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('title', expect.stringContaining('utilisé'));
+    expect(screen.getByRole('button', { name: 'Supprimer le périmètre Jeunes' })).toBeEnabled();
+  });
+
+  it('asks for a confirmation that names the scope before deleting', async () => {
+    const person = userEvent.setup();
+    const submissions = renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Supprimer le périmètre Jeunes' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Supprimer le périmètre « Jeunes » ?')).toBeInTheDocument();
+    expect(submissions).toEqual([]);
+
+    await person.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
+
+    await vi.waitFor(() => expect(submissions).toEqual([{ intent: 'delete', id: 'scope-2' }]));
+  });
+
+  it('does nothing when the deletion is cancelled', async () => {
+    const person = userEvent.setup();
+    const submissions = renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Supprimer le périmètre Jeunes' }));
+    await person.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Annuler' }),
+    );
+
+    expect(submissions).toEqual([]);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+});
