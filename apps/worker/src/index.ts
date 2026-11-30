@@ -1,7 +1,9 @@
+import { createDb } from '@hoopers-club/db';
 import { PgBoss } from 'pg-boss';
 
 import { readEnv } from './env';
 import { handleHeartbeat, HEARTBEAT_CRON, HEARTBEAT_QUEUE } from './jobs/heartbeat';
+import { createPurgeHandler, PURGE_CRON, PURGE_QUEUE } from './jobs/purge-expired-auth-data';
 
 /** Time given to running jobs to finish when the worker is asked to stop. */
 const SHUTDOWN_TIMEOUT_MS = 25_000;
@@ -9,6 +11,7 @@ const SHUTDOWN_TIMEOUT_MS = 25_000;
 async function main() {
   const { databaseUrl } = readEnv();
 
+  const { db, close: closeDatabase } = createDb(databaseUrl);
   const boss = new PgBoss(databaseUrl);
   boss.on('error', (error) => console.error(`[worker] pg-boss error: ${error.message}`));
 
@@ -19,6 +22,11 @@ async function main() {
   await boss.work(HEARTBEAT_QUEUE, handleHeartbeat);
   await boss.schedule(HEARTBEAT_QUEUE, HEARTBEAT_CRON);
 
+  await boss.createQueue(PURGE_QUEUE);
+  await boss.work(PURGE_QUEUE, createPurgeHandler(db));
+  // `missed: 'once'` runs the purge after a restart if the worker was down at 03:00.
+  await boss.schedule(PURGE_QUEUE, PURGE_CRON, undefined, { tz: 'Europe/Paris', missed: 'once' });
+
   console.log('[worker] started');
 
   let stopping = false;
@@ -28,6 +36,7 @@ async function main() {
     console.log(`[worker] received ${signal}, shutting down`);
     try {
       await boss.stop({ graceful: true, timeout: SHUTDOWN_TIMEOUT_MS });
+      await closeDatabase();
       console.log('[worker] stopped');
       process.exit(0);
     } catch (error) {

@@ -1,0 +1,56 @@
+erDiagram
+    user ||--o{ session : "has"
+    user ||--o{ account : "has"
+
+    user {
+        text id PK
+        text name
+        text email UK
+        boolean email_verified
+        text image
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    session {
+        text id PK
+        text user_id FK
+        text token UK
+        timestamptz expires_at
+        text ip_address
+        text user_agent
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    account {
+        text id PK
+        text user_id FK
+        text account_id
+        text provider_id
+        text access_token
+        text refresh_token
+        text id_token
+        timestamptz access_token_expires_at
+        timestamptz refresh_token_expires_at
+        text scope
+        text password
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    verification {
+        text id PK
+        text identifier
+        text value
+        timestamptz expires_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    rate_limit {
+        text id PK
+        text key UK
+        integer count
+        bigint last_request
+    }

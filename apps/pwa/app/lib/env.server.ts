@@ -1,20 +1,56 @@
 import { parseDatabaseUrl } from '@hoopers-club/db';
 import { z } from 'zod';
 
-const schema = z.object({
-  DATABASE_URL: z.custom<string>((value) => {
-    try {
-      parseDatabaseUrl(value);
-      return true;
-    } catch {
-      return false;
-    }
-  }, 'must be a postgres:// URL'),
-  APP_URL: z.url(),
-  SESSION_SECRET: z.string().min(32),
-  SMTP_HOST: z.string().min(1),
-  SMTP_PORT: z.coerce.number().int().positive(),
-});
+/** An empty value in `.env` (for example `GOOGLE_CLIENT_ID=`) means "not set". */
+const optional = <T extends z.ZodType>(type: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), type.optional());
+
+/** Reports the missing variable when only one of two related optional variables is set. */
+function requireTogether(
+  context: z.RefinementCtx,
+  value: Record<string, unknown>,
+  first: string,
+  second: string,
+) {
+  const hasFirst = value[first] !== undefined;
+  if (hasFirst !== (value[second] !== undefined)) {
+    context.addIssue({
+      code: 'custom',
+      path: [hasFirst ? second : first],
+      message: `${first} and ${second} must be set together`,
+    });
+  }
+}
+
+const schema = z
+  .object({
+    DATABASE_URL: z.custom<string>((value) => {
+      try {
+        parseDatabaseUrl(value);
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'must be a postgres:// URL'),
+    APP_URL: z.url(),
+    SESSION_SECRET: z.string().min(32),
+    SMTP_HOST: z.string().min(1),
+    SMTP_PORT: z.coerce.number().int().positive(),
+    MAIL_FROM: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.email().default('no-reply@hoopers-club.local'),
+    ),
+    // SMTP credentials, needed by Scaleway Transactional Email but not by Mailpit.
+    SMTP_USER: optional(z.string().min(1)),
+    SMTP_PASSWORD: optional(z.string().min(1)),
+    // Google sign-in is enabled when both values are set.
+    GOOGLE_CLIENT_ID: optional(z.string().min(1)),
+    GOOGLE_CLIENT_SECRET: optional(z.string().min(1)),
+  })
+  .superRefine((value, context) => {
+    requireTogether(context, value, 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET');
+    requireTogether(context, value, 'SMTP_USER', 'SMTP_PASSWORD');
+  });
 
 export type Env = z.infer<typeof schema>;
 

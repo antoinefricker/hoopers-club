@@ -1,6 +1,6 @@
 # Plan 001 — Monorepo scaffold
 
-Status: draft, waiting for review
+Status: done
 
 Source: `documentation/kickoff.md` (Technical stack, File tree, Makefile).
 

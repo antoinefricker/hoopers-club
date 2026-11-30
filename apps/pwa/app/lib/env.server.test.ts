@@ -13,7 +13,43 @@ const valid = {
 
 describe('parseEnv', () => {
   it('accepts a complete environment and converts the SMTP port to a number', () => {
-    expect(parseEnv(valid)).toEqual({ ...valid, SMTP_PORT: 1026 });
+    expect(parseEnv(valid)).toMatchObject({ ...valid, SMTP_PORT: 1026 });
+  });
+
+  it('defaults the mail sender and leaves Google sign-in off', () => {
+    const env = parseEnv(valid);
+
+    expect(env.MAIL_FROM).toBe('no-reply@hoopers-club.local');
+    expect(env.GOOGLE_CLIENT_ID).toBeUndefined();
+    expect(env.GOOGLE_CLIENT_SECRET).toBeUndefined();
+  });
+
+  it('treats empty optional values as not set', () => {
+    const env = parseEnv({
+      ...valid,
+      MAIL_FROM: '',
+      GOOGLE_CLIENT_ID: '',
+      GOOGLE_CLIENT_SECRET: '',
+    });
+
+    expect(env.MAIL_FROM).toBe('no-reply@hoopers-club.local');
+    expect(env.GOOGLE_CLIENT_ID).toBeUndefined();
+  });
+
+  it('accepts a complete Google client', () => {
+    const env = parseEnv({ ...valid, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' });
+
+    expect(env.GOOGLE_CLIENT_ID).toBe('id');
+    expect(env.GOOGLE_CLIENT_SECRET).toBe('secret');
+  });
+
+  it.each([
+    ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+    ['GOOGLE_CLIENT_SECRET', 'GOOGLE_CLIENT_ID'],
+    ['SMTP_USER', 'SMTP_PASSWORD'],
+    ['SMTP_PASSWORD', 'SMTP_USER'],
+  ])('rejects %s without %s, naming the missing one', (given, missing) => {
+    expect(() => parseEnv({ ...valid, [given]: 'value' })).toThrow(missing);
   });
 
   it('names every missing variable', () => {
@@ -27,6 +63,7 @@ describe('parseEnv', () => {
     ['APP_URL', 'not-a-url'],
     ['SESSION_SECRET', 'too-short'],
     ['SMTP_PORT', 'not-a-number'],
+    ['MAIL_FROM', 'not-an-address'],
   ])('rejects an invalid %s without echoing its value', (name, value) => {
     const attempt = () => parseEnv({ ...valid, [name]: value });
 

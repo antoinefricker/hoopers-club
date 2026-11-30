@@ -61,7 +61,7 @@ db-generate: ## Generate a migration from schema changes (pass ARGS="--custom --
 db-migrate: services-up ## Apply migrations to the local database
 	$(DB) db:migrate
 
-db-seed: services-up ## Seed the local database
+db-seed: services-up ## Create the first account in the local database
 	$(DB) db:seed
 
 db-reset: ## Delete the local database and its data, then migrate and seed again
