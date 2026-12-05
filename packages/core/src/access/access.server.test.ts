@@ -304,6 +304,36 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
       expect(await getAssignments(db, target)).toEqual([]);
     });
 
+    it('gives and takes back the member role, global or on a scope, like any other', async () => {
+      const manager = await createUser('m-manager', [global('manager')]);
+      const scoped = await createUser('m-scoped', [on('manager', await createTestScope('m-a'))]);
+      const other = await createTestScope('m-b');
+      const target = await createUser('m-target');
+
+      expect(await assignRole(db, manager, target, global('member'))).toBe('assigned');
+      expect(await assignRole(db, manager, target, on('member', other))).toBe('assigned');
+      expect(await getAssignments(db, target)).toHaveLength(2);
+      // A scoped manager cannot reach another scope, nor give a global member.
+      expect(await codeOf(assignRole(db, scoped, target, on('member', other)))).toBe(
+        'out_of_scope',
+      );
+      expect(await codeOf(assignRole(db, scoped, target, global('member')))).toBe('out_of_scope');
+
+      await revokeRole(db, manager, target, global('member'));
+      await revokeRole(db, manager, target, on('member', other));
+      expect(await getAssignments(db, target)).toEqual([]);
+    });
+
+    it('does not let a member manage assignments', async () => {
+      const member = await createUser('n-member', [global('member')]);
+      const target = await createUser('n-target');
+
+      expect(await codeOf(assignRole(db, member, target, global('member')))).toBe(
+        'insufficient_role',
+      );
+      expect(await getAssignments(db, target)).toEqual([]);
+    });
+
     it('does nothing when the user already has the role', async () => {
       const manager = await createUser('i-manager', [global('manager')]);
       const target = await createUser('i-target', [global('editor')]);

@@ -130,6 +130,17 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       expect(manager).toMatchObject({ role: 'manager', scopeId: null });
     });
 
+    it('can carry the member role, and the invitee holds it once accepted', async () => {
+      const admin = await createUser('mem-admin', [global('admin')]);
+      const scopeId = await createTestScope('mem-scope');
+
+      const created = await invite(admin, 'mem-one', 'member', scopeId);
+      const result = await accept(created.token);
+
+      expect(created).toMatchObject({ role: 'member', scopeId });
+      expect(await getAssignments(db, result.userId)).toEqual([on('member', scopeId)]);
+    });
+
     it('refuses what the rules refuse', async () => {
       const scopeA = await createTestScope('f-a');
       const scopeB = await createTestScope('f-b');
