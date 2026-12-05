@@ -46,6 +46,10 @@ test.describe('who can enter the administration', () => {
     const navigation = page.getByRole('list', { name: 'Administration' });
     await expect(navigation.getByRole('link')).toHaveText(['Tableau de bord']);
     await expect(page.getByText(/arrivent bientôt/)).toBeVisible();
+    await page.getByRole('link', { name: 'Accéder au site' }).click();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('heading', { name: 'HoopersClub' })).toBeVisible();
+    await page.goto('/admin');
 
     for (const path of ['/admin/users', '/admin/invitations', '/admin/scopes']) {
       const response = await page.goto(path);

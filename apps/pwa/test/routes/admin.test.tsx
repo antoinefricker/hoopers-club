@@ -74,14 +74,15 @@ describe('dashboard', () => {
     expect(requireRole).toHaveBeenCalledWith(request, 'editor');
   });
 
-  it('tells an editor that content tools are coming', async () => {
+  it('tells an editor that content tools are coming, and offers the site', async () => {
     signedInAs([{ role: 'editor', scopeId: null }]);
 
     await renderDashboard();
 
     expect(screen.getByRole('heading', { name: 'Tableau de bord' })).toBeInTheDocument();
     expect(screen.getByText(/arrivent bientôt/)).toBeInTheDocument();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/']);
+    expect(screen.getByRole('heading', { name: 'Accéder au site' })).toBeInTheDocument();
   });
 
   it('lists what a manager can manage', async () => {
@@ -91,10 +92,11 @@ describe('dashboard', () => {
 
     const links = screen.getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/',
       '/admin/users',
       '/admin/invitations',
     ]);
-    expect(within(links[0]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
+    expect(within(links[1]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
   });
 
   it('lists scopes for an admin too', async () => {
@@ -103,6 +105,7 @@ describe('dashboard', () => {
     await renderDashboard();
 
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/',
       '/admin/users',
       '/admin/invitations',
       '/admin/scopes',
