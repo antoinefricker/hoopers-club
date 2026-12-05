@@ -1,6 +1,6 @@
 # Plan 005 — Rename the `user` role to `viewer`
 
-Status: draft, waiting for review
+Status: implemented, waiting for review of the pull request
 
 Source: `documentation/kickoff.md` (Access module: roles, Viewing, Rights by role) and plans 003 (Access module) and 004 (Member role), whose wording this plan changes.
 
@@ -114,3 +114,11 @@ Commit: `docs: add plan 005 — Rename the user role to viewer`, the first commi
 - **No data migration.** Because the role is implicit, no stored value changes. Any future plan that stores a role as text (for example `minRole` on pages, posts or images) must use `viewer`; the kickoff's media `minRole` default is changed here before that plan is written.
 - **Compile-wide rename.** `Role` is a union, so TypeScript flags every missed literal, but strings in tests and French copy are not typed. The final search covers them.
 - **Word clash.** `user` stays as the name of the account (`userId`, the `user` table). This plan removes the confusion for the role, not for the account.
+
+## Deviations and findings
+
+Recorded while implementing, so that the plan and the code agree.
+
+- **A real gap, found by the new test (section 1):** `assignRole` did not refuse an implicit role. A forged `viewer` assignment passed the rules and was only stopped by the database enum, as an uncaught query error instead of an `AccessError`. `checkAssignment` in `rules.ts` now answers `invalid_assignment` for any role outside `ASSIGNABLE_ROLES`, for assigning, revoking and inviting. The route actions were already safe because they validate with `assignmentSchema`.
+- **Tests added:** `ASSIGNABLE_ROLES` excludes `viewer` and `public`; the assignment and invitation schemas refuse `viewer` and `user`; `canAssign`, `canRevoke` and `canInvite` refuse `viewer`; `assignRole` and `createInvitation` refuse it before writing; the database enum rejects `viewer`, `user` and `public` for an assignment and an invitation; both route actions return 400 for `viewer:global`, `viewer:<scope>` and `user:global`; an end-to-end forged request gets a 400 and no role is stored.
+- **Roadmap (section 5):** this plan is inserted as 005 and the following plans are renumbered 006 to 013. Nothing else referred to those numbers.
