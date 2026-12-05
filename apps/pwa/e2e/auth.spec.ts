@@ -41,7 +41,7 @@ test.describe('sign in with a password', () => {
     await page.goto('/auth/login');
     await signInWithPassword(page, email, password);
 
-    await expect(page.getByText(email)).toBeVisible();
+    await expect(page.getByRole('main').getByText(email, { exact: true })).toBeVisible();
   });
 
   test('a wrong password shows a French error', async ({ page, account }) => {
