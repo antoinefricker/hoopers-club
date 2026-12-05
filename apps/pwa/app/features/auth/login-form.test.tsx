@@ -25,14 +25,14 @@ function renderLogin(options: { googleEnabled?: boolean; redirectTo?: string | n
   const { googleEnabled = false, redirectTo } = options;
   const Stub = createRoutesStub([
     {
-      path: '/auth/login',
+      path: '/auth/connexion',
       Component: () => <LoginForm googleEnabled={googleEnabled} redirectTo={redirectTo} />,
     },
     { path: '/compte', Component: () => <p>Page compte</p> },
     { path: '/admin/pages', Component: () => <p>Page admin</p> },
-    { path: '/auth/reset-password', Component: () => <p>Page mot de passe oublié</p> },
+    { path: '/auth/reinitialiser-mot-de-passe', Component: () => <p>Page mot de passe oublié</p> },
   ]);
-  return render(<Stub initialEntries={['/auth/login']} />);
+  return render(<Stub initialEntries={['/auth/connexion']} />);
 }
 
 beforeEach(() => {

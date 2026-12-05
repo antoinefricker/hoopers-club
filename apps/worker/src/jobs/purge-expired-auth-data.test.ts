@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { createDb, schema } from '@hoopers-club/db';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, like } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createPurgeHandler, purgeExpiredAuthData } from './purge-expired-auth-data';
@@ -19,12 +19,14 @@ describe.skipIf(!process.env.DATABASE_URL)('purgeExpiredAuthData', () => {
   const now = new Date('2026-12-01T03:00:00Z');
   const before = (hours: number) => new Date(now.getTime() - hours * 60 * 60 * 1000);
   const after = (hours: number) => new Date(now.getTime() + hours * 60 * 60 * 1000);
+  const daysBefore = (days: number) => before(days * 24);
 
   const ids = {
     sessions: [`expired-${suffix}`, `valid-${suffix}`],
     verifications: [`expired-${suffix}`, `valid-${suffix}`],
     rateLimits: [`stale-${suffix}`, `fresh-${suffix}`],
   };
+  const invitationEmail = (label: string) => `${label}-${suffix}@hoopers-club.local`;
 
   async function seed() {
     await db.insert(schema.user).values({
@@ -40,6 +42,20 @@ describe.skipIf(!process.env.DATABASE_URL)('purgeExpiredAuthData', () => {
       { id: ids.verifications[0]!, identifier: `a-${suffix}`, value: '1', expiresAt: before(1) },
       { id: ids.verifications[1]!, identifier: `b-${suffix}`, value: '2', expiresAt: after(1) },
     ]);
+    const invitation = (label: string, expiresAt: Date, acceptedAt: Date | null = null) => ({
+      email: invitationEmail(label),
+      tokenHash: `hash-${label}-${suffix}`,
+      expiresAt,
+      acceptedAt,
+    });
+    await db
+      .insert(schema.invitations)
+      .values([
+        invitation('old-pending', daysBefore(31)),
+        invitation('old-accepted', daysBefore(40), daysBefore(45)),
+        invitation('recently-expired', daysBefore(10)),
+        invitation('valid', after(24)),
+      ]);
     await db.insert(schema.rateLimit).values([
       {
         id: ids.rateLimits[0]!,
@@ -57,6 +73,7 @@ describe.skipIf(!process.env.DATABASE_URL)('purgeExpiredAuthData', () => {
   }
 
   afterAll(async () => {
+    await db.delete(schema.invitations).where(like(schema.invitations.email, `%-${suffix}@%`));
     // Sessions go with the user (cascade).
     await db.delete(schema.user).where(eq(schema.user.id, userId));
     await db.delete(schema.verification).where(inArray(schema.verification.id, ids.verifications));
@@ -73,6 +90,7 @@ describe.skipIf(!process.env.DATABASE_URL)('purgeExpiredAuthData', () => {
     expect(result.sessions).toBeGreaterThanOrEqual(1);
     expect(result.verifications).toBeGreaterThanOrEqual(1);
     expect(result.rateLimits).toBeGreaterThanOrEqual(1);
+    expect(result.invitations).toBeGreaterThanOrEqual(2);
 
     const sessions = await db
       .select({ id: schema.session.id })
@@ -91,12 +109,22 @@ describe.skipIf(!process.env.DATABASE_URL)('purgeExpiredAuthData', () => {
       .from(schema.rateLimit)
       .where(inArray(schema.rateLimit.id, ids.rateLimits));
     expect(rateLimits.map((row) => row.id)).toEqual([ids.rateLimits[1]]);
+
+    // Invitations that expired over 30 days ago go, accepted or not; the others stay, so that an
+    // administrator can still resend one that just ran out.
+    const invitations = await db
+      .select({ email: schema.invitations.email })
+      .from(schema.invitations)
+      .where(like(schema.invitations.email, `%-${suffix}@%`));
+    expect(invitations.map((row) => row.email).sort()).toEqual(
+      [invitationEmail('recently-expired'), invitationEmail('valid')].sort(),
+    );
   });
 
   it('does nothing when nothing has expired', async () => {
     const result = await purgeExpiredAuthData(db, before(24 * 365));
 
-    expect(result).toEqual({ sessions: 0, verifications: 0, rateLimits: 0 });
+    expect(result).toEqual({ sessions: 0, verifications: 0, rateLimits: 0, invitations: 0 });
   });
 
   it('logs how much it removed', async () => {

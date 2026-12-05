@@ -6,6 +6,7 @@ const messages: Record<string, string> = {
   OTP_EXPIRED: 'Ce code a expiré. Demandez-en un nouveau.',
   TOO_MANY_ATTEMPTS: 'Trop de tentatives avec ce code. Demandez-en un nouveau.',
   INVALID_TOKEN: 'Ce lien est invalide ou a expiré. Faites une nouvelle demande.',
+  INVALID_PASSWORD: 'Le mot de passe actuel est incorrect.',
   PASSWORD_TOO_SHORT: 'Le mot de passe doit contenir au moins 12 caractères.',
   PASSWORD_TOO_LONG: 'Le mot de passe ne doit pas dépasser 128 caractères.',
   INVALID_ORIGIN: 'Cette requête a été refusée. Rechargez la page et réessayez.',

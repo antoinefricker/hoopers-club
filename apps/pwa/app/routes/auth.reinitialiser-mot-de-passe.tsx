@@ -5,7 +5,7 @@ import { AuthCard } from '~/features/auth/auth-card';
 import { authErrorMessage } from '~/features/auth/auth-errors';
 import { NewPasswordForm, RequestPasswordResetForm } from '~/features/auth/reset-password-forms';
 
-import type { Route } from './+types/auth.reset-password';
+import type { Route } from './+types/auth.reinitialiser-mot-de-passe';
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: 'Mot de passe oublié – HoopersClub' }];
@@ -28,7 +28,10 @@ export default function ResetPassword({ loaderData }: Route.ComponentProps) {
           <Alert variant="destructive">
             <AlertDescription>{authErrorMessage({ code: error })}</AlertDescription>
           </Alert>
-          <Link to="/auth/reset-password" className="text-sm underline underline-offset-4">
+          <Link
+            to="/auth/reinitialiser-mot-de-passe"
+            className="text-sm underline underline-offset-4"
+          >
             Faire une nouvelle demande
           </Link>
         </div>

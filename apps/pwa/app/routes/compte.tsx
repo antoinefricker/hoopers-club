@@ -1,7 +1,9 @@
-import { Form } from 'react-router';
+import { atLeast, highestRole } from '@hoopers-club/core/access/rules';
+import { redirect } from 'react-router';
 
-import { Button } from '~/components/ui/button';
-import { requireUser } from '~/lib/session.server';
+import { AccountPage } from '~/features/account/account-page';
+import { accountPageData } from '~/lib/account.server';
+import { requireAccess } from '~/lib/session.server';
 
 import type { Route } from './+types/compte';
 
@@ -10,22 +12,16 @@ export function meta(_args: Route.MetaArgs) {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireUser(request);
-  return { email: user.email, name: user.name };
+  const access = await requireAccess(request);
+
+  // Whoever can enter the administration has their account page there (`/admin/compte`). The
+  // query string goes along: the link of an email change comes back here with `?email=confirm`.
+  if (atLeast(highestRole(access.actor.assignments), 'editor')) {
+    throw redirect(`/admin/compte${new URL(request.url).search}`);
+  }
+  return accountPageData(access, request);
 }
 
 export default function Account({ loaderData }: Route.ComponentProps) {
-  return (
-    <main className="container mx-auto max-w-2xl p-4 pt-16">
-      <h1 className="text-3xl font-bold">Mon compte</h1>
-      <p className="mt-4">
-        Connecté en tant que <strong>{loaderData.email}</strong>.
-      </p>
-      <Form method="post" action="/auth/logout" className="mt-6">
-        <Button type="submit" variant="outline">
-          Se déconnecter
-        </Button>
-      </Form>
-    </main>
-  );
+  return <AccountPage {...loaderData} />;
 }

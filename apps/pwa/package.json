@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
+    "@hoopers-club/core": "workspace:^",
     "@hoopers-club/db": "workspace:^",
     "@react-router/fs-routes": "^8.5.3",
     "@react-router/node": "^8.5.3",

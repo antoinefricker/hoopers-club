@@ -1,0 +1,499 @@
+import { randomUUID } from 'node:crypto';
+
+import { createDb, type Database, schema } from '@hoopers-club/db';
+import { eq, like } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ZodError } from 'zod';
+
+import { AccessError, type AccessErrorCode } from './errors';
+import {
+  assignRole,
+  createScope,
+  deleteScope,
+  deleteUser,
+  renameScope,
+  revokeRole,
+} from './mutations.server';
+import { getActor, getAssignments, getUser, listScopes, listUsers } from './queries.server';
+import type { Assignment } from './types';
+
+const { user, session, account, scopes, roleAssignments, invitations } = schema;
+
+// These tests write to the local database, so they only run when DATABASE_URL is set.
+describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
+  // Created in a hook: the body of a skipped `describe` still runs, and `createDb` needs the URL.
+  let db: Database;
+  let close: () => Promise<void>;
+  beforeAll(() => {
+    ({ db, close } = createDb());
+  });
+
+  const suffix = randomUUID().slice(0, 8);
+  const label = (name: string) => `${name}-${suffix}`;
+
+  async function createUser(name: string, assignments: Assignment[] = []) {
+    const id = label(name);
+    await db.insert(user).values({ id, name: id, email: `${id}@hoopers-club.local` });
+    for (const assignment of assignments) {
+      await db.insert(roleAssignments).values({ userId: id, ...assignment });
+    }
+    return id;
+  }
+
+  async function createTestScope(name: string) {
+    const [created] = await db
+      .insert(scopes)
+      .values({ name: label(name) })
+      .returning();
+    return created!.id;
+  }
+
+  const global = (role: Assignment['role']): Assignment => ({ role, scopeId: null });
+  const on = (role: Assignment['role'], scopeId: string): Assignment => ({ role, scopeId });
+
+  /** The error code of an operation that must fail with an AccessError. */
+  async function codeOf(operation: Promise<unknown>): Promise<AccessErrorCode> {
+    try {
+      await operation;
+    } catch (error) {
+      expect(error).toBeInstanceOf(AccessError);
+      return (error as AccessError).code;
+    }
+    throw new Error('The operation succeeded, but it should have been refused');
+  }
+
+  afterAll(async () => {
+    await db.delete(invitations).where(like(invitations.email, `%-${suffix}@%`));
+    await db.delete(user).where(like(user.id, `%-${suffix}`));
+    await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
+    await close();
+  });
+
+  describe('queries', () => {
+    it('reads the assignments of a user and builds the actor', async () => {
+      const scopeId = await createTestScope('q-scope');
+      const id = await createUser('q-holder', [global('manager'), on('editor', scopeId)]);
+
+      expect(await getAssignments(db, id)).toEqual(
+        expect.arrayContaining([global('manager'), on('editor', scopeId)]),
+      );
+      expect(await getActor(db, id)).toEqual({
+        userId: id,
+        assignments: expect.arrayContaining([global('manager'), on('editor', scopeId)]),
+      });
+      expect(await getActor(db, 'nobody')).toBeNull();
+    });
+
+    it('reads a user with the names of their scopes', async () => {
+      const scopeId = await createTestScope('u-scope');
+      const id = await createUser('u-one', [on('editor', scopeId)]);
+
+      const found = await getUser(db, id);
+
+      expect(found).toMatchObject({ id, name: id });
+      expect(found!.assignments).toEqual([
+        expect.objectContaining({ role: 'editor', scopeId, scopeName: label('u-scope') }),
+      ]);
+      expect(await getUser(db, 'nobody')).toBeNull();
+    });
+
+    describe('listUsers', () => {
+      it('searches by name or email, partially and whatever the case', async () => {
+        await createUser('Camille-find');
+        await createUser('Dominique-find');
+
+        const byName = await listUsers(db, { query: `CAMILLE-find-${suffix}` });
+        const byEmail = await listUsers(db, { query: `dominique-find-${suffix}@HOOPERS` });
+        const nothing = await listUsers(db, { query: `no-such-user-${suffix}` });
+
+        expect(byName.users.map((u) => u.id)).toEqual([label('Camille-find')]);
+        expect(byEmail.users.map((u) => u.id)).toEqual([label('Dominique-find')]);
+        expect(nothing).toMatchObject({ users: [], total: 0 });
+      });
+
+      it('treats % and _ in the search as ordinary characters', async () => {
+        await createUser('Literal-100%');
+        await createUser('Literal-1000');
+
+        const result = await listUsers(db, { query: `Literal-100%` });
+
+        expect(result.users.map((u) => u.id)).toEqual([label('Literal-100%')]);
+      });
+
+      it('orders by name, pages the result and gives the total', async () => {
+        for (const name of ['E', 'B', 'D', 'A', 'C']) await createUser(`page-${name}`);
+        const query = `page-`;
+        const ids = (page: number) =>
+          listUsers(db, { query: `${query}`, pageSize: 2, page }).then((r) =>
+            r.users.map((u) => u.id.replace(`-${suffix}`, '')),
+          );
+
+        const first = await listUsers(db, { query, pageSize: 2, page: 1 });
+
+        expect(first).toMatchObject({ total: 5, page: 1, pageSize: 2 });
+        expect(await ids(1)).toEqual(['page-A', 'page-B']);
+        expect(await ids(2)).toEqual(['page-C', 'page-D']);
+        expect(await ids(3)).toEqual(['page-E']);
+        expect(await ids(4)).toEqual([]);
+      });
+
+      it('includes the assignments of each user and ignores a bad page number', async () => {
+        const scopeId = await createTestScope('list-scope');
+        await createUser('list-holder', [global('manager'), on('editor', scopeId)]);
+
+        const result = await listUsers(db, { query: `list-holder-${suffix}`, page: -3 });
+
+        expect(result.page).toBe(1);
+        expect(result.users[0]!.assignments).toHaveLength(2);
+      });
+    });
+
+    it('lists scopes by name with what uses each', async () => {
+      const scopeId = await createTestScope('counted');
+      const first = await createUser('counted-1', [on('editor', scopeId)]);
+      await createUser('counted-2', [on('manager', scopeId)]);
+      const insertInvitation = (email: string, accepted: boolean) =>
+        db.insert(invitations).values({
+          email: `${email}-${suffix}@hoopers-club.local`,
+          tokenHash: randomUUID(),
+          role: 'editor',
+          scopeId,
+          invitedBy: first,
+          expiresAt: new Date(Date.now() + 86_400_000),
+          acceptedAt: accepted ? new Date() : null,
+        });
+      await insertInvitation('pending', false);
+      await insertInvitation('accepted', true);
+
+      const found = (await listScopes(db)).find((scope) => scope.id === scopeId);
+
+      expect(found).toMatchObject({
+        name: label('counted'),
+        assignmentCount: 2,
+        invitationCount: 1,
+      });
+    });
+  });
+
+  describe('scopes', () => {
+    it('lets an admin create, rename and delete a scope', async () => {
+      const admin = await createUser('s-admin', [global('admin')]);
+
+      const created = await createScope(db, admin, `  ${label('Club')}  `);
+      expect(created.name).toBe(label('Club'));
+
+      const renamed = await renameScope(db, admin, created.id, label('Clubs'));
+      expect(renamed.name).toBe(label('Clubs'));
+
+      await deleteScope(db, admin, created.id);
+      expect(await db.select().from(scopes).where(eq(scopes.id, created.id))).toEqual([]);
+    });
+
+    it('refuses everyone who is not an admin', async () => {
+      const manager = await createUser('s-manager', [global('manager')]);
+      const scopeId = await createTestScope('s-existing');
+
+      expect(await codeOf(createScope(db, manager, label('Nope')))).toBe('insufficient_role');
+      expect(await codeOf(renameScope(db, manager, scopeId, label('Nope')))).toBe(
+        'insufficient_role',
+      );
+      expect(await codeOf(deleteScope(db, manager, scopeId))).toBe('insufficient_role');
+    });
+
+    it('refuses a name that is taken, whatever its case', async () => {
+      const admin = await createUser('t-admin', [global('admin')]);
+      await createTestScope('Taken');
+      const other = await createTestScope('Other');
+
+      expect(await codeOf(createScope(db, admin, label('TAKEN')))).toBe('scope_name_taken');
+      expect(await codeOf(renameScope(db, admin, other, label('taken')))).toBe('scope_name_taken');
+    });
+
+    it('rejects an invalid name', async () => {
+      const admin = await createUser('v-admin', [global('admin')]);
+
+      await expect(createScope(db, admin, '   ')).rejects.toBeInstanceOf(ZodError);
+      await expect(createScope(db, admin, 'a'.repeat(61))).rejects.toBeInstanceOf(ZodError);
+    });
+
+    it('reports a scope that does not exist', async () => {
+      const admin = await createUser('n-admin', [global('admin')]);
+
+      expect(await codeOf(renameScope(db, admin, randomUUID(), label('x')))).toBe(
+        'scope_not_found',
+      );
+      expect(await codeOf(deleteScope(db, admin, randomUUID()))).toBe('scope_not_found');
+    });
+
+    it('refuses to delete a scope in use and says what uses it', async () => {
+      const admin = await createUser('b-admin', [global('admin')]);
+      const scopeId = await createTestScope('busy');
+      await createUser('b-editor', [on('editor', scopeId)]);
+      await db.insert(invitations).values({
+        email: `busy-${suffix}@hoopers-club.local`,
+        tokenHash: randomUUID(),
+        role: 'editor',
+        scopeId,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+
+      const error = await deleteScope(db, admin, scopeId).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(AccessError);
+      expect((error as AccessError).code).toBe('scope_in_use');
+      expect((error as AccessError).blockers).toEqual({ assignments: 1, invitations: 1 });
+      expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
+    });
+
+    it('keeps a pending invitation and refuses when it is all that uses the scope', async () => {
+      const admin = await createUser('p-admin', [global('admin')]);
+      const scopeId = await createTestScope('pending-only');
+      await db.insert(invitations).values({
+        email: `pending-only-${suffix}@hoopers-club.local`,
+        tokenHash: randomUUID(),
+        role: 'editor',
+        scopeId,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+
+      const error = await deleteScope(db, admin, scopeId).catch((e: unknown) => e);
+
+      expect((error as AccessError).code).toBe('scope_in_use');
+      expect((error as AccessError).blockers).toEqual({ assignments: 0, invitations: 1 });
+      expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
+      expect(
+        await db
+          .select()
+          .from(invitations)
+          .where(eq(invitations.email, `pending-only-${suffix}@hoopers-club.local`)),
+      ).toHaveLength(1);
+    });
+
+    it('deletes a scope that only accepted invitations still mention', async () => {
+      const admin = await createUser('h-admin', [global('admin')]);
+      const scopeId = await createTestScope('history');
+      await db.insert(invitations).values({
+        email: `history-${suffix}@hoopers-club.local`,
+        tokenHash: randomUUID(),
+        role: 'editor',
+        scopeId,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        acceptedAt: new Date(),
+      });
+
+      await deleteScope(db, admin, scopeId);
+
+      expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toEqual([]);
+    });
+  });
+
+  describe('assignRole and revokeRole', () => {
+    it('gives and takes back a role, recording who gave it', async () => {
+      const manager = await createUser('a-manager', [global('manager')]);
+      const target = await createUser('a-target');
+      const scopeId = await createTestScope('a-scope');
+
+      expect(await assignRole(db, manager, target, on('editor', scopeId))).toBe('assigned');
+      const [row] = await db
+        .select()
+        .from(roleAssignments)
+        .where(eq(roleAssignments.userId, target));
+      expect(row).toMatchObject({ role: 'editor', scopeId, createdBy: manager });
+
+      await revokeRole(db, manager, target, on('editor', scopeId));
+      expect(await getAssignments(db, target)).toEqual([]);
+    });
+
+    it('does nothing when the user already has the role', async () => {
+      const manager = await createUser('i-manager', [global('manager')]);
+      const target = await createUser('i-target', [global('editor')]);
+
+      expect(await assignRole(db, manager, target, global('editor'))).toBe('already_assigned');
+      expect(await getAssignments(db, target)).toHaveLength(1);
+    });
+
+    it('refuses what the rules refuse, and changes nothing', async () => {
+      const scopeA = await createTestScope('r-a');
+      const scopeB = await createTestScope('r-b');
+      const scoped = await createUser('r-scoped', [on('manager', scopeA)]);
+      const editor = await createUser('r-editor', [global('editor')]);
+      const admin = await createUser('r-admin', [global('admin')]);
+      const target = await createUser('r-target');
+
+      const attempts: [string, () => Promise<unknown>, AccessErrorCode][] = [
+        [
+          'another scope',
+          () => assignRole(db, scoped, target, on('editor', scopeB)),
+          'out_of_scope',
+        ],
+        ['a global role', () => assignRole(db, scoped, target, global('editor')), 'out_of_scope'],
+        [
+          'not a manager',
+          () => assignRole(db, editor, target, global('editor')),
+          'insufficient_role',
+        ],
+        ['your own account', () => assignRole(db, scoped, scoped, on('editor', scopeA)), 'self'],
+        ['a higher rank', () => assignRole(db, scoped, admin, on('editor', scopeA)), 'outranked'],
+        [
+          'a scoped admin',
+          () => assignRole(db, admin, target, { role: 'admin', scopeId: scopeA }),
+          'invalid_assignment',
+        ],
+      ];
+      for (const [, attempt, code] of attempts) {
+        expect(await codeOf(attempt())).toBe(code);
+      }
+      expect(await getAssignments(db, target)).toEqual([]);
+    });
+
+    it('reports unknown users and scopes', async () => {
+      const admin = await createUser('x-admin', [global('admin')]);
+      const target = await createUser('x-target');
+
+      expect(await codeOf(assignRole(db, admin, 'nobody', global('editor')))).toBe(
+        'user_not_found',
+      );
+      expect(await codeOf(assignRole(db, 'nobody', target, global('editor')))).toBe(
+        'user_not_found',
+      );
+      expect(await codeOf(assignRole(db, admin, target, on('editor', randomUUID())))).toBe(
+        'scope_not_found',
+      );
+    });
+
+    it('refuses to take back a role the user does not have, or that the rules protect', async () => {
+      const scopeA = await createTestScope('k-a');
+      const scoped = await createUser('k-scoped', [on('manager', scopeA)]);
+      const admin = await createUser('k-admin', [global('admin')]);
+      const target = await createUser('k-target', [global('editor')]);
+
+      expect(await codeOf(revokeRole(db, admin, target, global('manager')))).toBe(
+        'assignment_not_found',
+      );
+      expect(await codeOf(revokeRole(db, scoped, target, global('editor')))).toBe('out_of_scope');
+      expect(await codeOf(revokeRole(db, scoped, admin, global('admin')))).toBe('out_of_scope');
+      const senior = await createUser('k-senior', [global('admin'), on('editor', scopeA)]);
+      expect(await codeOf(revokeRole(db, scoped, senior, on('editor', scopeA)))).toBe('outranked');
+      expect(await getAssignments(db, target)).toEqual([global('editor')]);
+    });
+
+    it('only removes the assignment asked for', async () => {
+      const scopeA = await createTestScope('o-a');
+      const admin = await createUser('o-admin', [global('admin')]);
+      const target = await createUser('o-target', [
+        global('editor'),
+        on('editor', scopeA),
+        on('manager', scopeA),
+      ]);
+
+      await revokeRole(db, admin, target, on('editor', scopeA));
+
+      expect(await getAssignments(db, target)).toEqual(
+        expect.arrayContaining([global('editor'), on('manager', scopeA)]),
+      );
+      expect(await getAssignments(db, target)).toHaveLength(2);
+    });
+
+    it('never leaves the site without an admin when two admins remove each other', async () => {
+      const first = await createUser('c-admin-1', [global('admin')]);
+      const second = await createUser('c-admin-2', [global('admin')]);
+
+      const results = await Promise.allSettled([
+        revokeRole(db, first, second, global('admin')),
+        revokeRole(db, second, first, global('admin')),
+      ]);
+
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+      const rejected = results.find((result) => result.status === 'rejected');
+      expect((rejected as PromiseRejectedResult).reason).toBeInstanceOf(AccessError);
+      const remaining = [
+        ...(await getAssignments(db, first)),
+        ...(await getAssignments(db, second)),
+      ].filter((assignment) => assignment.role === 'admin');
+      expect(remaining).toHaveLength(1);
+    });
+  });
+
+  describe('deleteUser', () => {
+    it('deletes the account with its sessions, credentials and assignments', async () => {
+      const admin = await createUser('d-admin', [global('admin')]);
+      const target = await createUser('d-target', [global('editor')]);
+      await db.insert(session).values({
+        id: label('d-session'),
+        token: label('d-token'),
+        userId: target,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+      await db.insert(account).values({
+        id: label('d-account'),
+        accountId: target,
+        providerId: 'credential',
+        userId: target,
+        password: 'hash',
+      });
+
+      await deleteUser(db, admin, target);
+
+      expect(await db.select().from(user).where(eq(user.id, target))).toEqual([]);
+      expect(await db.select().from(session).where(eq(session.userId, target))).toEqual([]);
+      expect(await db.select().from(account).where(eq(account.userId, target))).toEqual([]);
+      expect(await getAssignments(db, target)).toEqual([]);
+    });
+
+    it('keeps the invitations the user sent, with the inviter cleared', async () => {
+      const admin = await createUser('e-admin', [global('admin')]);
+      const target = await createUser('e-target', [global('manager')]);
+      await db.insert(invitations).values({
+        email: `sent-${suffix}@hoopers-club.local`,
+        tokenHash: randomUUID(),
+        invitedBy: target,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+
+      await deleteUser(db, admin, target);
+
+      const [kept] = await db
+        .select()
+        .from(invitations)
+        .where(eq(invitations.email, `sent-${suffix}@hoopers-club.local`));
+      expect(kept).toMatchObject({ invitedBy: null });
+    });
+
+    it('is for admins only, and never for yourself', async () => {
+      const manager = await createUser('f-manager', [global('manager')]);
+      const admin = await createUser('f-admin', [global('admin')]);
+      const target = await createUser('f-target');
+
+      expect(await codeOf(deleteUser(db, manager, target))).toBe('insufficient_role');
+      expect(await codeOf(deleteUser(db, admin, admin))).toBe('self');
+      expect(await codeOf(deleteUser(db, admin, 'nobody'))).toBe('user_not_found');
+      expect(await getActor(db, target)).not.toBeNull();
+      expect(await getActor(db, admin)).not.toBeNull();
+    });
+
+    it('lets an admin delete another admin', async () => {
+      const first = await createUser('g-admin-1', [global('admin')]);
+      const second = await createUser('g-admin-2', [global('admin')]);
+
+      await deleteUser(db, first, second);
+
+      expect(await getActor(db, second)).toBeNull();
+      expect(await getAssignments(db, first)).toEqual([global('admin')]);
+    });
+
+    it('never leaves the site without an admin when two admins delete each other', async () => {
+      const first = await createUser('z-admin-1', [global('admin')]);
+      const second = await createUser('z-admin-2', [global('admin')]);
+
+      const results = await Promise.allSettled([
+        deleteUser(db, first, second),
+        deleteUser(db, second, first),
+      ]);
+
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+      const survivors = [await getActor(db, first), await getActor(db, second)].filter(Boolean);
+      expect(survivors).toHaveLength(1);
+      expect(survivors[0]!.assignments).toEqual([global('admin')]);
+    });
+  });
+});

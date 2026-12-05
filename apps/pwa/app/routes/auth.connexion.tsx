@@ -7,7 +7,7 @@ import { env } from '~/lib/env.server';
 import { safeRedirect } from '~/lib/safe-redirect';
 import { getUser } from '~/lib/session.server';
 
-import type { Route } from './+types/auth.login';
+import type { Route } from './+types/auth.connexion';
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: 'Connexion – HoopersClub' }];

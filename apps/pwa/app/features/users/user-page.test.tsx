@@ -1,0 +1,190 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createRoutesStub } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+
+import { UserPage, type UserPageProps } from './user-page';
+
+const base: UserPageProps = {
+  user: {
+    id: 'user-9',
+    name: 'Camille Martin',
+    email: 'camille@club.example',
+    createdAt: new Date('2026-03-05T10:00:00Z'),
+  },
+  assignments: [
+    { id: 'a1', value: 'manager:global', label: 'Gestionnaire · global', canRevoke: true },
+    { id: 'a2', value: 'editor:scope-1', label: 'Éditeur · Partenaires', canRevoke: false },
+  ],
+  options: [
+    { value: 'editor:global', label: 'Éditeur · global' },
+    { value: 'editor:scope-2', label: 'Éditeur · Jeunes' },
+  ],
+  canDelete: true,
+  isSelf: false,
+  result: undefined,
+};
+
+/** Renders the page and records the form data of each submission. */
+function renderPage(overrides: Partial<UserPageProps> = {}) {
+  const submissions: Record<string, string>[] = [];
+  const Stub = createRoutesStub([
+    {
+      path: '/admin/utilisateurs/:id',
+      Component: () => <UserPage {...base} {...overrides} />,
+      action: async ({ request }) => {
+        submissions.push(Object.fromEntries(await request.formData()) as Record<string, string>);
+        return null;
+      },
+    },
+    { path: '/admin/utilisateurs', Component: () => <p>Liste</p> },
+  ]);
+  render(<Stub initialEntries={['/admin/utilisateurs/user-9']} />);
+  return submissions;
+}
+
+describe('UserPage', () => {
+  it('shows who the user is, in French', () => {
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Camille Martin' })).toBeInTheDocument();
+    expect(
+      screen.getByText(/camille@club.example · compte créé le 05\/03\/2026/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/rôle de base « Utilisateur »/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← Tous les utilisateurs' })).toHaveAttribute(
+      'href',
+      '/admin/utilisateurs',
+    );
+  });
+
+  it('shows every role, but lets one be taken back only when the rules allow it', () => {
+    renderPage();
+
+    expect(screen.getByText('Gestionnaire · global')).toBeInTheDocument();
+    expect(screen.getByText('Éditeur · Partenaires')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Retirer le rôle Gestionnaire · global' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Retirer le rôle Éditeur · Partenaires' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('takes a role back', async () => {
+    const person = userEvent.setup();
+    const submissions = renderPage();
+
+    await person.click(
+      screen.getByRole('button', { name: 'Retirer le rôle Gestionnaire · global' }),
+    );
+
+    await vi.waitFor(() =>
+      expect(submissions).toEqual([{ intent: 'revoke', assignment: 'manager:global' }]),
+    );
+  });
+
+  it('offers only the roles it is given, and gives the chosen one', async () => {
+    const person = userEvent.setup();
+    const submissions = renderPage();
+
+    const select = screen.getByLabelText('Attribuer un rôle');
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Choisir un rôle…', 'Éditeur · global', 'Éditeur · Jeunes']);
+    await person.selectOptions(select, 'editor:scope-2');
+    await person.click(screen.getByRole('button', { name: 'Attribuer' }));
+
+    await vi.waitFor(() =>
+      expect(submissions).toEqual([{ intent: 'assign', assignment: 'editor:scope-2' }]),
+    );
+  });
+
+  it('says so when no role can be given', () => {
+    renderPage({ options: [] });
+
+    expect(screen.queryByLabelText('Attribuer un rôle')).not.toBeInTheDocument();
+    expect(screen.getByText(/aucun rôle supplémentaire à cet utilisateur/)).toBeInTheDocument();
+  });
+
+  it('explains that you cannot change your own roles', () => {
+    renderPage({
+      isSelf: true,
+      options: [],
+      canDelete: false,
+      assignments: [{ ...base.assignments[0]!, canRevoke: false }],
+    });
+
+    expect(screen.getByText(/Vous ne pouvez pas modifier vos propres rôles/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Retirer/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Supprimer/ })).not.toBeInTheDocument();
+  });
+
+  it('says when the user has no extra role', () => {
+    renderPage({ assignments: [] });
+
+    expect(screen.getByText('Aucun rôle supplémentaire.')).toBeInTheDocument();
+  });
+
+  it('shows the answer of an action', () => {
+    renderPage({ result: { ok: false, message: 'Cet utilisateur a un rôle supérieur au vôtre.' } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Cet utilisateur a un rôle supérieur au vôtre.',
+    );
+  });
+
+  describe('deleting the account', () => {
+    it('has no delete action when the rules refuse it', () => {
+      renderPage({ canDelete: false });
+
+      expect(screen.queryByRole('button', { name: /Supprimer le compte/ })).not.toBeInTheDocument();
+    });
+
+    it('names the account and needs its email address typed before it can be sent', async () => {
+      const person = userEvent.setup();
+      const submissions = renderPage();
+
+      await person.click(
+        screen.getByRole('button', { name: 'Supprimer le compte de Camille Martin' }),
+      );
+      const dialog = await screen.findByRole('alertdialog');
+      expect(
+        within(dialog).getByText('Supprimer le compte de Camille Martin ?'),
+      ).toBeInTheDocument();
+      const confirm = within(dialog).getByRole('button', { name: 'Supprimer définitivement' });
+      expect(confirm).toBeDisabled();
+
+      await person.type(within(dialog).getByLabelText('Adresse email du compte'), 'camille@club');
+      expect(confirm).toBeDisabled();
+      await person.type(within(dialog).getByLabelText('Adresse email du compte'), '.example');
+      expect(confirm).toBeEnabled();
+      await person.click(confirm);
+
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([{ intent: 'delete', confirmation: 'camille@club.example' }]),
+      );
+    });
+
+    it('starts again with an empty field each time it is opened', async () => {
+      const person = userEvent.setup();
+      renderPage();
+
+      await person.click(
+        screen.getByRole('button', { name: 'Supprimer le compte de Camille Martin' }),
+      );
+      await person.type(
+        await screen.findByLabelText('Adresse email du compte'),
+        'camille@club.example',
+      );
+      await person.click(screen.getByRole('button', { name: 'Annuler' }));
+      await person.click(
+        screen.getByRole('button', { name: 'Supprimer le compte de Camille Martin' }),
+      );
+
+      expect(await screen.findByLabelText('Adresse email du compte')).toHaveValue('');
+    });
+  });
+});

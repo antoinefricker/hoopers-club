@@ -1,0 +1,112 @@
+// Roles, scopes and invitations. Better Auth only knows identities (see `auth.ts`); what a
+// user may do is decided from these tables by `packages/core/access`.
+import { relations, sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+import { user } from './auth';
+
+const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
+
+/**
+ * The roles that can be assigned. `user` is implicit for every account and `public` is a visitor,
+ * so neither is stored.
+ */
+export const role = pgEnum('role', ['admin', 'manager', 'editor']);
+
+/** Named groups of content, created by an administrator. */
+export const scopes = pgTable(
+  'scopes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    createdAt: timestamptz('created_at').defaultNow().notNull(),
+  },
+  // Names are unique whatever their case.
+  (table) => [uniqueIndex('scopes_name_lower_unique').on(sql`lower(${table.name})`)],
+);
+
+/**
+ * A role given to a user, on one scope or globally (`scope_id` null).
+ * An `admin` is always global.
+ */
+export const roleAssignments = pgTable(
+  'role_assignments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    role: role('role').notNull(),
+    // A scope in use cannot be deleted: the administration lists what blocks it.
+    scopeId: uuid('scope_id').references(() => scopes.id, { onDelete: 'restrict' }),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    // The same role on the same scope (or globally) is given once.
+    unique('role_assignments_user_role_scope_unique')
+      .on(table.userId, table.role, table.scopeId)
+      .nullsNotDistinct(),
+    check(
+      'role_assignments_admin_is_global',
+      sql`${table.role} <> 'admin' OR ${table.scopeId} IS NULL`,
+    ),
+    index('role_assignments_user_id_idx').on(table.userId),
+    index('role_assignments_scope_id_idx').on(table.scopeId),
+  ],
+);
+
+/**
+ * An invitation to create an account. It carries at most one assignment (no role means a plain
+ * user). Only a hash of the token is stored, so a database leak does not leak working links.
+ */
+export const invitations = pgTable(
+  'invitations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    // Stored in lower case.
+    email: text('email').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    role: role('role'),
+    scopeId: uuid('scope_id').references(() => scopes.id, { onDelete: 'restrict' }),
+    invitedBy: text('invited_by').references(() => user.id, { onDelete: 'set null' }),
+    expiresAt: timestamptz('expires_at').notNull(),
+    acceptedAt: timestamptz('accepted_at'),
+    createdAt: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    // A scope needs a role, and an admin is global, like an assignment.
+    check(
+      'invitations_scope_needs_role',
+      sql`${table.scopeId} IS NULL OR ${table.role} IS NOT NULL`,
+    ),
+    check(
+      'invitations_admin_is_global',
+      sql`${table.role} IS DISTINCT FROM 'admin' OR ${table.scopeId} IS NULL`,
+    ),
+    // An address has at most one pending invitation.
+    uniqueIndex('invitations_pending_email_unique')
+      .on(table.email)
+      .where(sql`${table.acceptedAt} IS NULL`),
+    index('invitations_scope_id_idx').on(table.scopeId),
+  ],
+);
+
+export const scopesRelations = relations(scopes, ({ many }) => ({
+  assignments: many(roleAssignments),
+}));
+
+export const roleAssignmentsRelations = relations(roleAssignments, ({ one }) => ({
+  user: one(user, { fields: [roleAssignments.userId], references: [user.id] }),
+  scope: one(scopes, { fields: [roleAssignments.scopeId], references: [scopes.id] }),
+}));

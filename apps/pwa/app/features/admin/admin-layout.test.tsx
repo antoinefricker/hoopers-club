@@ -1,0 +1,103 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createRoutesStub } from 'react-router';
+import { describe, expect, it } from 'vitest';
+
+import { AdminLayout } from './admin-layout';
+import { adminNavigation } from './navigation';
+
+const user = { name: 'Camille Martin', email: 'camille@club.example' };
+
+function renderAdmin(permissions: Parameters<typeof adminNavigation>[0], path = '/admin') {
+  const Stub = createRoutesStub([
+    {
+      path: '/admin',
+      Component: () => (
+        <AdminLayout user={user} items={adminNavigation(permissions)}>
+          <p>Contenu</p>
+        </AdminLayout>
+      ),
+    },
+    {
+      path: '/admin/utilisateurs',
+      Component: () => (
+        <AdminLayout user={user} items={adminNavigation(permissions)}>
+          <p>Page utilisateurs</p>
+        </AdminLayout>
+      ),
+    },
+    { path: '/auth/deconnexion', action: () => null, Component: () => null },
+  ]);
+  return render(<Stub initialEntries={[path]} />);
+}
+
+const none = { users: false, invitations: false, scopes: false };
+
+describe('AdminLayout', () => {
+  it('shows the signed-in user, the content and a sign-out button', () => {
+    renderAdmin(none);
+
+    expect(screen.getByText('Camille Martin')).toBeInTheDocument();
+    expect(screen.getByText('camille@club.example')).toBeInTheDocument();
+    expect(screen.getByText('Contenu')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeInTheDocument();
+  });
+
+  it('links to the account page under the user, outside the navigation', () => {
+    renderAdmin({ users: true, invitations: false, scopes: false });
+
+    expect(screen.getByRole('link', { name: 'Mon compte' })).toHaveAttribute(
+      'href',
+      '/admin/compte',
+    );
+    const navigation = screen.getByRole('list', { name: 'Administration' });
+    expect(within(navigation).queryByText('Mon compte')).not.toBeInTheDocument();
+  });
+
+  it('shows only the items it is given, in a labelled navigation', () => {
+    renderAdmin({ users: true, invitations: true, scopes: false });
+
+    const navigation = screen.getByRole('list', { name: 'Administration' });
+    const links = within(navigation).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Tableau de bord',
+      'Utilisateurs',
+      'Invitations',
+    ]);
+    expect(within(navigation).queryByText('Périmètres')).not.toBeInTheDocument();
+  });
+
+  it('marks the current section, and only that one', () => {
+    renderAdmin({ users: true, invitations: true, scopes: true }, '/admin/utilisateurs');
+
+    expect(screen.getByRole('link', { name: 'Utilisateurs' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('link', { name: 'Tableau de bord' })).not.toHaveAttribute(
+      'aria-current',
+    );
+  });
+
+  it('marks the dashboard on the home of the administration', () => {
+    renderAdmin({ users: true, invitations: true, scopes: true });
+
+    expect(screen.getByRole('link', { name: 'Tableau de bord' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('link', { name: 'Utilisateurs' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('can be navigated with the keyboard', async () => {
+    const person = userEvent.setup();
+    renderAdmin({ users: true, invitations: false, scopes: false });
+
+    await person.tab();
+    expect(screen.getByRole('link', { name: 'HoopersClub' })).toHaveFocus();
+    await person.tab();
+    expect(screen.getByRole('link', { name: 'Tableau de bord' })).toHaveFocus();
+    await person.tab();
+    expect(screen.getByRole('link', { name: 'Utilisateurs' })).toHaveFocus();
+  });
+});

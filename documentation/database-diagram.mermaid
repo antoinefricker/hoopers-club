@@ -1,6 +1,11 @@
 erDiagram
     user ||--o{ session : "has"
     user ||--o{ account : "has"
+    user ||--o{ role_assignments : "holds"
+    user |o--o{ role_assignments : "granted by"
+    user |o--o{ invitations : "sent by"
+    scopes |o--o{ role_assignments : "applies to"
+    scopes |o--o{ invitations : "applies to"
 
     user {
         text id PK
@@ -53,4 +58,31 @@ erDiagram
         text key UK
         integer count
         bigint last_request
+    }
+
+    scopes {
+        uuid id PK
+        text name UK "unique ignoring case"
+        timestamptz created_at
+    }
+
+    role_assignments {
+        uuid id PK
+        text user_id FK
+        role role "admin, manager or editor"
+        uuid scope_id FK "null means global; admin is always global"
+        text created_by FK "set null on delete"
+        timestamptz created_at
+    }
+
+    invitations {
+        uuid id PK
+        text email "lower case; one pending per address"
+        text token_hash UK "only the hash is stored"
+        role role "null means a plain user"
+        uuid scope_id FK "needs a role; admin is always global"
+        text invited_by FK "set null on delete"
+        timestamptz expires_at
+        timestamptz accepted_at
+        timestamptz created_at
     }

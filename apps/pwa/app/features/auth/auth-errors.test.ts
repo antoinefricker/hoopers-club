@@ -10,6 +10,7 @@ describe('authErrorMessage', () => {
     ['TOO_MANY_ATTEMPTS', 'Trop de tentatives avec ce code. Demandez-en un nouveau.'],
     ['INVALID_TOKEN', 'Ce lien est invalide ou a expiré. Faites une nouvelle demande.'],
     ['PASSWORD_TOO_SHORT', 'Le mot de passe doit contenir au moins 12 caractères.'],
+    ['INVALID_PASSWORD', 'Le mot de passe actuel est incorrect.'],
   ])('translates %s', (code, message) => {
     expect(authErrorMessage({ code })).toBe(message);
   });

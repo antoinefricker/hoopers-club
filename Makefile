@@ -9,14 +9,17 @@ DB = pnpm --filter @hoopers-club/db
 # Extra arguments for a script, for example: make db-generate ARGS="--custom --name=seed"
 ARGS ?=
 
-.PHONY: help setup dev services-up services-down build start lint format typecheck test test-e2e check \
+.PHONY: help install setup dev dev-stop services-up services-down build start lint format typecheck test test-e2e check \
 	db-generate db-migrate db-seed db-reset db-studio clean
 
 help: ## List all targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
 
-setup: ## First-time setup: dependencies, .env, services, migrations and seed
+install: ## Install the dependencies only
 	pnpm install
+
+setup: ## First-time setup: dependencies, .env, services, migrations and seed
+	$(MAKE) install
 	@test -f .env || { cp .env.example .env && echo "Created .env from .env.example"; }
 	$(MAKE) services-up
 	$(MAKE) db-migrate
@@ -24,6 +27,14 @@ setup: ## First-time setup: dependencies, .env, services, migrations and seed
 
 dev: services-up ## Start the services if needed, then run the app and the worker in watch mode
 	pnpm dev
+
+# The patterns are anchored on this checkout so that other projects' watchers are left alone.
+# The bracket in [r]eact-router and [t]sx keeps pkill from matching this recipe's own shell.
+dev-stop: ## Stop the app and the worker started by `make dev` (the services keep running)
+	-@pkill -f "$(CURDIR)/node_modules/.*[t]urbo.* run dev"
+	-@pkill -f "$(CURDIR)/apps/pwa/.*[r]eact-router/dev/bin.cjs dev"
+	-@pkill -f "$(CURDIR)/apps/worker/.*[t]sx/dist/cli.mjs watch"
+	@echo "Dev processes stopped"
 
 services-up: ## Start local Postgres and Mailpit and wait until they are healthy
 	docker compose up -d --wait

@@ -1,23 +1,44 @@
 import { randomUUID } from 'node:crypto';
 
 import { createDb } from '@hoopers-club/db';
-import { seedAdmin } from '@hoopers-club/db/seed-admin';
+import { createAccount } from '@hoopers-club/db/seed-admin';
 import { test as base } from '@playwright/test';
 
 export type Account = { email: string; password: string };
 
 type Database = ReturnType<typeof createDb>;
 
+export type TestScope = { id: string; name: string };
+
+/** A role to give to a test account, globally or on a scope made by `makeScope`. */
+export type RoleSpec = { role: 'admin' | 'manager' | 'editor'; scope?: TestScope };
+
+export type Person = Account & { id: string; name: string };
+
+export const PASSWORD = 'a-test-password-with-12-chars';
+
 type Fixtures = {
   /** A fresh account that can sign in with a password. It is deleted after the test. */
   account: Account;
+  /**
+   * A short id of this test. Everything a test creates carries it (emails, scope names), and
+   * everything that carries it is deleted when the test ends, whatever created it.
+   */
+  runId: string;
+  /** The email address of this test for a given label, unique to the test. */
+  emailFor: (label: string) => string;
+  /** Creates an account with a password and the given roles. */
+  makeAccount: (options?: { label?: string; name?: string; roles?: RoleSpec[] }) => Promise<Person>;
+  /** Creates a scope whose name is unique to the test. */
+  makeScope: (label?: string) => Promise<TestScope>;
 };
 
 type WorkerFixtures = { database: Database };
 
 /**
- * Tests that sign in use their own account, so that changing a password never affects another
- * test. The rate limit counters are cleared first, since the production build enforces them.
+ * Tests that sign in use their own accounts, so that changing a password or a role never affects
+ * another test. The rate limit counters are cleared first, since the production build enforces
+ * them (the tests run one at a time, see `playwright.config.ts`).
  */
 export const test = base.extend<Fixtures, WorkerFixtures>({
   database: [
@@ -34,15 +55,57 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   account: async ({ database }, provide) => {
     const account = {
       email: `e2e-${randomUUID()}@hoopers-club.local`,
-      password: 'a-test-password-with-12-chars',
+      password: PASSWORD,
     };
     await database.pool.query('delete from rate_limit');
-    await seedAdmin(database.db, account);
+    await createAccount(database.db, account, 'Compte de test');
 
     await provide(account);
 
     // Sessions and credentials go with the user (cascade).
     await database.pool.query('delete from "user" where email = $1', [account.email]);
+  },
+
+  runId: async ({ database }, provide) => {
+    const runId = randomUUID().slice(0, 8);
+    await database.pool.query('delete from rate_limit');
+
+    await provide(runId);
+
+    // Invitations and users first: scopes cannot be deleted while they are used.
+    const email = `%${runId}%@hoopers-club.local`;
+    await database.pool.query('delete from invitations where email like $1', [email]);
+    await database.pool.query('delete from "user" where email like $1', [email]);
+    await database.pool.query('delete from scopes where name like $1', [`%${runId}`]);
+  },
+
+  emailFor: async ({ runId }, provide) => {
+    await provide((label) => `e2e-${label}-${runId}@hoopers-club.local`);
+  },
+
+  makeAccount: async ({ database, emailFor }, provide) => {
+    await provide(async ({ label = 'user', name = 'Compte de test', roles = [] } = {}) => {
+      const email = emailFor(label);
+      const { userId } = await createAccount(database.db, { email, password: PASSWORD }, name);
+      for (const { role, scope } of roles) {
+        await database.pool.query(
+          'insert into role_assignments (user_id, role, scope_id) values ($1, $2, $3)',
+          [userId, role, scope?.id ?? null],
+        );
+      }
+      return { id: userId, name, email, password: PASSWORD };
+    });
+  },
+
+  makeScope: async ({ database, runId }, provide) => {
+    await provide(async (label = 'perimetre') => {
+      const name = `${label}-${runId}`;
+      const result = await database.pool.query(
+        'insert into scopes (name) values ($1) returning id',
+        [name],
+      );
+      return { id: result.rows[0].id as string, name };
+    });
   },
 });
 
@@ -54,4 +117,18 @@ export async function countUsers(database: Database, email: string): Promise<num
     [email],
   );
   return result.rows[0].count as number;
+}
+
+/** The roles of an account, as `role` or `role:scope-name`, for checks on the database. */
+export async function rolesOf(database: Database, email: string): Promise<string[]> {
+  const result = await database.pool.query(
+    `select ra.role, s.name as scope
+       from role_assignments ra
+       join "user" u on u.id = ra.user_id
+       left join scopes s on s.id = ra.scope_id
+      where u.email = $1
+      order by ra.role, s.name`,
+    [email],
+  );
+  return result.rows.map((row) => (row.scope ? `${row.role}:${row.scope}` : (row.role as string)));
 }

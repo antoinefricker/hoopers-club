@@ -17,5 +17,10 @@
     "eslint": "9.39.5",
     "typescript": "6.0.3",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@hoopers-club/db": "workspace:^",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
   }
 }
