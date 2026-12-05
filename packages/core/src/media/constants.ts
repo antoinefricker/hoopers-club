@@ -13,6 +13,9 @@ export const MAX_PIXELS = 40_000_000;
 export const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export type AllowedType = (typeof ALLOWED_TYPES)[number];
 
+/** How long the signed URL of a restricted image stays valid, in seconds. */
+export const PRESIGNED_URL_SECONDS = 60;
+
 /** The widths, in pixels, of the generated variants. An image is never enlarged. */
 export const VARIANT_WIDTHS = [320, 800, 1600] as const;
 
