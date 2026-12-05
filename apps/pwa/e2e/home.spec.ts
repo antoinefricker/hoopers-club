@@ -11,6 +11,14 @@ test.describe('public site', () => {
     await expect(page.getByRole('button', { name: 'Découvrir' })).toBeVisible();
   });
 
+  test('the home page links to the login page', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Se connecter' }).click();
+
+    await expect(page).toHaveURL('/auth/login');
+    await expect(page).toHaveTitle('Connexion – HoopersClub');
+  });
+
   test('an unknown page shows the French 404', async ({ page }) => {
     const response = await page.goto('/cette-page-n-existe-pas');
 
