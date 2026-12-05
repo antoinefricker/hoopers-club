@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/fixtures';
+import { signIn } from './support/pages';
 
 test.describe('public site', () => {
   test('the home page is in French', async ({ page }) => {
@@ -16,6 +17,28 @@ test.describe('public site', () => {
 
     await expect(page).toHaveURL('/auth/login');
     await expect(page).toHaveTitle('Connexion – HoopersClub');
+  });
+
+  test('an editor sees a link to the administration instead of the login link', async ({
+    page,
+    makeAccount,
+  }) => {
+    const editor = await makeAccount({ roles: [{ role: 'editor' }] });
+    await signIn(page, editor);
+
+    await page.goto('/');
+
+    await expect(page.getByRole('link', { name: 'Se connecter' })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Administration' }).click();
+    await expect(page).toHaveURL(/\/admin$/);
+  });
+
+  test('a plain user does not see the administration link', async ({ page, makeAccount }) => {
+    await signIn(page, await makeAccount());
+
+    await page.goto('/');
+
+    await expect(page.getByRole('link', { name: 'Administration' })).toHaveCount(0);
   });
 
   test('an unknown page shows the French 404', async ({ page }) => {
