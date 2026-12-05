@@ -81,9 +81,7 @@ export function InvitationsScreen({
         <div className="grid gap-2">
           <Label htmlFor="invite-role">Rôle</Label>
           <NativeSelect id="invite-role" name="assignment" defaultValue="">
-            <NativeSelectOption value="">
-              Utilisateur (aucun rôle supplémentaire)
-            </NativeSelectOption>
+            <NativeSelectOption value="">Lecteur (aucun rôle supplémentaire)</NativeSelectOption>
             {options.map((option) => (
               <NativeSelectOption key={option.value} value={option.value}>
                 {option.label}
@@ -112,7 +110,7 @@ export function InvitationsScreen({
             {invitations.map((invitation) => (
               <TableRow key={invitation.id}>
                 <TableCell className="font-medium">{invitation.email}</TableCell>
-                <TableCell>{invitation.roleLabel ?? 'Utilisateur'}</TableCell>
+                <TableCell>{invitation.roleLabel ?? 'Lecteur'}</TableCell>
                 <TableCell>{invitation.inviterName ?? '—'}</TableCell>
                 <TableCell>{formatDate(invitation.expiresAt)}</TableCell>
                 <TableCell>

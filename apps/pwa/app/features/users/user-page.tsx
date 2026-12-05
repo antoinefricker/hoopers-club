@@ -62,7 +62,7 @@ export function UserPage({ user, assignments, options, canDelete, isSelf, result
           Rôles
         </h2>
         <p className="text-sm text-muted-foreground">
-          Tous les comptes ont le rôle de base « Utilisateur ».{' '}
+          Tous les comptes ont le rôle de base « Lecteur ».{' '}
           {isSelf && 'Vous ne pouvez pas modifier vos propres rôles.'}
         </p>
 

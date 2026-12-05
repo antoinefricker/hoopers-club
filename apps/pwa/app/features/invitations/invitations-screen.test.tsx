@@ -79,7 +79,7 @@ describe('InvitationsScreen', () => {
     expect(within(pending).getByText('En attente')).toBeInTheDocument();
 
     const expired = screen.getByRole('row', { name: /parent@club.example/ });
-    expect(within(expired).getByText('Utilisateur')).toBeInTheDocument();
+    expect(within(expired).getByText('Lecteur')).toBeInTheDocument();
     expect(within(expired).getByText('Expirée')).toBeInTheDocument();
   });
 
@@ -107,7 +107,7 @@ describe('InvitationsScreen', () => {
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual([
-      'Utilisateur (aucun rôle supplémentaire)',
+      'Lecteur (aucun rôle supplémentaire)',
       'Gestionnaire · global',
       'Éditeur · Partenaires',
     ]);
