@@ -21,6 +21,8 @@ describe('assignmentSchema', () => {
     { role: 'manager', scopeId: null },
     { role: 'manager', scopeId },
     { role: 'editor', scopeId },
+    { role: 'member', scopeId: null },
+    { role: 'member', scopeId },
   ])('accepts %j', (value) => {
     expect(assignmentSchema.safeParse(value).success).toBe(true);
   });
@@ -77,6 +79,7 @@ describe('invitationSchema', () => {
     { email: 'a@club.example', role: null, scopeId: null },
     { email: 'a@club.example', role: 'manager', scopeId: null },
     { email: 'a@club.example', role: 'editor', scopeId },
+    { email: 'a@club.example', role: 'member', scopeId },
     { email: 'a@club.example', role: 'admin', scopeId: null },
   ])('accepts %j', (value) => {
     expect(invitationSchema.safeParse(value).success).toBe(true);
