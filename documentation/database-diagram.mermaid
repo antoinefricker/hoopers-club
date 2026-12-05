@@ -69,7 +69,7 @@ erDiagram
     role_assignments {
         uuid id PK
         text user_id FK
-        role role "admin, manager or editor"
+        role role "admin, manager, member or editor"
         uuid scope_id FK "null means global; admin is always global"
         text created_by FK "set null on delete"
         timestamptz created_at

@@ -22,6 +22,13 @@
       "when": 1795949207365,
       "tag": "0002_access",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796457996832,
+      "tag": "0003_member_role",
+      "breakpoints": true
     }
   ]
 }
