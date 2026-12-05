@@ -84,6 +84,7 @@ The Makefile is the go-to entry point for everyday tasks. Running `make` with no
 | Target          | What it does                                                                                               |
 | --------------- | ---------------------------------------------------------------------------------------------------------- |
 | `help`          | List all targets (default)                                                                                 |
+| `install`       | Install the dependencies only                                                                              |
 | `setup`         | First-time setup: dependencies, `.env`, services, migrations and seed                                      |
 | `dev`           | Start the services if needed, then run the app and the worker in watch mode                                |
 | `dev-stop`      | Stop the app and the worker started by `make dev` (the services keep running)                              |

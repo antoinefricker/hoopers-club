@@ -9,14 +9,17 @@ DB = pnpm --filter @hoopers-club/db
 # Extra arguments for a script, for example: make db-generate ARGS="--custom --name=seed"
 ARGS ?=
 
-.PHONY: help setup dev dev-stop services-up services-down build start lint format typecheck test test-e2e check \
+.PHONY: help install setup dev dev-stop services-up services-down build start lint format typecheck test test-e2e check \
 	db-generate db-migrate db-seed db-reset db-studio clean
 
 help: ## List all targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
 
-setup: ## First-time setup: dependencies, .env, services, migrations and seed
+install: ## Install the dependencies only
 	pnpm install
+
+setup: ## First-time setup: dependencies, .env, services, migrations and seed
+	$(MAKE) install
 	@test -f .env || { cp .env.example .env && echo "Created .env from .env.example"; }
 	$(MAKE) services-up
 	$(MAKE) db-migrate
