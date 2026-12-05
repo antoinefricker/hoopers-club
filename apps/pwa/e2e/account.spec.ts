@@ -19,11 +19,33 @@ test.describe('the account page', () => {
     await signIn(page, editor);
 
     await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
-    await expect(page.getByText(editor.email, { exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByText(editor.email, { exact: true })).toBeVisible();
     await expect(page.getByText('Utilisateur', { exact: true })).toBeVisible();
     await expect(page.getByText(`Éditeur · ${scope.name}`, { exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Aller à l’administration' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Retirer/ })).toHaveCount(0);
+  });
+
+  test('is inside the administration for an editor', async ({ page, makeAccount }) => {
+    const editor = await makeAccount({ roles: [{ role: 'editor' }] });
+    await signIn(page, editor);
+    await page.goto('/compte');
+
+    await expect(page.getByRole('list', { name: 'Administration' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Se déconnecter' })).toHaveCount(1);
+    await page.getByRole('link', { name: 'Tableau de bord' }).click();
+    await expect(page).toHaveURL(/\/admin$/);
+  });
+
+  test('stays a plain page for a user without access to the administration', async ({
+    page,
+    makeAccount,
+  }) => {
+    await signIn(page, await makeAccount());
+    await page.goto('/compte');
+
+    await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Administration' })).toHaveCount(0);
   });
 
   test('is reached from the menu of the administration', async ({ page, makeAccount }) => {

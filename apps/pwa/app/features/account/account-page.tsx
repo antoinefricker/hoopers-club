@@ -13,6 +13,8 @@ type AccountPageProps = {
   roles: string[];
   /** The user just followed a confirmation link of an email change. */
   emailConfirmed: boolean;
+  /** Shown inside the administration, which brings its own frame, link and sign-out button. */
+  embedded?: boolean;
 };
 
 function Section({
@@ -37,9 +39,14 @@ function Section({
   );
 }
 
-export function AccountPage({ user, roles, emailConfirmed }: AccountPageProps) {
+export function AccountPage({ user, roles, emailConfirmed, embedded = false }: AccountPageProps) {
+  const Frame = embedded ? 'div' : 'main';
   return (
-    <main className="container mx-auto grid max-w-2xl gap-6 p-4 pt-12">
+    <Frame
+      className={
+        embedded ? 'grid max-w-2xl gap-6' : 'container mx-auto grid max-w-2xl gap-6 p-4 pt-12'
+      }
+    >
       <div>
         <h1 className="text-3xl font-bold">Mon compte</h1>
         <p className="mt-2">
@@ -68,7 +75,7 @@ export function AccountPage({ user, roles, emailConfirmed }: AccountPageProps) {
             </Badge>
           ))}
         </div>
-        {roles.length > 0 && (
+        {roles.length > 0 && !embedded && (
           <p className="mt-4">
             <Link to="/admin" className="underline underline-offset-4">
               Aller à l’administration
@@ -95,11 +102,13 @@ export function AccountPage({ user, roles, emailConfirmed }: AccountPageProps) {
         <PasswordForm />
       </Section>
 
-      <Form method="post" action="/auth/logout">
-        <Button type="submit" variant="outline">
-          Se déconnecter
-        </Button>
-      </Form>
-    </main>
+      {!embedded && (
+        <Form method="post" action="/auth/logout">
+          <Button type="submit" variant="outline">
+            Se déconnecter
+          </Button>
+        </Form>
+      )}
+    </Frame>
   );
 }

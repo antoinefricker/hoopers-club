@@ -55,6 +55,18 @@ describe('AccountPage', () => {
     expect(screen.queryByRole('button', { name: /Retirer/ })).not.toBeInTheDocument();
   });
 
+  it('leaves the frame, the administration link and the sign-out to the administration when embedded', async () => {
+    renderPage({ roles: ['Éditeur · global'], embedded: true });
+
+    expect(await screen.findByRole('heading', { name: 'Mon compte' })).toBeInTheDocument();
+    expect(screen.queryByRole('main')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Aller à l’administration' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Se déconnecter' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Votre nom' })).toBeInTheDocument();
+  });
+
   it('confirms that a confirmation link was followed', async () => {
     renderPage({ emailConfirmed: true });
 

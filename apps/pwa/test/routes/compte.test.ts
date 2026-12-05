@@ -36,6 +36,7 @@ describe('account loader', () => {
     expect(data).toEqual({
       user: { name: 'Camille', email: 'camille@club.example' },
       roles: ['Gestionnaire · global', 'Éditeur · Partenaires'],
+      admin: { users: true, invitations: true, scopes: false },
       emailConfirmed: false,
     });
   });
@@ -46,8 +47,36 @@ describe('account loader', () => {
       actor: { userId: 'u1', assignments: [] },
     } as never);
 
-    expect(await loader(args())).toMatchObject({ roles: [] });
+    expect(await loader(args())).toMatchObject({ roles: [], admin: null });
   });
+
+  it.each([
+    [
+      'an editor',
+      [{ role: 'editor', scopeId: null }],
+      { users: false, invitations: false, scopes: false },
+    ],
+    [
+      'a scoped editor',
+      [{ role: 'editor', scopeId: S1 }],
+      { users: false, invitations: false, scopes: false },
+    ],
+    [
+      'an admin',
+      [{ role: 'admin', scopeId: null }],
+      { users: true, invitations: true, scopes: true },
+    ],
+  ] as const)(
+    'gives %s the permissions of the administration',
+    async (_name, assignments, admin) => {
+      vi.mocked(requireAccess).mockResolvedValue({
+        user: { id: 'u1', name: 'Camille', email: 'camille@club.example' },
+        actor: { userId: 'u1', assignments: [...assignments] },
+      } as never);
+
+      expect(await loader(args())).toMatchObject({ admin });
+    },
+  );
 
   it('tells the page when the user comes back from a confirmation link', async () => {
     vi.mocked(requireAccess).mockResolvedValue({

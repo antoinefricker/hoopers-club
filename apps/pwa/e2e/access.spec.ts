@@ -390,7 +390,7 @@ test.describe('invitations', () => {
 
     // The account exists, with the role, and the person is signed in.
     await expect(guestPage).toHaveURL(/\/compte$/);
-    await expect(guestPage.getByText(invitee)).toBeVisible();
+    await expect(guestPage.getByRole('main').getByText(invitee, { exact: true })).toBeVisible();
     await expect(guestPage.getByText('Éditeur · global', { exact: true })).toBeVisible();
     expect(await rolesOf(database, invitee)).toEqual(['editor']);
 
