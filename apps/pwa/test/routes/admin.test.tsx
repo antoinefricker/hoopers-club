@@ -93,7 +93,7 @@ describe('dashboard', () => {
     const links = screen.getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/',
-      '/admin/users',
+      '/admin/utilisateurs',
       '/admin/invitations',
     ]);
     expect(within(links[1]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
@@ -106,9 +106,9 @@ describe('dashboard', () => {
 
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/',
-      '/admin/users',
+      '/admin/utilisateurs',
       '/admin/invitations',
-      '/admin/scopes',
+      '/admin/perimetres',
     ]);
   });
 });

@@ -32,7 +32,7 @@ export function usersPageUrl(query: string, page: number): string {
   if (query) params.set('q', query);
   if (page > 1) params.set('page', String(page));
   const search = params.toString();
-  return search ? `/admin/users?${search}` : '/admin/users';
+  return search ? `/admin/utilisateurs?${search}` : '/admin/utilisateurs';
 }
 
 export function UsersList({ page, query, deleted }: UsersListProps) {
@@ -62,7 +62,7 @@ export function UsersList({ page, query, deleted }: UsersListProps) {
         <Button type="submit">Rechercher</Button>
         {query && (
           <Button asChild variant="outline">
-            <Link to="/admin/users">Effacer la recherche</Link>
+            <Link to="/admin/utilisateurs">Effacer la recherche</Link>
           </Button>
         )}
       </Form>
@@ -87,7 +87,10 @@ export function UsersList({ page, query, deleted }: UsersListProps) {
             {page.users.map((user) => (
               <TableRow key={user.id}>
                 <TableCell className="font-medium">
-                  <Link to={`/admin/users/${user.id}`} className="underline underline-offset-4">
+                  <Link
+                    to={`/admin/utilisateurs/${user.id}`}
+                    className="underline underline-offset-4"
+                  >
                     {user.name}
                   </Link>
                 </TableCell>

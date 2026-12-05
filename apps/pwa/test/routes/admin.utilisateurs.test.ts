@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { requireRole } from '~/lib/session.server';
 
-import { loader as listLoader } from '../../app/routes/admin.users._index';
-import { action, loader } from '../../app/routes/admin.users.$id';
+import { loader as listLoader } from '../../app/routes/admin.utilisateurs._index';
+import { action, loader } from '../../app/routes/admin.utilisateurs.$id';
 
 vi.mock('~/lib/session.server', () => ({ requireRole: vi.fn() }));
 vi.mock('~/lib/db.server', () => ({ database: { db: { marker: 'db' } } }));
@@ -48,13 +48,16 @@ function viewedUser(id: string, assignments: Assignment[] = []) {
 
 const get = (path: string) => new Request(`http://localhost:5173${path}`);
 const loaderArgs = (id = 'target') =>
-  ({ request: get(`/admin/users/${id}`), params: { id } }) as never;
+  ({ request: get(`/admin/utilisateurs/${id}`), params: { id } }) as never;
 
 function post(fields: Record<string, string>, id = 'target') {
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   return {
-    request: new Request(`http://localhost:5173/admin/users/${id}`, { method: 'POST', body }),
+    request: new Request(`http://localhost:5173/admin/utilisateurs/${id}`, {
+      method: 'POST',
+      body,
+    }),
     params: { id },
   } as never;
 }
@@ -71,7 +74,7 @@ describe('users list loader', () => {
   it('requires a manager and searches with the query and the page of the URL', async () => {
     signedInAs('me', global('manager'));
     vi.mocked(listUsers).mockResolvedValue({ users: [], total: 0, page: 2, pageSize: 20 });
-    const request = get('/admin/users?q=%20camille%20&page=2');
+    const request = get('/admin/utilisateurs?q=%20camille%20&page=2');
 
     const data = await listLoader({ request } as never);
 
@@ -86,7 +89,7 @@ describe('users list loader', () => {
       signedInAs('me', global('manager'));
       vi.mocked(listUsers).mockResolvedValue({ users: [], total: 0, page: 1, pageSize: 20 });
 
-      await listLoader({ request: get(`/admin/users${search}`) } as never);
+      await listLoader({ request: get(`/admin/utilisateurs${search}`) } as never);
 
       expect(listUsers).toHaveBeenCalledWith(db, {
         query: '',
@@ -99,7 +102,7 @@ describe('users list loader', () => {
     signedInAs('me', global('manager'));
     vi.mocked(listUsers).mockResolvedValue({ users: [], total: 0, page: 1, pageSize: 20 });
 
-    const data = await listLoader({ request: get('/admin/users?deleted=1') } as never);
+    const data = await listLoader({ request: get('/admin/utilisateurs?deleted=1') } as never);
 
     expect(data).toMatchObject({ deleted: true });
   });
@@ -108,7 +111,9 @@ describe('users list loader', () => {
     const refusal = new Response(null, { status: 403 });
     vi.mocked(requireRole).mockRejectedValue(refusal);
 
-    await expect(listLoader({ request: get('/admin/users') } as never)).rejects.toBe(refusal);
+    await expect(listLoader({ request: get('/admin/utilisateurs') } as never)).rejects.toBe(
+      refusal,
+    );
     expect(listUsers).not.toHaveBeenCalled();
   });
 });
@@ -306,7 +311,7 @@ describe('user page action', () => {
 
       expect(deleteUser).toHaveBeenCalledWith(db, 'me', 'target');
       expect(result.status).toBe(302);
-      expect(result.headers.get('Location')).toBe('/admin/users?deleted=1');
+      expect(result.headers.get('Location')).toBe('/admin/utilisateurs?deleted=1');
     });
 
     it('reports an unknown user, and a refusal of the rules', async () => {

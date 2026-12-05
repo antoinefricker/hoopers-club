@@ -4,7 +4,7 @@ import { UsersList } from '~/features/users/users-list';
 import { database } from '~/lib/db.server';
 import { requireRole } from '~/lib/session.server';
 
-import type { Route } from './+types/admin.users._index';
+import type { Route } from './+types/admin.utilisateurs._index';
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: 'Utilisateurs – Administration – HoopersClub' }];

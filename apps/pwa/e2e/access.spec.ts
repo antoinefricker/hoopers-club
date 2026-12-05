@@ -51,7 +51,7 @@ test.describe('who can enter the administration', () => {
     await expect(page.getByRole('heading', { name: 'HoopersClub' })).toBeVisible();
     await page.goto('/admin');
 
-    for (const path of ['/admin/users', '/admin/invitations', '/admin/scopes']) {
+    for (const path of ['/admin/utilisateurs', '/admin/invitations', '/admin/perimetres']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(403);
     }
@@ -67,9 +67,9 @@ test.describe('who can enter the administration', () => {
       'Utilisateurs',
       'Invitations',
     ]);
-    expect((await page.goto('/admin/users'))?.status()).toBe(200);
+    expect((await page.goto('/admin/utilisateurs'))?.status()).toBe(200);
     expect((await page.goto('/admin/invitations'))?.status()).toBe(200);
-    expect((await page.goto('/admin/scopes'))?.status()).toBe(403);
+    expect((await page.goto('/admin/perimetres'))?.status()).toBe(403);
   });
 
   test('an admin sees every section', async ({ page, makeAccount }) => {
@@ -91,7 +91,7 @@ test.describe('scopes', () => {
     const admin = await makeAccount({ roles: [{ role: 'admin' }] });
     const name = `Partenaires-${runId}`;
     await signIn(page, admin);
-    await page.goto('/admin/scopes');
+    await page.goto('/admin/perimetres');
 
     await page.getByLabel('Nom du nouveau périmètre').fill(name);
     await page.getByRole('button', { name: 'Créer le périmètre' }).click();
@@ -132,7 +132,7 @@ test.describe('scopes', () => {
     const scope = await makeScope('utilise');
     await makeAccount({ label: 'holder', roles: [{ role: 'editor', scope }] });
     await signIn(page, admin);
-    await page.goto('/admin/scopes');
+    await page.goto('/admin/perimetres');
 
     const row = page.getByRole('row', { name: new RegExp(scope.name) });
     await expect(row.getByRole('cell').nth(1)).toHaveText('1');
@@ -153,14 +153,14 @@ test.describe('users and roles', () => {
     const scope = await makeScope('equipe');
     const target = await makeAccount({ label: 'cible', name: 'Camille Cible' });
     await signIn(page, admin);
-    await page.goto('/admin/users');
+    await page.goto('/admin/utilisateurs');
 
     await page
       .getByLabel('Rechercher par nom ou par adresse email')
       .fill(target.email.toUpperCase());
     await page.getByRole('button', { name: 'Rechercher' }).click();
     await expect(page.getByText('1 utilisateur pour')).toBeVisible();
-    await expect(page).toHaveURL(/\/admin\/users\?q=/);
+    await expect(page).toHaveURL(/\/admin\/utilisateurs\?q=/);
     await page.getByRole('link', { name: 'Camille Cible' }).click();
 
     await page.getByLabel('Attribuer un rôle').selectOption({ label: `Éditeur · ${scope.name}` });
@@ -190,7 +190,7 @@ test.describe('users and roles', () => {
     );
     await signIn(page, admin);
 
-    await page.goto(`/admin/users?q=member-${runId}`);
+    await page.goto(`/admin/utilisateurs?q=member-${runId}`);
     await expect(page.getByText(`22 utilisateurs pour « member-${runId} »`)).toBeVisible();
     await expect(page.getByRole('row')).toHaveCount(21); // 20 users and the header
     await expect(page.getByText('Page 1 sur 2')).toBeVisible();
@@ -215,7 +215,7 @@ test.describe('users and roles', () => {
     const admin = await makeAccount({ label: 'admin', roles: [{ role: 'admin' }] });
     const victim = await makeAccount({ label: 'victime', name: 'Victor Victime' });
     await signIn(page, admin);
-    await page.goto(`/admin/users?q=${victim.email}`);
+    await page.goto(`/admin/utilisateurs?q=${victim.email}`);
     await page.getByRole('link', { name: 'Victor Victime' }).click();
 
     await page.getByRole('button', { name: 'Supprimer le compte de Victor Victime' }).click();
@@ -228,7 +228,7 @@ test.describe('users and roles', () => {
     await expect(confirm).toBeEnabled();
     await confirm.click();
 
-    await expect(page).toHaveURL(/\/admin\/users\?deleted=1$/);
+    await expect(page).toHaveURL(/\/admin\/utilisateurs\?deleted=1$/);
     await expect(page.getByRole('status')).toHaveText('Le compte a été supprimé.');
     const attempt = await request.post('/api/auth/sign-in/email', {
       headers: { Origin: baseURL! },
@@ -240,7 +240,7 @@ test.describe('users and roles', () => {
   test('nobody can change or delete their own account', async ({ page, database, makeAccount }) => {
     const admin = await makeAccount({ label: 'admin', roles: [{ role: 'admin' }] });
     await signIn(page, admin);
-    await page.goto(`/admin/users/${admin.id}`);
+    await page.goto(`/admin/utilisateurs/${admin.id}`);
 
     await expect(page.getByText('Vous ne pouvez pas modifier vos propres rôles.')).toBeVisible();
     await expect(page.getByLabel('Attribuer un rôle')).toHaveCount(0);
@@ -249,13 +249,13 @@ test.describe('users and roles', () => {
 
     // The server refuses too: a form can be sent without the page. The answer is the page again,
     // with the French message, and nothing changes in the database.
-    const forgedDelete = await page.request.post(`/admin/users/${admin.id}`, {
+    const forgedDelete = await page.request.post(`/admin/utilisateurs/${admin.id}`, {
       form: { intent: 'delete', confirmation: admin.email },
     });
     expect(await forgedDelete.text()).toContain(
       'Cette action est impossible sur votre propre compte.',
     );
-    const forgedRevoke = await page.request.post(`/admin/users/${admin.id}`, {
+    const forgedRevoke = await page.request.post(`/admin/utilisateurs/${admin.id}`, {
       form: { intent: 'revoke', assignment: 'admin:global' },
     });
     expect(await forgedRevoke.text()).toContain(
@@ -288,7 +288,7 @@ test.describe('a manager limited to a scope', () => {
     await signIn(page, manager);
 
     // The roles offered are the ones of their scope, and there is no way to delete an account.
-    await page.goto(`/admin/users/${target.id}`);
+    await page.goto(`/admin/utilisateurs/${target.id}`);
     const options = page.getByLabel('Attribuer un rôle').getByRole('option');
     await expect(options).toHaveText([
       'Choisir un rôle…',
@@ -309,27 +309,27 @@ test.describe('a manager limited to a scope', () => {
     ]);
 
     // A user who outranks them cannot be changed.
-    await page.goto(`/admin/users/${boss.id}`);
+    await page.goto(`/admin/utilisateurs/${boss.id}`);
     await expect(page.getByLabel('Attribuer un rôle')).toHaveCount(0);
     await expect(page.getByText(/aucun rôle supplémentaire à cet utilisateur/)).toBeVisible();
     await expect(page.getByRole('button', { name: /Retirer le rôle/ })).toHaveCount(0);
 
     // The server refuses what the page does not offer: another scope, a global role, an admin.
     for (const assignment of [`editor:${other.id}`, 'editor:global', 'admin:global']) {
-      const response = await page.request.post(`/admin/users/${target.id}`, {
+      const response = await page.request.post(`/admin/utilisateurs/${target.id}`, {
         form: { intent: 'assign', assignment },
       });
       expect(await response.text(), assignment).toContain(
         'Vous ne pouvez pas gérer ce rôle sur ce périmètre.',
       );
     }
-    const forgedOnBoss = await page.request.post(`/admin/users/${boss.id}`, {
+    const forgedOnBoss = await page.request.post(`/admin/utilisateurs/${boss.id}`, {
       form: { intent: 'revoke', assignment: 'admin:global' },
     });
     expect(await forgedOnBoss.text()).toContain(
       'Vous ne pouvez pas gérer ce rôle sur ce périmètre.',
     );
-    const forgedDelete = await page.request.post(`/admin/users/${target.id}`, {
+    const forgedDelete = await page.request.post(`/admin/utilisateurs/${target.id}`, {
       form: { intent: 'delete', confirmation: target.email },
     });
     expect(await forgedDelete.text()).toContain('pas les droits nécessaires');
@@ -337,7 +337,7 @@ test.describe('a manager limited to a scope', () => {
 
     expect(await rolesOf(database, target.email)).toEqual([`editor:${own.name}`]);
     expect(await rolesOf(database, boss.email)).toEqual(['admin']);
-    expect((await page.goto('/admin/scopes'))?.status()).toBe(403);
+    expect((await page.goto('/admin/perimetres'))?.status()).toBe(403);
   });
 });
 

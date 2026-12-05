@@ -19,7 +19,7 @@ function renderAdmin(permissions: Parameters<typeof adminNavigation>[0], path = 
       ),
     },
     {
-      path: '/admin/users',
+      path: '/admin/utilisateurs',
       Component: () => (
         <AdminLayout user={user} items={adminNavigation(permissions)}>
           <p>Page utilisateurs</p>
@@ -68,7 +68,7 @@ describe('AdminLayout', () => {
   });
 
   it('marks the current section, and only that one', () => {
-    renderAdmin({ users: true, invitations: true, scopes: true }, '/admin/users');
+    renderAdmin({ users: true, invitations: true, scopes: true }, '/admin/utilisateurs');
 
     expect(screen.getByRole('link', { name: 'Utilisateurs' })).toHaveAttribute(
       'aria-current',

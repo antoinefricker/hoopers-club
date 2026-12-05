@@ -26,7 +26,7 @@ function renderList(page: Partial<Page> = {}, options: { query?: string; deleted
   }
   const Stub = createRoutesStub([
     {
-      path: '/admin/users',
+      path: '/admin/utilisateurs',
       Component: () => (
         <>
           <UsersList page={full} query={options.query ?? ''} deleted={options.deleted ?? false} />
@@ -34,18 +34,18 @@ function renderList(page: Partial<Page> = {}, options: { query?: string; deleted
         </>
       ),
     },
-    { path: '/admin/users/:id', Component: () => <p>Page utilisateur</p> },
+    { path: '/admin/utilisateurs/:id', Component: () => <p>Page utilisateur</p> },
   ]);
-  return render(<Stub initialEntries={['/admin/users']} />);
+  return render(<Stub initialEntries={['/admin/utilisateurs']} />);
 }
 
 describe('usersPageUrl', () => {
   it.each([
-    ['', 1, '/admin/users'],
-    ['', 3, '/admin/users?page=3'],
-    ['camille', 1, '/admin/users?q=camille'],
-    ['camille', 2, '/admin/users?q=camille&page=2'],
-    ['a b&c', 2, '/admin/users?q=a+b%26c&page=2'],
+    ['', 1, '/admin/utilisateurs'],
+    ['', 3, '/admin/utilisateurs?page=3'],
+    ['camille', 1, '/admin/utilisateurs?q=camille'],
+    ['camille', 2, '/admin/utilisateurs?q=camille&page=2'],
+    ['a b&c', 2, '/admin/utilisateurs?q=a+b%26c&page=2'],
   ])('builds the link for %j, page %i', (query, page, expected) => {
     expect(usersPageUrl(query, page)).toBe(expected);
   });
@@ -89,7 +89,7 @@ describe('UsersList', () => {
     await person.type(screen.getByLabelText('Rechercher par nom ou par adresse email'), 'camille');
     await person.click(screen.getByRole('button', { name: 'Rechercher' }));
 
-    expect(await screen.findByTestId('where')).toHaveTextContent('/admin/users?q=camille');
+    expect(await screen.findByTestId('where')).toHaveTextContent('/admin/utilisateurs?q=camille');
   });
 
   it('keeps the search in the field, says how many matched, and can clear it', () => {
@@ -99,7 +99,7 @@ describe('UsersList', () => {
     expect(screen.getByText('3 utilisateurs pour « camille »')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Effacer la recherche' })).toHaveAttribute(
       'href',
-      '/admin/users',
+      '/admin/utilisateurs',
     );
   });
 
@@ -127,11 +127,11 @@ describe('UsersList', () => {
     expect(within(nav).getByText('Page 2 sur 3')).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Page précédente' })).toHaveAttribute(
       'href',
-      '/admin/users?q=camille',
+      '/admin/utilisateurs?q=camille',
     );
     expect(within(nav).getByRole('link', { name: 'Page suivante' })).toHaveAttribute(
       'href',
-      '/admin/users?q=camille&page=3',
+      '/admin/utilisateurs?q=camille&page=3',
     );
   });
 

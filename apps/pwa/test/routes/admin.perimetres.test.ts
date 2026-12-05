@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { requireRole } from '~/lib/session.server';
 
-import { action, loader } from '../../app/routes/admin.scopes';
+import { action, loader } from '../../app/routes/admin.perimetres';
 
 vi.mock('~/lib/session.server', () => ({ requireRole: vi.fn() }));
 vi.mock('~/lib/db.server', () => ({ database: { db: { marker: 'db' } } }));
@@ -22,7 +22,7 @@ function post(fields: Record<string, string>) {
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   return {
-    request: new Request('http://localhost:5173/admin/scopes', { method: 'POST', body }),
+    request: new Request('http://localhost:5173/admin/perimetres', { method: 'POST', body }),
   } as never;
 }
 
@@ -36,7 +36,7 @@ beforeEach(() => {
 describe('scopes loader', () => {
   it('requires an admin and lists the scopes', async () => {
     vi.mocked(listScopes).mockResolvedValue([{ id: 's1', name: 'Partenaires' }] as never);
-    const request = new Request('http://localhost:5173/admin/scopes');
+    const request = new Request('http://localhost:5173/admin/perimetres');
 
     const data = await loader({ request } as never);
 
@@ -49,7 +49,7 @@ describe('scopes loader', () => {
     vi.mocked(requireRole).mockRejectedValue(refusal);
 
     await expect(
-      loader({ request: new Request('http://localhost:5173/admin/scopes') } as never),
+      loader({ request: new Request('http://localhost:5173/admin/perimetres') } as never),
     ).rejects.toBe(refusal);
     await expect(action(post({ intent: 'create', name: 'X' }))).rejects.toBe(refusal);
     expect(createScope).not.toHaveBeenCalled();

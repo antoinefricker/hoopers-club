@@ -30,16 +30,16 @@ function renderPage(overrides: Partial<UserPageProps> = {}) {
   const submissions: Record<string, string>[] = [];
   const Stub = createRoutesStub([
     {
-      path: '/admin/users/:id',
+      path: '/admin/utilisateurs/:id',
       Component: () => <UserPage {...base} {...overrides} />,
       action: async ({ request }) => {
         submissions.push(Object.fromEntries(await request.formData()) as Record<string, string>);
         return null;
       },
     },
-    { path: '/admin/users', Component: () => <p>Liste</p> },
+    { path: '/admin/utilisateurs', Component: () => <p>Liste</p> },
   ]);
-  render(<Stub initialEntries={['/admin/users/user-9']} />);
+  render(<Stub initialEntries={['/admin/utilisateurs/user-9']} />);
   return submissions;
 }
 
@@ -54,7 +54,7 @@ describe('UserPage', () => {
     expect(screen.getByText(/rôle de base « Utilisateur »/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '← Tous les utilisateurs' })).toHaveAttribute(
       'href',
-      '/admin/users',
+      '/admin/utilisateurs',
     );
   });
 

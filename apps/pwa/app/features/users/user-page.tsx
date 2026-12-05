@@ -38,7 +38,7 @@ export function UserPage({ user, assignments, options, canDelete, isSelf, result
     <div className="grid max-w-3xl gap-8">
       <div>
         <p>
-          <Link to="/admin/users" className="text-sm underline underline-offset-4">
+          <Link to="/admin/utilisateurs" className="text-sm underline underline-offset-4">
             ← Tous les utilisateurs
           </Link>
         </p>

@@ -72,9 +72,9 @@ A **scope** is a named group of content, created by an admin. A `manager` or `ed
 
 The administration lives at `/admin` (for `editor` and above; the navigation shows what your role allows):
 
-- **Utilisateurs** (`/admin/users`): search, give or take back roles, and (admin only) delete an account.
+- **Utilisateurs** (`/admin/utilisateurs`): search, give or take back roles, and (admin only) delete an account.
 - **Invitations** (`/admin/invitations`): invite an address with an optional role. The link is valid 7 days and works once.
-- **Périmètres** (`/admin/scopes`, admin only): create, rename and delete scopes.
+- **Périmètres** (`/admin/perimetres`, admin only): create, rename and delete scopes.
 
 To invite someone locally, sign in as the first account, open **Invitations**, enter an address and a role, then open the email in Mailpit and follow its link. The invitee chooses a name and a password and is signed in.
 

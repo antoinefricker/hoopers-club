@@ -17,7 +17,7 @@ function renderScreen(
   const submissions: Record<string, string>[] = [];
   const Stub = createRoutesStub([
     {
-      path: '/admin/scopes',
+      path: '/admin/perimetres',
       Component: () => {
         const answered = useActionData() as ScopesActionData;
         return <ScopesScreen scopes={options.list ?? scopes} result={answered ?? options.result} />;
@@ -28,7 +28,7 @@ function renderScreen(
       },
     },
   ]);
-  render(<Stub initialEntries={['/admin/scopes']} />);
+  render(<Stub initialEntries={['/admin/perimetres']} />);
   return submissions;
 }
 

@@ -59,7 +59,7 @@ hoopers-club/
 │   │   │   │   ├── _public.$.tsx             ← pages resolved by path
 │   │   │   │   ├── auth.login.tsx, auth.logout.ts, auth.invitation.$token.tsx, auth.reset-password.tsx
 │   │   │   │   ├── compte.tsx                ← account page of the signed-in user (editors and above are sent to admin.compte.tsx)
-│   │   │   │   ├── admin.tsx, admin._index.tsx, admin.users._index.tsx, admin.users.$id.tsx, admin.invitations.tsx, admin.scopes.tsx, admin.compte.tsx
+│   │   │   │   ├── admin.tsx, admin._index.tsx, admin.utilisateurs._index.tsx, admin.utilisateurs.$id.tsx, admin.invitations.tsx, admin.perimetres.tsx, admin.compte.tsx
 │   │   │   │   ├── admin.*.tsx               ← later: pages, posts, menus, layouts
 │   │   │   │   ├── api.auth.$.ts             ← Better Auth handler
 │   │   │   │   ├── api.push.subscribe.ts     ← push subscription

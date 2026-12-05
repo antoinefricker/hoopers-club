@@ -7,7 +7,7 @@ import { ScopesScreen } from '~/features/scopes/scopes-screen';
 import { database } from '~/lib/db.server';
 import { requireRole } from '~/lib/session.server';
 
-import type { Route } from './+types/admin.scopes';
+import type { Route } from './+types/admin.perimetres';
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: 'Périmètres – Administration – HoopersClub' }];

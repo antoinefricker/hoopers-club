@@ -61,9 +61,9 @@ describe('adminNavigation', () => {
 
     expect(items.map((item) => item.to)).toEqual([
       '/admin',
-      '/admin/users',
+      '/admin/utilisateurs',
       '/admin/invitations',
-      '/admin/scopes',
+      '/admin/perimetres',
     ]);
   });
 

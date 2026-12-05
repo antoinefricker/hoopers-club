@@ -16,7 +16,7 @@ import { UserPage } from '~/features/users/user-page';
 import { database } from '~/lib/db.server';
 import { requireRole } from '~/lib/session.server';
 
-import type { Route } from './+types/admin.users.$id';
+import type { Route } from './+types/admin.utilisateurs.$id';
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: 'Utilisateur – Administration – HoopersClub' }];
@@ -109,7 +109,7 @@ export async function action({ request, params }: Route.ActionArgs) {
           );
         }
         await deleteUser(database.db, actor.userId, params.id);
-        return redirect('/admin/users?deleted=1');
+        return redirect('/admin/utilisateurs?deleted=1');
       }
 
       default:

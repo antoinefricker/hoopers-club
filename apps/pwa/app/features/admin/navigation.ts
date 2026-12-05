@@ -39,7 +39,7 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
     items.push({
       key: 'users',
       label: 'Utilisateurs',
-      to: '/admin/users',
+      to: '/admin/utilisateurs',
       description: 'Rechercher des comptes, attribuer des rôles ou supprimer un compte.',
     });
   }
@@ -55,7 +55,7 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
     items.push({
       key: 'scopes',
       label: 'Périmètres',
-      to: '/admin/scopes',
+      to: '/admin/perimetres',
       description: 'Créer et organiser les périmètres qui regroupent les contenus.',
     });
   }
