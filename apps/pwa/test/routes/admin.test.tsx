@@ -17,7 +17,7 @@ const args = { request } as never;
 const S1 = '11111111-1111-4111-8111-111111111111';
 
 function signedInAs(
-  assignments: { role: 'admin' | 'manager' | 'editor'; scopeId: string | null }[],
+  assignments: { role: 'admin' | 'manager' | 'editor' | 'member'; scopeId: string | null }[],
 ) {
   vi.mocked(requireRole).mockResolvedValue({
     user: { id: 'u1', name: 'Camille', email: 'camille@club.example' },

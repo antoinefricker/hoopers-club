@@ -151,14 +151,20 @@ describe('user page loader', () => {
       [
         'editor:global',
         'manager:global',
+        'member:global',
         `editor:${S1}`,
         `manager:${S1}`,
+        `member:${S1}`,
         `editor:${S2}`,
         `manager:${S2}`,
+        `member:${S2}`,
       ].sort(),
     );
     expect(data.options.find((option) => option.value === `editor:${S1}`)?.label).toBe(
       'Éditeur · Partenaires',
+    );
+    expect(data.options.find((option) => option.value === `member:${S1}`)?.label).toBe(
+      'Membre · Partenaires',
     );
     expect(data.canDelete).toBe(false);
   });
@@ -179,7 +185,7 @@ describe('user page loader', () => {
 
     const data = await loader(loaderArgs());
 
-    expect(values(data)).toEqual([`editor:${S1}`, `manager:${S1}`].sort());
+    expect(values(data)).toEqual([`editor:${S1}`, `manager:${S1}`, `member:${S1}`].sort());
     expect(data.canDelete).toBe(false);
   });
 
