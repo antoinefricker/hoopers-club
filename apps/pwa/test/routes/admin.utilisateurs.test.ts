@@ -257,7 +257,9 @@ describe('user page action', () => {
   it.each([
     ['nothing chosen', ''],
     ['an unknown role', 'owner:global'],
-    ['the implicit role', 'user:global'],
+    ['the implicit role', 'viewer:global'],
+    ['the implicit role on a scope', `viewer:${S1}`],
+    ['the former name of the implicit role', 'user:global'],
     ['an admin on a scope', `admin:${S1}`],
     ['a scope that is not an id', 'editor:not-a-uuid'],
     ['too many parts', 'editor:global:x'],

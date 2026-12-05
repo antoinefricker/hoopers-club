@@ -68,7 +68,7 @@ export function AccountPage({ user, roles, emailConfirmed, embedded = false }: A
         description="Les rôles sont attribués par les responsables du club."
       >
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">Utilisateur</Badge>
+          <Badge variant="outline">Lecteur</Badge>
           {roles.map((role) => (
             <Badge key={role} variant="secondary">
               {role}

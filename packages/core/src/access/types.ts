@@ -1,11 +1,11 @@
 // Domain types of the access module.
 
 /** Every role, from the most to the least powerful. `public` is a visitor. */
-export const ROLES = ['admin', 'manager', 'editor', 'member', 'user', 'public'] as const;
+export const ROLES = ['admin', 'manager', 'editor', 'member', 'viewer', 'public'] as const;
 export type Role = (typeof ROLES)[number];
 
 /**
- * The roles that can be given to a user and stored. `user` is implicit for every account and
+ * The roles that can be given to a user and stored. `viewer` is implicit for every account and
  * `public` is a visitor, so neither is ever assigned.
  */
 export const ASSIGNABLE_ROLES = ['admin', 'manager', 'editor', 'member'] as const;

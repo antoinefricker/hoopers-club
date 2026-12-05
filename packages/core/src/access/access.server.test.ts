@@ -369,6 +369,16 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
           () => assignRole(db, admin, target, { role: 'admin', scopeId: scopeA }),
           'invalid_assignment',
         ],
+        [
+          'the implicit viewer role',
+          () => assignRole(db, admin, target, { role: 'viewer', scopeId: null } as never),
+          'invalid_assignment',
+        ],
+        [
+          'the former name of the implicit role',
+          () => assignRole(db, admin, target, { role: 'user', scopeId: null } as never),
+          'invalid_assignment',
+        ],
       ];
       for (const [, attempt, code] of attempts) {
         expect(await codeOf(attempt())).toBe(code);

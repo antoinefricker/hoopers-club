@@ -41,13 +41,13 @@ If port 5173 is taken, Vite picks the next free one and prints it.
 
 Outside production the seed also creates one demo account per other level, to try the access rules by hand. They all use the password `hoopers-club` and are never created in production, where that password would be public.
 
-| Account                      | Role                 |
-| ---------------------------- | -------------------- |
-| `admin@hoopers-club.local`   | Admin (global)       |
-| `manager@hoopers-club.local` | Manager (global)     |
-| `editor@hoopers-club.local`  | Editor (global)      |
-| `member@hoopers-club.local`  | Member (global)      |
-| `user@hoopers-club.local`    | User (no extra role) |
+| Account                      | Role                   |
+| ---------------------------- | ---------------------- |
+| `admin@hoopers-club.local`   | Admin (global)         |
+| `manager@hoopers-club.local` | Manager (global)       |
+| `editor@hoopers-club.local`  | Editor (global)        |
+| `member@hoopers-club.local`  | Member (global)        |
+| `viewer@hoopers-club.local`  | Viewer (no extra role) |
 
 An existing local database keeps the passwords it already has: run `make db-reset` to get these ones.
 
@@ -61,7 +61,7 @@ Open `/auth/connexion` and sign in with the first account, either with its passw
 
 #### Roles, scopes and invitations
 
-Every account is at least a `user`. The roles above it, from the most to the least powerful, are:
+Every account is at least a `viewer`. The roles above it, from the most to the least powerful, are:
 
 | Role      | What it can do                                                               |
 | --------- | ---------------------------------------------------------------------------- |

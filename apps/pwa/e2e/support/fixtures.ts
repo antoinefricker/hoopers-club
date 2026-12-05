@@ -84,7 +84,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   },
 
   makeAccount: async ({ database, emailFor }, provide) => {
-    await provide(async ({ label = 'user', name = 'Compte de test', roles = [] } = {}) => {
+    await provide(async ({ label = 'viewer', name = 'Compte de test', roles = [] } = {}) => {
       const email = emailFor(label);
       const { userId } = await createAccount(database.db, { email, password: PASSWORD }, name);
       for (const { role, scope } of roles) {

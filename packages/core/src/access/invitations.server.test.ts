@@ -174,6 +174,16 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       await expect(
         createInvitation(db, admin, { email: email('v-2'), role: 'admin', scopeId }),
       ).rejects.toBeInstanceOf(ZodError);
+      await expect(
+        createInvitation(db, admin, {
+          email: email('v-3'),
+          role: 'viewer' as never,
+          scopeId: null,
+        }),
+      ).rejects.toBeInstanceOf(ZodError);
+      await expect(
+        createInvitation(db, admin, { email: email('v-4'), role: 'user' as never, scopeId: null }),
+      ).rejects.toBeInstanceOf(ZodError);
     });
 
     it('refuses an unknown scope, an existing account and a pending invitation', async () => {

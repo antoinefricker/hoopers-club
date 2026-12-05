@@ -1,13 +1,14 @@
 // The rules that decide what a user may do. They are pure functions with no database and no
 // request, so the web app, the worker and the tests all apply the same logic.
-import type {
-  Actor,
-  AssignableRole,
-  Assignment,
-  Decision,
-  DenialReason,
-  Role,
-  Target,
+import {
+  type Actor,
+  ASSIGNABLE_ROLES,
+  type AssignableRole,
+  type Assignment,
+  type Decision,
+  type DenialReason,
+  type Role,
+  type Target,
 } from './types';
 
 const RANK: Record<Role, number> = {
@@ -15,7 +16,7 @@ const RANK: Record<Role, number> = {
   manager: 4,
   editor: 3,
   member: 2,
-  user: 1,
+  viewer: 1,
   public: 0,
 };
 
@@ -43,7 +44,7 @@ function highest(roles: Iterable<Role>, floor: Role): Role {
 /**
  * The role a user has on a piece of content in `scopeId` (null when the content has no scope):
  * the highest role among their global assignments and their assignments on that scope.
- * A signed-in user is at least `user`; `null` assignments mean a visitor, who is `public`.
+ * A signed-in user is at least `viewer`; `null` assignments mean a visitor, who is `public`.
  */
 export function effectiveRole(
   assignments: readonly Assignment[] | null,
@@ -54,15 +55,15 @@ export function effectiveRole(
     assignments
       .filter((assignment) => assignment.scopeId === null || assignment.scopeId === scopeId)
       .map((assignment) => assignment.role),
-    'user',
+    'viewer',
   );
 }
 
-/** The highest role a signed-in user holds anywhere, global or scoped (at least `user`). */
+/** The highest role a signed-in user holds anywhere, global or scoped (at least `viewer`). */
 export function highestRole(assignments: readonly Assignment[]): Role {
   return highest(
     assignments.map((assignment) => assignment.role),
-    'user',
+    'viewer',
   );
 }
 
@@ -86,6 +87,10 @@ function holds(actor: Actor, role: AssignableRole, scopeId: string | null): bool
 
 /** The checks shared by giving, taking back and inviting with an assignment. */
 function checkAssignment(actor: Actor, assignment: Assignment): Decision {
+  // The implicit roles (`viewer`, `public`) are never stored, whatever the caller passes.
+  if (!(ASSIGNABLE_ROLES as readonly string[]).includes(assignment.role)) {
+    return deny('invalid_assignment');
+  }
   if (assignment.role === 'admin' && assignment.scopeId !== null) {
     return deny('invalid_assignment');
   }

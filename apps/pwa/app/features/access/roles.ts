@@ -6,7 +6,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   manager: 'Gestionnaire',
   editor: 'Éditeur',
   member: 'Membre',
-  user: 'Utilisateur',
+  viewer: 'Lecteur',
   public: 'Visiteur',
 };
 

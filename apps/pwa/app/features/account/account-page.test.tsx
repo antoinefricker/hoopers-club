@@ -37,7 +37,7 @@ describe('AccountPage', () => {
   it('shows the base role for a plain user, without a way to the administration', async () => {
     renderPage();
 
-    expect(await screen.findByText('Utilisateur')).toBeInTheDocument();
+    expect(await screen.findByText('Lecteur')).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Aller à l’administration' }),
     ).not.toBeInTheDocument();

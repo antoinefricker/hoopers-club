@@ -35,7 +35,7 @@ const allowed = { allowed: true };
 
 describe('roleRank and atLeast', () => {
   it('ranks the roles from admin to public', () => {
-    const ranked: Role[] = ['admin', 'manager', 'editor', 'member', 'user', 'public'];
+    const ranked: Role[] = ['admin', 'manager', 'editor', 'member', 'viewer', 'public'];
 
     for (let i = 0; i < ranked.length - 1; i++) {
       expect(roleRank(ranked[i]!)).toBeGreaterThan(roleRank(ranked[i + 1]!));
@@ -46,13 +46,13 @@ describe('roleRank and atLeast', () => {
     ['admin', 'manager', true],
     ['manager', 'manager', true],
     ['editor', 'manager', false],
-    ['user', 'editor', false],
+    ['viewer', 'editor', false],
     ['member', 'editor', false],
-    ['member', 'user', true],
+    ['member', 'viewer', true],
     ['editor', 'member', true],
-    ['user', 'member', false],
-    ['user', 'user', true],
-    ['public', 'user', false],
+    ['viewer', 'member', false],
+    ['viewer', 'viewer', true],
+    ['public', 'viewer', false],
     ['public', 'public', true],
   ])('%s is at least %s: %s', (role, minimum, expected) => {
     expect(atLeast(role, minimum)).toBe(expected);
@@ -66,8 +66,8 @@ describe('effectiveRole', () => {
   });
 
   it('is at least user for a signed-in user without assignments', () => {
-    expect(effectiveRole([], null)).toBe('user');
-    expect(effectiveRole([], S1)).toBe('user');
+    expect(effectiveRole([], null)).toBe('viewer');
+    expect(effectiveRole([], S1)).toBe('viewer');
   });
 
   it('uses global assignments everywhere', () => {
@@ -79,9 +79,9 @@ describe('effectiveRole', () => {
     const assignments = [editorOn(S1)];
 
     expect(effectiveRole(assignments, S1)).toBe('editor');
-    expect(effectiveRole(assignments, S2)).toBe('user');
+    expect(effectiveRole(assignments, S2)).toBe('viewer');
     // Content without a scope is only reached by global assignments.
-    expect(effectiveRole(assignments, null)).toBe('user');
+    expect(effectiveRole(assignments, null)).toBe('viewer');
   });
 
   it('takes the highest of the global and scoped assignments', () => {
@@ -96,8 +96,8 @@ describe('effectiveRole', () => {
     const assignments = [memberOn(S1)];
 
     expect(effectiveRole(assignments, S1)).toBe('member');
-    expect(effectiveRole(assignments, S2)).toBe('user');
-    expect(effectiveRole(assignments, null)).toBe('user');
+    expect(effectiveRole(assignments, S2)).toBe('viewer');
+    expect(effectiveRole(assignments, null)).toBe('viewer');
   });
 
   it('keeps a global member below a scoped editor on that scope', () => {
@@ -116,7 +116,7 @@ describe('effectiveRole', () => {
 
 describe('highestRole', () => {
   it('is user without assignments', () => {
-    expect(highestRole([])).toBe('user');
+    expect(highestRole([])).toBe('viewer');
   });
 
   it('looks at every assignment, global or scoped', () => {
@@ -130,14 +130,14 @@ describe('highestRole', () => {
 describe('canView', () => {
   it.each<[Role, Role, boolean]>([
     ['public', 'public', true],
-    ['public', 'user', false],
-    ['user', 'user', true],
-    ['user', 'editor', false],
-    ['user', 'member', false],
-    ['member', 'user', true],
+    ['public', 'viewer', false],
+    ['viewer', 'viewer', true],
+    ['viewer', 'editor', false],
+    ['viewer', 'member', false],
+    ['member', 'viewer', true],
     ['member', 'member', true],
     ['member', 'editor', false],
-    ['editor', 'user', true],
+    ['editor', 'viewer', true],
     ['editor', 'member', true],
     ['manager', 'editor', true],
   ])('%s viewing something for %s: %s', (effective, minRole, expected) => {
@@ -269,6 +269,19 @@ describe('canAssign and canRevoke', () => {
         { role: 'admin', scopeId: S1 },
         refused('invalid_assignment'),
       ],
+      // The implicit roles cannot be given, even by an admin.
+      [
+        'the implicit viewer role, even for an admin',
+        person('a', admin),
+        { role: 'viewer', scopeId: null } as never,
+        refused('invalid_assignment'),
+      ],
+      [
+        'the implicit viewer role on a scope',
+        person('a', admin),
+        { role: 'viewer', scopeId: S1 } as never,
+        refused('invalid_assignment'),
+      ],
     ])('%s', (_label, actor, assignment, expected) => {
       expect(can(actor, target, assignment)).toEqual(expected);
     });
@@ -384,6 +397,12 @@ describe('canInvite', () => {
       'an admin on a scope is invalid',
       person('a', admin),
       { role: 'admin', scopeId: S1 },
+      refused('invalid_assignment'),
+    ],
+    [
+      'the implicit viewer role is invalid',
+      person('a', admin),
+      { role: 'viewer', scopeId: null } as never,
       refused('invalid_assignment'),
     ],
   ])('%s', (_label, actor, assignment, expected) => {

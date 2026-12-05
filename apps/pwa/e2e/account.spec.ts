@@ -20,7 +20,7 @@ test.describe('the account page', () => {
 
     await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
     await expect(page.getByRole('main').getByText(editor.email, { exact: true })).toBeVisible();
-    await expect(page.getByText('Utilisateur', { exact: true })).toBeVisible();
+    await expect(page.getByText('Lecteur', { exact: true })).toBeVisible();
     await expect(page.getByText(`Éditeur · ${scope.name}`, { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Retirer/ })).toHaveCount(0);
   });

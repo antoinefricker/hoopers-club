@@ -51,7 +51,7 @@ describe('UserPage', () => {
     expect(
       screen.getByText(/camille@club.example · compte créé le 05\/03\/2026/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/rôle de base « Utilisateur »/)).toBeInTheDocument();
+    expect(screen.getByText(/rôle de base « Lecteur »/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '← Tous les utilisateurs' })).toHaveAttribute(
       'href',
       '/admin/utilisateurs',

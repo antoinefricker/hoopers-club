@@ -160,6 +160,9 @@ describe('invitations action', () => {
 
   it.each([
     ['an unknown role', 'owner:global'],
+    ['the implicit viewer role', 'viewer:global'],
+    ['the implicit viewer role on a scope', `viewer:${S1}`],
+    ['the former name of the implicit role', 'user:global'],
     ['an admin on a scope', `admin:${S1}`],
     ['a malformed value', 'editor'],
   ])('refuses %s without creating anything', async (_label, assignment) => {

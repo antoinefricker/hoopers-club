@@ -155,25 +155,25 @@ The Access module defines access rights to the site's pages and publications. It
 2. `manager`
 3. `editor`
 4. `member`
-5. `user`
+5. `viewer`
 6. `public` (unauthenticated)
 
 Scopes are named and created by an administrator in the global configuration (unique name). A scope is applied to content: on a page, children inherit their parent's scope and a child can override it (`inherit`, `none` or a specific scope); a post carries its scope directly. A scope cannot be deleted while content or assignments still use it; the admin lists what blocks the deletion, and there is no automatic cascade.
 
-A user has zero or more assignments, each a `{role, scope}` pair. A null scope applies globally, for example `{ role: manager, scope: null }`; `{ role: editor, scope: 'partners' }` makes the user an editor on content in the `partners` scope. Only `admin`, `manager`, `editor` and `member` are stored: `user` is implicit for every account (so every signed-in user is at least `user` everywhere) and `public` is a visitor. An `admin` is always global (a database check enforces it), while `manager`, `editor` and `member` can be global or scoped, and the same role on the same scope is given once. The effective rank on a piece of content is the highest role among the user's assignments that have no scope or that match the content's effective scope; on content without a scope, only global assignments count.
+A user has zero or more assignments, each a `{role, scope}` pair. A null scope applies globally, for example `{ role: manager, scope: null }`; `{ role: editor, scope: 'partners' }` makes the user an editor on content in the `partners` scope. Only `admin`, `manager`, `editor` and `member` are stored: `viewer` is implicit for every account (so every signed-in user is at least `viewer` everywhere, and the role can never be assigned or invited) and `public` is a visitor. An `admin` is always global (a database check enforces it), while `manager`, `editor` and `member` can be global or scoped, and the same role on the same scope is given once. The effective rank on a piece of content is the highest role among the user's assignments that have no scope or that match the content's effective scope; on content without a scope, only global assignments count.
 
 ### Viewing
 
 - A page or post has a minimum role to view it (inherited with override on pages), and a layout block can have its own minimum role. The server filters out blocks the user's rank does not allow, so hidden blocks are never sent to the client.
 - A visitor without an account who requests restricted content is redirected to the login page and returned to the page after signing in. A signed-in user whose rank is too low sees an explicit "access denied" page.
 - Menus and listings only show items the user can view.
-- Limitation: since every authenticated user is at least `user`, content meant only for a scope's members needs a minimum role above `user` (for example `editor` on the `partners` scope). A per-scope "members only" setting that ignores the global `user` floor can be added later without changing the model.
+- Limitation: since every authenticated user is at least `viewer`, content meant only for a scope's members needs a minimum role above `viewer` (for example `editor` on the `partners` scope). A per-scope "members only" setting that ignores the global `viewer` floor can be added later without changing the model.
 
 ### Rights by role
 
 Edit rights come from the user's effective rank, set globally and not per page.
 
-- `member` takes part in the club's life, within its scope. It is a rank between `user` and `editor`: the features that need it (participation) define what it unlocks, and it never reaches the administration area, which starts at `editor`.
+- `member` takes part in the club's life, within its scope. It is a rank between `viewer` and `editor`: the features that need it (participation) define what it unlocks, and it never reaches the administration area, which starts at `editor`.
 - `editor` creates and edits content within its scope and can delete their own drafts.
 - `manager` also publishes, withdraws and deletes content, and manages role assignments and invitations, within its scope. An `editor` never manages assignments, even for the role they hold. With a global assignment it also edits menus.
 - `admin` also manages scopes, layouts and settings globally, and can do everything.
@@ -191,7 +191,7 @@ The rules live in `packages/core/access/rules.ts`, as pure functions that return
 
 ### Invitations
 
-An invitation is the only way to create an account after the seed. It holds an email address (lower case), at most one role with an optional scope (no role means a plain user), the person who sent it and an expiry of 7 days. Only a hash of its token is stored.
+An invitation is the only way to create an account after the seed. It holds an email address (lower case), at most one role with an optional scope (no role means a plain viewer), the person who sent it and an expiry of 7 days. Only a hash of its token is stored.
 
 - Who may invite: a manager or admin, for a role they could give. A global manager manages every invitation except those that give a role above theirs; a scoped manager manages the ones they sent and the ones on their scopes. An address has at most one pending invitation (an expired one still holds it: it is resent or cancelled), and an address that already has an account cannot be invited.
 - Resending gives the invitation a new link and expiry and kills the old link. Cancelling deletes it.
@@ -334,7 +334,7 @@ The Media module is a library of images used by `seoImage` fields and by layout 
 - accepted formats and the maximum size are configured in the application (proposed: JPG, PNG and WebP, 10 MB)
 - image variants are generated on upload
 - layout blocks pick images from the library through a picker
-- each image has `minRole` (default `user`) and an optional `scope` (default `null`), evaluated like content
+- each image has `minRole` (default `viewer`) and an optional `scope` (default `null`), evaluated like content
 - public images (`minRole` `public`) are stored in a public bucket and cached through the CDN; restricted images are stored in a private bucket and served through the app, which checks the user's rank and redirects to a short-lived presigned URL
 - a block can only use images whose `minRole` is at or below the block's own; the admin warns when a public image is used only in restricted blocks
 - `seoImage` must be a public image

@@ -25,7 +25,7 @@ export const DEMO_ACCOUNTS: readonly { email: string; name: string; role: DemoRo
   { email: 'manager@hoopers-club.local', name: 'Gestionnaire', role: 'manager' },
   { email: 'editor@hoopers-club.local', name: 'Éditeur', role: 'editor' },
   { email: 'member@hoopers-club.local', name: 'Membre', role: 'member' },
-  { email: 'user@hoopers-club.local', name: 'Utilisateur', role: null },
+  { email: 'viewer@hoopers-club.local', name: 'Lecteur', role: null },
 ];
 
 // The password rules match the ones of the sign-in forms (see `auth.server.ts` in `apps/pwa`).
