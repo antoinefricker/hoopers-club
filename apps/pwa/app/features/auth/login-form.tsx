@@ -103,7 +103,7 @@ function PasswordForm({ target }: { target: string }) {
       <Button type="submit" disabled={pending}>
         Se connecter
       </Button>
-      <Link to="/auth/reset-password" className="text-sm underline underline-offset-4">
+      <Link to="/auth/reinitialiser-mot-de-passe" className="text-sm underline underline-offset-4">
         Mot de passe oublié ?
       </Link>
     </form>

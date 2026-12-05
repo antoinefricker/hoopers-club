@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getUser } from '~/lib/session.server';
 
-import { loader as loginLoader } from '../../app/routes/auth.login';
-import { action as logoutAction, loader as logoutLoader } from '../../app/routes/auth.logout';
-import { loader as resetLoader } from '../../app/routes/auth.reset-password';
+import { loader as loginLoader } from '../../app/routes/auth.connexion';
+import { action as logoutAction, loader as logoutLoader } from '../../app/routes/auth.deconnexion';
+import { loader as resetLoader } from '../../app/routes/auth.reinitialiser-mot-de-passe';
 
 vi.mock('~/lib/session.server', () => ({ getUser: vi.fn() }));
 const signOut = vi.fn();
@@ -25,7 +25,7 @@ describe('login loader', () => {
   it('shows the page to a visitor and keeps a safe redirect', async () => {
     vi.mocked(getUser).mockResolvedValue(null);
 
-    const data = await loginLoader(args(get('/auth/login?redirectTo=/admin/pages')));
+    const data = await loginLoader(args(get('/auth/connexion?redirectTo=/admin/pages')));
 
     expect(data).toMatchObject({ redirectTo: '/admin/pages', googleEnabled: false });
   });
@@ -33,7 +33,7 @@ describe('login loader', () => {
   it('drops a redirect to another site', async () => {
     vi.mocked(getUser).mockResolvedValue(null);
 
-    const data = await loginLoader(args(get('/auth/login?redirectTo=//evil.example')));
+    const data = await loginLoader(args(get('/auth/connexion?redirectTo=//evil.example')));
 
     expect(data).toMatchObject({ redirectTo: '/compte' });
   });
@@ -41,7 +41,7 @@ describe('login loader', () => {
   it('tells the page when the password was just changed', async () => {
     vi.mocked(getUser).mockResolvedValue(null);
 
-    const data = await loginLoader(args(get('/auth/login?reset=ok')));
+    const data = await loginLoader(args(get('/auth/connexion?reset=ok')));
 
     expect(data).toMatchObject({ passwordChanged: true });
   });
@@ -49,7 +49,7 @@ describe('login loader', () => {
   it('sends a signed-in user to the requested page', async () => {
     vi.mocked(getUser).mockResolvedValue({ id: '1' } as never);
 
-    const response = await loginLoader(args(get('/auth/login?redirectTo=/admin/pages'))).catch(
+    const response = await loginLoader(args(get('/auth/connexion?redirectTo=/admin/pages'))).catch(
       (thrown: Response) => thrown,
     );
 
@@ -61,11 +61,11 @@ describe('login loader', () => {
 
 describe('reset password loader', () => {
   it('passes the token and the error of the link to the page', () => {
-    expect(resetLoader(args(get('/auth/reset-password?token=abc')))).toEqual({
+    expect(resetLoader(args(get('/auth/reinitialiser-mot-de-passe?token=abc')))).toEqual({
       token: 'abc',
       error: null,
     });
-    expect(resetLoader(args(get('/auth/reset-password?error=INVALID_TOKEN')))).toEqual({
+    expect(resetLoader(args(get('/auth/reinitialiser-mot-de-passe?error=INVALID_TOKEN')))).toEqual({
       token: null,
       error: 'INVALID_TOKEN',
     });
@@ -89,11 +89,11 @@ describe('logout route', () => {
     );
 
     const response = await logoutAction(
-      args(new Request('http://localhost:5173/auth/logout', { method: 'POST' })),
+      args(new Request('http://localhost:5173/auth/deconnexion', { method: 'POST' })),
     );
 
     expect(response.status).toBe(302);
-    expect(response.headers.get('Location')).toBe('/auth/login');
+    expect(response.headers.get('Location')).toBe('/auth/connexion');
     expect(response.headers.get('Set-Cookie')).toContain('Max-Age=0');
   });
 });

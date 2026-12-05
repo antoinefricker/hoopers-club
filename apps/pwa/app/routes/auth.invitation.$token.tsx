@@ -65,7 +65,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       headers: request.headers,
       asResponse: true,
     });
-    if (!signedIn.ok) return redirect('/auth/login');
+    if (!signedIn.ok) return redirect('/auth/connexion');
 
     const headers = new Headers();
     for (const cookie of signedIn.headers.getSetCookie()) headers.append('Set-Cookie', cookie);

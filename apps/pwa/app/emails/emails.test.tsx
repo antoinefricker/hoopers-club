@@ -22,7 +22,7 @@ describe('OtpEmail', () => {
 });
 
 describe('ResetPasswordEmail', () => {
-  const url = 'http://localhost:5173/auth/reset-password?token=abc123';
+  const url = 'http://localhost:5173/auth/reinitialiser-mot-de-passe?token=abc123';
   const element = <ResetPasswordEmail url={url} expiresInMinutes={60} />;
 
   it('links the button to the reset page', async () => {

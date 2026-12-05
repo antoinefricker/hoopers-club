@@ -17,7 +17,7 @@ test.describe('who can enter the administration', () => {
     const editor = await makeAccount({ roles: [{ role: 'editor' }] });
 
     await page.goto('/admin');
-    await expect(page).toHaveURL(/\/auth\/login\?redirectTo=%2Fadmin$/);
+    await expect(page).toHaveURL(/\/auth\/connexion\?redirectTo=%2Fadmin$/);
     await page.getByRole('tabpanel').getByLabel('Adresse email').fill(editor.email);
     await page.getByRole('tabpanel').getByLabel('Mot de passe').fill(editor.password);
     await page.getByRole('tabpanel').getByRole('button', { name: 'Se connecter' }).click();
@@ -396,7 +396,7 @@ test.describe('invitations', () => {
 
     // They can sign out and sign in again with the password they chose.
     await guestPage.getByRole('button', { name: 'Se déconnecter' }).click();
-    await expect(guestPage).toHaveURL(/\/auth\/login$/);
+    await expect(guestPage).toHaveURL(/\/auth\/connexion$/);
     await signInWithPassword(guestPage, invitee, NEW_PASSWORD);
     await expect(guestPage).toHaveURL(/\/admin\/compte$/);
 

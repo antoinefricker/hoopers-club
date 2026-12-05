@@ -13,7 +13,7 @@ export async function signInWithPassword(page: Page, email: string, password: st
  * login page. Going to another page right after the click would cancel the sign in.
  */
 export async function signIn(page: Page, person: { email: string; password: string }) {
-  await page.goto('/auth/login');
+  await page.goto('/auth/connexion');
   await signInWithPassword(page, person.email, person.password);
-  await page.waitForURL((url) => !url.pathname.startsWith('/auth/login'));
+  await page.waitForURL((url) => !url.pathname.startsWith('/auth/connexion'));
 }

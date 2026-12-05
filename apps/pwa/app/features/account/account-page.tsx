@@ -103,7 +103,7 @@ export function AccountPage({ user, roles, emailConfirmed, embedded = false }: A
       </Section>
 
       {!embedded && (
-        <Form method="post" action="/auth/logout">
+        <Form method="post" action="/auth/deconnexion">
           <Button type="submit" variant="outline">
             Se déconnecter
           </Button>

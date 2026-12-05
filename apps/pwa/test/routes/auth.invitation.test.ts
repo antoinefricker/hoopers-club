@@ -145,7 +145,7 @@ describe('invitation action', () => {
 
     const response = (await action(post(validForm))) as Response;
 
-    expect(response.headers.get('Location')).toBe('/auth/login');
+    expect(response.headers.get('Location')).toBe('/auth/connexion');
   });
 
   it('refuses two different passwords before touching the invitation', async () => {

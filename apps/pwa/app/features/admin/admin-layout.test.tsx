@@ -26,7 +26,7 @@ function renderAdmin(permissions: Parameters<typeof adminNavigation>[0], path = 
         </AdminLayout>
       ),
     },
-    { path: '/auth/logout', action: () => null, Component: () => null },
+    { path: '/auth/deconnexion', action: () => null, Component: () => null },
   ]);
   return render(<Stub initialEntries={[path]} />);
 }

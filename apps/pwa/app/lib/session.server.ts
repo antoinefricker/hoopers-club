@@ -16,7 +16,7 @@ export async function getUser(request: Request) {
 function redirectToLogin(request: Request) {
   const url = new URL(request.url);
   const redirectTo = encodeURIComponent(`${url.pathname}${url.search}`);
-  return redirect(`/auth/login?redirectTo=${redirectTo}`);
+  return redirect(`/auth/connexion?redirectTo=${redirectTo}`);
 }
 
 /**

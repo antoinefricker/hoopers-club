@@ -19,7 +19,7 @@ async function requestCode(page: Page, email: string) {
 
 test.describe('sign in with a password', () => {
   test('signs in, shows the account and signs out', async ({ page, account }) => {
-    await page.goto('/auth/login');
+    await page.goto('/auth/connexion');
     await signInWithPassword(page, account.email, account.password);
 
     await expect(page).toHaveURL(/\/compte$/);
@@ -27,10 +27,10 @@ test.describe('sign in with a password', () => {
     await expect(page.getByText(account.email)).toBeVisible();
 
     await page.getByRole('button', { name: 'Se déconnecter' }).click();
-    await expect(page).toHaveURL(/\/auth\/login$/);
+    await expect(page).toHaveURL(/\/auth\/connexion$/);
 
     await page.goto('/compte');
-    await expect(page).toHaveURL(/\/auth\/login\?redirectTo=%2Fcompte$/);
+    await expect(page).toHaveURL(/\/auth\/connexion\?redirectTo=%2Fcompte$/);
   });
 
   test('the seeded account can sign in', async ({ page }) => {
@@ -38,23 +38,23 @@ test.describe('sign in with a password', () => {
     const email = process.env.SEED_ADMIN_EMAIL || 'admin@hoopers-club.local';
     const password = process.env.SEED_ADMIN_PASSWORD || 'hoopers-club';
 
-    await page.goto('/auth/login');
+    await page.goto('/auth/connexion');
     await signInWithPassword(page, email, password);
 
     await expect(page.getByRole('main').getByText(email, { exact: true })).toBeVisible();
   });
 
   test('a wrong password shows a French error', async ({ page, account }) => {
-    await page.goto('/auth/login');
+    await page.goto('/auth/connexion');
     await signInWithPassword(page, account.email, 'not-the-right-password');
 
     await expect(page.getByRole('alert')).toHaveText('Adresse email ou mot de passe incorrect.');
-    await expect(page).toHaveURL(/\/auth\/login$/);
+    await expect(page).toHaveURL(/\/auth\/connexion$/);
   });
 
   test('a protected page sends the visitor back after signing in', async ({ page, account }) => {
     await page.goto('/compte');
-    await expect(page).toHaveURL(/\/auth\/login\?redirectTo=%2Fcompte$/);
+    await expect(page).toHaveURL(/\/auth\/connexion\?redirectTo=%2Fcompte$/);
 
     await signInWithPassword(page, account.email, account.password);
 
@@ -62,18 +62,18 @@ test.describe('sign in with a password', () => {
   });
 
   test('a redirect to another site is ignored', async ({ page, account }) => {
-    await page.goto('/auth/login?redirectTo=//evil.example/steal');
+    await page.goto('/auth/connexion?redirectTo=//evil.example/steal');
     await signInWithPassword(page, account.email, account.password);
 
     await expect(page).toHaveURL(/\/compte$/);
   });
 
   test('a signed-in user does not see the login page', async ({ page, account }) => {
-    await page.goto('/auth/login');
+    await page.goto('/auth/connexion');
     await signInWithPassword(page, account.email, account.password);
     await expect(page).toHaveURL(/\/compte$/);
 
-    await page.goto('/auth/login');
+    await page.goto('/auth/connexion');
 
     await expect(page).toHaveURL(/\/compte$/);
   });
@@ -81,7 +81,7 @@ test.describe('sign in with a password', () => {
 
 test.describe('sign in with a one-time password', () => {
   test('signs in with the code received by email', async ({ page, account }) => {
-    await page.goto('/auth/login');
+    await page.goto('/auth/connexion');
     await requestCode(page, account.email);
 
     const code = extractCode(await waitForEmail(account.email, OTP_SUBJECT));
@@ -93,7 +93,7 @@ test.describe('sign in with a one-time password', () => {
   });
 
   test('a wrong code shows a French error', async ({ page, account }) => {
-    await page.goto('/auth/login');
+    await page.goto('/auth/connexion');
     await requestCode(page, account.email);
 
     const code = extractCode(await waitForEmail(account.email, OTP_SUBJECT));
@@ -102,14 +102,14 @@ test.describe('sign in with a one-time password', () => {
     await page.getByRole('button', { name: 'Se connecter' }).click();
 
     await expect(page.getByRole('alert')).toHaveText('Ce code est incorrect.');
-    await expect(page).toHaveURL(/\/auth\/login$/);
+    await expect(page).toHaveURL(/\/auth\/connexion$/);
   });
 
   test('an unknown address gets the same answer and no email', async ({ page, database }) => {
     const unknown = `nobody-${Date.now()}@hoopers-club.local`;
     await database.pool.query('delete from rate_limit');
 
-    await page.goto('/auth/login');
+    await page.goto('/auth/connexion');
     await requestCode(page, unknown);
 
     await page.waitForTimeout(1500);
@@ -120,7 +120,7 @@ test.describe('sign in with a one-time password', () => {
 
 test.describe('password reset', () => {
   test('chooses a new password with the emailed link', async ({ page, account }) => {
-    await page.goto('/auth/reset-password');
+    await page.goto('/auth/reinitialiser-mot-de-passe');
     await page.getByLabel('Adresse email').fill(account.email);
     await page.getByRole('button', { name: 'Envoyer le lien' }).click();
     await expect(page.getByRole('status')).toContainText(
@@ -129,14 +129,14 @@ test.describe('password reset', () => {
 
     const link = extractResetLink(await waitForEmail(account.email, RESET_SUBJECT));
     await page.goto(link);
-    await expect(page).toHaveURL(/\/auth\/reset-password\?token=/);
+    await expect(page).toHaveURL(/\/auth\/reinitialiser-mot-de-passe\?token=/);
 
     const newPassword = 'a-brand-new-password-123';
     await page.getByLabel('Nouveau mot de passe').fill(newPassword);
     await page.getByLabel('Confirmer le mot de passe').fill(newPassword);
     await page.getByRole('button', { name: 'Enregistrer le mot de passe' }).click();
 
-    await expect(page).toHaveURL(/\/auth\/login\?reset=ok$/);
+    await expect(page).toHaveURL(/\/auth\/connexion\?reset=ok$/);
     await expect(page.getByRole('status')).toHaveText(
       'Votre mot de passe a été modifié. Vous pouvez vous connecter.',
     );
@@ -149,7 +149,7 @@ test.describe('password reset', () => {
 
     // The link works only once.
     await page.goto(link);
-    await expect(page).toHaveURL(/\/auth\/reset-password\?error=INVALID_TOKEN$/);
+    await expect(page).toHaveURL(/\/auth\/reinitialiser-mot-de-passe\?error=INVALID_TOKEN$/);
     await expect(page.getByRole('alert')).toHaveText(
       'Ce lien est invalide ou a expiré. Faites une nouvelle demande.',
     );
@@ -159,7 +159,7 @@ test.describe('password reset', () => {
     const unknown = `nobody-${Date.now()}@hoopers-club.local`;
     await database.pool.query('delete from rate_limit');
 
-    await page.goto('/auth/reset-password');
+    await page.goto('/auth/reinitialiser-mot-de-passe');
     await page.getByLabel('Adresse email').fill(unknown);
     await page.getByRole('button', { name: 'Envoyer le lien' }).click();
 
@@ -203,7 +203,7 @@ test.describe('login page options', () => {
   test('hides Google when it is not configured', async ({ page }) => {
     test.skip(Boolean(process.env.GOOGLE_CLIENT_ID), 'Google is configured on this machine');
 
-    await page.goto('/auth/login');
+    await page.goto('/auth/connexion');
 
     await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Continuer avec Google' })).toHaveCount(0);

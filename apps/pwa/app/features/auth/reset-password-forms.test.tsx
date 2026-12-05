@@ -18,10 +18,10 @@ const ok = { data: {}, error: null };
 
 function renderAt(Component: () => React.ReactElement) {
   const Stub = createRoutesStub([
-    { path: '/auth/reset-password', Component },
-    { path: '/auth/login', Component: () => <p>Page connexion</p> },
+    { path: '/auth/reinitialiser-mot-de-passe', Component },
+    { path: '/auth/connexion', Component: () => <p>Page connexion</p> },
   ]);
-  return render(<Stub initialEntries={['/auth/reset-password']} />);
+  return render(<Stub initialEntries={['/auth/reinitialiser-mot-de-passe']} />);
 }
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ describe('RequestPasswordResetForm', () => {
 
     expect(requestPasswordReset).toHaveBeenCalledWith({
       email: 'nobody@example.com',
-      redirectTo: '/auth/reset-password',
+      redirectTo: '/auth/reinitialiser-mot-de-passe',
     });
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Si cette adresse correspond à un compte, un email vient de lui être envoyé',

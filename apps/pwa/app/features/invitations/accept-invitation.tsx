@@ -29,7 +29,7 @@ export function InvalidInvitation() {
             invitation à la personne qui vous l’a envoyée.
           </AlertDescription>
         </Alert>
-        <Link to="/auth/login" className="text-sm underline underline-offset-4">
+        <Link to="/auth/connexion" className="text-sm underline underline-offset-4">
           Aller à la connexion
         </Link>
       </div>

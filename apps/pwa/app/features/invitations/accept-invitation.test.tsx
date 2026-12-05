@@ -96,7 +96,7 @@ describe('InvalidInvitation', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('expiré ou déjà servi');
     expect(screen.getByRole('link', { name: 'Aller à la connexion' })).toHaveAttribute(
       'href',
-      '/auth/login',
+      '/auth/connexion',
     );
   });
 });

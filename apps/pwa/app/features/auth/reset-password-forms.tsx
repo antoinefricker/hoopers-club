@@ -23,7 +23,7 @@ export function RequestPasswordResetForm() {
 
     const { error } = await authClient.requestPasswordReset({
       email,
-      redirectTo: '/auth/reset-password',
+      redirectTo: '/auth/reinitialiser-mot-de-passe',
     });
 
     setPending(false);
@@ -43,7 +43,7 @@ export function RequestPasswordResetForm() {
             pour choisir un nouveau mot de passe.
           </AlertDescription>
         </Alert>
-        <Link to="/auth/login" className="text-sm underline underline-offset-4">
+        <Link to="/auth/connexion" className="text-sm underline underline-offset-4">
           Retour à la connexion
         </Link>
       </div>
@@ -64,7 +64,7 @@ export function RequestPasswordResetForm() {
       <Button type="submit" disabled={pending}>
         Envoyer le lien
       </Button>
-      <Link to="/auth/login" className="text-sm underline underline-offset-4">
+      <Link to="/auth/connexion" className="text-sm underline underline-offset-4">
         Retour à la connexion
       </Link>
     </form>
@@ -100,7 +100,7 @@ export function NewPasswordForm({ token }: { token: string }) {
       setPending(false);
       return;
     }
-    await navigate('/auth/login?reset=ok');
+    await navigate('/auth/connexion?reset=ok');
   }
 
   return (

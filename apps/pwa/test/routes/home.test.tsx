@@ -45,7 +45,7 @@ describe('home page', () => {
 
     expect(await screen.findByRole('link', { name: 'Se connecter' })).toHaveAttribute(
       'href',
-      '/auth/login',
+      '/auth/connexion',
     );
     expect(screen.queryByRole('link', { name: 'Administration' })).not.toBeInTheDocument();
   });

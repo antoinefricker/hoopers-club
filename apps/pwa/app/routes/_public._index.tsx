@@ -30,7 +30,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         {loaderData.canAccessAdmin ? (
           <Link to="/admin">Administration</Link>
         ) : (
-          <Link to="/auth/login">Se connecter</Link>
+          <Link to="/auth/connexion">Se connecter</Link>
         )}
       </Button>
     </main>

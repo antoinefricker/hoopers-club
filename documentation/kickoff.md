@@ -57,7 +57,7 @@ hoopers-club/
 │   │   │   │   ├── _public.blog._index.tsx   ← post feed
 │   │   │   │   ├── _public.blog.$slug.tsx    ← post
 │   │   │   │   ├── _public.$.tsx             ← pages resolved by path
-│   │   │   │   ├── auth.login.tsx, auth.logout.ts, auth.invitation.$token.tsx, auth.reset-password.tsx
+│   │   │   │   ├── auth.connexion.tsx, auth.deconnexion.ts, auth.invitation.$token.tsx, auth.reinitialiser-mot-de-passe.tsx
 │   │   │   │   ├── compte.tsx                ← account page of the signed-in user (editors and above are sent to admin.compte.tsx)
 │   │   │   │   ├── admin.tsx, admin._index.tsx, admin.utilisateurs._index.tsx, admin.utilisateurs.$id.tsx, admin.invitations.tsx, admin.perimetres.tsx, admin.compte.tsx
 │   │   │   │   ├── admin.*.tsx               ← later: pages, posts, menus, layouts

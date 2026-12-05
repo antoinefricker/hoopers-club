@@ -82,7 +82,7 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
                 Mon compte
               </NavLink>
             </Button>
-            <Form method="post" action="/auth/logout">
+            <Form method="post" action="/auth/deconnexion">
               <Button type="submit" variant="outline" className="w-full">
                 <LogOut aria-hidden="true" />
                 Se déconnecter

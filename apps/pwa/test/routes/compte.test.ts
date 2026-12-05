@@ -64,7 +64,7 @@ describe('account loader', () => {
   );
 
   it('lets the redirect of a visitor through', async () => {
-    const redirect = new Response(null, { status: 302, headers: { Location: '/auth/login' } });
+    const redirect = new Response(null, { status: 302, headers: { Location: '/auth/connexion' } });
     vi.mocked(requireAccess).mockRejectedValue(redirect);
 
     await expect(loader(args())).rejects.toBe(redirect);

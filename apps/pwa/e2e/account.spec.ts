@@ -111,7 +111,7 @@ test.describe('the account page', () => {
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
     await otherPage.goto('/compte');
-    await expect(otherPage).toHaveURL(/\/auth\/login\?redirectTo=%2Fcompte$/);
+    await expect(otherPage).toHaveURL(/\/auth\/connexion\?redirectTo=%2Fcompte$/);
     const attempt = (password: string) =>
       request.post('/api/auth/sign-in/email', {
         headers: { Origin: baseURL!, 'X-Forwarded-For': '203.0.113.90' },

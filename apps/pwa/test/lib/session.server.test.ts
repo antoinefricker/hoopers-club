@@ -51,7 +51,7 @@ describe('requireUser', () => {
 
     expect(thrown!.status).toBe(302);
     expect(thrown!.headers.get('Location')).toBe(
-      '/auth/login?redirectTo=%2Fadmin%2Futilisateurs%3Fpage%3D2',
+      '/auth/connexion?redirectTo=%2Fadmin%2Futilisateurs%3Fpage%3D2',
     );
   });
 });
@@ -81,7 +81,7 @@ describe('requireAccess', () => {
     const { thrown } = await outcome(requireAccess(request('/compte')));
 
     expect(thrown!.status).toBe(302);
-    expect(thrown!.headers.get('Location')).toBe('/auth/login?redirectTo=%2Fcompte');
+    expect(thrown!.headers.get('Location')).toBe('/auth/connexion?redirectTo=%2Fcompte');
   });
 
   it('gives a signed-in user and their assignments, whatever their rank', async () => {
@@ -101,7 +101,7 @@ describe('requireRole', () => {
     const { thrown } = await outcome(requireRole(request('/admin'), 'editor'));
 
     expect(thrown!.status).toBe(302);
-    expect(thrown!.headers.get('Location')).toBe('/auth/login?redirectTo=%2Fadmin');
+    expect(thrown!.headers.get('Location')).toBe('/auth/connexion?redirectTo=%2Fadmin');
   });
 
   it('shows the access denied page to a signed-in user whose rank is too low', async () => {

@@ -15,7 +15,7 @@ test.describe('public site', () => {
     await page.goto('/');
     await page.getByRole('link', { name: 'Se connecter' }).click();
 
-    await expect(page).toHaveURL('/auth/login');
+    await expect(page).toHaveURL('/auth/connexion');
     await expect(page).toHaveTitle('Connexion – HoopersClub');
   });
 

@@ -52,10 +52,10 @@ An existing local database keeps the passwords it already has: run `make db-rese
 
 ### Signing in locally
 
-Open `/auth/login` and sign in with the first account, either with its password or with a code sent by email. Sign-up is closed: other accounts are created by invitation (see below).
+Open `/auth/connexion` and sign in with the first account, either with its password or with a code sent by email. Sign-up is closed: other accounts are created by invitation (see below).
 
 - **Emails:** Mailpit catches every email the app sends (one-time codes, password reset links). Read them at `http://localhost:8026` (see the ports table).
-- **Password reset:** `/auth/reset-password` sends a link by email. Resetting the password of the seeded account changes it, so run `make db-reset` to get the local password back.
+- **Password reset:** `/auth/reinitialiser-mot-de-passe` sends a link by email. Resetting the password of the seeded account changes it, so run `make db-reset` to get the local password back.
 - **Account page:** `/compte` shows the signed-in account and its roles, and lets you change your name, your email address (two confirmations by email: one from each address) and your password. Visiting it without a session redirects to the login page, which brings you back after signing in. Editors and above (anyone who can enter the administration) are sent to `/admin/compte`, the same page inside the administration menu.
 
 #### Roles, scopes and invitations
