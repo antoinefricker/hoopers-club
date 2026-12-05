@@ -79,13 +79,14 @@ Google only signs in an account that already exists: it is linked to the account
 
 ## Makefile
 
-The Makefile is the go-to entry point for everyday tasks. Running `make` with no argument prints the list below. Targets only call `pnpm`, `turbo` or `docker compose`.
+The Makefile is the go-to entry point for everyday tasks. Running `make` with no argument prints the list below. Targets only call `pnpm`, `turbo` or `docker compose`, except `dev-stop`, which uses `pkill`.
 
 | Target          | What it does                                                                                               |
 | --------------- | ---------------------------------------------------------------------------------------------------------- |
 | `help`          | List all targets (default)                                                                                 |
 | `setup`         | First-time setup: dependencies, `.env`, services, migrations and seed                                      |
 | `dev`           | Start the services if needed, then run the app and the worker in watch mode                                |
+| `dev-stop`      | Stop the app and the worker started by `make dev` (the services keep running)                              |
 | `services-up`   | Start local Postgres and Mailpit and wait until they are healthy                                           |
 | `services-down` | Stop local Postgres and Mailpit (data is kept)                                                             |
 | `build`         | Build all apps and packages                                                                                |
