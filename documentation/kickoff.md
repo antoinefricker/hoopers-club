@@ -154,12 +154,13 @@ The Access module defines access rights to the site's pages and publications. It
 1. `admin`
 2. `manager`
 3. `editor`
-4. `user`
-5. `public` (unauthenticated)
+4. `member`
+5. `user`
+6. `public` (unauthenticated)
 
 Scopes are named and created by an administrator in the global configuration (unique name). A scope is applied to content: on a page, children inherit their parent's scope and a child can override it (`inherit`, `none` or a specific scope); a post carries its scope directly. A scope cannot be deleted while content or assignments still use it; the admin lists what blocks the deletion, and there is no automatic cascade.
 
-A user has zero or more assignments, each a `{role, scope}` pair. A null scope applies globally, for example `{ role: manager, scope: null }`; `{ role: editor, scope: 'partners' }` makes the user an editor on content in the `partners` scope. Only `admin`, `manager` and `editor` are stored: `user` is implicit for every account (so every signed-in user is at least `user` everywhere) and `public` is a visitor. An `admin` is always global (a database check enforces it), while `manager` and `editor` can be global or scoped, and the same role on the same scope is given once. The effective rank on a piece of content is the highest role among the user's assignments that have no scope or that match the content's effective scope; on content without a scope, only global assignments count.
+A user has zero or more assignments, each a `{role, scope}` pair. A null scope applies globally, for example `{ role: manager, scope: null }`; `{ role: editor, scope: 'partners' }` makes the user an editor on content in the `partners` scope. Only `admin`, `manager`, `editor` and `member` are stored: `user` is implicit for every account (so every signed-in user is at least `user` everywhere) and `public` is a visitor. An `admin` is always global (a database check enforces it), while `manager`, `editor` and `member` can be global or scoped, and the same role on the same scope is given once. The effective rank on a piece of content is the highest role among the user's assignments that have no scope or that match the content's effective scope; on content without a scope, only global assignments count.
 
 ### Viewing
 
@@ -172,6 +173,7 @@ A user has zero or more assignments, each a `{role, scope}` pair. A null scope a
 
 Edit rights come from the user's effective rank, set globally and not per page.
 
+- `member` takes part in the club's life, within its scope. It is a rank between `user` and `editor`: the features that need it (participation) define what it unlocks, and it never reaches the administration area, which starts at `editor`.
 - `editor` creates and edits content within its scope and can delete their own drafts.
 - `manager` also publishes, withdraws and deletes content, and manages role assignments and invitations, within its scope. An `editor` never manages assignments, even for the role they hold. With a global assignment it also edits menus.
 - `admin` also manages scopes, layouts and settings globally, and can do everything.

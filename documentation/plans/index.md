@@ -5,4 +5,4 @@
 | 001   | [Monorepo scaffold](001-monorepo-scaffold-11-2026.md)         | Done   |
 | 002   | [Authentication](002-authentication-11-2026.md)               | Done   |
 | 003   | [Access module and admin shell](003-access-module-11-2026.md) | Done   |
-| 004   | [Member role](004-member-role-12-2026.md)                     | Draft  |
+| 004   | [Member role](004-member-role-12-2026.md)                     | Done   |

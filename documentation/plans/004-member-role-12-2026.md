@@ -1,6 +1,6 @@
 # Plan 004 — Member role
 
-Status: draft, waiting for review
+Status: implemented, waiting for review of the pull request
 
 Source: `documentation/kickoff.md` (Access module: roles, Rights by role, Assigning roles) and plan 003 (Access module and admin shell), which this plan extends.
 
@@ -139,3 +139,12 @@ Commit: `docs: add plan 004 — Member role`, the first commit on the branch, be
 - **Enum change.** `ALTER TYPE … ADD VALUE` is not reversible without recreating the type. The migration is additive and safe on a populated database, but rolling it back means a manual step if a `member` row already exists.
 - **A rank with no rights.** Until a feature uses it, `member` behaves exactly like `user` everywhere, apart from being visible in the administration. That is intended, but it means the role is only testable through the access rules until the participation features exist.
 - **Higher thresholds.** Content that needs `editor` is not visible to a `member`, and content that needs `member` is not visible to a `user`. Later plans must choose each `minRole` deliberately, since `member` now exists as a value to pick.
+
+## Deviations and findings
+
+Recorded while implementing, so that the plan and the code agree.
+
+- **Mutations (section 3):** no production change was needed. The mutations and invitations already depend only on the rules, so adding `member` to the rank table was enough. The section became tests only.
+- **Seed and README (section 4):** the README table of demo accounts lists the new `member@hoopers-club.local` account.
+- **Tests that listed the options exactly:** the users route test, and the two end-to-end assertions on what a scoped manager is offered, now include `Membre`.
+- **Roadmap (section 7):** this plan is inserted as 004 and the following plans are renumbered 005 to 012 in `documentation/roadmap.md`. Nothing else referred to those numbers.
