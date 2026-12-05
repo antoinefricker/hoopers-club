@@ -1,5 +1,6 @@
 // Errors of the media module. The code is stable, so the web app maps each one to a French
 // message; the message of the error itself is for logs only.
+import type { MediaDenialReason } from './rules';
 
 export type MediaErrorCode =
   /** The file is empty. */
@@ -11,11 +12,27 @@ export type MediaErrorCode =
   /** The file claims to be an image of a supported type but cannot be decoded. */
   | 'unreadable_image'
   /** The image has more pixels than allowed. */
-  | 'too_many_pixels';
+  | 'too_many_pixels'
+  /** The alternative text is blank. */
+  | 'alt_required'
+  /** The alternative text is longer than allowed. */
+  | 'alt_too_long'
+  /** The image does not exist (or its id is not an id). */
+  | 'not_found'
+  /** The scope chosen for the image does not exist. */
+  | 'scope_not_found'
+  /** A rule refused the action; `reason` says which one. */
+  | 'forbidden'
+  /** The object storage failed. Nothing was changed. */
+  | 'storage_failed';
 
 export class MediaError extends Error {
-  constructor(readonly code: MediaErrorCode) {
-    super(`Media operation refused: ${code}`);
+  constructor(
+    readonly code: MediaErrorCode,
+    /** Only for `forbidden`: the rule that refused. */
+    readonly reason?: MediaDenialReason,
+  ) {
+    super(`Media operation refused: ${code}${reason ? ` (${reason})` : ''}`);
     this.name = 'MediaError';
   }
 }

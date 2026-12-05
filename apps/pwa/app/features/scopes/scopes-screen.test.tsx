@@ -6,8 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { type ScopesActionData, ScopesScreen } from './scopes-screen';
 
 const scopes = [
-  { id: 'scope-1', name: 'Partenaires', assignmentCount: 2, invitationCount: 1 },
-  { id: 'scope-2', name: 'Jeunes', assignmentCount: 0, invitationCount: 0 },
+  { id: 'scope-1', name: 'Partenaires', assignmentCount: 2, invitationCount: 1, imageCount: 4 },
+  { id: 'scope-2', name: 'Jeunes', assignmentCount: 0, invitationCount: 0, imageCount: 0 },
+  { id: 'scope-3', name: 'Photos', assignmentCount: 0, invitationCount: 0, imageCount: 3 },
 ];
 
 /** Renders the screen and records the form data of each submission. */
@@ -41,7 +42,14 @@ describe('ScopesScreen', () => {
       within(row)
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
-    ).toEqual(['Partenaires', '2', '1', 'RenommerSupprimer']);
+    ).toEqual(['Partenaires', '2', '1', '4', 'RenommerSupprimer']);
+  });
+
+  it('does not let a scope be deleted while only images use it', () => {
+    renderScreen();
+
+    expect(screen.getByRole('button', { name: 'Supprimer le périmètre Photos' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Supprimer le périmètre Jeunes' })).toBeEnabled();
   });
 
   it('says so when there is no scope', () => {

@@ -21,7 +21,7 @@ describe('accessErrorMessage', () => {
 
   it('says what still uses a scope that cannot be deleted', () => {
     const message = accessErrorMessage(
-      new AccessError('scope_in_use', { assignments: 2, invitations: 1 }),
+      new AccessError('scope_in_use', { assignments: 2, invitations: 1, images: 0 }),
     );
 
     expect(message).toBe(
@@ -31,11 +31,40 @@ describe('accessErrorMessage', () => {
 
   it('uses the singular and leaves out what is not used', () => {
     expect(
-      accessErrorMessage(new AccessError('scope_in_use', { assignments: 1, invitations: 0 })),
+      accessErrorMessage(
+        new AccessError('scope_in_use', { assignments: 1, invitations: 0, images: 0 }),
+      ),
     ).toContain('Il reste 1 attribution de rôle :');
     expect(
-      accessErrorMessage(new AccessError('scope_in_use', { assignments: 0, invitations: 3 })),
+      accessErrorMessage(
+        new AccessError('scope_in_use', { assignments: 0, invitations: 3, images: 0 }),
+      ),
     ).toContain('Il reste 3 invitations en attente :');
+  });
+
+  it('counts the images that still use a scope', () => {
+    const message = (images: number) =>
+      accessErrorMessage(
+        new AccessError('scope_in_use', { assignments: 1, invitations: 0, images }),
+      );
+
+    expect(message(1)).toContain('Il reste 1 attribution de rôle et 1 image :');
+    expect(message(3)).toContain('Il reste 1 attribution de rôle et 3 images :');
+    expect(
+      accessErrorMessage(
+        new AccessError('scope_in_use', { assignments: 0, invitations: 0, images: 2 }),
+      ),
+    ).toContain('Il reste 2 images :');
+  });
+
+  it('lists three kinds of use with commas and a final "et"', () => {
+    const message = accessErrorMessage(
+      new AccessError('scope_in_use', { assignments: 2, invitations: 1, images: 3 }),
+    );
+
+    expect(message).toContain(
+      'Il reste 2 attributions de rôle, 1 invitation en attente et 3 images :',
+    );
   });
 
   it('has a message for every code', () => {

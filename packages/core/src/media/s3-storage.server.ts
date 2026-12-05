@@ -26,13 +26,16 @@ export type S3Config = {
   forcePathStyle: boolean;
 };
 
-export function createS3Storage(config: S3Config): ImageStorage {
-  const client = new S3Client({
+/** `client` is only given by tests, to simulate a service that fails. */
+export function createS3Storage(
+  config: S3Config,
+  client: S3Client = new S3Client({
     endpoint: config.endpoint,
     region: config.region,
     forcePathStyle: config.forcePathStyle,
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
-  });
+  }),
+): ImageStorage {
   const bucketName = (bucket: Bucket) =>
     bucket === 'public' ? config.publicBucket : config.privateBucket;
   const baseUrl = config.publicBaseUrl.replace(/\/+$/, '');
@@ -69,12 +72,17 @@ export function createS3Storage(config: S3Config): ImageStorage {
 
     async remove(bucket, keys) {
       if (keys.length === 0) return;
-      await client.send(
+      const result = await client.send(
         new DeleteObjectsCommand({
           Bucket: bucketName(bucket),
           Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
         }),
       );
+      // The service answers 200 even when some keys were not deleted: it lists them in the body.
+      if (result.Errors?.length) {
+        const failures = result.Errors.map((error) => `${error.Key}: ${error.Code}`).join(', ');
+        throw new Error(`The storage did not delete ${failures}`);
+      }
     },
 
     presignedUrl(key, expiresInSeconds) {

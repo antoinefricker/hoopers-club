@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import type { S3Client } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
 
 import { createS3Storage, type S3Config } from './s3-storage.server';
@@ -87,5 +88,30 @@ describe.skipIf(!process.env.S3_ENDPOINT)('s3 storage', () => {
     await new Promise((resolve) => setTimeout(resolve, 2500));
 
     expect((await fetch(url)).status).toBe(403);
+  });
+});
+
+describe('s3 storage, when the service refuses to delete a key', () => {
+  const config: S3Config = {
+    endpoint: 'http://localhost:1',
+    region: 'us-east-1',
+    accessKeyId: 'key',
+    secretAccessKey: 'secret',
+    publicBucket: 'public-bucket',
+    privateBucket: 'private-bucket',
+    publicBaseUrl: 'http://localhost:1/public-bucket',
+    forcePathStyle: true,
+  };
+
+  // DeleteObjects answers 200 even when it deleted nothing: the failures are listed in the body.
+  const clientRefusing = (code: string) =>
+    ({
+      send: async () => ({ Errors: [{ Key: 'images/a/320.webp', Code: code, Message: 'no' }] }),
+    }) as unknown as S3Client;
+
+  it('does not report success, since the object is still there', async () => {
+    const storage = createS3Storage(config, clientRefusing('AccessDenied'));
+
+    await expect(storage.remove('public', ['images/a/320.webp'])).rejects.toThrow(/AccessDenied/);
   });
 });

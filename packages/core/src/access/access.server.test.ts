@@ -17,7 +17,7 @@ import {
 import { getActor, getAssignments, getUser, listScopes, listUsers } from './queries.server';
 import type { Assignment } from './types';
 
-const { user, session, account, scopes, roleAssignments, invitations } = schema;
+const { user, session, account, scopes, roleAssignments, invitations, images } = schema;
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
@@ -63,11 +63,24 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
   }
 
   afterAll(async () => {
+    await db.delete(images).where(like(images.filename, `%-${suffix}`));
     await db.delete(invitations).where(like(invitations.email, `%-${suffix}@%`));
     await db.delete(user).where(like(user.id, `%-${suffix}`));
     await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
     await close();
   });
+
+  /** An image of the library on a scope, named so that the cleanup finds it. */
+  const insertImage = (filename: string, scopeId: string) =>
+    db.insert(images).values({
+      filename,
+      altText: 'Alt',
+      mimeType: 'image/png',
+      sizeBytes: 10,
+      width: 1,
+      height: 1,
+      scopeId,
+    });
 
   describe('queries', () => {
     it('reads the assignments of a user and builds the actor', async () => {
@@ -171,7 +184,19 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         name: label('counted'),
         assignmentCount: 2,
         invitationCount: 1,
+        imageCount: 0,
       });
+    });
+
+    it('counts the images that use a scope', async () => {
+      const scopeId = await createTestScope('with-images');
+      for (const name of ['a', 'b']) {
+        await insertImage(`${name}-${suffix}`, scopeId);
+      }
+
+      const found = (await listScopes(db)).find((scope) => scope.id === scopeId);
+
+      expect(found?.imageCount).toBe(2);
     });
   });
 
@@ -241,7 +266,11 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
 
       expect(error).toBeInstanceOf(AccessError);
       expect((error as AccessError).code).toBe('scope_in_use');
-      expect((error as AccessError).blockers).toEqual({ assignments: 1, invitations: 1 });
+      expect((error as AccessError).blockers).toEqual({
+        assignments: 1,
+        invitations: 1,
+        images: 0,
+      });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
     });
 
@@ -259,7 +288,11 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
       const error = await deleteScope(db, admin, scopeId).catch((e: unknown) => e);
 
       expect((error as AccessError).code).toBe('scope_in_use');
-      expect((error as AccessError).blockers).toEqual({ assignments: 0, invitations: 1 });
+      expect((error as AccessError).blockers).toEqual({
+        assignments: 0,
+        invitations: 1,
+        images: 0,
+      });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
       expect(
         await db
@@ -267,6 +300,24 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
           .from(invitations)
           .where(eq(invitations.email, `pending-only-${suffix}@hoopers-club.local`)),
       ).toHaveLength(1);
+    });
+
+    it('refuses to delete a scope that images use and counts them', async () => {
+      const admin = await createUser('i-admin', [global('admin')]);
+      const scopeId = await createTestScope('has-images');
+      await insertImage(`photo-${suffix}`, scopeId);
+      await insertImage(`logo-${suffix}`, scopeId);
+
+      const error = await deleteScope(db, admin, scopeId).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(AccessError);
+      expect((error as AccessError).code).toBe('scope_in_use');
+      expect((error as AccessError).blockers).toEqual({
+        assignments: 0,
+        invitations: 0,
+        images: 2,
+      });
+      expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
     });
 
     it('deletes a scope that only accepted invitations still mention', async () => {
