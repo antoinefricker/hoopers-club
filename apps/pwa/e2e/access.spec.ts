@@ -342,7 +342,7 @@ test.describe('a manager limited to a scope', () => {
     // The same for invitations.
     await page.goto('/admin/invitations');
     await expect(page.getByLabel('Rôle').getByRole('option')).toHaveText([
-      'Utilisateur (aucun rôle supplémentaire)',
+      'Lecteur (aucun rôle supplémentaire)',
       `Gestionnaire · ${own.name}`,
       `Éditeur · ${own.name}`,
       `Membre · ${own.name}`,
@@ -363,6 +363,16 @@ test.describe('a manager limited to a scope', () => {
         'Vous ne pouvez pas gérer ce rôle sur ce périmètre.',
       );
     }
+    // The implicit role cannot be given by a forged request either.
+    for (const assignment of ['viewer:global', `viewer:${own.id}`, 'user:global']) {
+      const response = await page.request.post(`/admin/utilisateurs/${target.id}`, {
+        form: { intent: 'assign', assignment },
+      });
+      expect(response.status(), assignment).toBe(400);
+    }
+    expect(
+      (await rolesOf(database, target.email)).filter((role) => /^(viewer|user)/.test(role)),
+    ).toEqual([]);
     const forgedOnBoss = await page.request.post(`/admin/utilisateurs/${boss.id}`, {
       form: { intent: 'revoke', assignment: 'admin:global' },
     });
