@@ -7,6 +7,7 @@ import {
   invitationSchema,
   scopeNameSchema,
 } from './schemas';
+import { ASSIGNABLE_ROLES } from './types';
 
 const scopeId = '11111111-1111-4111-8111-111111111111';
 
@@ -14,6 +15,13 @@ const scopeId = '11111111-1111-4111-8111-111111111111';
 function firstMessage(result: { success: boolean; error?: { issues: { message: string }[] } }) {
   return result.error?.issues[0]?.message;
 }
+
+describe('assignable roles', () => {
+  it('never include the implicit roles', () => {
+    expect(ASSIGNABLE_ROLES).not.toContain('viewer');
+    expect(ASSIGNABLE_ROLES).not.toContain('public');
+  });
+});
 
 describe('assignmentSchema', () => {
   it.each([
@@ -35,7 +43,9 @@ describe('assignmentSchema', () => {
   });
 
   it.each([
-    [{ role: 'user', scopeId: null }, 'the implicit role user'],
+    [{ role: 'viewer', scopeId: null }, 'the implicit role viewer'],
+    [{ role: 'viewer', scopeId }, 'the implicit role viewer on a scope'],
+    [{ role: 'user', scopeId: null }, 'the former name of the implicit role'],
     [{ role: 'public', scopeId: null }, 'the visitor role'],
     [{ role: 'editor', scopeId: 'not-a-uuid' }, 'a scope that is not an id'],
     [{ role: 'editor' }, 'a missing scope'],
@@ -95,6 +105,17 @@ describe('invitationSchema', () => {
     const result = invitationSchema.safeParse({ email: 'a@club.example', role: null, scopeId });
 
     expect(firstMessage(result)).toBe('Choisissez un rôle pour ce périmètre.');
+  });
+
+  it.each([
+    ['viewer', null],
+    ['viewer', scopeId],
+    ['user', null],
+    ['public', null],
+  ])('refuses the implicit role %s (scope %s): no role means a viewer', (role, scope) => {
+    expect(
+      invitationSchema.safeParse({ email: 'a@club.example', role, scopeId: scope }).success,
+    ).toBe(false);
   });
 
   it('refuses an admin on a scope', () => {
