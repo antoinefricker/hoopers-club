@@ -38,6 +38,21 @@ test.describe('who can enter the administration', () => {
     await expect(page.getByRole('link', { name: 'Retour à l’accueil' })).toBeVisible();
   });
 
+  test('a member lands on their account and sees the access denied page, with a 403', async ({
+    page,
+    makeAccount,
+  }) => {
+    const member = await makeAccount({ roles: [{ role: 'member' }] });
+    await signIn(page, member);
+    await expect(page).toHaveURL(/\/compte$/);
+    await expect(page.getByText('Membre · global')).toBeVisible();
+
+    const response = await page.goto('/admin');
+
+    expect(response?.status()).toBe(403);
+    await expect(page.getByRole('heading', { name: 'Accès refusé' })).toBeVisible();
+  });
+
   test('an editor reaches the dashboard only', async ({ page, makeAccount }) => {
     const editor = await makeAccount({ roles: [{ role: 'editor' }] });
     await signIn(page, editor);
@@ -175,6 +190,29 @@ test.describe('users and roles', () => {
     expect(await rolesOf(database, target.email)).toEqual([]);
   });
 
+  test('an admin gives the member role on a scope and takes it back', async ({
+    page,
+    database,
+    makeAccount,
+    makeScope,
+  }) => {
+    const admin = await makeAccount({ label: 'admin', roles: [{ role: 'admin' }] });
+    const scope = await makeScope('equipe');
+    const target = await makeAccount({ label: 'cible', name: 'Camille Cible' });
+    await signIn(page, admin);
+    await page.goto('/admin/utilisateurs');
+    await page.getByRole('link', { name: 'Camille Cible' }).click();
+
+    await page.getByLabel('Attribuer un rôle').selectOption({ label: `Membre · ${scope.name}` });
+    await page.getByRole('button', { name: 'Attribuer' }).click();
+    await expect(page.getByRole('status')).toHaveText('Le rôle a été attribué.');
+    expect(await rolesOf(database, target.email)).toEqual([`member:${scope.name}`]);
+
+    await page.getByRole('button', { name: `Retirer le rôle Membre · ${scope.name}` }).click();
+    await expect(page.getByRole('status')).toHaveText('Le rôle a été retiré.');
+    expect(await rolesOf(database, target.email)).toEqual([]);
+  });
+
   test('the list is searched and paged on the server, with the state in the URL', async ({
     page,
     database,
@@ -294,6 +332,7 @@ test.describe('a manager limited to a scope', () => {
       'Choisir un rôle…',
       `Gestionnaire · ${own.name}`,
       `Éditeur · ${own.name}`,
+      `Membre · ${own.name}`,
     ]);
     await expect(page.getByRole('button', { name: /Supprimer le compte/ })).toHaveCount(0);
     await page.getByLabel('Attribuer un rôle').selectOption({ label: `Éditeur · ${own.name}` });
@@ -306,6 +345,7 @@ test.describe('a manager limited to a scope', () => {
       'Utilisateur (aucun rôle supplémentaire)',
       `Gestionnaire · ${own.name}`,
       `Éditeur · ${own.name}`,
+      `Membre · ${own.name}`,
     ]);
 
     // A user who outranks them cannot be changed.

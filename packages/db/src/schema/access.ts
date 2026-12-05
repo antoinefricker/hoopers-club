@@ -21,7 +21,7 @@ const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
  * The roles that can be assigned. `user` is implicit for every account and `public` is a visitor,
  * so neither is stored.
  */
-export const role = pgEnum('role', ['admin', 'manager', 'editor']);
+export const role = pgEnum('role', ['admin', 'manager', 'member', 'editor']);
 
 /** Named groups of content, created by an administrator. */
 export const scopes = pgTable(

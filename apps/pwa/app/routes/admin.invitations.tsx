@@ -8,6 +8,7 @@ import {
 import { listInvitations, listScopes } from '@hoopers-club/core/access/queries.server';
 import { assignableAssignments } from '@hoopers-club/core/access/rules';
 import { assignmentSchema } from '@hoopers-club/core/access/schemas';
+import type { AssignableRole } from '@hoopers-club/core/access/types';
 import { data } from 'react-router';
 
 import { InvitationEmail, invitationEmailSubject } from '~/emails/invitation-email';
@@ -29,7 +30,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { actor } = await requireRole(request, 'manager');
   const scopes = await listScopes(database.db);
   const scopeName = new Map(scopes.map((scope) => [scope.id, scope.name]));
-  const label = (role: 'admin' | 'manager' | 'editor', scopeId: string | null) =>
+  const label = (role: AssignableRole, scopeId: string | null) =>
     assignmentLabel({ role, scopeId }, scopeId ? (scopeName.get(scopeId) ?? null) : null);
 
   const invitations = await listInvitations(database.db, actor.userId);

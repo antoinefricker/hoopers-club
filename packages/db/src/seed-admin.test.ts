@@ -83,6 +83,7 @@ describe('demo accounts', () => {
     expect(DEMO_ACCOUNTS.map(({ email, role }) => [email, role])).toEqual([
       ['manager@hoopers-club.local', 'manager'],
       ['editor@hoopers-club.local', 'editor'],
+      ['member@hoopers-club.local', 'member'],
       ['user@hoopers-club.local', null],
     ]);
   });
@@ -195,14 +196,15 @@ describe.skipIf(!process.env.DATABASE_URL)('seed (database)', () => {
       const accounts = [
         { email: emailOf('demo-manager'), name: 'Gestionnaire', role: 'manager' },
         { email: emailOf('demo-editor'), name: 'Éditeur', role: 'editor' },
+        { email: emailOf('demo-member'), name: 'Membre', role: 'member' },
         { email: emailOf('demo-user'), name: 'Utilisateur', role: null },
       ] as const;
 
       const first = await seedDemoAccounts(db, accounts);
       const second = await seedDemoAccounts(db, accounts);
 
-      expect(first.map((result) => result.account)).toEqual(['created', 'created', 'created']);
-      expect(second.map((result) => result.account)).toEqual(['exists', 'exists', 'exists']);
+      expect(first.map((result) => result.account)).toEqual(accounts.map(() => 'created'));
+      expect(second.map((result) => result.account)).toEqual(accounts.map(() => 'exists'));
       for (const { email, role } of accounts) {
         const [found] = await db.select().from(user).where(eq(user.email, email));
         const [credential] = await db.select().from(account).where(eq(account.userId, found!.id));

@@ -13,7 +13,7 @@ const S1 = '11111111-1111-4111-8111-111111111111';
 const args = { request: new Request('http://localhost:5173/') } as never;
 
 function signedInWith(
-  assignments: { role: 'admin' | 'manager' | 'editor'; scopeId: string | null }[],
+  assignments: { role: 'admin' | 'manager' | 'editor' | 'member'; scopeId: string | null }[],
 ) {
   vi.mocked(getAccess).mockResolvedValue({
     user: { id: 'u1', name: 'Camille', email: 'camille@club.example' },
@@ -87,6 +87,15 @@ describe('home loader', () => {
 
   it('does not offer the administration to a plain user', async () => {
     signedInWith([]);
+
+    expect(await loader(args)).toEqual({ canAccessAdmin: false });
+  });
+
+  it.each([
+    ['a member', [{ role: 'member', scopeId: null }]],
+    ['a scoped member', [{ role: 'member', scopeId: S1 }]],
+  ] as const)('does not offer the administration to %s', async (_name, assignments) => {
+    signedInWith([...assignments]);
 
     expect(await loader(args)).toEqual({ canAccessAdmin: false });
   });

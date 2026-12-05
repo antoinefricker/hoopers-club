@@ -46,6 +46,7 @@ Outside production the seed also creates one demo account per other level, to tr
 | `admin@hoopers-club.local`   | Admin (global)       |
 | `manager@hoopers-club.local` | Manager (global)     |
 | `editor@hoopers-club.local`  | Editor (global)      |
+| `member@hoopers-club.local`  | Member (global)      |
 | `user@hoopers-club.local`    | User (no extra role) |
 
 An existing local database keeps the passwords it already has: run `make db-reset` to get these ones.
@@ -62,13 +63,14 @@ Open `/auth/connexion` and sign in with the first account, either with its passw
 
 Every account is at least a `user`. The roles above it, from the most to the least powerful, are:
 
-| Role      | What it can do                                                             |
-| --------- | -------------------------------------------------------------------------- |
-| `admin`   | Everything, always global: scopes, users, invitations and, later, settings |
-| `manager` | Manages users and invitations (and, later, publishes content) in its scope |
-| `editor`  | Creates and edits content (later plans) in its scope                       |
+| Role      | What it can do                                                               |
+| --------- | ---------------------------------------------------------------------------- |
+| `admin`   | Everything, always global: scopes, users, invitations and, later, settings   |
+| `manager` | Manages users and invitations (and, later, publishes content) in its scope   |
+| `editor`  | Creates and edits content (later plans) in its scope                         |
+| `member`  | Takes part in the club's life (later plans); no access to the administration |
 
-A **scope** is a named group of content, created by an admin. A `manager` or `editor` can be global or limited to one scope, and a manager can only give roles inside their own scopes.
+A **scope** is a named group of content, created by an admin. A `manager`, `editor` or `member` can be global or limited to one scope, and a manager can only give roles inside their own scopes.
 
 The administration lives at `/admin` (for `editor` and above; the navigation shows what your role allows):
 

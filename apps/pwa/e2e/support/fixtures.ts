@@ -11,7 +11,7 @@ type Database = ReturnType<typeof createDb>;
 export type TestScope = { id: string; name: string };
 
 /** A role to give to a test account, globally or on a scope made by `makeScope`. */
-export type RoleSpec = { role: 'admin' | 'manager' | 'editor'; scope?: TestScope };
+export type RoleSpec = { role: 'admin' | 'manager' | 'editor' | 'member'; scope?: TestScope };
 
 export type Person = Account & { id: string; name: string };
 

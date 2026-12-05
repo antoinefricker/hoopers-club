@@ -14,7 +14,7 @@ const args = (path = '/compte') =>
   ({ request: new Request(`http://localhost:5173${path}`) }) as never;
 
 function signedInWith(
-  assignments: { role: 'admin' | 'manager' | 'editor'; scopeId: string | null }[],
+  assignments: { role: 'admin' | 'manager' | 'editor' | 'member'; scopeId: string | null }[],
 ) {
   vi.mocked(requireAccess).mockResolvedValue({
     user: { id: 'u1', name: 'Camille', email: 'camille@club.example' },
@@ -60,6 +60,20 @@ describe('account loader', () => {
       expect(thrown).toBeInstanceOf(Response);
       expect((thrown as Response).status).toBe(302);
       expect((thrown as Response).headers.get('Location')).toBe('/admin/compte?email=confirm');
+    },
+  );
+
+  it.each([
+    ['a member', [{ role: 'member', scopeId: null }]],
+    ['a scoped member', [{ role: 'member', scopeId: S1 }]],
+  ] as const)(
+    'keeps %s on the account page outside the administration',
+    async (_name, assignments) => {
+      signedInWith([...assignments]);
+
+      expect(await loader(args())).toMatchObject({
+        roles: [expect.stringMatching(/^Membre · /)],
+      });
     },
   );
 

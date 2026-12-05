@@ -10,7 +10,14 @@ import type {
   Target,
 } from './types';
 
-const RANK: Record<Role, number> = { admin: 4, manager: 3, editor: 2, user: 1, public: 0 };
+const RANK: Record<Role, number> = {
+  admin: 5,
+  manager: 4,
+  editor: 3,
+  member: 2,
+  user: 1,
+  public: 0,
+};
 
 const allow: Decision = { allowed: true };
 const deny = (reason: DenialReason): Decision => ({ allowed: false, reason });
@@ -180,9 +187,11 @@ export function assignableAssignments(actor: Actor, scopeIds: readonly string[])
     { role: 'admin', scopeId: null },
     { role: 'manager', scopeId: null },
     { role: 'editor', scopeId: null },
+    { role: 'member', scopeId: null },
     ...scopeIds.flatMap((scopeId) => [
       { role: 'manager' as const, scopeId },
       { role: 'editor' as const, scopeId },
+      { role: 'member' as const, scopeId },
     ]),
   ];
   return options.filter((option) => checkAssignment(actor, option).allowed);

@@ -15,7 +15,7 @@ export const LOCAL_ADMIN_EMAIL = 'admin@hoopers-club.local';
 export const LOCAL_ADMIN_PASSWORD = 'hoopers-club';
 
 /** The role of a demo account, or `null` for a plain user. All of them are global. */
-export type DemoRole = 'admin' | 'manager' | 'editor';
+export type DemoRole = 'admin' | 'manager' | 'editor' | 'member';
 
 /**
  * One account per level besides the admin, to try the access rules by hand. They use the local
@@ -24,6 +24,7 @@ export type DemoRole = 'admin' | 'manager' | 'editor';
 export const DEMO_ACCOUNTS: readonly { email: string; name: string; role: DemoRole | null }[] = [
   { email: 'manager@hoopers-club.local', name: 'Gestionnaire', role: 'manager' },
   { email: 'editor@hoopers-club.local', name: 'Éditeur', role: 'editor' },
+  { email: 'member@hoopers-club.local', name: 'Membre', role: 'member' },
   { email: 'user@hoopers-club.local', name: 'Utilisateur', role: null },
 ];
 

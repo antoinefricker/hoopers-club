@@ -111,19 +111,21 @@ describe.skipIf(!process.env.DATABASE_URL)('access schema', () => {
   });
 
   describe('role assignments', () => {
-    it('accepts global and scoped assignments, and a global admin', async () => {
+    it('accepts global and scoped assignments, member included, and a global admin', async () => {
       const userId = await createUser('valid');
       const scopeId = await createScope('valid');
 
       await assign(userId, 'admin', null);
       await assign(userId, 'manager', null);
       await assign(userId, 'editor', scopeId);
+      await assign(userId, 'member', null);
+      await assign(userId, 'member', scopeId);
 
       const count = await pool.query(
         'select count(*)::int as n from role_assignments where user_id = $1',
         [userId],
       );
-      expect(count.rows[0].n).toBe(3);
+      expect(count.rows[0].n).toBe(5);
     });
 
     it('refuses a global role given twice', async () => {
@@ -208,6 +210,8 @@ describe.skipIf(!process.env.DATABASE_URL)('access schema', () => {
       await invite('ok-global', 'manager', null);
       await invite('ok-admin', 'admin', null);
       await invite('ok-scoped', 'editor', scopeId);
+      await invite('ok-member', 'member', null);
+      await invite('ok-member-scoped', 'member', scopeId);
     });
 
     it('refuses a scope without a role', async () => {

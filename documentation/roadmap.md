@@ -17,16 +17,17 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 001 | Monorepo scaffold             | none       | yes         |
 | 002 | Authentication                | 001        | yes         |
 | 003 | Access module and admin shell | 002        | yes         |
-| 004 | Media                         | 003        |             |
-| 005 | Layouts                       | 004        |             |
-| 006 | Pages                         | 005        |             |
-| 007 | Posts                         | 005        |             |
-| 008 | Menus                         | 006, 007   |             |
-| 009 | Infrastructure and deployment | 008        |             |
-| 010 | Push notifications            | 007        |             |
-| 011 | Observability and hardening   | 002        |             |
+| 004 | Member role                   | 003        | yes         |
+| 005 | Media                         | 003        |             |
+| 006 | Layouts                       | 005        |             |
+| 007 | Pages                         | 006        |             |
+| 008 | Posts                         | 006        |             |
+| 009 | Menus                         | 007, 008   |             |
+| 010 | Infrastructure and deployment | 009        |             |
+| 011 | Push notifications            | 008        |             |
+| 012 | Observability and hardening   | 002        |             |
 
-Plans 006 and 007 can run in parallel, since both only depend on 005. Infrastructure only needs the scaffold technically, but it is sequenced after the menus so that the first deployment ships a complete public site.
+Plans 007 and 008 can run in parallel, since both only depend on 006. Infrastructure only needs the scaffold technically, but it is sequenced after the menus so that the first deployment ships a complete public site.
 
 ## Scope of each plan
 
@@ -53,47 +54,53 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 - The seed grants the first account the global `admin` role.
 - Schema: `scopes`, `role_assignments` and `invitations`.
 
-### 004 Media
+### 004 Member role
+
+- A `member` role between `user` and `editor`, stored, global or scoped, assignable like `editor`. The rank only: what a member can do comes with the features that need it.
+- A demo `member` account in the seed.
+- Schema: a new `member` value in the `role` enum.
+
+### 005 Media
 
 - Public and private buckets on Object Storage, uploads and image variants.
 - The media library, signed URLs for restricted images, and a minimum role and scope per image.
 - Schema: `images`.
 
-### 005 Layouts
+### 006 Layouts
 
 - The block registry and the drag-and-drop editor.
 - Markdown, separator and image gallery blocks, with a minimum role per block filtered on the server.
 - Storybook is introduced here.
 - Schema: `layouts` and `layout_blocks`.
 
-### 006 Pages
+### 007 Pages
 
 - The page tree with stored paths, redirects, scope inheritance and publication rules.
 - SEO fields, public rendering and the home page.
 - Schema: `pages` and `redirects`.
 
-### 007 Posts
+### 008 Posts
 
 - Posts, categories and tags, the `/blog` feed, RSS and the sitemap.
 - Schema: `posts`, `categories` and `tags`.
 
-### 008 Menus
+### 009 Menus
 
 - The two fixed menus (`main` and `footer`), two levels deep.
 - Items pointing to a page, a post, a URL or a built-in route, and the drag-and-drop tree editor.
 - Visibility filtering by role. Seed of the two menus.
 - Schema: `menus` and `menu_items`.
 
-### 009 Infrastructure and deployment
+### 010 Infrastructure and deployment
 
 Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Email, Secret Manager), continuous deployment and the infrastructure targets of the Makefile. A staging environment comes first, production later. It comes after the menus rather than right after authentication, so until then everything is verified locally and in CI. This plan is also where the first real-environment checks happen: Google OAuth redirect URLs, email deliverability and secure cookies. No schema.
 
-### 010 Push notifications
+### 011 Push notifications
 
 - The service worker with `vite-plugin-pwa`, subscriptions, the `notifySubscribers` toggle and the worker job that sends on publication.
 - Schema: `push_subscriptions`.
 
-### 011 Observability and hardening
+### 012 Observability and hardening
 
 Sentry (EU region), `pino` logging, security headers and CSP, and a review of rate limits. No schema.
 
@@ -101,4 +108,4 @@ Sentry (EU region), `pino` logging, security headers and CSP, and a review of ra
 
 - FFBB module (calendar synchronization), which needs its own design.
 - Analytics (Plausible or Umami).
-- Legal pages and consent, which are regular pages once plan 006 exists.
+- Legal pages and consent, which are regular pages once plan 007 exists.
