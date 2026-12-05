@@ -16,12 +16,9 @@ export default function Home() {
     <main className="container mx-auto p-4 pt-16">
       <h1 className="text-3xl font-bold">HoopersClub</h1>
       <p className="mt-2">Le site internet de votre club de basket.</p>
-      <div className="mt-6 flex gap-2">
-        <Button>Découvrir</Button>
-        <Button asChild variant="outline">
-          <Link to="/auth/login">Se connecter</Link>
-        </Button>
-      </div>
+      <Button asChild className="mt-6">
+        <Link to="/auth/login">Se connecter</Link>
+      </Button>
     </main>
   );
 }

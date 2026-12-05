@@ -8,7 +8,6 @@ test.describe('public site', () => {
     await expect(page).toHaveTitle('HoopersClub');
     await expect(page.getByRole('heading', { name: 'HoopersClub' })).toBeVisible();
     await expect(page.getByText('Le site internet de votre club de basket.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Découvrir' })).toBeVisible();
   });
 
   test('the home page links to the login page', async ({ page }) => {

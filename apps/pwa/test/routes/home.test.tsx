@@ -16,7 +16,6 @@ describe('home page', () => {
 
     expect(screen.getByRole('heading', { name: 'HoopersClub' })).toBeInTheDocument();
     expect(screen.getByText('Le site internet de votre club de basket.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Découvrir' })).toBeInTheDocument();
   });
 
   it('links to the login page', () => {
@@ -34,7 +33,7 @@ describe('home page', () => {
 
     await user.tab();
 
-    expect(screen.getByRole('button', { name: 'Découvrir' })).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveFocus();
   });
 
   it('sets a title and a description', () => {
