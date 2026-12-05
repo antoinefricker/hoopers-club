@@ -26,6 +26,17 @@ test.describe('the account page', () => {
     await expect(page.getByRole('button', { name: /Retirer/ })).toHaveCount(0);
   });
 
+  test('is reached from the menu of the administration', async ({ page, makeAccount }) => {
+    const editor = await makeAccount({ roles: [{ role: 'editor' }] });
+    await signIn(page, editor);
+    await page.goto('/admin');
+
+    await page.getByRole('link', { name: 'Mon compte' }).click();
+
+    await expect(page).toHaveURL(/\/compte$/);
+    await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
+  });
+
   test('changes the name', async ({ page, makeAccount }) => {
     const user = await makeAccount({ name: 'Ancien Nom' });
     await signIn(page, user);

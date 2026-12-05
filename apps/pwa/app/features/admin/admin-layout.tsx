@@ -1,4 +1,4 @@
-import { LayoutDashboard, LogOut, Mail, Shapes, Users } from 'lucide-react';
+import { LayoutDashboard, LogOut, Mail, Shapes, User, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Form, Link, NavLink } from 'react-router';
 
@@ -76,6 +76,12 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
               <p className="truncate font-medium">{user.name}</p>
               <p className="truncate text-xs text-muted-foreground">{user.email}</p>
             </div>
+            <Button asChild variant="ghost" className="w-full justify-start">
+              <Link to="/compte">
+                <User aria-hidden="true" />
+                Mon compte
+              </Link>
+            </Button>
             <Form method="post" action="/auth/logout">
               <Button type="submit" variant="outline" className="w-full">
                 <LogOut aria-hidden="true" />
