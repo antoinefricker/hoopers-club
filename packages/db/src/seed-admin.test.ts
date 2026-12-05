@@ -84,7 +84,7 @@ describe('demo accounts', () => {
       ['manager@hoopers-club.local', 'manager'],
       ['editor@hoopers-club.local', 'editor'],
       ['member@hoopers-club.local', 'member'],
-      ['user@hoopers-club.local', null],
+      ['viewer@hoopers-club.local', null],
     ]);
   });
 
@@ -197,7 +197,7 @@ describe.skipIf(!process.env.DATABASE_URL)('seed (database)', () => {
         { email: emailOf('demo-manager'), name: 'Gestionnaire', role: 'manager' },
         { email: emailOf('demo-editor'), name: 'Éditeur', role: 'editor' },
         { email: emailOf('demo-member'), name: 'Membre', role: 'member' },
-        { email: emailOf('demo-user'), name: 'Utilisateur', role: null },
+        { email: emailOf('demo-viewer'), name: 'Lecteur', role: null },
       ] as const;
 
       const first = await seedDemoAccounts(db, accounts);

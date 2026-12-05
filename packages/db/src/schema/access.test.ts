@@ -159,9 +159,11 @@ describe.skipIf(!process.env.DATABASE_URL)('access schema', () => {
     it('refuses a role that is not assignable', async () => {
       const userId = await createUser('bad-role');
 
-      await expect(assign(userId, 'user', null)).rejects.toThrow(
-        'invalid input value for enum role',
-      );
+      for (const implicit of ['viewer', 'user']) {
+        await expect(assign(userId, implicit, null)).rejects.toThrow(
+          'invalid input value for enum role',
+        );
+      }
       await expect(assign(userId, 'public', null)).rejects.toThrow(
         'invalid input value for enum role',
       );
@@ -203,7 +205,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access schema', () => {
   });
 
   describe('invitations', () => {
-    it('accepts a plain user, a global role and a scoped role', async () => {
+    it('accepts no role (a viewer), a global role and a scoped role', async () => {
       const scopeId = await createScope('invitations');
 
       await invite('ok-plain', null, null);
@@ -212,6 +214,19 @@ describe.skipIf(!process.env.DATABASE_URL)('access schema', () => {
       await invite('ok-scoped', 'editor', scopeId);
       await invite('ok-member', 'member', null);
       await invite('ok-member-scoped', 'member', scopeId);
+    });
+
+    it('refuses the implicit roles, with and without a scope', async () => {
+      const scopeId = await createScope('implicit-role');
+
+      for (const implicit of ['viewer', 'user', 'public']) {
+        await expect(invite(`bad-${implicit}`, implicit, null)).rejects.toThrow(
+          'invalid input value for enum role',
+        );
+        await expect(invite(`bad-${implicit}-scoped`, implicit, scopeId)).rejects.toThrow(
+          'invalid input value for enum role',
+        );
+      }
     });
 
     it('refuses a scope without a role', async () => {

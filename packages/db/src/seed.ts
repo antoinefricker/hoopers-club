@@ -23,7 +23,7 @@ try {
   if (shouldSeedDemoAccounts(process.env)) {
     for (const { email: demo, account: state, role } of await seedDemoAccounts(db)) {
       console.log(
-        `${state === 'created' ? 'Created' : 'Kept'} the demo account ${demo} (${role ?? 'user'})`,
+        `${state === 'created' ? 'Created' : 'Kept'} the demo account ${demo} (${role ?? 'viewer'})`,
       );
     }
   }
