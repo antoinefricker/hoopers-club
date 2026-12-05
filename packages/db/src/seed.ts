@@ -1,7 +1,8 @@
 import { createDb } from './client';
-import { parseSeedEnv, seedAdmin } from './seed-admin';
+import { parseSeedEnv, seedAdmin, seedDemoAccounts, shouldSeedDemoAccounts } from './seed-admin';
 
-// Seed data: the first account, with the global admin role. Scopes, menus and sample content are added by later plans.
+// Seed data: the first account, with the global admin role, and outside production one demo
+// account per other level. Scopes, menus and sample content are added by later plans.
 const { db, close } = createDb();
 
 try {
@@ -18,6 +19,14 @@ try {
       ? `Gave the admin role to ${email}`
       : `${email} already has the admin role, nothing to do.`,
   );
+
+  if (shouldSeedDemoAccounts(process.env)) {
+    for (const { email: demo, account: state, role } of await seedDemoAccounts(db)) {
+      console.log(
+        `${state === 'created' ? 'Created' : 'Kept'} the demo account ${demo} (${role ?? 'user'})`,
+      );
+    }
+  }
 } finally {
   await close();
 }

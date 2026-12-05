@@ -8,11 +8,14 @@ import { createDb } from './client';
 import { account, roleAssignments, user } from './schema';
 import {
   createAccount,
+  DEMO_ACCOUNTS,
   grantAdmin,
   LOCAL_ADMIN_EMAIL,
   LOCAL_ADMIN_PASSWORD,
   parseSeedEnv,
   seedAdmin,
+  seedDemoAccounts,
+  shouldSeedDemoAccounts,
 } from './seed-admin';
 
 describe('parseSeedEnv', () => {
@@ -72,6 +75,27 @@ describe('parseSeedEnv', () => {
 
     expect(attempt).toThrow('Invalid seed variables');
     expect(attempt).not.toThrow(source.SEED_ADMIN_PASSWORD);
+  });
+});
+
+describe('demo accounts', () => {
+  it('has one account per level besides the admin, on the local domain', () => {
+    expect(DEMO_ACCOUNTS.map(({ email, role }) => [email, role])).toEqual([
+      ['manager@hoopers-club.local', 'manager'],
+      ['editor@hoopers-club.local', 'editor'],
+      ['user@hoopers-club.local', null],
+    ]);
+  });
+
+  it('uses the same local password as the admin, which has 12 characters', () => {
+    expect(LOCAL_ADMIN_PASSWORD).toBe('hoopers-club');
+    expect(parseSeedEnv({}).password).toBe('hoopers-club');
+  });
+
+  it('is never created in production, where the password is published', () => {
+    expect(shouldSeedDemoAccounts({})).toBe(true);
+    expect(shouldSeedDemoAccounts({ NODE_ENV: 'development' })).toBe(true);
+    expect(shouldSeedDemoAccounts({ NODE_ENV: 'production' })).toBe(false);
   });
 });
 
@@ -163,6 +187,33 @@ describe.skipIf(!process.env.DATABASE_URL)('seed (database)', () => {
 
       expect(result).toEqual({ account: 'exists', admin: 'granted' });
       expect(await assignmentsOf(userId)).toHaveLength(1);
+    });
+  });
+
+  describe('seedDemoAccounts', () => {
+    it('creates each account with the local password and its role, then does nothing twice', async () => {
+      const accounts = [
+        { email: emailOf('demo-manager'), name: 'Gestionnaire', role: 'manager' },
+        { email: emailOf('demo-editor'), name: 'Éditeur', role: 'editor' },
+        { email: emailOf('demo-user'), name: 'Utilisateur', role: null },
+      ] as const;
+
+      const first = await seedDemoAccounts(db, accounts);
+      const second = await seedDemoAccounts(db, accounts);
+
+      expect(first.map((result) => result.account)).toEqual(['created', 'created', 'created']);
+      expect(second.map((result) => result.account)).toEqual(['exists', 'exists', 'exists']);
+      for (const { email, role } of accounts) {
+        const [found] = await db.select().from(user).where(eq(user.email, email));
+        const [credential] = await db.select().from(account).where(eq(account.userId, found!.id));
+        expect(
+          await verifyPassword({ hash: credential!.password!, password: LOCAL_ADMIN_PASSWORD }),
+        ).toBe(true);
+        const assignments = await assignmentsOf(found!.id);
+        expect(assignments.map((assignment) => [assignment.role, assignment.scopeId])).toEqual(
+          role ? [[role, null]] : [],
+        );
+      }
     });
   });
 });

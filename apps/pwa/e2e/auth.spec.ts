@@ -36,7 +36,7 @@ test.describe('sign in with a password', () => {
   test('the seeded account can sign in', async ({ page }) => {
     // Created by `make db-seed`, with the local values unless the variables are set.
     const email = process.env.SEED_ADMIN_EMAIL || 'admin@hoopers-club.local';
-    const password = process.env.SEED_ADMIN_PASSWORD || 'change-me-local-password';
+    const password = process.env.SEED_ADMIN_PASSWORD || 'hoopers-club';
 
     await page.goto('/auth/login');
     await signInWithPassword(page, email, password);
