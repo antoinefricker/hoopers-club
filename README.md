@@ -8,7 +8,7 @@ Prerequisites:
 
 - Node.js 24 (see `.nvmrc`)
 - pnpm, through Corepack: `corepack enable`
-- Docker, for the local Postgres and Mailpit
+- Docker, for the local Postgres, Mailpit and object storage
 - Google Chrome, for the end-to-end tests
 
 ```bash
@@ -23,7 +23,7 @@ make dev
 
 ### Local services and ports
 
-The ports below are the defaults of `.env.example`. They avoid the usual 5432, 1025 and 8025 so the project can run next to other ones; change them in `.env` if needed.
+The ports below are the defaults of `.env.example`. They avoid the usual 5432, 1025, 8025 and 9000 so the project can run next to other ones; change them in `.env` if needed.
 
 | Service            | URL or address          | Setting           |
 | ------------------ | ----------------------- | ----------------- |
@@ -31,6 +31,7 @@ The ports below are the defaults of `.env.example`. They avoid the usual 5432, 1
 | PostgreSQL         | `localhost:5434`        | `POSTGRES_PORT`   |
 | Mailpit SMTP       | `localhost:1026`        | `SMTP_PORT`       |
 | Mailpit web UI     | `http://localhost:8026` | `MAILPIT_UI_PORT` |
+| Object storage     | `http://localhost:9004` | `S3_PORT`         |
 | Web app (e2e runs) | `http://localhost:5273` | `E2E_PORT`        |
 
 If port 5173 is taken, Vite picks the next free one and prints it.
@@ -55,6 +56,7 @@ An existing local database keeps the passwords it already has: run `make db-rese
 
 Open `/auth/connexion` and sign in with the first account, either with its password or with a code sent by email. Sign-up is closed: other accounts are created by invitation (see below).
 
+- **Object storage:** the media library stores images in an S3-compatible service, [SeaweedFS](https://github.com/seaweedfs/seaweedfs) locally and Scaleway Object Storage in production. `make services-up` starts it and a one-shot `s3-init` container creates the buckets `hoopers-public` (anonymous read) and `hoopers-private`. The local access keys are fixed in `docker/seaweedfs/s3.json` and mirrored in `.env.example`; they protect nothing. Use real keys anywhere else.
 - **Emails:** Mailpit catches every email the app sends (one-time codes, password reset links). Read them at `http://localhost:8026` (see the ports table).
 - **Password reset:** `/auth/reinitialiser-mot-de-passe` sends a link by email. Resetting the password of the seeded account changes it, so run `make db-reset` to get the local password back.
 - **Account page:** `/compte` shows the signed-in account and its roles, and lets you change your name, your email address (two confirmations by email: one from each address) and your password. Visiting it without a session redirects to the login page, which brings you back after signing in. Editors and above (anyone who can enter the administration) are sent to `/admin/compte`, the same page inside the administration menu.
@@ -101,8 +103,8 @@ The Makefile is the go-to entry point for everyday tasks. Running `make` with no
 | `setup`         | First-time setup: dependencies, `.env`, services, migrations and seed                                      |
 | `dev`           | Start the services if needed, then run the app and the worker in watch mode                                |
 | `dev-stop`      | Stop the app and the worker started by `make dev` (the services keep running)                              |
-| `services-up`   | Start local Postgres and Mailpit and wait until they are healthy                                           |
-| `services-down` | Stop local Postgres and Mailpit (data is kept)                                                             |
+| `services-up`   | Start local Postgres, Mailpit and object storage and wait until they are ready                             |
+| `services-down` | Stop local Postgres, Mailpit and object storage (data is kept)                                             |
 | `build`         | Build all apps and packages                                                                                |
 | `start`         | Build, then run the production build of the app and the worker locally                                     |
 | `lint`          | Run ESLint on every package                                                                                |
