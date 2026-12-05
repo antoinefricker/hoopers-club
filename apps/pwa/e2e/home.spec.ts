@@ -41,6 +41,14 @@ test.describe('public site', () => {
     await expect(page.getByRole('link', { name: 'Administration' })).toHaveCount(0);
   });
 
+  test('a member does not see the administration link', async ({ page, makeAccount }) => {
+    await signIn(page, await makeAccount({ roles: [{ role: 'member' }] }));
+
+    await page.goto('/');
+
+    await expect(page.getByRole('link', { name: 'Administration' })).toHaveCount(0);
+  });
+
   test('an unknown page shows the French 404', async ({ page }) => {
     const response = await page.goto('/cette-page-n-existe-pas');
 
