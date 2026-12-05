@@ -120,6 +120,10 @@ jobs:
       - run: pnpm --filter @hoopers-club/db db:seed
       - run: pnpm --filter @hoopers-club/db db:seed
 
+      # The domain tests that need the database and the object storage skip themselves in the
+      # `check` job, which has neither: they run here.
+      - run: pnpm --filter @hoopers-club/core test
+
       # Playwright drives the Google Chrome preinstalled on the runner.
       - run: pnpm test:e2e
 
