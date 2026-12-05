@@ -77,10 +77,10 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
               <p className="truncate text-xs text-muted-foreground">{user.email}</p>
             </div>
             <Button asChild variant="ghost" className="w-full justify-start">
-              <Link to="/compte">
+              <NavLink to="/admin/compte">
                 <User aria-hidden="true" />
                 Mon compte
-              </Link>
+              </NavLink>
             </Button>
             <Form method="post" action="/auth/logout">
               <Button type="submit" variant="outline" className="w-full">

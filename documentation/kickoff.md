@@ -58,8 +58,8 @@ hoopers-club/
 │   │   │   │   ├── _public.blog.$slug.tsx    ← post
 │   │   │   │   ├── _public.$.tsx             ← pages resolved by path
 │   │   │   │   ├── auth.login.tsx, auth.logout.ts, auth.invitation.$token.tsx, auth.reset-password.tsx
-│   │   │   │   ├── compte.tsx                ← account page of the signed-in user
-│   │   │   │   ├── admin.tsx, admin._index.tsx, admin.users._index.tsx, admin.users.$id.tsx, admin.invitations.tsx, admin.scopes.tsx
+│   │   │   │   ├── compte.tsx                ← account page of the signed-in user (editors and above are sent to admin.compte.tsx)
+│   │   │   │   ├── admin.tsx, admin._index.tsx, admin.users._index.tsx, admin.users.$id.tsx, admin.invitations.tsx, admin.scopes.tsx, admin.compte.tsx
 │   │   │   │   ├── admin.*.tsx               ← later: pages, posts, menus, layouts
 │   │   │   │   ├── api.auth.$.ts             ← Better Auth handler
 │   │   │   │   ├── api.push.subscribe.ts     ← push subscription
@@ -204,7 +204,7 @@ Managers and admins reach the users screen. It lists every user (name, email, ro
 
 ### Account page
 
-`/compte` shows the user, their roles (read-only) and three forms:
+`/compte` shows the user, their roles (read-only) and three forms. Whoever can enter the administration (editor and above) gets the same page at `/admin/compte`, inside the administration layout, and `/compte` redirects them there (the query string is kept, since the email-change link comes back with `?email=confirm`):
 
 - the name;
 - the password, with the current password, which closes the other sessions;

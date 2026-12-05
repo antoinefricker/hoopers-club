@@ -56,7 +56,7 @@ Open `/auth/login` and sign in with the first account, either with its password 
 
 - **Emails:** Mailpit catches every email the app sends (one-time codes, password reset links). Read them at `http://localhost:8026` (see the ports table).
 - **Password reset:** `/auth/reset-password` sends a link by email. Resetting the password of the seeded account changes it, so run `make db-reset` to get the local password back.
-- **Account page:** `/compte` shows the signed-in account and its roles, and lets you change your name, your email address (two confirmations by email: one from each address) and your password. Visiting it without a session redirects to the login page, which brings you back after signing in.
+- **Account page:** `/compte` shows the signed-in account and its roles, and lets you change your name, your email address (two confirmations by email: one from each address) and your password. Visiting it without a session redirects to the login page, which brings you back after signing in. Editors and above (anyone who can enter the administration) are sent to `/admin/compte`, the same page inside the administration menu.
 
 #### Roles, scopes and invitations
 

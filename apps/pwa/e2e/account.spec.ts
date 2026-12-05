@@ -25,11 +25,15 @@ test.describe('the account page', () => {
     await expect(page.getByRole('button', { name: /Retirer/ })).toHaveCount(0);
   });
 
-  test('is inside the administration for an editor', async ({ page, makeAccount }) => {
+  test('belongs to the administration for an editor, who is sent there from /compte', async ({
+    page,
+    makeAccount,
+  }) => {
     const editor = await makeAccount({ roles: [{ role: 'editor' }] });
     await signIn(page, editor);
     await page.goto('/compte');
 
+    await expect(page).toHaveURL(/\/admin\/compte$/);
     await expect(page.getByRole('list', { name: 'Administration' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Se déconnecter' })).toHaveCount(1);
@@ -45,7 +49,9 @@ test.describe('the account page', () => {
     await page.goto('/compte');
 
     await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
+    await expect(page).toHaveURL(/\/compte$/);
     await expect(page.getByRole('list', { name: 'Administration' })).toHaveCount(0);
+    expect((await page.goto('/admin/compte'))?.status()).toBe(403);
   });
 
   test('is reached from the menu of the administration', async ({ page, makeAccount }) => {
@@ -55,7 +61,7 @@ test.describe('the account page', () => {
 
     await page.getByRole('link', { name: 'Mon compte' }).click();
 
-    await expect(page).toHaveURL(/\/compte$/);
+    await expect(page).toHaveURL(/\/admin\/compte$/);
     await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
   });
 

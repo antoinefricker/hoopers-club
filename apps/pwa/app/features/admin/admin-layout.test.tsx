@@ -46,7 +46,10 @@ describe('AdminLayout', () => {
   it('links to the account page under the user, outside the navigation', () => {
     renderAdmin({ users: true, invitations: false, scopes: false });
 
-    expect(screen.getByRole('link', { name: 'Mon compte' })).toHaveAttribute('href', '/compte');
+    expect(screen.getByRole('link', { name: 'Mon compte' })).toHaveAttribute(
+      'href',
+      '/admin/compte',
+    );
     const navigation = screen.getByRole('list', { name: 'Administration' });
     expect(within(navigation).queryByText('Mon compte')).not.toBeInTheDocument();
   });

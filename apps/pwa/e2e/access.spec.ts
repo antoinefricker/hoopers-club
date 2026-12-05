@@ -389,7 +389,7 @@ test.describe('invitations', () => {
     await guestPage.getByRole('button', { name: 'Créer mon compte' }).click();
 
     // The account exists, with the role, and the person is signed in.
-    await expect(guestPage).toHaveURL(/\/compte$/);
+    await expect(guestPage).toHaveURL(/\/admin\/compte$/);
     await expect(guestPage.getByRole('main').getByText(invitee, { exact: true })).toBeVisible();
     await expect(guestPage.getByText('Éditeur · global', { exact: true })).toBeVisible();
     expect(await rolesOf(database, invitee)).toEqual(['editor']);
@@ -398,7 +398,7 @@ test.describe('invitations', () => {
     await guestPage.getByRole('button', { name: 'Se déconnecter' }).click();
     await expect(guestPage).toHaveURL(/\/auth\/login$/);
     await signInWithPassword(guestPage, invitee, NEW_PASSWORD);
-    await expect(guestPage).toHaveURL(/\/compte$/);
+    await expect(guestPage).toHaveURL(/\/admin\/compte$/);
 
     // The invitation is no longer pending, and its link is dead, with the same page as any bad link.
     await page.reload();

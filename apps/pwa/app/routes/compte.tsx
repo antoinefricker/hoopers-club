@@ -1,11 +1,8 @@
-import { listScopes } from '@hoopers-club/core/access/queries.server';
 import { atLeast, highestRole } from '@hoopers-club/core/access/rules';
+import { redirect } from 'react-router';
 
-import { assignmentLabel } from '~/features/access/roles';
 import { AccountPage } from '~/features/account/account-page';
-import { AdminLayout } from '~/features/admin/admin-layout';
-import { adminNavigation, adminPermissions } from '~/features/admin/navigation';
-import { database } from '~/lib/db.server';
+import { accountPageData } from '~/lib/account.server';
 import { requireAccess } from '~/lib/session.server';
 
 import type { Route } from './+types/compte';
@@ -15,31 +12,16 @@ export function meta(_args: Route.MetaArgs) {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const { user, actor } = await requireAccess(request);
-  const scopes = await listScopes(database.db);
-  const scopeName = new Map(scopes.map((scope) => [scope.id, scope.name]));
+  const access = await requireAccess(request);
 
-  return {
-    user: { name: user.name, email: user.email },
-    roles: actor.assignments.map((assignment) =>
-      assignmentLabel(
-        assignment,
-        assignment.scopeId ? (scopeName.get(assignment.scopeId) ?? null) : null,
-      ),
-    ),
-    // Editors and above get the frame of the administration, like on the admin routes.
-    admin: atLeast(highestRole(actor.assignments), 'editor') ? adminPermissions(actor) : null,
-    emailConfirmed: new URL(request.url).searchParams.get('email') === 'confirm',
-  };
+  // Whoever can enter the administration has their account page there (`/admin/compte`). The
+  // query string goes along: the link of an email change comes back here with `?email=confirm`.
+  if (atLeast(highestRole(access.actor.assignments), 'editor')) {
+    throw redirect(`/admin/compte${new URL(request.url).search}`);
+  }
+  return accountPageData(access, request);
 }
 
 export default function Account({ loaderData }: Route.ComponentProps) {
-  const { admin, ...page } = loaderData;
-  if (admin === null) return <AccountPage {...page} />;
-
-  return (
-    <AdminLayout user={page.user} items={adminNavigation(admin)}>
-      <AccountPage {...page} embedded />
-    </AdminLayout>
-  );
+  return <AccountPage {...loaderData} />;
 }
