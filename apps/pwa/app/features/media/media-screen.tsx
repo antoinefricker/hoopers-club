@@ -31,6 +31,7 @@ import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select'
 import { formatDate } from '~/lib/format-date';
 
 import { formatDimensions, formatFileSize } from './format';
+import { pageItems } from './pagination';
 import { DEFAULT_MIN_ROLE, VISIBILITY_OPTIONS, visibilityLabel } from './visibility';
 
 export type MediaItem = Image & {
@@ -71,6 +72,8 @@ export function MediaScreen({
   result,
 }: MediaScreenProps) {
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const firstShown = (page - 1) * pageSize + 1;
+  const lastShown = Math.min(page * pageSize, total);
   const canUpload = uploadOptions.global || uploadOptions.scopes.length > 0;
   const pageHref = (target: number) => {
     const params = new URLSearchParams();
@@ -164,27 +167,34 @@ export function MediaScreen({
         </ul>
       )}
 
-      {pageCount > 1 && (
-        <nav aria-label="Pagination" className="flex items-center justify-between">
-          {page > 1 ? (
-            <Button asChild variant="outline">
-              <Link to={pageHref(page - 1)}>Page précédente</Link>
-            </Button>
-          ) : (
-            <span />
-          )}
-          <p className="text-sm text-muted-foreground">
-            Page {page} sur {pageCount}
-          </p>
-          {page < pageCount ? (
-            <Button asChild variant="outline">
-              <Link to={pageHref(page + 1)}>Page suivante</Link>
-            </Button>
-          ) : (
-            <span />
-          )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          {total > 0 && `Images ${firstShown} à ${lastShown} sur ${total}`}
+        </p>
+        <nav aria-label="Pagination" className="flex flex-wrap items-center justify-end gap-3">
+          <ul className="flex flex-wrap items-center gap-1">
+            {pageItems(page, pageCount).map((item, index) => (
+              <li key={item === 'gap' ? `gap-${index}` : item}>
+                {item === 'gap' ? (
+                  <span aria-hidden="true" className="px-2 text-muted-foreground">
+                    …
+                  </span>
+                ) : (
+                  <Button asChild variant={item === page ? 'default' : 'ghost'} size="sm">
+                    <Link
+                      to={pageHref(item)}
+                      aria-label={`Page ${item}`}
+                      aria-current={item === page ? 'page' : undefined}
+                    >
+                      {item}
+                    </Link>
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
         </nav>
-      )}
+      </div>
     </div>
   );
 }

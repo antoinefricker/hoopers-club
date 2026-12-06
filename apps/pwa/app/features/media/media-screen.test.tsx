@@ -84,7 +84,7 @@ describe('MediaScreen', () => {
       images: [item({ minRole: 'public', scopeId: 's1', scopeName: 'Partenaires' })],
     });
 
-    const card = screen.getByRole('listitem');
+    const card = screen.getByText('tournoi.png').closest('li') as HTMLElement;
     expect(within(card).getByRole('img', { name: 'Les joueurs du tournoi' })).toHaveAttribute(
       'src',
       '/medias/img-1/320',
@@ -145,24 +145,56 @@ describe('MediaScreen', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('n’existe plus');
   });
 
-  it('links to the neighbouring pages and keeps the search', () => {
-    renderScreen({ query: 'coupe', page: 2, total: 60 });
+  it('numbers the pages, marks the current one and keeps the search in every link', () => {
+    renderScreen({ query: 'coupe', page: 5, total: 24 * 10 });
 
-    expect(screen.getByText('Page 2 sur 3')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Page précédente' })).toHaveAttribute(
+    const pagination = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(
+      within(pagination)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['1', '4', '5', '6', '10']);
+    expect(within(pagination).getByRole('link', { name: 'Page 5' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(pagination).getByRole('link', { name: 'Page 1' })).toHaveAttribute(
       'href',
       '/admin/medias?q=coupe',
     );
-    expect(screen.getByRole('link', { name: 'Page suivante' })).toHaveAttribute(
+    expect(within(pagination).getByRole('link', { name: 'Page 10' })).toHaveAttribute(
       'href',
-      '/admin/medias?q=coupe&page=3',
+      '/admin/medias?q=coupe&page=10',
     );
+    expect(within(pagination).getAllByText('…')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: /précédente|suivante/ })).not.toBeInTheDocument();
   });
 
-  it('shows no pagination for a single page', () => {
+  it('summarises the range of images shown out of the total', () => {
+    renderScreen({
+      images: [item({ id: 'a', filename: 'a.png' }), item({ id: 'b', filename: 'b.png' })],
+    });
+    expect(screen.getByText('Images 1 à 2 sur 2')).toBeInTheDocument();
+  });
+
+  it('gives the range of the current page, the last one being shorter', () => {
+    renderScreen({ page: 3, total: 24 * 2 + 5 });
+    expect(screen.getByText('Images 49 à 53 sur 53')).toBeInTheDocument();
+  });
+
+  it('shows no summary when there is no image', () => {
+    renderScreen({ images: [] });
+    expect(screen.queryByText(/^Images \d/)).not.toBeInTheDocument();
+  });
+
+  it('shows the page number even when there is a single page', () => {
     renderScreen();
 
-    expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
+    const pagination = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(within(pagination).getByRole('link', { name: 'Page 1' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('edits the alternative text only, for someone who cannot change the visibility', async () => {
