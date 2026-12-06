@@ -94,3 +94,17 @@ export function uploadableScopes(
     scopeIds: scopes.map((scope) => scope.id).filter((id) => canUploadImage(actor, id).allowed),
   };
 }
+
+/**
+ * What the edit form offers a `manager` who changes who sees an image: the scopes they hold,
+ * and whether "no scope" is among them (it needs a global role). Nothing for anyone below.
+ */
+export function manageableScopes(
+  actor: Actor,
+  scopes: readonly { id: string }[],
+): { global: boolean; scopeIds: string[] } {
+  return {
+    global: holds(actor, 'manager', null).allowed,
+    scopeIds: scopes.map((scope) => scope.id).filter((id) => holds(actor, 'manager', id).allowed),
+  };
+}

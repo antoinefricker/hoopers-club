@@ -1,15 +1,21 @@
-import { canManageScopes, canManageUsers } from '@hoopers-club/core/access/rules';
+import {
+  atLeast,
+  canManageScopes,
+  canManageUsers,
+  highestRole,
+} from '@hoopers-club/core/access/rules';
 import type { Actor } from '@hoopers-club/core/access/types';
 
 /** What a user may reach in the administration. It only decides what the navigation shows. */
 export type AdminPermissions = {
+  media: boolean;
   users: boolean;
   invitations: boolean;
   scopes: boolean;
 };
 
 export type AdminNavItem = {
-  key: 'dashboard' | 'users' | 'invitations' | 'scopes';
+  key: 'dashboard' | 'media' | 'users' | 'invitations' | 'scopes';
   label: string;
   to: string;
   /** One line shown on the dashboard. */
@@ -17,12 +23,18 @@ export type AdminNavItem = {
 };
 
 /**
- * The sections of the administration for this actor: managers and admins manage users and
- * invitations, admins also manage scopes. Every route still checks the rank itself.
+ * The sections of the administration for this actor: editors and above use the media library,
+ * managers and admins manage users and invitations, admins also manage scopes. Every route still
+ * checks the rank itself.
  */
 export function adminPermissions(actor: Actor): AdminPermissions {
   const manager = canManageUsers(actor);
-  return { users: manager, invitations: manager, scopes: canManageScopes(actor) };
+  return {
+    media: atLeast(highestRole(actor.assignments), 'editor'),
+    users: manager,
+    invitations: manager,
+    scopes: canManageScopes(actor),
+  };
 }
 
 /** The navigation items for these permissions, in display order. */
@@ -35,6 +47,14 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
       description: 'Ce que vous pouvez gérer.',
     },
   ];
+  if (permissions.media) {
+    items.push({
+      key: 'media',
+      label: 'Médias',
+      to: '/admin/medias',
+      description: 'Téléverser des images et choisir qui peut les voir.',
+    });
+  }
   if (permissions.users) {
     items.push({
       key: 'users',

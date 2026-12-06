@@ -8,6 +8,7 @@ import {
   canUploadImage,
   canViewImage,
   type ImageSubject,
+  manageableScopes,
   type MediaDenialReason,
   uploadableScopes,
 } from './rules';
@@ -249,6 +250,39 @@ describe('uploadableScopes', () => {
       expect(canUploadImage(actor, null).allowed).toBe(offered.global);
       for (const { id } of scopes) {
         expect(canUploadImage(actor, id).allowed).toBe(offered.scopeIds.includes(id));
+      }
+    }
+  });
+});
+
+describe('manageableScopes', () => {
+  const scopes = [{ id: S1 }, { id: S2 }];
+
+  it('offers every scope and no scope to a global manager and an admin', () => {
+    expect(manageableScopes(globalManager, scopes)).toEqual({ global: true, scopeIds: [S1, S2] });
+    expect(manageableScopes(admin, scopes)).toEqual({ global: true, scopeIds: [S1, S2] });
+  });
+
+  it('offers only their own scope, and not "no scope", to a scoped manager', () => {
+    expect(manageableScopes(managerS1, scopes)).toEqual({ global: false, scopeIds: [S1] });
+  });
+
+  it('offers nothing to an editor, a member or a viewer', () => {
+    for (const actor of [globalEditor, editorS1, member, viewer]) {
+      expect(manageableScopes(actor, scopes)).toEqual({ global: false, scopeIds: [] });
+    }
+  });
+
+  it('agrees with canChangeImageVisibility for an image that has no scope yet', () => {
+    const subject = image({ scopeId: null });
+    for (const actor of [admin, globalManager, managerS1, globalEditor, member]) {
+      const offered = manageableScopes(actor, scopes);
+      for (const { id } of scopes) {
+        const decision = canChangeImageVisibility(actor, subject, {
+          minRole: 'viewer',
+          scopeId: id,
+        });
+        expect(decision.allowed).toBe(offered.scopeIds.includes(id) && offered.global);
       }
     }
   });

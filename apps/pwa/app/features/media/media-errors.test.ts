@@ -1,0 +1,90 @@
+import { MediaError, type MediaErrorCode } from '@hoopers-club/core/media/errors';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { mediaActionError, mediaErrorMessage, mediaErrorStatus } from './media-errors';
+
+const CODES: MediaErrorCode[] = [
+  'empty',
+  'too_large',
+  'unsupported_format',
+  'unreadable_image',
+  'too_many_pixels',
+  'alt_required',
+  'alt_too_long',
+  'not_found',
+  'scope_not_found',
+  'forbidden',
+  'storage_failed',
+];
+
+describe('mediaErrorMessage', () => {
+  it('has a French message for every code', () => {
+    for (const code of CODES) {
+      const message = mediaErrorMessage(new MediaError(code, 'insufficient_role'));
+
+      expect(message.length).toBeGreaterThan(10);
+      expect(message).toMatch(/[.»]$/);
+    }
+  });
+
+  it('says what is wrong with a file in words an editor understands', () => {
+    expect(mediaErrorMessage(new MediaError('too_large'))).toBe('Le fichier dépasse 10 Mo.');
+    expect(mediaErrorMessage(new MediaError('unsupported_format'))).toBe(
+      'Format non pris en charge : utilisez une image JPG, PNG ou WebP.',
+    );
+    expect(mediaErrorMessage(new MediaError('alt_required'))).toBe(
+      'Saisissez un texte alternatif.',
+    );
+  });
+
+  it('gives a different message for each reason a rule refused', () => {
+    const messages = (['insufficient_role', 'out_of_scope', 'not_uploader'] as const).map(
+      (reason) => mediaErrorMessage(new MediaError('forbidden', reason)),
+    );
+
+    expect(new Set(messages).size).toBe(3);
+  });
+});
+
+describe('mediaErrorStatus', () => {
+  it.each<[MediaErrorCode, number]>([
+    ['empty', 400],
+    ['unreadable_image', 400],
+    ['too_many_pixels', 400],
+    ['alt_required', 400],
+    ['alt_too_long', 400],
+    ['scope_not_found', 400],
+    ['forbidden', 403],
+    ['not_found', 404],
+    ['too_large', 413],
+    ['unsupported_format', 415],
+    ['storage_failed', 502],
+  ])('maps %s to %i', (code, status) => {
+    expect(mediaErrorStatus(new MediaError(code))).toBe(status);
+  });
+});
+
+describe('mediaActionError', () => {
+  it('turns a media error into a status and a message for the form', () => {
+    expect(mediaActionError(new MediaError('too_large'))).toEqual({
+      status: 413,
+      message: 'Le fichier dépasse 10 Mo.',
+    });
+  });
+
+  it('turns a validation error into a 400 with its first message', () => {
+    const error = z.string({ error: 'Choisissez qui peut voir cette image.' }).safeParse(1).error!;
+
+    expect(mediaActionError(error)).toEqual({
+      status: 400,
+      message: 'Choisissez qui peut voir cette image.',
+    });
+  });
+
+  it('throws anything else again: it is a bug or an outage', () => {
+    const bug = new Error('connection refused');
+
+    expect(() => mediaActionError(bug)).toThrow(bug);
+  });
+});

@@ -33,12 +33,6 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
   return (
     <div className="grid max-w-3xl gap-6">
       <h1 className="text-3xl font-bold">Tableau de bord</h1>
-      {sections.length === 0 && (
-        <p>
-          Votre rôle vous permet de modifier des contenus. Les outils de gestion des contenus
-          arrivent bientôt.
-        </p>
-      )}
       <ul className="grid gap-4 sm:grid-cols-2">
         {cards.map((item) => (
           <li key={item.key} className={item.key === 'site' ? 'sm:col-span-2' : undefined}>

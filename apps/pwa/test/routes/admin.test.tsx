@@ -39,7 +39,7 @@ describe('admin layout loader', () => {
     expect(requireRole).toHaveBeenCalledWith(request, 'editor');
     expect(data).toEqual({
       user: { name: 'Camille', email: 'camille@club.example' },
-      permissions: { users: true, invitations: true, scopes: false },
+      permissions: { media: true, users: true, invitations: true, scopes: false },
     });
   });
 
@@ -74,15 +74,18 @@ describe('dashboard', () => {
     expect(requireRole).toHaveBeenCalledWith(request, 'editor');
   });
 
-  it('tells an editor that content tools are coming, and offers the site', async () => {
+  it('offers an editor the site and the media library', async () => {
     signedInAs([{ role: 'editor', scopeId: null }]);
 
     await renderDashboard();
 
     expect(screen.getByRole('heading', { name: 'Tableau de bord' })).toBeInTheDocument();
-    expect(screen.getByText(/arrivent bientôt/)).toBeInTheDocument();
-    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/']);
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/',
+      '/admin/medias',
+    ]);
     expect(screen.getByRole('heading', { name: 'Accéder au site' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Médias' })).toBeInTheDocument();
   });
 
   it('lists what a manager can manage', async () => {
@@ -93,10 +96,11 @@ describe('dashboard', () => {
     const links = screen.getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/',
+      '/admin/medias',
       '/admin/utilisateurs',
       '/admin/invitations',
     ]);
-    expect(within(links[1]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
+    expect(within(links[2]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
   });
 
   it('lists scopes for an admin too', async () => {
@@ -106,6 +110,7 @@ describe('dashboard', () => {
 
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/',
+      '/admin/medias',
       '/admin/utilisateurs',
       '/admin/invitations',
       '/admin/perimetres',

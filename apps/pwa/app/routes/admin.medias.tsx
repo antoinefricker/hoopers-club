@@ -1,0 +1,153 @@
+import { listScopes } from '@hoopers-club/core/access/queries.server';
+import type { Role } from '@hoopers-club/core/access/types';
+import { MAX_UPLOAD_BYTES } from '@hoopers-club/core/media/constants';
+import { MediaError } from '@hoopers-club/core/media/errors';
+import { deleteImage, updateImage, uploadImage } from '@hoopers-club/core/media/mutations.server';
+import { listImages } from '@hoopers-club/core/media/queries.server';
+import {
+  canChangeImageVisibility,
+  canDeleteImage,
+  canEditImage,
+  manageableScopes,
+  uploadableScopes,
+} from '@hoopers-club/core/media/rules';
+import type { ImagePatch } from '@hoopers-club/core/media/types';
+import { imageUrl } from '@hoopers-club/core/media/urls';
+import { data } from 'react-router';
+
+import { mediaActionError, mediaErrorMessage } from '~/features/media/media-errors';
+import { MediaScreen } from '~/features/media/media-screen';
+import { database } from '~/lib/db.server';
+import { requireRole } from '~/lib/session.server';
+import { storage } from '~/lib/storage.server';
+
+import type { Route } from './+types/admin.medias';
+
+export function meta(_args: Route.MetaArgs) {
+  return [{ title: 'Médias – Administration – HoopersClub' }];
+}
+
+/** The page number of the URL, or the first page when it is missing or not a positive integer. */
+function readPage(value: string | null): number {
+  const page = Number(value);
+  return Number.isInteger(page) && page >= 1 ? page : 1;
+}
+
+export async function loader({ request }: Route.LoaderArgs) {
+  const { actor } = await requireRole(request, 'editor');
+  const url = new URL(request.url);
+  const query = url.searchParams.get('q')?.trim() ?? '';
+
+  const [scopes, library] = await Promise.all([
+    listScopes(database.db),
+    listImages(database.db, actor, {
+      ...(query ? { query } : {}),
+      page: readPage(url.searchParams.get('page')),
+    }),
+  ]);
+  const scopeName = new Map(scopes.map((scope) => [scope.id, scope.name]));
+  const choices = (offered: { global: boolean; scopeIds: string[] }) => ({
+    global: offered.global,
+    scopes: scopes
+      .filter((scope) => offered.scopeIds.includes(scope.id))
+      .map((scope) => ({ id: scope.id, name: scope.name })),
+  });
+
+  return {
+    images: library.images.map((image) => ({
+      ...image,
+      src: imageUrl(storage, image, '320'),
+      scopeName: image.scopeId ? (scopeName.get(image.scopeId) ?? null) : null,
+      canEdit: canEditImage(actor, image).allowed,
+      canChangeVisibility: canChangeImageVisibility(actor, image, {
+        minRole: image.minRole,
+        scopeId: image.scopeId,
+      }).allowed,
+      canDelete: canDeleteImage(actor, image).allowed,
+    })),
+    query,
+    total: library.total,
+    page: library.page,
+    pageSize: library.pageSize,
+    uploadOptions: choices(uploadableScopes(actor, scopes)),
+    visibilityOptions: choices(manageableScopes(actor, scopes)),
+  };
+}
+
+/** The scope chosen in a form: `global`, nothing or an empty value all mean "no scope". */
+function readScope(value: FormDataEntryValue | null): string | null {
+  if (typeof value !== 'string' || value === '' || value === 'global') return null;
+  return value;
+}
+
+/**
+ * The form fields and the file travel in one body, so the limit of the body is the one of the
+ * file plus some room for the fields. Core checks the exact size of the file.
+ */
+const MAX_BODY_BYTES = MAX_UPLOAD_BYTES + 512 * 1024;
+
+export async function action({ request }: Route.ActionArgs) {
+  const { actor } = await requireRole(request, 'editor');
+
+  const announced = Number(request.headers.get('content-length'));
+  if (Number.isFinite(announced) && announced > MAX_BODY_BYTES) {
+    return data(
+      { ok: false, message: mediaErrorMessage(new MediaError('too_large')) },
+      { status: 413 },
+    );
+  }
+
+  const form = await request.formData();
+  try {
+    switch (form.get('intent')) {
+      case 'upload': {
+        const file = form.get('file');
+        // A browser sends an empty unnamed file when none was chosen.
+        if (!(file instanceof File) || (file.name === '' && file.size === 0)) {
+          return data(
+            { ok: false, message: 'Choisissez une image à téléverser.' },
+            { status: 400 },
+          );
+        }
+        const image = await uploadImage(database.db, storage, actor, {
+          file: { name: file.name, bytes: Buffer.from(await file.arrayBuffer()) },
+          altText: String(form.get('altText') ?? ''),
+          minRole: String(form.get('minRole') ?? '') as Role,
+          scopeId: readScope(form.get('scopeId')),
+        });
+        return {
+          ok: true,
+          intent: 'upload' as const,
+          message: `L’image « ${image.filename} » a été ajoutée.`,
+        };
+      }
+
+      case 'update': {
+        const patch: ImagePatch = {};
+        if (form.has('altText')) patch.altText = String(form.get('altText'));
+        if (form.has('minRole')) patch.minRole = String(form.get('minRole')) as Role;
+        if (form.has('scopeId')) patch.scopeId = readScope(form.get('scopeId'));
+        await updateImage(database.db, storage, actor, String(form.get('id') ?? ''), patch);
+        return {
+          ok: true,
+          intent: 'update' as const,
+          message: 'Les modifications ont été enregistrées.',
+        };
+      }
+
+      case 'delete':
+        await deleteImage(database.db, storage, actor, String(form.get('id') ?? ''));
+        return { ok: true, intent: 'delete' as const, message: 'L’image a été supprimée.' };
+
+      default:
+        return data({ ok: false, message: 'Action inconnue.' }, { status: 400 });
+    }
+  } catch (error) {
+    const { status, message } = mediaActionError(error);
+    return data({ ok: false, message }, { status });
+  }
+}
+
+export default function Medias({ loaderData, actionData }: Route.ComponentProps) {
+  return <MediaScreen {...loaderData} result={actionData} />;
+}
