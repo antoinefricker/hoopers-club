@@ -541,6 +541,37 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       expect(whereAre(storage, image)).toEqual(['public', 'public', 'public', 'public']);
     });
 
+    it('keeps the private copies when the public files are half deleted and cannot be restored', async () => {
+      const storage = createMemoryStorage();
+      const uploader = await person('half-up', on('editor'));
+      const manager = await person('half-manager', on('manager'));
+      const image = await upload(storage, uploader, { name: 'half-remove', minRole: 'public' });
+      const remove = storage.remove.bind(storage);
+      storage.remove = async (bucket, keys) => {
+        if (bucket === 'public') {
+          await remove(bucket, keys.slice(0, 2));
+          throw new Error('storage unavailable');
+        }
+        return remove(bucket, keys);
+      };
+      const copy = storage.copy.bind(storage);
+      let copies = 0;
+      storage.copy = async (from, to, key) => {
+        // The first four copies fill the private bucket, the restore then fails.
+        if (++copies > 4) throw new Error('storage unavailable');
+        return copy(from, to, key);
+      };
+
+      await refusedWith(
+        updateImage(db, storage, manager, image.id, { minRole: 'editor' }),
+        'storage_failed',
+      );
+
+      // The row stays public. Two public files are gone, so the private copies are all that is left.
+      expect((await getImage(db, image.id))?.minRole).toBe('public');
+      expect(whereAre(storage, image)).toEqual(['private', 'private', 'both', 'both']);
+    });
+
     it('leaves the image as it was when the files cannot be copied', async () => {
       const storage = createMemoryStorage();
       const uploader = await person('copy-up', on('editor'));

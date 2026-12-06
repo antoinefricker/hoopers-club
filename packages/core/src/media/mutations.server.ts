@@ -203,6 +203,9 @@ export async function updateImage(
     }
 
     let row: typeof images.$inferSelect | undefined;
+    // Whether the files that were deleted from the public bucket could not be put back: then the
+    // private copies are the only complete set and must stay.
+    let keepCopies = false;
     try {
       [row] = await tx.update(images).set(changes).where(eq(images.id, id)).returning();
       if (moves && to === 'private') {
@@ -212,15 +215,16 @@ export async function updateImage(
         } catch (error) {
           report(`could not remove the public files of image ${id}`, error);
           // Some may be gone: put back any that is missing, then drop the private copies.
-          await copyAll(storage, 'private', 'public', keys).catch((restoreError: unknown) =>
-            report(`could not restore the public files of image ${id}`, restoreError),
-          );
+          await copyAll(storage, 'private', 'public', keys).catch((restoreError: unknown) => {
+            keepCopies = true;
+            report(`could not restore the public files of image ${id}`, restoreError);
+          });
           throw new MediaError('storage_failed');
         }
       }
     } catch (error) {
       // The row is not changed: the copies made in the other bucket are not needed.
-      if (moves) await removeQuietly(storage, to, keys);
+      if (moves && !keepCopies) await removeQuietly(storage, to, keys);
       throw error;
     }
 

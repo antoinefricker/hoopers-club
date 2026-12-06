@@ -13,7 +13,7 @@ import {
 } from '@hoopers-club/core/media/rules';
 import type { ImagePatch } from '@hoopers-club/core/media/types';
 import { imageUrl } from '@hoopers-club/core/media/urls';
-import { data } from 'react-router';
+import { data, redirect } from 'react-router';
 
 import { mediaActionError, mediaErrorMessage } from '~/features/media/media-errors';
 import { MediaScreen } from '~/features/media/media-screen';
@@ -45,6 +45,15 @@ export async function loader({ request }: Route.LoaderArgs) {
       page: readPage(url.searchParams.get('page')),
     }),
   ]);
+  // A page past the end (the last image of a page was deleted) goes to the last page.
+  const lastPage = Math.max(1, Math.ceil(library.total / library.pageSize));
+  if (library.total > 0 && library.page > lastPage) {
+    const params = new URLSearchParams();
+    if (query) params.set('q', query);
+    if (lastPage > 1) params.set('page', String(lastPage));
+    const search = params.toString();
+    throw redirect(search ? `/admin/medias?${search}` : '/admin/medias');
+  }
   const scopeName = new Map(scopes.map((scope) => [scope.id, scope.name]));
   const choices = (offered: { global: boolean; scopeIds: string[] }) => ({
     global: offered.global,
@@ -86,18 +95,50 @@ function readScope(value: FormDataEntryValue | null): string | null {
  */
 const MAX_BODY_BYTES = MAX_UPLOAD_BYTES + 512 * 1024;
 
+/** The body of the request, or null as soon as it is longer than `limit` bytes. */
+async function readWithin(
+  request: Request,
+  limit: number,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      // Not cancelled: the server drops what is left once the answer is sent.
+      return null;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 export async function action({ request }: Route.ActionArgs) {
   const { actor } = await requireRole(request, 'editor');
 
-  const announced = Number(request.headers.get('content-length'));
-  if (Number.isFinite(announced) && announced > MAX_BODY_BYTES) {
-    return data(
-      { ok: false, message: mediaErrorMessage(new MediaError('too_large')) },
-      { status: 413 },
-    );
-  }
+  const tooLarge = () =>
+    data({ ok: false, message: mediaErrorMessage(new MediaError('too_large')) }, { status: 413 });
 
-  const form = await request.formData();
+  const announced = Number(request.headers.get('content-length'));
+  if (Number.isFinite(announced) && announced > MAX_BODY_BYTES) return tooLarge();
+
+  // The length may be missing (chunked requests): read the body as a stream and stop at the limit,
+  // so a huge body never sits in memory.
+  const body = await readWithin(request, MAX_BODY_BYTES);
+  if (body === null) return tooLarge();
+  const form = await new Response(body, {
+    headers: { 'content-type': request.headers.get('content-type') ?? '' },
+  }).formData();
   try {
     switch (form.get('intent')) {
       case 'upload': {

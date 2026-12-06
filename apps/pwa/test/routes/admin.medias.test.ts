@@ -185,6 +185,24 @@ describe('media loader', () => {
     expect(data.visibilityOptions).toEqual({ global: false, scopes: [{ id: S2, name: 'Jeunes' }] });
   });
 
+  it('sends a page past the end to the last page, keeping the search', async () => {
+    vi.mocked(listImages).mockResolvedValue({ images: [], total: 50, page: 5, pageSize: 24 });
+
+    const thrown = await loader(get('?q=coupe&page=5')).catch((error: unknown) => error);
+
+    expect(thrown).toBeInstanceOf(Response);
+    expect((thrown as Response).status).toBe(302);
+    expect((thrown as Response).headers.get('location')).toBe('/admin/medias?q=coupe&page=3');
+  });
+
+  it('goes back to the first page, without a page parameter, when everything was deleted', async () => {
+    vi.mocked(listImages).mockResolvedValue({ images: [], total: 0, page: 2, pageSize: 24 });
+
+    const data = await loader(get('?page=2'));
+
+    expect(data).toMatchObject({ total: 0, images: [] });
+  });
+
   it('returns the search as typed, trimmed, and the paging', async () => {
     vi.mocked(listImages).mockResolvedValue({ images: [], total: 50, page: 2, pageSize: 24 });
 
@@ -324,6 +342,25 @@ describe('media action', () => {
       )) as ActionResult;
 
       expect(result).toMatchObject({ ok: true });
+    });
+
+    it('stops reading a body above the limit even when its length is not announced', async () => {
+      const huge = new File([new Uint8Array(MAX_UPLOAD_BYTES + 1024 * 1024)], 'huge.png', {
+        type: 'image/png',
+      });
+
+      const result = (await action(
+        post(
+          { intent: 'upload', file: huge, altText: 'x', minRole: 'viewer' },
+          { contentLength: null },
+        ),
+      )) as ActionResult;
+
+      expect(result).toMatchObject({
+        init: { status: 413 },
+        data: { ok: false, message: 'Le fichier dépasse 10 Mo.' },
+      });
+      expect(uploadImage).not.toHaveBeenCalled();
     });
 
     it('lets the file size check of core decide when the length is not announced', async () => {
