@@ -53,14 +53,16 @@ test.describe('who can enter the administration', () => {
     await expect(page.getByRole('heading', { name: 'Accès refusé' })).toBeVisible();
   });
 
-  test('an editor reaches the dashboard only', async ({ page, makeAccount }) => {
+  test('an editor reaches the dashboard and the media library only', async ({
+    page,
+    makeAccount,
+  }) => {
     const editor = await makeAccount({ roles: [{ role: 'editor' }] });
     await signIn(page, editor);
     await page.goto('/admin');
 
     const navigation = page.getByRole('list', { name: 'Administration' });
-    await expect(navigation.getByRole('link')).toHaveText(['Tableau de bord']);
-    await expect(page.getByText(/arrivent bientôt/)).toBeVisible();
+    await expect(navigation.getByRole('link')).toHaveText(['Tableau de bord', 'Médias']);
     await page.getByRole('link', { name: 'Accéder au site' }).click();
     await expect(page).toHaveURL('/');
     await expect(page.getByRole('heading', { name: 'HoopersClub' })).toBeVisible();
@@ -79,6 +81,7 @@ test.describe('who can enter the administration', () => {
 
     await expect(page.getByRole('list', { name: 'Administration' }).getByRole('link')).toHaveText([
       'Tableau de bord',
+      'Médias',
       'Utilisateurs',
       'Invitations',
     ]);
@@ -94,6 +97,7 @@ test.describe('who can enter the administration', () => {
 
     await expect(page.getByRole('list', { name: 'Administration' }).getByRole('link')).toHaveText([
       'Tableau de bord',
+      'Médias',
       'Utilisateurs',
       'Invitations',
       'Périmètres',

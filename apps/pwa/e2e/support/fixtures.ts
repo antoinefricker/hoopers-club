@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
+import type { AllowedType } from '@hoopers-club/core/media/constants';
+import { VARIANTS } from '@hoopers-club/core/media/constants';
+import { variantKey } from '@hoopers-club/core/media/process.server';
+import { createS3Storage } from '@hoopers-club/core/media/s3-storage.server';
 import { createDb } from '@hoopers-club/db';
 import { createAccount } from '@hoopers-club/db/seed-admin';
 import { test as base } from '@playwright/test';
@@ -34,6 +38,37 @@ type Fixtures = {
 };
 
 type WorkerFixtures = { database: Database };
+
+/** The object storage the app under test writes to, built from the same environment. */
+function createTestStorage() {
+  return createS3Storage({
+    endpoint: process.env.S3_ENDPOINT,
+    region: process.env.S3_REGION ?? 'us-east-1',
+    accessKeyId: process.env.S3_ACCESS_KEY_ID ?? '',
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? '',
+    publicBucket: process.env.S3_PUBLIC_BUCKET ?? '',
+    privateBucket: process.env.S3_PRIVATE_BUCKET ?? '',
+    publicBaseUrl: process.env.S3_PUBLIC_BASE_URL ?? '',
+    forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
+  });
+}
+
+/** Deletes the images whose alternative text carries the run id: rows first, then the files. */
+async function deleteImagesOf(database: Database, runId: string) {
+  const { rows } = await database.pool.query(
+    `delete from images where alt_text like $1 returning id, mime_type, min_role`,
+    [`%${runId}%`],
+  );
+  const storage = createTestStorage();
+  for (const row of rows) {
+    const keys = VARIANTS.map((variant) =>
+      variantKey(row.id as string, variant, row.mime_type as AllowedType),
+    );
+    // The files may be in either bucket if a test ended halfway through a move.
+    await storage.remove('public', keys);
+    await storage.remove('private', keys);
+  }
+}
 
 /**
  * Tests that sign in use their own accounts, so that changing a password or a role never affects
@@ -72,6 +107,8 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
     await provide(runId);
 
+    // Images first: a scope cannot be deleted while an image is on it.
+    await deleteImagesOf(database, runId);
     // Invitations and users first: scopes cannot be deleted while they are used.
     const email = `%${runId}%@hoopers-club.local`;
     await database.pool.query('delete from invitations where email like $1', [email]);
