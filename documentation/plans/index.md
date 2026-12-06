@@ -7,4 +7,4 @@
 | 003   | [Access module and admin shell](003-access-module-11-2026.md)     | Done   |
 | 004   | [Member role](004-member-role-12-2026.md)                         | Done   |
 | 005   | [Rename the user role to viewer](005-rename-user-role-12-2026.md) | Done   |
-| 006   | [Media library](006-media-library-12-2026.md)                     | Draft  |
+| 006   | [Media library](006-media-library-12-2026.md)                     | Done   |

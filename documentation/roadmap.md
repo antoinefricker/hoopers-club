@@ -19,7 +19,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 003 | Access module and admin shell  | 002        | yes         |
 | 004 | Member role                    | 003        | yes         |
 | 005 | Rename the user role to viewer | 004        | yes         |
-| 006 | Media                          | 003        |             |
+| 006 | Media                          | 003        | yes         |
 | 007 | Layouts                        | 006        |             |
 | 008 | Pages                          | 007        |             |
 | 009 | Posts                          | 007        |             |
