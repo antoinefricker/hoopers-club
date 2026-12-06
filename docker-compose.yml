@@ -42,8 +42,10 @@ services:
       timeout: 5s
       retries: 20
 
-  # Creates the two buckets once the storage is up, then exits. Anonymous read on the public
-  # bucket comes from the identities file above.
+  # Creates the two buckets once the storage is up, then stays idle and reports healthy. It does
+  # not exit: `docker compose up --wait` treats a container that has exited as a failure, which
+  # broke every run after the first one. Anonymous read on the public bucket comes from the
+  # identities file above.
   s3-init:
     image: amazon/aws-cli:2.43.3
     depends_on:
@@ -60,6 +62,13 @@ services:
           aws --endpoint-url http://s3:8333 s3api head-bucket --bucket $$bucket 2>/dev/null \
             || aws --endpoint-url http://s3:8333 s3 mb s3://$$bucket
         done
+        touch /tmp/buckets-ready
+        exec sleep infinity
+    healthcheck:
+      test: ['CMD-SHELL', 'test -f /tmp/buckets-ready']
+      interval: 2s
+      timeout: 3s
+      retries: 30
     restart: 'no'
 
 volumes:
