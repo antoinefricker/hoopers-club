@@ -64,6 +64,8 @@ type MediaScreenProps = {
   roleFilters: Role[];
   /** The scope the list is filtered by: `global` for no scope, or an empty string for every scope. */
   scopeFilter: string;
+  /** The level whose view is shown: only the images it can view. Empty: every image. */
+  visibleBy: Role | '';
   /** The scopes the list may be filtered by. */
   scopeFilters: { id: string; name: string }[];
   total: number;
@@ -80,6 +82,7 @@ export function MediaScreen({
   minRole,
   roleFilters,
   scopeFilter,
+  visibleBy,
   scopeFilters,
   total,
   page,
@@ -97,6 +100,7 @@ export function MediaScreen({
     if (query) params.set('q', query);
     if (minRole) params.set('minRole', minRole);
     if (scopeFilter) params.set('scope', scopeFilter);
+    if (visibleBy) params.set('visibleBy', visibleBy);
     if (target > 1) params.set('page', String(target));
     const search = params.toString();
     return search ? `?${search}` : '?';
@@ -134,7 +138,7 @@ export function MediaScreen({
           Rechercher
         </Button>
         <div className="grid gap-2">
-          <Label htmlFor="media-scope">Périmètre de l’image</Label>
+          <Label htmlFor="media-scope">Périmètre</Label>
           <NativeSelect
             id="media-scope"
             name="scope"
@@ -151,7 +155,25 @@ export function MediaScreen({
           </NativeSelect>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="media-role">Niveau de droit de l’image</Label>
+          <Label htmlFor="media-viewer">Visibilité</Label>
+          <NativeSelect
+            id="media-viewer"
+            name="visibleBy"
+            defaultValue={visibleBy}
+            onChange={(event) => event.currentTarget.form?.requestSubmit()}
+          >
+            <NativeSelectOption value="">Tous</NativeSelectOption>
+            {VISIBILITY_FILTER_OPTIONS.filter((option) => roleFilters.includes(option.value)).map(
+              (option) => (
+                <NativeSelectOption key={option.value} value={option.value}>
+                  {option.label}
+                </NativeSelectOption>
+              ),
+            )}
+          </NativeSelect>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="media-role">Niveau de droit</Label>
           <NativeSelect
             id="media-role"
             name="minRole"

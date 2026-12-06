@@ -43,6 +43,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   const asked = url.searchParams.get('minRole');
   const minRole: Role | '' = roleFilters.find((role) => role === asked) ?? '';
 
+  const askedViewer = url.searchParams.get('visibleBy');
+  const visibleBy: Role | '' = roleFilters.find((role) => role === askedViewer) ?? '';
+
   const scopes = await listScopes(database.db);
   // `global` is "no scope"; an id that is not a scope shows every scope.
   const askedScope = url.searchParams.get('scope');
@@ -53,6 +56,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const library = await listImages(database.db, actor, {
     ...(query ? { query } : {}),
     ...(minRole ? { minRole } : {}),
+    ...(visibleBy ? { visibleBy } : {}),
     ...(scopeFilter ? { scopeId: scopeFilter === 'global' ? null : scopeFilter } : {}),
     page: readPage(url.searchParams.get('page')),
   });
@@ -63,6 +67,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     if (query) params.set('q', query);
     if (minRole) params.set('minRole', minRole);
     if (scopeFilter) params.set('scope', scopeFilter);
+    if (visibleBy) params.set('visibleBy', visibleBy);
     if (lastPage > 1) params.set('page', String(lastPage));
     const search = params.toString();
     throw redirect(search ? `/admin/medias?${search}` : '/admin/medias');
@@ -91,6 +96,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     minRole,
     roleFilters,
     scopeFilter,
+    visibleBy,
     scopeFilters: scopes.map((scope) => ({ id: scope.id, name: scope.name })),
     total: library.total,
     page: library.page,

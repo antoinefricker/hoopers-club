@@ -67,6 +67,35 @@ test.describe('media library', () => {
     );
   });
 
+  test('the library can be filtered by the level that can view the images', async ({
+    page,
+    makeAccount,
+    runId,
+  }) => {
+    const editor = await makeAccount({ roles: [{ role: 'editor' }] });
+    await signIn(page, editor);
+    const open = `Image ouverte ${runId}`;
+    const closed = `Image fermée ${runId}`;
+    await expect(
+      (await upload(page, { alt: open, visibility: 'Public' })).getByText('a été ajoutée'),
+    ).toBeVisible();
+    await expect(
+      (await upload(page, { alt: closed, visibility: 'Éditeurs et au-dessus' })).getByText(
+        'a été ajoutée',
+      ),
+    ).toBeVisible();
+
+    await page.goto(`/admin/medias?q=${encodeURIComponent(runId)}`);
+    await expect(page.getByRole('img', { name: open })).toBeVisible();
+    await expect(page.getByRole('img', { name: closed })).toBeVisible();
+
+    await page.getByLabel('Visibilité').selectOption({ label: 'Public' });
+
+    await expect(page).toHaveURL(/visibleBy=public/);
+    await expect(page.getByRole('img', { name: open })).toBeVisible();
+    await expect(page.getByRole('img', { name: closed })).toHaveCount(0);
+  });
+
   test('a refused image answers 401, 403 or 200 according to who asks', async ({
     page,
     request,

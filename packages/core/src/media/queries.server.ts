@@ -62,6 +62,8 @@ export type ListImagesOptions = {
   query?: string;
   /** Keeps only the images whose minimum role is this one. */
   minRole?: Role;
+  /** Keeps only the images that someone holding this role could view (its level or below). */
+  visibleBy?: Role;
   /** Keeps only the images of this scope, or of no scope with `null`. Omitted: every scope. */
   scopeId?: string | null;
   /** 1-based. */
@@ -88,7 +90,13 @@ export async function listImages(
       : options.scopeId === null
         ? isNull(images.scopeId)
         : eq(images.scopeId, options.scopeId);
-  const where = and(await visibleTo(db, actor), search, byRole, byScope);
+  const byViewer = options.visibleBy
+    ? inArray(
+        images.minRole,
+        ROLES.filter((minimum) => atLeast(options.visibleBy!, minimum)),
+      )
+    : undefined;
+  const where = and(await visibleTo(db, actor), search, byRole, byScope, byViewer);
 
   const [counted] = await db
     .select({ total: sql<number>`count(*)::int` })

@@ -422,6 +422,26 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       expect(any.total).toBe(2);
     });
 
+    it('keeps only the images a given role can view, and counts only those', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('visible-by-editor', on('editor'));
+      const tag = `visible-${randomUUID()}`;
+      const open = await upload(storage, editor, { name: `${tag}-a`, minRole: 'public' });
+      const signedIn = await upload(storage, editor, { name: `${tag}-b`, minRole: 'viewer' });
+      await upload(storage, editor, { name: `${tag}-c`, minRole: 'editor' });
+
+      const byViewer = await listImages(db, editor, { query: tag, visibleBy: 'viewer' });
+      const byPublic = await listImages(db, editor, { query: tag, visibleBy: 'public' });
+      const byEditor = await listImages(db, editor, { query: tag, visibleBy: 'editor' });
+
+      expect(byViewer.images.map((image) => image.id).sort()).toEqual(
+        [open.id, signedIn.id].sort(),
+      );
+      expect(byViewer.total).toBe(2);
+      expect(byPublic.images.map((image) => image.id)).toEqual([open.id]);
+      expect(byEditor.total).toBe(3);
+    });
+
     it('never shows an image the actor may not view, whatever the role asked for', async () => {
       const storage = createMemoryStorage();
       const editor = await person('role-hidden-editor', on('editor'));

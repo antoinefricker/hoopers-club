@@ -42,6 +42,7 @@ type Overrides = {
   minRole?: Role | '';
   roleFilters?: Role[];
   scopeFilter?: string;
+  visibleBy?: Role | '';
   scopeFilters?: { id: string; name: string }[];
   uploadOptions?: ScopeChoices;
   visibilityOptions?: ScopeChoices;
@@ -64,6 +65,7 @@ function renderScreen(overrides: Overrides = {}) {
           minRole={overrides.minRole ?? ''}
           roleFilters={overrides.roleFilters ?? ['public', 'viewer', 'member', 'editor']}
           scopeFilter={overrides.scopeFilter ?? ''}
+          visibleBy={overrides.visibleBy ?? ''}
           scopeFilters={overrides.scopeFilters ?? [{ id: 's1', name: 'Partenaires' }]}
           pageSize={24}
           uploadOptions={overrides.uploadOptions ?? everywhere}
@@ -183,7 +185,7 @@ describe('MediaScreen', () => {
   it('filters by access level, offering only the levels the user can reach', () => {
     renderScreen({ minRole: 'member', roleFilters: ['public', 'viewer', 'member'] });
 
-    const filter = screen.getByLabelText('Niveau de droit de l’image');
+    const filter = screen.getByLabelText('Niveau de droit');
     expect(
       within(filter)
         .getAllByRole('option')
@@ -196,7 +198,7 @@ describe('MediaScreen', () => {
   it('selects "Tous les niveaux" when no level is filtered', () => {
     renderScreen();
 
-    expect(screen.getByLabelText('Niveau de droit de l’image')).toHaveValue('');
+    expect(screen.getByLabelText('Niveau de droit')).toHaveValue('');
   });
 
   it('filters by scope, with "Aucun périmètre" among the choices', () => {
@@ -208,7 +210,7 @@ describe('MediaScreen', () => {
       ],
     });
 
-    const filter = screen.getByLabelText('Périmètre de l’image');
+    const filter = screen.getByLabelText('Périmètre');
     expect(
       within(filter)
         .getAllByRole('option')
@@ -221,7 +223,36 @@ describe('MediaScreen', () => {
   it('selects "Tous les périmètres" when no scope is filtered', () => {
     renderScreen();
 
-    expect(screen.getByLabelText('Périmètre de l’image')).toHaveValue('');
+    expect(screen.getByLabelText('Périmètre')).toHaveValue('');
+  });
+
+  it('filters by the level that can view the image, offering the levels the user can reach', () => {
+    renderScreen({ visibleBy: 'viewer', roleFilters: ['public', 'viewer', 'member'] });
+
+    const filter = screen.getByLabelText('Visibilité');
+    expect(
+      within(filter)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Tous', 'Public', 'Compte connecté', 'Membre']);
+    expect(filter).toHaveValue('viewer');
+    expect(filter).toHaveAttribute('name', 'visibleBy');
+  });
+
+  it('selects "Tous" when no viewer level is filtered', () => {
+    renderScreen();
+
+    expect(screen.getByLabelText('Visibilité')).toHaveValue('');
+  });
+
+  it('keeps the viewer level in the page links', () => {
+    renderScreen({ page: 1, total: 24 * 3, visibleBy: 'member' });
+
+    expect(
+      within(screen.getByRole('navigation', { name: 'Pagination' })).getByRole('link', {
+        name: 'Page 2',
+      }),
+    ).toHaveAttribute('href', '/admin/medias?visibleBy=member&page=2');
   });
 
   it('keeps the scope in the page links', () => {
@@ -339,14 +370,14 @@ describe('MediaScreen', () => {
     renderScreen({ uploadOptions: { global: false, scopes: [{ id: 's1', name: 'Partenaires' }] } });
 
     await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
-    const scope = screen.getByLabelText('Périmètre');
+    const scope = within(screen.getByRole('dialog')).getByLabelText('Périmètre');
 
     expect(
       within(scope)
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['Partenaires']);
-    expect(screen.getByLabelText('Visible par')).toHaveValue('viewer');
+    expect(within(screen.getByRole('dialog')).getByLabelText('Visible par')).toHaveValue('viewer');
   });
 
   it('asks for a file before uploading', async () => {
@@ -371,7 +402,10 @@ describe('MediaScreen', () => {
       new File(['second-fichier'], 'deux.png', { type: 'image/png' }),
     ]);
     await person.type(screen.getByLabelText('Texte alternatif'), 'Le gymnase');
-    await person.selectOptions(screen.getByLabelText('Visible par'), 'public');
+    await person.selectOptions(
+      within(screen.getByRole('dialog')).getByLabelText('Visible par'),
+      'public',
+    );
     await person.click(screen.getByRole('button', { name: 'Téléverser' }));
 
     await waitFor(() => expect(uploads).toHaveLength(2), { timeout: 3000 });
