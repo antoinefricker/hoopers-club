@@ -3,7 +3,7 @@
 // among a user's global assignments and their assignments on the image's scope (with no scope,
 // only global assignments count).
 import { atLeast, canView, effectiveRole, highestRole } from '../access/rules';
-import type { Actor, Role } from '../access/types';
+import { type Actor, type Role, ROLES } from '../access/types';
 
 /** Why a rule refused an action. The web app maps each reason to a French message. */
 export type MediaDenialReason =
@@ -107,4 +107,13 @@ export function manageableScopes(
     global: holds(actor, 'manager', null).allowed,
     scopeIds: scopes.map((scope) => scope.id).filter((id) => holds(actor, 'manager', id).allowed),
   };
+}
+
+/**
+ * The minimum roles the actor may filter the library by: every level up to their highest role,
+ * the widest audience first. Higher levels hold images they could not view anywhere.
+ */
+export function filterableRoles(actor: Actor): Role[] {
+  const highest = highestRole(actor.assignments);
+  return [...ROLES].reverse().filter((role) => atLeast(highest, role));
 }

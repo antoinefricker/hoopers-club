@@ -60,6 +60,8 @@ async function visibleTo(db: Executor, actor: Actor): Promise<SQL> {
 export type ListImagesOptions = {
   /** Matches the file name or the alternative text, partially and whatever the case. */
   query?: string;
+  /** Keeps only the images whose minimum role is this one. */
+  minRole?: Role;
   /** 1-based. */
   page?: number;
   pageSize?: number;
@@ -77,7 +79,8 @@ export async function listImages(
   const search = query
     ? or(ilike(images.filename, likePattern(query)), ilike(images.altText, likePattern(query)))
     : undefined;
-  const where = and(await visibleTo(db, actor), search);
+  const byRole = options.minRole ? eq(images.minRole, options.minRole) : undefined;
+  const where = and(await visibleTo(db, actor), search, byRole);
 
   const [counted] = await db
     .select({ total: sql<number>`count(*)::int` })

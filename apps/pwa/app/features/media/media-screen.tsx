@@ -32,7 +32,12 @@ import { formatDate } from '~/lib/format-date';
 
 import { formatDimensions, formatFileSize } from './format';
 import { pageItems } from './pagination';
-import { DEFAULT_MIN_ROLE, VISIBILITY_OPTIONS, visibilityLabel } from './visibility';
+import {
+  DEFAULT_MIN_ROLE,
+  VISIBILITY_FILTER_OPTIONS,
+  VISIBILITY_OPTIONS,
+  visibilityLabel,
+} from './visibility';
 
 export type MediaItem = Image & {
   /** The address of the 320 px variant. */
@@ -53,6 +58,10 @@ export type MediaActionData =
 type MediaScreenProps = {
   images: MediaItem[];
   query: string;
+  /** The access level the list is filtered by, or an empty string for every level. */
+  minRole: Role | '';
+  /** The levels the user may filter by, widest audience first. */
+  roleFilters: Role[];
   total: number;
   page: number;
   pageSize: number;
@@ -64,6 +73,8 @@ type MediaScreenProps = {
 export function MediaScreen({
   images,
   query,
+  minRole,
+  roleFilters,
   total,
   page,
   pageSize,
@@ -78,6 +89,7 @@ export function MediaScreen({
   const pageHref = (target: number) => {
     const params = new URLSearchParams();
     if (query) params.set('q', query);
+    if (minRole) params.set('minRole', minRole);
     if (target > 1) params.set('page', String(target));
     const search = params.toString();
     return search ? `?${search}` : '?';
@@ -114,11 +126,31 @@ export function MediaScreen({
         <Button type="submit" variant="outline">
           Rechercher
         </Button>
+        <div className="grid gap-2">
+          <Label htmlFor="media-role">Niveau de droit de l’image</Label>
+          <NativeSelect
+            id="media-role"
+            name="minRole"
+            defaultValue={minRole}
+            onChange={(event) => event.currentTarget.form?.requestSubmit()}
+          >
+            <NativeSelectOption value="">Tous les niveaux</NativeSelectOption>
+            {VISIBILITY_FILTER_OPTIONS.filter((option) => roleFilters.includes(option.value)).map(
+              (option) => (
+                <NativeSelectOption key={option.value} value={option.value}>
+                  {option.label}
+                </NativeSelectOption>
+              ),
+            )}
+          </NativeSelect>
+        </div>
       </Form>
 
       {images.length === 0 ? (
         <p>
-          {query ? 'Aucune image ne correspond à cette recherche.' : 'Aucune image pour le moment.'}
+          {query || minRole
+            ? 'Aucune image ne correspond à cette recherche.'
+            : 'Aucune image pour le moment.'}
         </p>
       ) : (
         <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">

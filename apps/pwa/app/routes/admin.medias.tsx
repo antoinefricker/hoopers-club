@@ -8,6 +8,7 @@ import {
   canChangeImageVisibility,
   canDeleteImage,
   canEditImage,
+  filterableRoles,
   manageableScopes,
   uploadableScopes,
 } from '@hoopers-club/core/media/rules';
@@ -37,11 +38,16 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { actor } = await requireRole(request, 'editor');
   const url = new URL(request.url);
   const query = url.searchParams.get('q')?.trim() ?? '';
+  // Only a level the user can filter by counts: anything else shows every level.
+  const roleFilters = filterableRoles(actor);
+  const asked = url.searchParams.get('minRole');
+  const minRole: Role | '' = roleFilters.find((role) => role === asked) ?? '';
 
   const [scopes, library] = await Promise.all([
     listScopes(database.db),
     listImages(database.db, actor, {
       ...(query ? { query } : {}),
+      ...(minRole ? { minRole } : {}),
       page: readPage(url.searchParams.get('page')),
     }),
   ]);
@@ -50,6 +56,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (library.total > 0 && library.page > lastPage) {
     const params = new URLSearchParams();
     if (query) params.set('q', query);
+    if (minRole) params.set('minRole', minRole);
     if (lastPage > 1) params.set('page', String(lastPage));
     const search = params.toString();
     throw redirect(search ? `/admin/medias?${search}` : '/admin/medias');
@@ -75,6 +82,8 @@ export async function loader({ request }: Route.LoaderArgs) {
       canDelete: canDeleteImage(actor, image).allowed,
     })),
     query,
+    minRole,
+    roleFilters,
     total: library.total,
     page: library.page,
     pageSize: library.pageSize,

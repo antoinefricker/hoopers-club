@@ -387,6 +387,34 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       expect(first.images.map((image) => image.id)).toEqual([made[2]!.id, made[1]!.id]);
       expect(second.images.map((image) => image.id)).toEqual([made[0]!.id]);
     });
+
+    it('keeps only the images of one minimum role, and counts only those', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('role-editor', on('editor'));
+      const tag = `role-${randomUUID()}`;
+      const open = await upload(storage, editor, { name: `${tag}-a`, minRole: 'public' });
+      await upload(storage, editor, { name: `${tag}-b`, minRole: 'viewer' });
+      await upload(storage, editor, { name: `${tag}-c`, minRole: 'editor' });
+
+      const everything = await listImages(db, editor, { query: tag });
+      const publicOnly = await listImages(db, editor, { query: tag, minRole: 'public' });
+
+      expect(everything.total).toBe(3);
+      expect(publicOnly.images.map((image) => image.id)).toEqual([open.id]);
+      expect(publicOnly.total).toBe(1);
+    });
+
+    it('never shows an image the actor may not view, whatever the role asked for', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('role-hidden-editor', on('editor'));
+      const member = await person('role-hidden-member', on('member'));
+      const tag = `hidden-${randomUUID()}`;
+      await upload(storage, editor, { name: tag, minRole: 'editor' });
+
+      const asked = await listImages(db, member, { query: tag, minRole: 'editor' });
+
+      expect(asked).toMatchObject({ images: [], total: 0 });
+    });
   });
 
   describe('updateImage', () => {

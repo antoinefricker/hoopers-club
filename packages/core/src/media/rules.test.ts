@@ -7,6 +7,7 @@ import {
   canEditImage,
   canUploadImage,
   canViewImage,
+  filterableRoles,
   type ImageSubject,
   manageableScopes,
   type MediaDenialReason,
@@ -285,5 +286,20 @@ describe('manageableScopes', () => {
         expect(decision.allowed).toBe(offered.scopeIds.includes(id) && offered.global);
       }
     }
+  });
+});
+
+describe('filterableRoles', () => {
+  it('offers every level up to the highest role of the actor, widest audience first', () => {
+    expect(filterableRoles(admin)).toEqual([
+      'public',
+      'viewer',
+      'member',
+      'editor',
+      'manager',
+      'admin',
+    ]);
+    expect(filterableRoles(editorS1)).toEqual(['public', 'viewer', 'member', 'editor']);
+    expect(filterableRoles(managerS1)).toEqual(['public', 'viewer', 'member', 'editor', 'manager']);
   });
 });

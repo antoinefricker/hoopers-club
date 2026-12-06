@@ -1,3 +1,4 @@
+import type { Role } from '@hoopers-club/core/access/types';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
@@ -38,6 +39,8 @@ type Overrides = {
   query?: string;
   total?: number;
   page?: number;
+  minRole?: Role | '';
+  roleFilters?: Role[];
   uploadOptions?: ScopeChoices;
   visibilityOptions?: ScopeChoices;
   result?: MediaActionData;
@@ -56,6 +59,8 @@ function renderScreen(overrides: Overrides = {}) {
           query={overrides.query ?? ''}
           total={overrides.total ?? images.length}
           page={overrides.page ?? 1}
+          minRole={overrides.minRole ?? ''}
+          roleFilters={overrides.roleFilters ?? ['public', 'viewer', 'member', 'editor']}
           pageSize={24}
           uploadOptions={overrides.uploadOptions ?? everywhere}
           visibilityOptions={overrides.visibilityOptions ?? nowhere}
@@ -168,6 +173,41 @@ describe('MediaScreen', () => {
     );
     expect(within(pagination).getAllByText('…')).toHaveLength(2);
     expect(screen.queryByRole('link', { name: /précédente|suivante/ })).not.toBeInTheDocument();
+  });
+
+  it('filters by access level, offering only the levels the user can reach', () => {
+    renderScreen({ minRole: 'member', roleFilters: ['public', 'viewer', 'member'] });
+
+    const filter = screen.getByLabelText('Niveau de droit de l’image');
+    expect(
+      within(filter)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Tous les niveaux', 'Public', 'Compte connecté', 'Membre']);
+    expect(filter).toHaveValue('member');
+    expect(filter).toHaveAttribute('name', 'minRole');
+  });
+
+  it('selects "Tous les niveaux" when no level is filtered', () => {
+    renderScreen();
+
+    expect(screen.getByLabelText('Niveau de droit de l’image')).toHaveValue('');
+  });
+
+  it('keeps the level in the page links', () => {
+    renderScreen({ page: 1, total: 24 * 3, minRole: 'editor' });
+
+    expect(
+      within(screen.getByRole('navigation', { name: 'Pagination' })).getByRole('link', {
+        name: 'Page 2',
+      }),
+    ).toHaveAttribute('href', '/admin/medias?minRole=editor&page=2');
+  });
+
+  it('says so when a level and a search find nothing', () => {
+    renderScreen({ images: [], minRole: 'public' });
+
+    expect(screen.getByText('Aucune image ne correspond à cette recherche.')).toBeInTheDocument();
   });
 
   it('summarises the range of images shown out of the total', () => {
