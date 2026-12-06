@@ -62,6 +62,8 @@ export type ListImagesOptions = {
   query?: string;
   /** Keeps only the images whose minimum role is this one. */
   minRole?: Role;
+  /** Keeps only the images of this scope, or of no scope with `null`. Omitted: every scope. */
+  scopeId?: string | null;
   /** 1-based. */
   page?: number;
   pageSize?: number;
@@ -80,7 +82,13 @@ export async function listImages(
     ? or(ilike(images.filename, likePattern(query)), ilike(images.altText, likePattern(query)))
     : undefined;
   const byRole = options.minRole ? eq(images.minRole, options.minRole) : undefined;
-  const where = and(await visibleTo(db, actor), search, byRole);
+  const byScope =
+    options.scopeId === undefined
+      ? undefined
+      : options.scopeId === null
+        ? isNull(images.scopeId)
+        : eq(images.scopeId, options.scopeId);
+  const where = and(await visibleTo(db, actor), search, byRole, byScope);
 
   const [counted] = await db
     .select({ total: sql<number>`count(*)::int` })

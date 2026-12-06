@@ -62,6 +62,10 @@ type MediaScreenProps = {
   minRole: Role | '';
   /** The levels the user may filter by, widest audience first. */
   roleFilters: Role[];
+  /** The scope the list is filtered by: `global` for no scope, or an empty string for every scope. */
+  scopeFilter: string;
+  /** The scopes the list may be filtered by. */
+  scopeFilters: { id: string; name: string }[];
   total: number;
   page: number;
   pageSize: number;
@@ -75,6 +79,8 @@ export function MediaScreen({
   query,
   minRole,
   roleFilters,
+  scopeFilter,
+  scopeFilters,
   total,
   page,
   pageSize,
@@ -90,6 +96,7 @@ export function MediaScreen({
     const params = new URLSearchParams();
     if (query) params.set('q', query);
     if (minRole) params.set('minRole', minRole);
+    if (scopeFilter) params.set('scope', scopeFilter);
     if (target > 1) params.set('page', String(target));
     const search = params.toString();
     return search ? `?${search}` : '?';
@@ -126,6 +133,23 @@ export function MediaScreen({
         <Button type="submit" variant="outline">
           Rechercher
         </Button>
+        <div className="grid gap-2">
+          <Label htmlFor="media-scope">Périmètre de l’image</Label>
+          <NativeSelect
+            id="media-scope"
+            name="scope"
+            defaultValue={scopeFilter}
+            onChange={(event) => event.currentTarget.form?.requestSubmit()}
+          >
+            <NativeSelectOption value="">Tous les périmètres</NativeSelectOption>
+            <NativeSelectOption value="global">Aucun périmètre</NativeSelectOption>
+            {scopeFilters.map((scope) => (
+              <NativeSelectOption key={scope.id} value={scope.id}>
+                {scope.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
         <div className="grid gap-2">
           <Label htmlFor="media-role">Niveau de droit de l’image</Label>
           <NativeSelect

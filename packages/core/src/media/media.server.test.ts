@@ -404,6 +404,24 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       expect(publicOnly.total).toBe(1);
     });
 
+    it('keeps only the images of one scope, or of no scope, and counts only those', async () => {
+      const storage = createMemoryStorage();
+      const scopeId = await makeScope('filter-scope');
+      const editor = await person('scope-filter-editor', on('editor'));
+      const tag = `scope-${randomUUID()}`;
+      const scoped = await upload(storage, editor, { name: `${tag}-a`, scopeId });
+      const loose = await upload(storage, editor, { name: `${tag}-b`, scopeId: null });
+
+      const inScope = await listImages(db, editor, { query: tag, scopeId });
+      const noScope = await listImages(db, editor, { query: tag, scopeId: null });
+      const any = await listImages(db, editor, { query: tag });
+
+      expect(inScope.images.map((image) => image.id)).toEqual([scoped.id]);
+      expect(inScope.total).toBe(1);
+      expect(noScope.images.map((image) => image.id)).toEqual([loose.id]);
+      expect(any.total).toBe(2);
+    });
+
     it('never shows an image the actor may not view, whatever the role asked for', async () => {
       const storage = createMemoryStorage();
       const editor = await person('role-hidden-editor', on('editor'));

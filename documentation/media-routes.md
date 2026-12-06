@@ -102,6 +102,7 @@ The page needs the `editor` role or above (global or on a scope). A visitor is r
 | `q`             | Optional. Matches the file name or the alternative text, partially and whatever the case. Trimmed.                                                    |
 | `page`          | Optional, 1-based, 24 images per page. Anything that is not a positive integer means the first page.                                                  |
 | `minRole`       | Optional. Keeps the images whose minimum role is this one. Only the levels up to the highest role of the user count: anything else means every level. |
+| `scope`         | Optional. `global` keeps the images with no scope, a scope id keeps the images of that scope. Anything else means every scope.                        |
 
 The list holds the images the user may view, newest first. For each image the page also says whether the user may edit it, change its visibility and delete it. The screen only offers what the rules allow, and every action checks the rules again.
 

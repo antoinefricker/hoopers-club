@@ -43,20 +43,26 @@ export async function loader({ request }: Route.LoaderArgs) {
   const asked = url.searchParams.get('minRole');
   const minRole: Role | '' = roleFilters.find((role) => role === asked) ?? '';
 
-  const [scopes, library] = await Promise.all([
-    listScopes(database.db),
-    listImages(database.db, actor, {
-      ...(query ? { query } : {}),
-      ...(minRole ? { minRole } : {}),
-      page: readPage(url.searchParams.get('page')),
-    }),
-  ]);
+  const scopes = await listScopes(database.db);
+  // `global` is "no scope"; an id that is not a scope shows every scope.
+  const askedScope = url.searchParams.get('scope');
+  const scopeFilter =
+    askedScope === 'global' || scopes.some((scope) => scope.id === askedScope)
+      ? (askedScope ?? '')
+      : '';
+  const library = await listImages(database.db, actor, {
+    ...(query ? { query } : {}),
+    ...(minRole ? { minRole } : {}),
+    ...(scopeFilter ? { scopeId: scopeFilter === 'global' ? null : scopeFilter } : {}),
+    page: readPage(url.searchParams.get('page')),
+  });
   // A page past the end (the last image of a page was deleted) goes to the last page.
   const lastPage = Math.max(1, Math.ceil(library.total / library.pageSize));
   if (library.total > 0 && library.page > lastPage) {
     const params = new URLSearchParams();
     if (query) params.set('q', query);
     if (minRole) params.set('minRole', minRole);
+    if (scopeFilter) params.set('scope', scopeFilter);
     if (lastPage > 1) params.set('page', String(lastPage));
     const search = params.toString();
     throw redirect(search ? `/admin/medias?${search}` : '/admin/medias');
@@ -84,6 +90,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     query,
     minRole,
     roleFilters,
+    scopeFilter,
+    scopeFilters: scopes.map((scope) => ({ id: scope.id, name: scope.name })),
     total: library.total,
     page: library.page,
     pageSize: library.pageSize,

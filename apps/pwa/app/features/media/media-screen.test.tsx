@@ -41,6 +41,8 @@ type Overrides = {
   page?: number;
   minRole?: Role | '';
   roleFilters?: Role[];
+  scopeFilter?: string;
+  scopeFilters?: { id: string; name: string }[];
   uploadOptions?: ScopeChoices;
   visibilityOptions?: ScopeChoices;
   result?: MediaActionData;
@@ -61,6 +63,8 @@ function renderScreen(overrides: Overrides = {}) {
           page={overrides.page ?? 1}
           minRole={overrides.minRole ?? ''}
           roleFilters={overrides.roleFilters ?? ['public', 'viewer', 'member', 'editor']}
+          scopeFilter={overrides.scopeFilter ?? ''}
+          scopeFilters={overrides.scopeFilters ?? [{ id: 's1', name: 'Partenaires' }]}
           pageSize={24}
           uploadOptions={overrides.uploadOptions ?? everywhere}
           visibilityOptions={overrides.visibilityOptions ?? nowhere}
@@ -105,7 +109,8 @@ describe('MediaScreen', () => {
   it('says "Aucun périmètre" for an image without scope', () => {
     renderScreen();
 
-    expect(screen.getByText('Aucun périmètre')).toBeInTheDocument();
+    const card = screen.getByText('tournoi.png').closest('li') as HTMLElement;
+    expect(within(card).getByText('Aucun périmètre')).toBeInTheDocument();
   });
 
   it('says so when the library is empty, and when a search finds nothing', () => {
@@ -192,6 +197,41 @@ describe('MediaScreen', () => {
     renderScreen();
 
     expect(screen.getByLabelText('Niveau de droit de l’image')).toHaveValue('');
+  });
+
+  it('filters by scope, with "Aucun périmètre" among the choices', () => {
+    renderScreen({
+      scopeFilter: 'global',
+      scopeFilters: [
+        { id: 's1', name: 'Partenaires' },
+        { id: 's2', name: 'Jeunes' },
+      ],
+    });
+
+    const filter = screen.getByLabelText('Périmètre de l’image');
+    expect(
+      within(filter)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Tous les périmètres', 'Aucun périmètre', 'Partenaires', 'Jeunes']);
+    expect(filter).toHaveValue('global');
+    expect(filter).toHaveAttribute('name', 'scope');
+  });
+
+  it('selects "Tous les périmètres" when no scope is filtered', () => {
+    renderScreen();
+
+    expect(screen.getByLabelText('Périmètre de l’image')).toHaveValue('');
+  });
+
+  it('keeps the scope in the page links', () => {
+    renderScreen({ page: 1, total: 24 * 3, scopeFilter: 's1' });
+
+    expect(
+      within(screen.getByRole('navigation', { name: 'Pagination' })).getByRole('link', {
+        name: 'Page 2',
+      }),
+    ).toHaveAttribute('href', '/admin/medias?scope=s1&page=2');
   });
 
   it('keeps the level in the page links', () => {
