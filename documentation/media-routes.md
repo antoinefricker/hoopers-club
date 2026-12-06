@@ -118,7 +118,7 @@ An upload carries one file. The screen sends several files one request after the
 
 ### Limits
 
-- 10 MB per file. A request announcing more than 10 MB plus 512 KB (room for the form fields) is refused with `413` before its body is read. Core checks the exact size of the file.
+- 10 MB per file. A request announcing more than 10 MB plus 512 KB (room for the form fields) is refused with `413` before its body is read. A request that does not announce its length (chunked) is read as a stream and refused with `413` as soon as it passes the same limit, so a huge body never sits in memory. Core checks the exact size of the file.
 - JPG, PNG and WebP, recognized from the bytes and never from the name or the declared type. A text file named `photo.jpg` is refused. SVG, GIF, animated images and PDF are refused.
 - 40 megapixels at most, checked from the file header before anything is decoded.
 
@@ -187,12 +187,14 @@ images/<id>/800.webp
 images/<id>/1600.webp
 ```
 
-The files of an image are written before its row, and removed with it, so a failed upload leaves nothing behind.
+The files of an image are written before its row, and removed with it. A failed upload removes the files it wrote; if that cleanup fails too, the failure is logged and orphan files may remain, never a row without files.
 
 Changing `minRole` between `public` and anything else moves the four files from one bucket to the other, in an order that never leaves a restricted image readable in the public bucket:
 
 - public to restricted: copy to the private bucket, update the row, delete from the public bucket; if that fails the public files are put back.
 - restricted to public: copy to the public bucket, update the row, then delete from the private bucket. A failed cleanup is logged and leaves orphan files, never an unreadable image.
+
+Leaving `public` does not purge the CDN: the public objects are cached for up to a year (`immutable`), so a link to the direct address of an image that was made restricted may keep working until the CDN evicts it. Treat publishing as hard to undo. A purge on leaving `public`, or a shorter CDN lifetime, belongs to the deployment plan (011).
 
 Moving an image between two restricted levels, or between scopes, only updates the row. The row is locked during the move, so two changes cannot cross.
 
