@@ -86,12 +86,7 @@ export function MediaScreen({
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Médias</h1>
-          <p className="mt-2 text-muted-foreground">
-            La bibliothèque d’images du club. {total} {total > 1 ? 'images' : 'image'}.
-          </p>
-        </div>
+        <h1 className="text-3xl font-bold">Médias</h1>
         {canUpload && <UploadDialog options={uploadOptions} />}
       </div>
 
