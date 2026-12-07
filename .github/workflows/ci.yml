@@ -89,6 +89,15 @@ jobs:
       SMTP_HOST: localhost
       SMTP_PORT: '1025'
       MAILPIT_URL: http://localhost:8025
+      # The local object storage of docker-compose.yml, started by the step below.
+      S3_ENDPOINT: http://localhost:9004
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: hoopers-local
+      S3_SECRET_ACCESS_KEY: hoopers-local-secret
+      S3_PUBLIC_BUCKET: hoopers-public
+      S3_PRIVATE_BUCKET: hoopers-private
+      S3_PUBLIC_BASE_URL: http://localhost:9004/hoopers-public
+      S3_FORCE_PATH_STYLE: 'true'
 
     steps:
       - uses: actions/checkout@v7
@@ -102,10 +111,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @hoopers-club/db db:migrate
 
+      # A job service cannot mount a config file or pass arguments, so the object storage and
+      # its bucket setup come from the same docker-compose.yml as local development.
+      - run: docker compose up -d --wait s3 s3-init
+
       # The tests sign in with the seeded account (local values). The second run checks that
       # seeding twice changes nothing and does not fail.
       - run: pnpm --filter @hoopers-club/db db:seed
       - run: pnpm --filter @hoopers-club/db db:seed
+
+      # The domain tests that need the database and the object storage skip themselves in the
+      # `check` job, which has neither: they run here.
+      - run: pnpm --filter @hoopers-club/core test
 
       # Playwright drives the Google Chrome preinstalled on the runner.
       - run: pnpm test:e2e

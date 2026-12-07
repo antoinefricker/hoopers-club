@@ -1,0 +1,424 @@
+import type { Role } from '@hoopers-club/core/access/types';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createRoutesStub } from 'react-router';
+import { describe, expect, it } from 'vitest';
+
+import {
+  type MediaActionData,
+  type MediaItem,
+  MediaScreen,
+  type ScopeChoices,
+} from './media-screen';
+
+const item = (overrides: Partial<MediaItem> = {}): MediaItem => ({
+  id: 'img-1',
+  filename: 'tournoi.png',
+  altText: 'Les joueurs du tournoi',
+  mimeType: 'image/png',
+  sizeBytes: 2.5 * 1024 * 1024,
+  width: 1600,
+  height: 900,
+  minRole: 'viewer',
+  scopeId: null,
+  createdBy: 'u1',
+  createdAt: new Date('2026-12-05T10:00:00Z'),
+  src: '/medias/img-1/320',
+  scopeName: null,
+  canEdit: true,
+  canChangeVisibility: false,
+  canDelete: true,
+  ...overrides,
+});
+
+const everywhere: ScopeChoices = { global: true, scopes: [{ id: 's1', name: 'Partenaires' }] };
+const nowhere: ScopeChoices = { global: false, scopes: [] };
+
+type Overrides = {
+  images?: MediaItem[];
+  query?: string;
+  total?: number;
+  page?: number;
+  minRole?: Role | '';
+  roleFilters?: Role[];
+  scopeFilter?: string;
+  visibleBy?: Role | '';
+  scopeFilters?: { id: string; name: string }[];
+  uploadOptions?: ScopeChoices;
+  visibilityOptions?: ScopeChoices;
+  result?: MediaActionData;
+};
+
+function renderScreen(overrides: Overrides = {}) {
+  const submissions: Record<string, FormDataEntryValue>[] = [];
+  const uploads: string[] = [];
+  const images = overrides.images ?? [item()];
+  const Stub = createRoutesStub([
+    {
+      path: '/admin/medias',
+      Component: () => (
+        <MediaScreen
+          images={images}
+          query={overrides.query ?? ''}
+          total={overrides.total ?? images.length}
+          page={overrides.page ?? 1}
+          minRole={overrides.minRole ?? ''}
+          roleFilters={overrides.roleFilters ?? ['public', 'viewer', 'member', 'editor']}
+          scopeFilter={overrides.scopeFilter ?? ''}
+          visibleBy={overrides.visibleBy ?? ''}
+          scopeFilters={overrides.scopeFilters ?? [{ id: 's1', name: 'Partenaires' }]}
+          pageSize={24}
+          uploadOptions={overrides.uploadOptions ?? everywhere}
+          visibilityOptions={overrides.visibilityOptions ?? nowhere}
+          result={overrides.result}
+        />
+      ),
+      action: async ({ request }) => {
+        const type = request.headers.get('content-type') ?? '';
+        if (type.startsWith('multipart/form-data')) {
+          // jsdom and the fetch implementation of Node do not agree on files: read the raw body.
+          uploads.push(await request.text());
+        } else {
+          submissions.push(Object.fromEntries(await request.formData()));
+        }
+        return { ok: true, message: 'Fait.' };
+      },
+    },
+  ]);
+  render(<Stub initialEntries={['/admin/medias']} />);
+  return { submissions, uploads };
+}
+
+describe('MediaScreen', () => {
+  it('shows each image with its alternative text, size, visibility and scope', () => {
+    renderScreen({
+      images: [item({ minRole: 'public', scopeId: 's1', scopeName: 'Partenaires' })],
+    });
+
+    const card = screen.getByText('tournoi.png').closest('li') as HTMLElement;
+    expect(within(card).getByRole('img', { name: 'Les joueurs du tournoi' })).toHaveAttribute(
+      'src',
+      '/medias/img-1/320',
+    );
+    expect(within(card).getByText('tournoi.png')).toBeInTheDocument();
+    expect(card).toHaveTextContent(/1600 × 900 px/);
+    expect(card).toHaveTextContent(/2,5\s+Mo/);
+    expect(card).toHaveTextContent('05/12/2026');
+    expect(within(card).getByText('Public')).toBeInTheDocument();
+    expect(within(card).getByText('Partenaires')).toBeInTheDocument();
+  });
+
+  it('says "Aucun périmètre" for an image without scope', () => {
+    renderScreen();
+
+    const card = screen.getByText('tournoi.png').closest('li') as HTMLElement;
+    expect(within(card).getByText('Aucun périmètre')).toBeInTheDocument();
+  });
+
+  it('says so when the library is empty, and when a search finds nothing', () => {
+    renderScreen({ images: [] });
+    expect(screen.getByText('Aucune image pour le moment.')).toBeInTheDocument();
+  });
+
+  it('says when a search finds nothing', () => {
+    renderScreen({ images: [], query: 'coupe' });
+
+    expect(screen.getByText('Aucune image ne correspond à cette recherche.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Rechercher une image')).toHaveValue('coupe');
+  });
+
+  it('shows only the actions the actor may use', () => {
+    renderScreen({
+      images: [
+        item({ id: 'a', filename: 'a.png', canEdit: true, canDelete: true }),
+        item({ id: 'b', filename: 'b.png', canEdit: true, canDelete: false }),
+        item({ id: 'c', filename: 'c.png', canEdit: false, canDelete: false }),
+      ],
+    });
+
+    expect(screen.getByRole('button', { name: 'Modifier l’image a.png' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Supprimer l’image a.png' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Modifier l’image b.png' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Supprimer l’image b.png' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /c\.png/ })).not.toBeInTheDocument();
+  });
+
+  it('hides the upload button from someone who may upload nowhere', () => {
+    renderScreen({ uploadOptions: nowhere });
+
+    expect(screen.queryByRole('button', { name: 'Téléverser des images' })).not.toBeInTheDocument();
+  });
+
+  it('shows the answer of an action', () => {
+    renderScreen({ result: { ok: false, message: 'Cette image n’existe plus.' } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('n’existe plus');
+  });
+
+  it('numbers the pages, marks the current one and keeps the search in every link', () => {
+    renderScreen({ query: 'coupe', page: 5, total: 24 * 10 });
+
+    const pagination = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(
+      within(pagination)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['1', '4', '5', '6', '10']);
+    expect(within(pagination).getByRole('link', { name: 'Page 5' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(pagination).getByRole('link', { name: 'Page 1' })).toHaveAttribute(
+      'href',
+      '/admin/medias?q=coupe',
+    );
+    expect(within(pagination).getByRole('link', { name: 'Page 10' })).toHaveAttribute(
+      'href',
+      '/admin/medias?q=coupe&page=10',
+    );
+    expect(within(pagination).getAllByText('…')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: /précédente|suivante/ })).not.toBeInTheDocument();
+  });
+
+  it('filters by access level, offering only the levels the user can reach', () => {
+    renderScreen({ minRole: 'member', roleFilters: ['public', 'viewer', 'member'] });
+
+    const filter = screen.getByLabelText('Niveau de droit');
+    expect(
+      within(filter)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Tous les niveaux', 'Public', 'Compte connecté', 'Membre']);
+    expect(filter).toHaveValue('member');
+    expect(filter).toHaveAttribute('name', 'minRole');
+  });
+
+  it('selects "Tous les niveaux" when no level is filtered', () => {
+    renderScreen();
+
+    expect(screen.getByLabelText('Niveau de droit')).toHaveValue('');
+  });
+
+  it('filters by scope, with "Aucun périmètre" among the choices', () => {
+    renderScreen({
+      scopeFilter: 'global',
+      scopeFilters: [
+        { id: 's1', name: 'Partenaires' },
+        { id: 's2', name: 'Jeunes' },
+      ],
+    });
+
+    const filter = screen.getByLabelText('Périmètre');
+    expect(
+      within(filter)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Tous les périmètres', 'Aucun périmètre', 'Partenaires', 'Jeunes']);
+    expect(filter).toHaveValue('global');
+    expect(filter).toHaveAttribute('name', 'scope');
+  });
+
+  it('selects "Tous les périmètres" when no scope is filtered', () => {
+    renderScreen();
+
+    expect(screen.getByLabelText('Périmètre')).toHaveValue('');
+  });
+
+  it('filters by the level that can view the image, offering the levels the user can reach', () => {
+    renderScreen({ visibleBy: 'viewer', roleFilters: ['public', 'viewer', 'member'] });
+
+    const filter = screen.getByLabelText('Visibilité');
+    expect(
+      within(filter)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Tous', 'Public', 'Compte connecté', 'Membre']);
+    expect(filter).toHaveValue('viewer');
+    expect(filter).toHaveAttribute('name', 'visibleBy');
+  });
+
+  it('selects "Tous" when no viewer level is filtered', () => {
+    renderScreen();
+
+    expect(screen.getByLabelText('Visibilité')).toHaveValue('');
+  });
+
+  it('keeps the viewer level in the page links', () => {
+    renderScreen({ page: 1, total: 24 * 3, visibleBy: 'member' });
+
+    expect(
+      within(screen.getByRole('navigation', { name: 'Pagination' })).getByRole('link', {
+        name: 'Page 2',
+      }),
+    ).toHaveAttribute('href', '/admin/medias?visibleBy=member&page=2');
+  });
+
+  it('keeps the scope in the page links', () => {
+    renderScreen({ page: 1, total: 24 * 3, scopeFilter: 's1' });
+
+    expect(
+      within(screen.getByRole('navigation', { name: 'Pagination' })).getByRole('link', {
+        name: 'Page 2',
+      }),
+    ).toHaveAttribute('href', '/admin/medias?scope=s1&page=2');
+  });
+
+  it('keeps the level in the page links', () => {
+    renderScreen({ page: 1, total: 24 * 3, minRole: 'editor' });
+
+    expect(
+      within(screen.getByRole('navigation', { name: 'Pagination' })).getByRole('link', {
+        name: 'Page 2',
+      }),
+    ).toHaveAttribute('href', '/admin/medias?minRole=editor&page=2');
+  });
+
+  it('says so when a level and a search find nothing', () => {
+    renderScreen({ images: [], minRole: 'public' });
+
+    expect(screen.getByText('Aucune image ne correspond à cette recherche.')).toBeInTheDocument();
+  });
+
+  it('summarises the range of images shown out of the total', () => {
+    renderScreen({
+      images: [item({ id: 'a', filename: 'a.png' }), item({ id: 'b', filename: 'b.png' })],
+    });
+    expect(screen.getByText('Images 1 à 2 sur 2')).toBeInTheDocument();
+  });
+
+  it('gives the range of the current page, the last one being shorter', () => {
+    renderScreen({ page: 3, total: 24 * 2 + 5 });
+    expect(screen.getByText('Images 49 à 53 sur 53')).toBeInTheDocument();
+  });
+
+  it('shows no summary when there is no image', () => {
+    renderScreen({ images: [] });
+    expect(screen.queryByText(/^Images \d/)).not.toBeInTheDocument();
+  });
+
+  it('shows the page number even when there is a single page', () => {
+    renderScreen();
+
+    const pagination = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(within(pagination).getByRole('link', { name: 'Page 1' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('edits the alternative text only, for someone who cannot change the visibility', async () => {
+    const person = userEvent.setup();
+    const { submissions } = renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Modifier l’image tournoi.png' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByLabelText('Visible par')).not.toBeInTheDocument();
+    const alt = within(dialog).getByLabelText('Texte alternatif');
+    await person.clear(alt);
+    await person.type(alt, 'Une nouvelle description');
+    await person.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+
+    await waitFor(() =>
+      expect(submissions).toEqual([
+        { intent: 'update', id: 'img-1', altText: 'Une nouvelle description' },
+      ]),
+    );
+  });
+
+  it('lets a manager change the visibility and the scope too', async () => {
+    const person = userEvent.setup();
+    const { submissions } = renderScreen({
+      images: [item({ canChangeVisibility: true })],
+      visibilityOptions: everywhere,
+    });
+
+    await person.click(screen.getByRole('button', { name: 'Modifier l’image tournoi.png' }));
+    const dialog = screen.getByRole('dialog');
+    await person.selectOptions(within(dialog).getByLabelText('Visible par'), 'public');
+    await person.selectOptions(within(dialog).getByLabelText('Périmètre'), 's1');
+    await person.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+
+    await waitFor(() =>
+      expect(submissions).toEqual([
+        {
+          intent: 'update',
+          id: 'img-1',
+          altText: 'Les joueurs du tournoi',
+          minRole: 'public',
+          scopeId: 's1',
+        },
+      ]),
+    );
+  });
+
+  it('asks for confirmation before deleting, then deletes', async () => {
+    const person = userEvent.setup();
+    const { submissions } = renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Supprimer l’image tournoi.png' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(submissions).toEqual([]);
+    await person.click(within(dialog).getByRole('button', { name: 'Supprimer l’image' }));
+
+    await waitFor(() => expect(submissions).toEqual([{ intent: 'delete', id: 'img-1' }]));
+  });
+
+  it('offers "Aucun périmètre" in the upload form only to someone who may upload without scope', async () => {
+    const person = userEvent.setup();
+    renderScreen({ uploadOptions: { global: false, scopes: [{ id: 's1', name: 'Partenaires' }] } });
+
+    await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
+    const scope = within(screen.getByRole('dialog')).getByLabelText('Périmètre');
+
+    expect(
+      within(scope)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Partenaires']);
+    expect(within(screen.getByRole('dialog')).getByLabelText('Visible par')).toHaveValue('viewer');
+  });
+
+  it('asks for a file before uploading', async () => {
+    const person = userEvent.setup();
+    const { submissions } = renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
+    await person.type(screen.getByLabelText('Texte alternatif'), 'Un texte');
+    await person.click(screen.getByRole('button', { name: 'Téléverser' }));
+
+    expect(await screen.findByText('Choisissez une image à téléverser.')).toBeInTheDocument();
+    expect(submissions).toEqual([]);
+  });
+
+  it('uploads the files one request each, with the shared fields', async () => {
+    const person = userEvent.setup();
+    const { uploads } = renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
+    await person.upload(screen.getByLabelText('Images'), [
+      new File(['premier-fichier'], 'un.png', { type: 'image/png' }),
+      new File(['second-fichier'], 'deux.png', { type: 'image/png' }),
+    ]);
+    await person.type(screen.getByLabelText('Texte alternatif'), 'Le gymnase');
+    await person.selectOptions(
+      within(screen.getByRole('dialog')).getByLabelText('Visible par'),
+      'public',
+    );
+    await person.click(screen.getByRole('button', { name: 'Téléverser' }));
+
+    await waitFor(() => expect(uploads).toHaveLength(2), { timeout: 3000 });
+    // jsdom drops the content and the name of a file when it reaches `fetch`: the bytes of each
+    // file are checked end to end in the Playwright tests.
+    for (const body of uploads) {
+      expect(body).toContain('name="file"');
+      expect(body).toContain('name="intent"');
+      expect(body).toContain('upload');
+      expect(body).toContain('Le gymnase');
+      expect(body).toMatch(/name="minRole"\r?\n\r?\npublic/);
+      expect(body).toMatch(/name="scopeId"\r?\n\r?\nglobal/);
+    }
+    await waitFor(() => expect(screen.getAllByText(/Fait\./)).toHaveLength(2));
+  });
+});

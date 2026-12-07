@@ -11,37 +11,48 @@ const global = (role: Assignment['role']): Assignment => ({ role, scopeId: null 
 const labels = (actor: Actor) => adminNavigation(adminPermissions(actor)).map((item) => item.label);
 
 describe('adminPermissions', () => {
-  it.each<[string, Actor, { users: boolean; invitations: boolean; scopes: boolean }]>([
-    ['an editor', person(global('editor')), { users: false, invitations: false, scopes: false }],
+  it.each<
+    [string, Actor, { media: boolean; users: boolean; invitations: boolean; scopes: boolean }]
+  >([
+    [
+      'an editor',
+      person(global('editor')),
+      { media: true, users: false, invitations: false, scopes: false },
+    ],
     [
       'a scoped editor',
       person({ role: 'editor', scopeId: S1 }),
-      { users: false, invitations: false, scopes: false },
+      { media: true, users: false, invitations: false, scopes: false },
     ],
     [
       'a global manager',
       person(global('manager')),
-      { users: true, invitations: true, scopes: false },
+      { media: true, users: true, invitations: true, scopes: false },
     ],
     [
       'a scoped manager',
       person({ role: 'manager', scopeId: S1 }),
-      { users: true, invitations: true, scopes: false },
+      { media: true, users: true, invitations: true, scopes: false },
     ],
-    ['an admin', person(global('admin')), { users: true, invitations: true, scopes: true }],
+    [
+      'an admin',
+      person(global('admin')),
+      { media: true, users: true, invitations: true, scopes: true },
+    ],
   ])('for %s', (_label, actor, expected) => {
     expect(adminPermissions(actor)).toEqual(expected);
   });
 });
 
 describe('adminNavigation', () => {
-  it('shows an editor the dashboard only', () => {
-    expect(labels(person(global('editor')))).toEqual(['Tableau de bord']);
+  it('shows an editor the dashboard and the media library', () => {
+    expect(labels(person(global('editor')))).toEqual(['Tableau de bord', 'Médias']);
   });
 
   it('adds users and invitations for a manager', () => {
     expect(labels(person(global('manager')))).toEqual([
       'Tableau de bord',
+      'Médias',
       'Utilisateurs',
       'Invitations',
     ]);
@@ -50,6 +61,7 @@ describe('adminNavigation', () => {
   it('adds scopes for an admin', () => {
     expect(labels(person(global('admin')))).toEqual([
       'Tableau de bord',
+      'Médias',
       'Utilisateurs',
       'Invitations',
       'Périmètres',
@@ -57,10 +69,16 @@ describe('adminNavigation', () => {
   });
 
   it('points every item to the administration', () => {
-    const items = adminNavigation({ users: true, invitations: true, scopes: true });
+    const items = adminNavigation({
+      media: true,
+      users: true,
+      invitations: true,
+      scopes: true,
+    });
 
     expect(items.map((item) => item.to)).toEqual([
       '/admin',
+      '/admin/medias',
       '/admin/utilisateurs',
       '/admin/invitations',
       '/admin/perimetres',
@@ -68,7 +86,12 @@ describe('adminNavigation', () => {
   });
 
   it('shows nothing the permissions do not give', () => {
-    const items = adminNavigation({ users: false, invitations: false, scopes: true });
+    const items = adminNavigation({
+      media: false,
+      users: false,
+      invitations: false,
+      scopes: true,
+    });
 
     expect(items.map((item) => item.key)).toEqual(['dashboard', 'scopes']);
   });

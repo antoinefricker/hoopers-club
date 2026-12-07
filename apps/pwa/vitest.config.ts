@@ -16,6 +16,12 @@ export default defineConfig({
       SESSION_SECRET: 'test-secret-test-secret-test-secret',
       SMTP_HOST: 'localhost',
       SMTP_PORT: '1026',
+      S3_REGION: 'us-east-1',
+      S3_ACCESS_KEY_ID: 'test-access-key',
+      S3_SECRET_ACCESS_KEY: 'test-secret-key',
+      S3_PUBLIC_BUCKET: 'test-public',
+      S3_PRIVATE_BUCKET: 'test-private',
+      S3_PUBLIC_BASE_URL: 'http://localhost:9004/test-public',
     },
   },
 });

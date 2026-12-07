@@ -1,0 +1,13 @@
+{
+  "identities": [
+    {
+      "name": "anonymous",
+      "actions": ["Read:hoopers-public"]
+    },
+    {
+      "name": "app",
+      "credentials": [{ "accessKey": "hoopers-local", "secretKey": "hoopers-local-secret" }],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}

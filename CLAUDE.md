@@ -14,6 +14,16 @@ The source of truth for the stack, architecture, access model and module specifi
 - When a plan is requested, write it to `documentation/plans/<index>-<topic>-<MM-YYYY>.md` so the user can review it.
 - Update `documentation/plans/index.md` to list the new plan file.
 
+## Follow-ups
+
+- When a problem, risk or improvement comes up that is out of scope for the current task (found in a review, a test, a log, or while reading code), do not drop it and do not fix it in the same change. Record it in `documentation/backlog.md` in the same commit or PR, and mention it in your answer.
+- Each backlog item says what is wrong, what a person using the software gets (impact: High, Medium or Low), where it is (file or plan) and where it came from (plan, review or bug). Keep the item short enough to be understood months later without this conversation.
+- If the item belongs to an existing roadmap plan (for example deployment or hardening), add one sentence to that plan's entry in `documentation/roadmap.md` too, so it is not forgotten when the plan is written.
+- Fix at once, and do not add to the backlog, anything that breaks the current task or makes its tests fail. The backlog is for what can wait, not for what was skipped.
+- When a plan is implemented, read the backlog first and say which items it touches.
+- When a backlog item is resolved, delete it from `documentation/backlog.md` in the same commit that resolves it, and name it in the commit message. The backlog only lists what is still open: no "done" or "fixed" status, no strikethrough. The git history is the record. Never delete an item that is not resolved, and delete the roadmap sentence that came with it if the plan has absorbed it.
+- Do not create a new file for a single follow-up. A follow-up that needs more than a small change becomes a plan in `documentation/plans/`, and leaves the backlog once the plan is written, with a reference to the plan in its commit message.
+
 ## Commits
 
 - Use conventional commits (e.g. `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`).

@@ -41,7 +41,10 @@ export type ScopesActionData =
   { ok: boolean; message: string; intent?: 'create' | 'rename' | 'delete' } | undefined;
 
 type ScopesScreenProps = {
-  scopes: Pick<ScopeSummary, 'id' | 'name' | 'assignmentCount' | 'invitationCount'>[];
+  scopes: Pick<
+    ScopeSummary,
+    'id' | 'name' | 'assignmentCount' | 'invitationCount' | 'imageCount'
+  >[];
   result: ScopesActionData;
 };
 
@@ -89,6 +92,7 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
               <TableHead>Nom</TableHead>
               <TableHead>Rôles attribués</TableHead>
               <TableHead>Invitations en attente</TableHead>
+              <TableHead>Images</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -104,13 +108,14 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
 }
 
 function ScopeRow({ scope }: { scope: ScopesScreenProps['scopes'][number] }) {
-  const inUse = scope.assignmentCount + scope.invitationCount > 0;
+  const inUse = scope.assignmentCount + scope.invitationCount + scope.imageCount > 0;
 
   return (
     <TableRow>
       <TableCell className="font-medium">{scope.name}</TableCell>
       <TableCell>{scope.assignmentCount}</TableCell>
       <TableCell>{scope.invitationCount}</TableCell>
+      <TableCell>{scope.imageCount}</TableCell>
       <TableCell className="flex justify-end gap-2">
         <RenameDialog scope={scope} />
         <DeleteDialog scope={scope} inUse={inUse} />

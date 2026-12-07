@@ -18,7 +18,7 @@ export type AccessErrorCode =
   | 'email_in_use';
 
 /** What still uses a scope, listed when its deletion is refused. */
-export type ScopeBlockers = { assignments: number; invitations: number };
+export type ScopeBlockers = { assignments: number; invitations: number; images: number };
 
 /**
  * A refused or failed access operation. The code is stable, so the web app maps each one to a

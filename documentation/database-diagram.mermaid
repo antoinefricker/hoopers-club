@@ -6,6 +6,8 @@ erDiagram
     user |o--o{ invitations : "sent by"
     scopes |o--o{ role_assignments : "applies to"
     scopes |o--o{ invitations : "applies to"
+    scopes |o--o{ images : "restricts"
+    user |o--o{ images : "uploaded by"
 
     user {
         text id PK
@@ -84,5 +86,19 @@ erDiagram
         text invited_by FK "set null on delete"
         timestamptz expires_at
         timestamptz accepted_at
+        timestamptz created_at
+    }
+
+    images {
+        uuid id PK
+        text filename "display only, never used in a storage key"
+        text alt_text
+        text mime_type "image/jpeg, image/png or image/webp"
+        integer size_bytes "of the stored original"
+        integer width
+        integer height
+        min_role min_role "default viewer; public means the public bucket"
+        uuid scope_id FK "null means no scope; restrict on delete"
+        text created_by FK "set null on delete"
         timestamptz created_at
     }

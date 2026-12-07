@@ -36,10 +36,10 @@ dev-stop: ## Stop the app and the worker started by `make dev` (the services kee
 	-@pkill -f "$(CURDIR)/apps/worker/.*[t]sx/dist/cli.mjs watch"
 	@echo "Dev processes stopped"
 
-services-up: ## Start local Postgres and Mailpit and wait until they are healthy
+services-up: ## Start local Postgres, Mailpit and object storage and wait until they are ready
 	docker compose up -d --wait
 
-services-down: ## Stop local Postgres and Mailpit (data is kept)
+services-down: ## Stop local Postgres, Mailpit and object storage (data is kept)
 	docker compose down
 
 build: ## Build all apps and packages

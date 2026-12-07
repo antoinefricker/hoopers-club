@@ -332,9 +332,10 @@ The Media module is a library of images used by `seoImage` fields and by layout 
 - users who can create content (`editor` and above) can upload images
 - each image has an alternative text
 - accepted formats and the maximum size are configured in the application (proposed: JPG, PNG and WebP, 10 MB)
-- image variants are generated on upload
+- image variants are generated on upload: `320`, `800` and `1600` pixels wide as WebP files, never enlarging an image, plus the re-encoded `original` (EXIF metadata removed, orientation applied)
 - layout blocks pick images from the library through a picker
 - each image has `minRole` (default `viewer`) and an optional `scope` (default `null`), evaluated like content
 - public images (`minRole` `public`) are stored in a public bucket and cached through the CDN; restricted images are stored in a private bucket and served through the app, which checks the user's rank and redirects to a short-lived presigned URL
 - a block can only use images whose `minRole` is at or below the block's own; the admin warns when a public image is used only in restricted blocks
 - `seoImage` must be a public image
+- every image is addressed as `/medias/:id/:variant`: a public image redirects to the CDN, a restricted one to a presigned URL valid for 60 seconds after the rank check, with `401` for a visitor, `403` for a signed-in user whose rank is too low and `404` for an unknown id or variant; the routes, the limits and the error codes are described in [media-routes.md](media-routes.md)

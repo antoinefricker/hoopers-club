@@ -15,4 +15,9 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
+  ssr: {
+    // sharp loads a native binary that sits next to the package, so it cannot be bundled: the
+    // server build imports it at runtime (and the app lists it as a dependency to resolve it).
+    external: ['sharp'],
+  },
 });

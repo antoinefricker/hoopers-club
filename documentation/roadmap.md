@@ -19,7 +19,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 003 | Access module and admin shell  | 002        | yes         |
 | 004 | Member role                    | 003        | yes         |
 | 005 | Rename the user role to viewer | 004        | yes         |
-| 006 | Media                          | 003        |             |
+| 006 | Media                          | 003        | yes         |
 | 007 | Layouts                        | 006        |             |
 | 008 | Pages                          | 007        |             |
 | 009 | Posts                          | 007        |             |
@@ -100,7 +100,7 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 
 ### 011 Infrastructure and deployment
 
-Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Email, Secret Manager), continuous deployment and the infrastructure targets of the Makefile. A staging environment comes first, production later. It comes after the menus rather than right after authentication, so until then everything is verified locally and in CI. This plan is also where the first real-environment checks happen: Google OAuth redirect URLs, email deliverability and secure cookies. No schema.
+Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Email, Secret Manager), continuous deployment and the infrastructure targets of the Makefile. A staging environment comes first, production later. It comes after the menus rather than right after authentication, so until then everything is verified locally and in CI. This plan is also where the first real-environment checks happen: Google OAuth redirect URLs, email deliverability and secure cookies. It also settles what plan 006 left to it: how the CDN of the public image bucket is purged (or its cache lifetime shortened) when an image stops being public, and the request body limit of the proxy in front of the app, which must allow 10 MB uploads. It chooses the trusted proxy headers that give the client address. No schema.
 
 ### 012 Push notifications
 
@@ -109,7 +109,7 @@ Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Emai
 
 ### 013 Observability and hardening
 
-Sentry (EU region), `pino` logging, security headers and CSP, and a review of rate limits. No schema.
+Sentry (EU region), `pino` logging, security headers and CSP, and a review of rate limits, including the client address they rely on (Better Auth currently falls back to one shared bucket per path when it cannot read one). No schema.
 
 ## Not in the first release
 

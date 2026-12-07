@@ -110,7 +110,7 @@ describe('scopes action', () => {
 
   it('says what blocks the deletion of a scope in use', async () => {
     vi.mocked(deleteScope).mockRejectedValue(
-      new AccessError('scope_in_use', { assignments: 2, invitations: 0 }),
+      new AccessError('scope_in_use', { assignments: 2, invitations: 0, images: 0 }),
     );
 
     const result = (await action(post({ intent: 'delete', id: 's1' }))) as {

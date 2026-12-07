@@ -31,7 +31,7 @@ function renderAdmin(permissions: Parameters<typeof adminNavigation>[0], path = 
   return render(<Stub initialEntries={[path]} />);
 }
 
-const none = { users: false, invitations: false, scopes: false };
+const none = { media: false, users: false, invitations: false, scopes: false };
 
 describe('AdminLayout', () => {
   it('shows the signed-in user, the content and a sign-out button', () => {
@@ -44,7 +44,7 @@ describe('AdminLayout', () => {
   });
 
   it('links to the account page under the user, outside the navigation', () => {
-    renderAdmin({ users: true, invitations: false, scopes: false });
+    renderAdmin({ media: false, users: true, invitations: false, scopes: false });
 
     expect(screen.getByRole('link', { name: 'Mon compte' })).toHaveAttribute(
       'href',
@@ -55,7 +55,7 @@ describe('AdminLayout', () => {
   });
 
   it('shows only the items it is given, in a labelled navigation', () => {
-    renderAdmin({ users: true, invitations: true, scopes: false });
+    renderAdmin({ media: false, users: true, invitations: true, scopes: false });
 
     const navigation = screen.getByRole('list', { name: 'Administration' });
     const links = within(navigation).getAllByRole('link');
@@ -67,8 +67,21 @@ describe('AdminLayout', () => {
     expect(within(navigation).queryByText('Périmètres')).not.toBeInTheDocument();
   });
 
+  it('links to the media library for those who use it', () => {
+    renderAdmin({ media: true, users: false, invitations: false, scopes: false });
+
+    const navigation = screen.getByRole('list', { name: 'Administration' });
+    expect(within(navigation).getByRole('link', { name: 'Médias' })).toHaveAttribute(
+      'href',
+      '/admin/medias',
+    );
+  });
+
   it('marks the current section, and only that one', () => {
-    renderAdmin({ users: true, invitations: true, scopes: true }, '/admin/utilisateurs');
+    renderAdmin(
+      { media: true, users: true, invitations: true, scopes: true },
+      '/admin/utilisateurs',
+    );
 
     expect(screen.getByRole('link', { name: 'Utilisateurs' })).toHaveAttribute(
       'aria-current',
@@ -80,7 +93,7 @@ describe('AdminLayout', () => {
   });
 
   it('marks the dashboard on the home of the administration', () => {
-    renderAdmin({ users: true, invitations: true, scopes: true });
+    renderAdmin({ media: true, users: true, invitations: true, scopes: true });
 
     expect(screen.getByRole('link', { name: 'Tableau de bord' })).toHaveAttribute(
       'aria-current',
@@ -91,7 +104,7 @@ describe('AdminLayout', () => {
 
   it('can be navigated with the keyboard', async () => {
     const person = userEvent.setup();
-    renderAdmin({ users: true, invitations: false, scopes: false });
+    renderAdmin({ media: false, users: true, invitations: false, scopes: false });
 
     await person.tab();
     expect(screen.getByRole('link', { name: 'HoopersClub' })).toHaveFocus();

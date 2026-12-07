@@ -23,6 +23,19 @@ const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
  */
 export const role = pgEnum('role', ['admin', 'manager', 'member', 'editor']);
 
+/**
+ * The minimum role needed to view a piece of content (an image, later a page or a post). Unlike
+ * `role`, it holds every rank, including the implicit `viewer` and `public` (a visitor).
+ */
+export const minRole = pgEnum('min_role', [
+  'admin',
+  'manager',
+  'editor',
+  'member',
+  'viewer',
+  'public',
+]);
+
 /** Named groups of content, created by an administrator. */
 export const scopes = pgTable(
   'scopes',

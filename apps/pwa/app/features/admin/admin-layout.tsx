@@ -1,4 +1,4 @@
-import { LayoutDashboard, LogOut, Mail, Shapes, User, Users } from 'lucide-react';
+import { Images, LayoutDashboard, LogOut, Mail, Shapes, User, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Form, Link, NavLink } from 'react-router';
 
@@ -23,6 +23,7 @@ import type { AdminNavItem } from './navigation';
 
 const icons = {
   dashboard: LayoutDashboard,
+  media: Images,
   users: Users,
   invitations: Mail,
   scopes: Shapes,

@@ -46,6 +46,23 @@ const schema = z
     // Google sign-in is enabled when both values are set.
     GOOGLE_CLIENT_ID: optional(z.string().min(1)),
     GOOGLE_CLIENT_SECRET: optional(z.string().min(1)),
+    // Object storage of the media library: SeaweedFS locally, Scaleway in production.
+    // The endpoint is left out for AWS itself.
+    S3_ENDPOINT: optional(z.url()),
+    S3_REGION: z.string().min(1),
+    S3_ACCESS_KEY_ID: z.string().min(1),
+    S3_SECRET_ACCESS_KEY: z.string().min(1),
+    S3_PUBLIC_BUCKET: z.string().min(1),
+    S3_PRIVATE_BUCKET: z.string().min(1),
+    // Where public images are read from: the public bucket locally, the CDN in production.
+    S3_PUBLIC_BASE_URL: z.url(),
+    S3_FORCE_PATH_STYLE: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .enum(['true', 'false'])
+        .default('false')
+        .transform((value) => value === 'true'),
+    ),
   })
   .superRefine((value, context) => {
     requireTogether(context, value, 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET');
