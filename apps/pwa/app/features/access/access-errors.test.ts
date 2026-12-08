@@ -21,7 +21,12 @@ describe('accessErrorMessage', () => {
 
   it('says what still uses a scope that cannot be deleted', () => {
     const message = accessErrorMessage(
-      new AccessError('scope_in_use', { assignments: 2, invitations: 1, images: 0 }),
+      new AccessError('scope_in_use', {
+        assignments: 2,
+        invitations: 1,
+        images: 0,
+        blockTypeRules: 0,
+      }),
     );
 
     expect(message).toBe(
@@ -32,12 +37,22 @@ describe('accessErrorMessage', () => {
   it('uses the singular and leaves out what is not used', () => {
     expect(
       accessErrorMessage(
-        new AccessError('scope_in_use', { assignments: 1, invitations: 0, images: 0 }),
+        new AccessError('scope_in_use', {
+          assignments: 1,
+          invitations: 0,
+          images: 0,
+          blockTypeRules: 0,
+        }),
       ),
     ).toContain('Il reste 1 attribution de rôle :');
     expect(
       accessErrorMessage(
-        new AccessError('scope_in_use', { assignments: 0, invitations: 3, images: 0 }),
+        new AccessError('scope_in_use', {
+          assignments: 0,
+          invitations: 3,
+          images: 0,
+          blockTypeRules: 0,
+        }),
       ),
     ).toContain('Il reste 3 invitations en attente :');
   });
@@ -45,25 +60,67 @@ describe('accessErrorMessage', () => {
   it('counts the images that still use a scope', () => {
     const message = (images: number) =>
       accessErrorMessage(
-        new AccessError('scope_in_use', { assignments: 1, invitations: 0, images }),
+        new AccessError('scope_in_use', {
+          assignments: 1,
+          invitations: 0,
+          images,
+          blockTypeRules: 0,
+        }),
       );
 
     expect(message(1)).toContain('Il reste 1 attribution de rôle et 1 image :');
     expect(message(3)).toContain('Il reste 1 attribution de rôle et 3 images :');
     expect(
       accessErrorMessage(
-        new AccessError('scope_in_use', { assignments: 0, invitations: 0, images: 2 }),
+        new AccessError('scope_in_use', {
+          assignments: 0,
+          invitations: 0,
+          images: 2,
+          blockTypeRules: 0,
+        }),
       ),
     ).toContain('Il reste 2 images :');
   });
 
   it('lists three kinds of use with commas and a final "et"', () => {
     const message = accessErrorMessage(
-      new AccessError('scope_in_use', { assignments: 2, invitations: 1, images: 3 }),
+      new AccessError('scope_in_use', {
+        assignments: 2,
+        invitations: 1,
+        images: 3,
+        blockTypeRules: 0,
+      }),
     );
 
     expect(message).toContain(
       'Il reste 2 attributions de rôle, 1 invitation en attente et 3 images :',
+    );
+  });
+
+  it('counts the block type rules that still use a scope', () => {
+    const message = (blockTypeRules: number) =>
+      accessErrorMessage(
+        new AccessError('scope_in_use', {
+          assignments: 0,
+          invitations: 0,
+          images: 0,
+          blockTypeRules,
+        }),
+      );
+
+    expect(message(1)).toContain('Il reste 1 règle de type de bloc :');
+    expect(message(2)).toContain('Il reste 2 règles de types de blocs :');
+    expect(
+      accessErrorMessage(
+        new AccessError('scope_in_use', {
+          assignments: 1,
+          invitations: 1,
+          images: 2,
+          blockTypeRules: 3,
+        }),
+      ),
+    ).toContain(
+      'Il reste 1 attribution de rôle, 1 invitation en attente, 2 images et 3 règles de types de blocs :',
     );
   });
 

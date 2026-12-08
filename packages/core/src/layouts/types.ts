@@ -54,3 +54,13 @@ export type ViewImage = {
 
 /** A block as a viewer receives it. The data of a gallery is `{ images: ViewImage[] }`. */
 export type ViewBlock = { id: string; type: string; data: unknown };
+
+/**
+ * A block as the editor saves it. A `locked` entry only gives the id and the place of a block the
+ * editor could not see: the server keeps its content.
+ */
+export type SaveBlock =
+  { id: string; type: string; minRole: Role; data: unknown } | { id: string; locked: true };
+
+/** What a save sends: the version the editor loaded, and every block in display order. */
+export type SaveLayoutInput = { expectedVersion: number; blocks: SaveBlock[] };

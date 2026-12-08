@@ -8,11 +8,14 @@ import { ZodError } from 'zod';
 const plural = (count: number, one: string, many: string) => `${count} ${count > 1 ? many : one}`;
 
 /** What still uses a scope, as a sentence part: "2 attributions de rôle, 1 invitation en attente et 3 images". */
-function describeBlockers({ assignments, invitations, images }: ScopeBlockers) {
+function describeBlockers({ assignments, invitations, images, blockTypeRules }: ScopeBlockers) {
   const parts = [
     assignments > 0 ? plural(assignments, 'attribution de rôle', 'attributions de rôle') : null,
     invitations > 0 ? plural(invitations, 'invitation en attente', 'invitations en attente') : null,
     images > 0 ? plural(images, 'image', 'images') : null,
+    blockTypeRules > 0
+      ? plural(blockTypeRules, 'règle de type de bloc', 'règles de types de blocs')
+      : null,
   ].filter((part): part is string => part !== null);
   // "A", "A et B", "A, B et C".
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}` : parts.join('');

@@ -5,7 +5,7 @@ import { canInvite, canManageInvitation } from './rules';
 import { hashToken } from './tokens';
 import type { Actor, Assignment } from './types';
 
-const { user, roleAssignments, scopes, invitations, images } = schema;
+const { user, roleAssignments, scopes, invitations, images, layoutBlockTypes } = schema;
 
 /** What the queries need from the database: a client or a transaction. */
 export type Executor = Pick<Database, 'select' | 'insert' | 'update' | 'delete' | 'execute'>;
@@ -135,9 +135,10 @@ export type ScopeSummary = {
   assignmentCount: number;
   invitationCount: number;
   imageCount: number;
+  blockTypeRuleCount: number;
 };
 
-/** Scopes ordered by name, with how many assignments, pending invitations and images use each. */
+/** Scopes ordered by name, with how many assignments, pending invitations, images and block type rules use each. */
 export async function listScopes(db: Executor): Promise<ScopeSummary[]> {
   // Joins keep the column names qualified, which a correlated subquery written in `sql` would not.
   return db
@@ -148,11 +149,13 @@ export async function listScopes(db: Executor): Promise<ScopeSummary[]> {
       assignmentCount: sql<number>`count(distinct ${roleAssignments.id})::int`,
       invitationCount: sql<number>`(count(distinct ${invitations.id}) filter (where ${invitations.acceptedAt} is null))::int`,
       imageCount: sql<number>`count(distinct ${images.id})::int`,
+      blockTypeRuleCount: sql<number>`count(distinct ${layoutBlockTypes.id})::int`,
     })
     .from(scopes)
     .leftJoin(roleAssignments, eq(roleAssignments.scopeId, scopes.id))
     .leftJoin(invitations, eq(invitations.scopeId, scopes.id))
     .leftJoin(images, eq(images.scopeId, scopes.id))
+    .leftJoin(layoutBlockTypes, eq(layoutBlockTypes.scopeId, scopes.id))
     .groupBy(scopes.id)
     .orderBy(sql`lower(${scopes.name})`);
 }
