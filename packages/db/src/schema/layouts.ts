@@ -11,10 +11,11 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { minRole } from './access';
+import { minRole, scopes } from './access';
 import { user } from './auth';
 import { images } from './media';
 
@@ -88,14 +89,34 @@ export const layoutBlockImages = pgTable(
 );
 
 /**
- * The block types that may be added to a content type. A type that is no longer listed keeps
- * rendering in the blocks that already use it. The migration enables the built-in types.
+ * The rules that say which block types may be added to a content type. They only add: a block
+ * type may be added when at least one rule matches. A rule with no `scope_id` applies to every
+ * content, one with a scope only to content in that scope. A rule with no `min_role_to_add`
+ * applies to everyone who can edit, one with a role only to people whose role on the content is
+ * at least that one. This is the role needed to add the block, not the one needed to see it.
+ * A type that no rule matches keeps rendering in the blocks that already use it. The migration
+ * enables the built-in types everywhere.
  */
 export const layoutBlockTypes = pgTable(
   'layout_block_types',
   {
+    id: uuid('id').primaryKey().defaultRandom(),
     contentType: layoutContentType('content_type').notNull(),
     blockType: text('block_type').notNull(),
+    // A scope in use cannot be deleted: the administration lists what blocks it.
+    scopeId: uuid('scope_id').references(() => scopes.id, { onDelete: 'restrict' }),
+    minRoleToAdd: minRole('min_role_to_add'),
   },
-  (table) => [primaryKey({ columns: [table.contentType, table.blockType] })],
+  (table) => [
+    // The same rule is given once, whether or not its scope and its role are set.
+    unique('layout_block_types_rule_unique')
+      .on(table.contentType, table.blockType, table.scopeId, table.minRoleToAdd)
+      .nullsNotDistinct(),
+    // Only people who can edit add blocks, so a lower role would make a rule that never matches.
+    check(
+      'layout_block_types_min_role_to_add_can_edit',
+      sql`${table.minRoleToAdd} IS NULL OR ${table.minRoleToAdd} IN ('editor', 'manager', 'admin')`,
+    ),
+    index('layout_block_types_scope_id_idx').on(table.scopeId),
+  ],
 );

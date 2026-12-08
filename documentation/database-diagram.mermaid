@@ -12,6 +12,7 @@ erDiagram
     layouts ||--o{ layout_blocks : "has"
     layout_blocks ||--o{ layout_block_images : "uses"
     images ||--o{ layout_block_images : "used by"
+    scopes |o--o{ layout_block_types : "limits"
 
     user {
         text id PK
@@ -133,6 +134,9 @@ erDiagram
     }
 
     layout_block_types {
-        layout_content_type content_type PK "page or post"
-        text block_type PK "block types that may be added"
+        uuid id PK
+        layout_content_type content_type "page or post"
+        text block_type "a block type that may be added"
+        uuid scope_id FK "null means every content; restrict on delete"
+        min_role min_role_to_add "null means every editor; editor, manager or admin"
     }

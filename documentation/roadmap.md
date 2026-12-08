@@ -84,7 +84,7 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 
 - The page tree with stored paths, redirects, scope inheritance and publication rules.
 - SEO fields, public rendering and the home page.
-- The administration screen that associates block types with content types (the "association area" of the Layouts module): a switch per block type and content type, for `admin`, on the `layout_block_types` table from plan 007. It adds the queries and the mutation that read and change it, and serves posts too.
+- The administration screen that associates block types with content types (the "association area" of the Layouts module): a rule per block type and content type, optionally limited to a scope and to the role needed to add the block (rules only add), for `admin`, on the `layout_block_types` table from plan 007. It adds the queries and the mutation that read and change it, and serves posts too.
 - Schema: `pages` and `redirects`.
 
 ### 009 Posts

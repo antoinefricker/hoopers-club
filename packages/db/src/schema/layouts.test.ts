@@ -27,6 +27,13 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts schema', () => {
   const suffix = randomUUID();
   const layoutIds: string[] = [];
 
+  async function createScope(label: string) {
+    const result = await pool.query('insert into scopes (name) values ($1) returning id', [
+      `${label}-${suffix}`,
+    ]);
+    return result.rows[0].id as string;
+  }
+
   async function addLayout(contentType = 'page', version?: number) {
     const { rows } = await pool.query(
       `insert into layouts (content_type, version) values ($1, coalesce($2::integer, 1)) returning id, version`,
@@ -56,6 +63,8 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts schema', () => {
   afterAll(async () => {
     await pool.query('delete from layouts where id = any($1::uuid[])', [layoutIds]);
     await pool.query('delete from images where filename like $1', [`%-${suffix}.jpg`]);
+    await pool.query('delete from layout_block_types where block_type like $1', [`%-${suffix}`]);
+    await pool.query('delete from scopes where name like $1', [`%-${suffix}`]);
     await close();
   });
 
@@ -156,13 +165,74 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts schema', () => {
     ]);
   });
 
-  it('refuses the same block type twice for a content type', async () => {
-    expect(
-      await constraintOf(
-        pool.query(
-          `insert into layout_block_types (content_type, block_type) values ('page', 'markdown')`,
+  it('enables the built-in block types everywhere, with no scope and no role', async () => {
+    const { rows } = await pool.query(
+      `select count(*)::int as n from layout_block_types
+       where scope_id is null and min_role_to_add is null
+         and block_type in ('markdown', 'separator', 'gallery')`,
+    );
+    expect(rows[0].n).toBe(6);
+  });
+
+  it('accepts a rule for one scope, one role, or both', async () => {
+    const scopeId = await createScope('rule-scope');
+    const add = (blockType: string, scope: string | null, role: string | null) =>
+      pool.query(
+        `insert into layout_block_types (content_type, block_type, scope_id, min_role_to_add)
+         values ('page', $1, $2, $3::min_role)`,
+        [`${blockType}-${suffix}`, scope, role],
+      );
+
+    await add('scope-only', scopeId, null);
+    await add('role-only', null, 'manager');
+    await add('both', scopeId, 'admin');
+    await add('editor', null, 'editor');
+  });
+
+  it('refuses a role that can never add a block', async () => {
+    for (const role of ['member', 'viewer', 'public']) {
+      expect(
+        await constraintOf(
+          pool.query(
+            `insert into layout_block_types (content_type, block_type, min_role_to_add)
+             values ('page', $1, $2::min_role)`,
+            [`bad-role-${suffix}`, role],
+          ),
         ),
-      ),
-    ).toBe('layout_block_types_content_type_block_type_pk');
+      ).toBe('layout_block_types_min_role_to_add_can_edit');
+    }
+  });
+
+  it('refuses the same rule twice, including when scope and role are empty', async () => {
+    const scopeId = await createScope('dup-scope');
+    const add = (scope: string | null, role: string | null) =>
+      pool.query(
+        `insert into layout_block_types (content_type, block_type, scope_id, min_role_to_add)
+         values ('post', $1, $2, $3::min_role)`,
+        [`dup-${suffix}`, scope, role],
+      );
+
+    for (const [scope, role] of [
+      [null, null],
+      [scopeId, null],
+      [null, 'manager'],
+      [scopeId, 'manager'],
+    ] as const) {
+      await add(scope, role);
+      expect(await constraintOf(add(scope, role))).toBe('layout_block_types_rule_unique');
+    }
+  });
+
+  it('cannot delete a scope that a block type rule uses', async () => {
+    const scopeId = await createScope('used-scope');
+    await pool.query(
+      `insert into layout_block_types (content_type, block_type, scope_id)
+       values ('page', $1, $2)`,
+      [`scoped-${suffix}`, scopeId],
+    );
+
+    expect(await constraintOf(pool.query('delete from scopes where id = $1', [scopeId]))).toBe(
+      'layout_block_types_scope_id_scopes_id_fk',
+    );
   });
 });
