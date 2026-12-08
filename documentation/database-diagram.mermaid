@@ -8,6 +8,10 @@ erDiagram
     scopes |o--o{ invitations : "applies to"
     scopes |o--o{ images : "restricts"
     user |o--o{ images : "uploaded by"
+    user |o--o{ layouts : "created by"
+    layouts ||--o{ layout_blocks : "has"
+    layout_blocks ||--o{ layout_block_images : "uses"
+    images ||--o{ layout_block_images : "used by"
 
     user {
         text id PK
@@ -101,4 +105,34 @@ erDiagram
         uuid scope_id FK "null means no scope; restrict on delete"
         text created_by FK "set null on delete"
         timestamptz created_at
+    }
+
+    layouts {
+        uuid id PK
+        layout_content_type content_type "page or post"
+        integer version "starts at 1, goes up with every save"
+        text created_by FK "set null on delete"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    layout_blocks {
+        uuid id PK "may be given by the caller"
+        uuid layout_id FK "cascade on delete"
+        text type "markdown, separator, gallery, ..."
+        integer position "order only, not unique"
+        min_role min_role "default public"
+        jsonb data "depends on the type"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    layout_block_images {
+        uuid block_id PK, FK "cascade on delete"
+        uuid image_id PK, FK "restrict: an image in use cannot be deleted"
+    }
+
+    layout_block_types {
+        layout_content_type content_type PK "page or post"
+        text block_type PK "block types that may be added"
     }
