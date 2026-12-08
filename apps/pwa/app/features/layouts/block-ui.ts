@@ -1,10 +1,13 @@
-// The web side of the block registry: how each block type is shown and, in section 8, edited.
+// The web side of the block registry: how each block type is shown and edited.
 // A test checks that it lists the same types as the registry of `packages/core`.
 import type { Actor, Role } from '@hoopers-club/core/access/types';
 import type { ComponentType } from 'react';
 
+import { GalleryEditor } from './blocks/gallery-editor';
 import { GalleryView } from './blocks/gallery-view';
+import { MarkdownEditor } from './blocks/markdown-editor';
 import { MarkdownView } from './blocks/markdown-view';
+import { SeparatorEditor } from './blocks/separator-editor';
 import { SeparatorView } from './blocks/separator-view';
 
 export type BlockEditorProps = {
@@ -17,14 +20,31 @@ export type BlockEditorProps = {
 
 export interface BlockUi {
   label: string;
+  /** The data of a new block: the same as the registry of core, checked by a test. */
+  initialData(): unknown;
   /** How a visitor sees the block: `data` is what the server resolved for them. */
   View: ComponentType<{ data: unknown }>;
-  /** How the block is edited. Not set until the layout editor exists. */
-  Editor?: ComponentType<BlockEditorProps>;
+  /** How the block is edited. */
+  Editor: ComponentType<BlockEditorProps>;
 }
 
 export const blockUi: Record<string, BlockUi> = {
-  markdown: { label: 'Texte', View: MarkdownView },
-  separator: { label: 'Séparateur', View: SeparatorView },
-  gallery: { label: "Galerie d'images", View: GalleryView },
+  markdown: {
+    label: 'Texte',
+    initialData: () => ({ markdown: '' }),
+    View: MarkdownView,
+    Editor: MarkdownEditor,
+  },
+  separator: {
+    label: 'Séparateur',
+    initialData: () => ({}),
+    View: SeparatorView,
+    Editor: SeparatorEditor,
+  },
+  gallery: {
+    label: "Galerie d'images",
+    initialData: () => ({ imageIds: [] }),
+    View: GalleryView,
+    Editor: GalleryEditor,
+  },
 };

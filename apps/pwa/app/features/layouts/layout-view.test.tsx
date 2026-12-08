@@ -56,4 +56,10 @@ describe('blockUi', () => {
       expect(blockUi[type]?.label).toBe(blockRegistry.get(type)?.label);
     }
   });
+
+  it('starts a new block with the same data as the registry of core', () => {
+    for (const type of blockRegistry.types()) {
+      expect(blockUi[type]?.initialData()).toEqual(blockRegistry.get(type)?.initialData());
+    }
+  });
 });
