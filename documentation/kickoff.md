@@ -147,6 +147,8 @@ Each block defines a specific content type; here is a non-exhaustive list:
 
 Each Layout instance is defined by the content type (Post, Page, etc.) that "carries" it. To define which blocks may appear for a given content type, the administrator has an association area. The system must allow additional modules to create new blocks, which will be configured in this area.
 
+A layout is saved as a whole, with a version check: two editors who work on the same layout cannot overwrite each other silently, the second save is refused with a conflict. A block above an editor's role is sent to them as a locked placeholder with no content: they can move it but not read, change or remove it, and the server keeps its content. Markdown is sanitized when rendered: no raw HTML, no `javascript:` links and no remote images. The reference, with the save protocol, the error codes and how a page or a post embeds the editor, is [layouts.md](layouts.md).
+
 ## 2. Access module
 
 The Access module defines access rights to the site's pages and publications. It is based on roles and scopes. Roles are fixed and ranked, each inheriting the rights of the roles that follow it:
@@ -337,5 +339,6 @@ The Media module is a library of images used by `seoImage` fields and by layout 
 - each image has `minRole` (default `viewer`) and an optional `scope` (default `null`), evaluated like content
 - public images (`minRole` `public`) are stored in a public bucket and cached through the CDN; restricted images are stored in a private bucket and served through the app, which checks the user's rank and redirects to a short-lived presigned URL
 - a block can only use images whose `minRole` is at or below the block's own; the admin warns when a public image is used only in restricted blocks
+- an image that a block uses cannot be deleted, and cannot be made more restricted than the least restricted block that uses it; the refusal says how many blocks use it
 - `seoImage` must be a public image
 - every image is addressed as `/medias/:id/:variant`: a public image redirects to the CDN, a restricted one to a presigned URL valid for 60 seconds after the rank check, with `401` for a visitor, `403` for a signed-in user whose rank is too low and `404` for an unknown id or variant; the routes, the limits and the error codes are described in [media-routes.md](media-routes.md)

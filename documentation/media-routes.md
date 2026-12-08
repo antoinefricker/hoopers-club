@@ -105,7 +105,7 @@ The page needs the `editor` role or above (global or on a scope). A visitor is r
 | `scope`         | Optional. `global` keeps the images with no scope, a scope id keeps the images of that scope. Anything else means every scope.                        |
 | `visibleBy`     | Optional. Keeps the images that someone holding this role could view (the images of this level and below). Same levels as `minRole`.                  |
 
-The list holds the images the user may view, newest first. For each image the page also says whether the user may edit it, change its visibility and delete it. The screen only offers what the rules allow, and every action checks the rules again.
+The list holds the images the user may view, newest first. For each image the page also says whether the user may edit it, change its visibility and delete it, and how many blocks of layouts use it (`usage.blocks`) and how many of those are public (`usage.publicBlocks`). The screen shows "Utilisée dans N blocs", and a warning for a public image that only restricted blocks use. The screen only offers what the rules allow, and every action checks the rules again.
 
 ### Actions
 
@@ -131,6 +131,8 @@ An upload re-encodes the image: EXIF data (GPS included) is removed and the rota
 
 | Code                                                                                              | Status | Message (French)                                                                                                   |
 | ------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------ |
+| `in_use`                                                                                          | `409`  | The image is used in N blocks of layouts: remove it from them before deleting it.                                  |
+| `used_by_lower_block`                                                                             | `409`  | N blocks that a lower role can see use the image: it cannot be restricted further.                                 |
 | `forbidden`                                                                                       | `403`  | One of three messages, by reason: not enough rights, outside the scope, only the uploader or a manager may delete. |
 | `not_found`                                                                                       | `404`  | The image no longer exists.                                                                                        |
 | `too_large`                                                                                       | `413`  | The file is above 10 MB.                                                                                           |
@@ -219,6 +221,6 @@ const src = imageUrl(storage, image, '800'); // CDN address if public, /medias/:
 
 Seeing an image in the library is not a right to use it elsewhere. The modules that embed images must check `minRole` themselves (plans 007 to 009):
 
-- a layout block can only use images whose `minRole` is at or below its own, so a public page never shows a restricted image;
+- a layout block can only use images whose `minRole` is at or below its own, so a public page never shows a restricted image. `saveLayout` links each block to its images, which is what makes `deleteImage` and `updateImage` refuse a change that would break a block (`imageUsage` in `usage.server.ts`);
 - `seoImage` must be a public image, since crawlers and social networks are visitors;
 - the picker lists the images the author may view with `listImages`, which already applies the rank.

@@ -126,7 +126,9 @@ Pass extra arguments to a script with `ARGS`, for example `make db-generate ARGS
 
 The `db-*` targets and `test-e2e` start the local services first when they are not running. Deployment is handled by CI, so there are no deploy targets.
 
-## Storybook
+## Layouts and Storybook
+
+A page or a post carries a layout: an ordered list of blocks (text, separator, image gallery) that an editor changes inside the content form. The data model, the save protocol and how to add a block type are in [documentation/layouts.md](documentation/layouts.md).
 
 `make storybook` shows the layout blocks in their view and edit states, with sample data and no database: each block type, `LayoutView`, and `LayoutEditor` with a locked block and with a conflict message. Stories sit next to their components (`*.stories.tsx`). Storybook uses its own Vite config in `apps/pwa/.storybook/`, so the React Router plugin is not loaded, and it sends no usage data. CI runs `pnpm --filter @hoopers-club/pwa storybook:build`, so a story that stops compiling fails the build.
 

@@ -8,6 +8,17 @@ How to use it:
 - Impact is what a person using the software gets if it ships: **High** (data loss, leak, outage), **Medium** (wrong or confusing behavior), **Low** (polish, cost, hygiene).
 - Remove an item when it is done, and mention it in the commit that does it. The git history is the record.
 
+## Layouts
+
+From plan 007 (`feat/007-layouts`). Paths are relative to the repository root.
+
+| Item                                                                                                                                                                                                                                                                                                                                   | Impact | Where                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| **A gallery can use an image of another scope.** Images are compared with the block's role, not with the scope of the content that carries the layout, so a scoped image used on content of another scope is dropped for viewers who cannot see it and shown to the others. Compare scopes when saving, or decide that it is intended. | Medium | `packages/core/src/layouts/mutations.server.ts`, `packages/core/src/layouts/blocks/gallery.ts` |
+| **The gallery editor shows stored images without their alternative text.** The data only holds ids, so an image not picked in the current session is shown through `/medias/:id/320` with "Image N" as its text. Have the loader return the image details with the layout, or a lookup by ids.                                         | Low    | `apps/pwa/app/features/layouts/blocks/gallery-editor.tsx`                                      |
+| **Drag and drop is not tested in a browser.** The reducer and the "Monter" and "Descendre" buttons are tested; the dnd-kit sensors and the pointer path are not. Cover it in the end-to-end tests of plan 008.                                                                                                                         | Low    | `apps/pwa/app/features/layouts/layout-editor.tsx`                                              |
+| **A foreign-key refusal of `deleteImage` has no block count.** The check before the delete says how many blocks use the image; the foreign key is only a safety net for a race and answers without a number.                                                                                                                           | Low    | `packages/core/src/media/mutations.server.ts`                                                  |
+
 ## Media library
 
 From the final review of plan 006 (`feat/006-media-library`). Paths are relative to the repository root.
