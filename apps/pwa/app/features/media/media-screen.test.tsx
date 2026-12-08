@@ -28,6 +28,7 @@ const item = (overrides: Partial<MediaItem> = {}): MediaItem => ({
   canEdit: true,
   canChangeVisibility: false,
   canDelete: true,
+  usage: { blocks: 0, publicBlocks: 0 },
   ...overrides,
 });
 
@@ -420,5 +421,53 @@ describe('MediaScreen', () => {
       expect(body).toMatch(/name="scopeId"\r?\n\r?\nglobal/);
     }
     await waitFor(() => expect(screen.getAllByText(/Fait\./)).toHaveLength(2));
+  });
+
+  describe('the blocks that use an image', () => {
+    it('says nothing about an image that no block uses', () => {
+      renderScreen();
+
+      expect(screen.queryByText(/Utilisée dans/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/blocs restreints/)).not.toBeInTheDocument();
+    });
+
+    it('says how many blocks use an image, in the singular and the plural', () => {
+      renderScreen({
+        images: [
+          item({ id: 'a', filename: 'une.png', usage: { blocks: 1, publicBlocks: 1 } }),
+          item({ id: 'b', filename: 'trois.png', usage: { blocks: 3, publicBlocks: 3 } }),
+        ],
+      });
+
+      expect(screen.getByText('Utilisée dans 1 bloc')).toBeInTheDocument();
+      expect(screen.getByText('Utilisée dans 3 blocs')).toBeInTheDocument();
+    });
+
+    it('warns about a public image that only restricted blocks use', () => {
+      renderScreen({
+        images: [item({ minRole: 'public', usage: { blocks: 2, publicBlocks: 0 } })],
+      });
+
+      expect(
+        screen.getByText(
+          'Image publique utilisée uniquement dans des blocs restreints : elle reste accessible par son adresse.',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it.each([
+      [
+        'a public block uses it',
+        item({ minRole: 'public', usage: { blocks: 2, publicBlocks: 1 } }),
+      ],
+      [
+        'it is restricted itself',
+        item({ minRole: 'viewer', usage: { blocks: 2, publicBlocks: 0 } }),
+      ],
+    ])('does not warn when %s', (_name, image) => {
+      renderScreen({ images: [image] });
+
+      expect(screen.queryByText(/uniquement dans des blocs restreints/)).not.toBeInTheDocument();
+    });
   });
 });

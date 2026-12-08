@@ -2,7 +2,14 @@ import { MediaError, type MediaErrorCode } from '@hoopers-club/core/media/errors
 import type { MediaDenialReason } from '@hoopers-club/core/media/rules';
 import { ZodError } from 'zod';
 
-const messages: Record<Exclude<MediaErrorCode, 'forbidden'>, string> = {
+/** "1 bloc", "3 blocs", and a vague "des blocs" when the count is unknown. */
+const blocksOf = (blocks: number | undefined, one: string, many: string) =>
+  blocks === undefined ? `des blocs` : `${blocks} ${blocks > 1 ? many : one}`;
+
+const messages: Record<
+  Exclude<MediaErrorCode, 'forbidden' | 'in_use' | 'used_by_lower_block'>,
+  string
+> = {
   empty: 'Le fichier est vide.',
   too_large: 'Le fichier dépasse 10 Mo.',
   unsupported_format: 'Format non pris en charge : utilisez une image JPG, PNG ou WebP.',
@@ -24,6 +31,12 @@ const forbidden: Record<MediaDenialReason, string> = {
 /** The French message for a media error. */
 export function mediaErrorMessage(error: MediaError): string {
   if (error.code === 'forbidden') return forbidden[error.reason ?? 'insufficient_role'];
+  if (error.code === 'in_use') {
+    return `Cette image est utilisée dans ${blocksOf(error.blocks, 'bloc', 'blocs')} : retirez-la des mises en page avant de la supprimer.`;
+  }
+  if (error.code === 'used_by_lower_block') {
+    return `Cette image est utilisée dans ${blocksOf(error.blocks, 'bloc visible', 'blocs visibles')} par un rôle plus bas : elle ne peut pas être restreinte davantage.`;
+  }
   return messages[error.code];
 }
 
@@ -32,6 +45,9 @@ export function mediaErrorStatus(error: MediaError): number {
   switch (error.code) {
     case 'forbidden':
       return 403;
+    case 'in_use':
+    case 'used_by_lower_block':
+      return 409;
     case 'not_found':
       return 404;
     case 'too_large':

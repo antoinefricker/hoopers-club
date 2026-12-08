@@ -5,6 +5,7 @@ import { MediaError } from '@hoopers-club/core/media/errors';
 import { deleteImage, updateImage, uploadImage } from '@hoopers-club/core/media/mutations.server';
 import { listImages } from '@hoopers-club/core/media/queries.server';
 import type { Image } from '@hoopers-club/core/media/types';
+import { imageUsage } from '@hoopers-club/core/media/usage.server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { requireRole } from '~/lib/session.server';
@@ -19,6 +20,7 @@ vi.mock('~/lib/storage.server', async () => {
 });
 vi.mock('@hoopers-club/core/access/queries.server', () => ({ listScopes: vi.fn() }));
 vi.mock('@hoopers-club/core/media/queries.server', () => ({ listImages: vi.fn() }));
+vi.mock('@hoopers-club/core/media/usage.server', () => ({ imageUsage: vi.fn() }));
 vi.mock('@hoopers-club/core/media/mutations.server', () => ({
   uploadImage: vi.fn(),
   updateImage: vi.fn(),
@@ -84,6 +86,7 @@ beforeEach(() => {
     { id: S2, name: 'Jeunes' },
   ] as never);
   vi.mocked(listImages).mockResolvedValue({ images: [], total: 0, page: 1, pageSize: 24 });
+  vi.mocked(imageUsage).mockResolvedValue(new Map());
 });
 
 describe('media loader', () => {
@@ -142,6 +145,28 @@ describe('media loader', () => {
       canChangeVisibility: false,
       canDelete: false,
     });
+  });
+
+  it('reads the usage of the images of the page in one call and adds it to each image', async () => {
+    const other = 'b'.repeat(8) + '-0000-4000-8000-000000000000';
+    vi.mocked(listImages).mockResolvedValue({
+      images: [image({ id: ID }), image({ id: other })],
+      total: 2,
+      page: 1,
+      pageSize: 24,
+    });
+    vi.mocked(imageUsage).mockResolvedValue(
+      new Map([[ID, { blocks: 3, lowestMinRole: 'public', publicBlocks: 1 }]]),
+    );
+
+    const data = await loader(get());
+
+    expect(imageUsage).toHaveBeenCalledOnce();
+    expect(imageUsage).toHaveBeenCalledWith(db, [ID, other]);
+    expect(data.images.map((item) => item.usage)).toEqual([
+      { blocks: 3, publicBlocks: 1 },
+      { blocks: 0, publicBlocks: 0 },
+    ]);
   });
 
   it('lets an editor edit but not re-scope, and delete only their own images', async () => {

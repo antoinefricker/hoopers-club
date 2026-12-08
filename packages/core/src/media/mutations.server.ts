@@ -10,6 +10,7 @@ import { type Database, schema } from '@hoopers-club/db';
 import { eq } from 'drizzle-orm';
 
 import { FOREIGN_KEY_VIOLATION, isConstraintViolation } from '../access/errors';
+import { atLeast } from '../access/rules';
 import type { Actor, Role } from '../access/types';
 import { VARIANTS } from './constants';
 import { MediaError } from './errors';
@@ -25,6 +26,7 @@ import {
 import { altTextSchema, FILENAME_MAX_LENGTH, minRoleSchema } from './schemas';
 import type { Bucket, ImageStorage } from './storage.server';
 import type { Image, ImagePatch, UploadInput } from './types';
+import { imageUsage } from './usage.server';
 
 const { images } = schema;
 
@@ -140,6 +142,14 @@ async function lockImage(tx: Transaction, id: string): Promise<Image> {
   return toImage(row);
 }
 
+/** An image may not be more restricted than a block that shows it: that block would lose it. */
+async function requireFitsBlocks(tx: Transaction, id: string, minRole: Role) {
+  const used = (await imageUsage(tx, [id])).get(id);
+  if (used && !atLeast(used.lowestMinRole, minRole)) {
+    throw new MediaError('used_by_lower_block', undefined, used.blocks);
+  }
+}
+
 async function copyAll(storage: ImageStorage, from: Bucket, to: Bucket, keys: readonly string[]) {
   for (const key of keys) await storage.copy(from, to, key);
 }
@@ -182,6 +192,7 @@ export async function updateImage(
     };
     if (next.minRole !== current.minRole || next.scopeId !== current.scopeId) {
       requireAllowed(canChangeImageVisibility(actor, current, next));
+      await requireFitsBlocks(tx, id, next.minRole);
       changes.minRole = next.minRole;
       changes.scopeId = next.scopeId;
     }
@@ -252,7 +263,16 @@ export async function deleteImage(
   const removed = await db.transaction(async (tx) => {
     const image = await lockImage(tx, id);
     requireAllowed(canDeleteImage(actor, image));
-    await tx.delete(images).where(eq(images.id, id));
+    // The row is locked, so no layout can link the image between this check and the delete. The
+    // foreign key is the last line of defence.
+    const used = (await imageUsage(tx, [id])).get(id);
+    if (used) throw new MediaError('in_use', undefined, used.blocks);
+    try {
+      await tx.delete(images).where(eq(images.id, id));
+    } catch (error) {
+      if (isConstraintViolation(error, FOREIGN_KEY_VIOLATION)) throw new MediaError('in_use');
+      throw error;
+    }
     return image;
   });
 

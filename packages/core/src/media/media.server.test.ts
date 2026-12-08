@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { createDb, type Database, schema } from '@hoopers-club/db';
-import { eq, like } from 'drizzle-orm';
+import { eq, inArray, like } from 'drizzle-orm';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -13,8 +13,9 @@ import { deleteImage, updateImage, uploadImage } from './mutations.server';
 import { getImage, listImages } from './queries.server';
 import type { Bucket } from './storage.server';
 import type { Image } from './types';
+import { imageUsage } from './usage.server';
 
-const { user, scopes, images } = schema;
+const { user, scopes, images, layouts, layoutBlocks, layoutBlockImages } = schema;
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
@@ -28,7 +29,11 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
   const suffix = randomUUID().slice(0, 8);
   const label = (name: string) => `${name}-${suffix}`;
 
+  const layoutIds: string[] = [];
+
   afterAll(async () => {
+    // Blocks keep their images alive, so the layouts go first.
+    if (layoutIds.length > 0) await db.delete(layouts).where(inArray(layouts.id, layoutIds));
     await db.delete(images).where(like(images.filename, `%-${suffix}.png`));
     await db.delete(user).where(like(user.id, `%-${suffix}`));
     await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
@@ -107,6 +112,20 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
 
   const refusedWith = async (attempt: Promise<unknown>, code: MediaErrorCode) =>
     expect((await mediaErrorOf(attempt)).code).toBe(code);
+
+  /** A block of a new layout that uses the images, as a saved layout would store it. */
+  async function useImages(imageIds: string[], blockMinRole: Role = 'public') {
+    const [layout] = await db.insert(layouts).values({ contentType: 'page' }).returning();
+    layoutIds.push(layout!.id);
+    const [block] = await db
+      .insert(layoutBlocks)
+      .values({ layoutId: layout!.id, type: 'gallery', position: 0, minRole: blockMinRole })
+      .returning();
+    await db
+      .insert(layoutBlockImages)
+      .values(imageIds.map((imageId) => ({ blockId: block!.id, imageId })));
+    return block!;
+  }
 
   const rowsNamed = (name: string) =>
     db
@@ -739,6 +758,91 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       expect(await getImage(db, image.id)).toBeNull();
       expect(report).toHaveBeenCalledOnce();
       expect(String(report.mock.calls[0]?.[0])).toContain(image.id);
+    });
+  });
+  describe('imageUsage', () => {
+    it('counts the blocks, the lowest role and the public blocks of several images at once', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('use-editor', on('editor'));
+      const both = await upload(storage, editor, { name: 'use-both', minRole: 'public' });
+      const one = await upload(storage, editor, { name: 'use-one', minRole: 'public' });
+      const none = await upload(storage, editor, { name: 'use-none' });
+      await useImages([both.id], 'public');
+      await useImages([both.id, one.id], 'manager');
+      await useImages([both.id], 'editor');
+
+      const usage = await imageUsage(db, [both.id, one.id, none.id]);
+
+      expect(usage.get(both.id)).toEqual({ blocks: 3, lowestMinRole: 'public', publicBlocks: 1 });
+      expect(usage.get(one.id)).toEqual({ blocks: 1, lowestMinRole: 'manager', publicBlocks: 0 });
+      expect(usage.has(none.id)).toBe(false);
+    });
+
+    it('answers nothing for no image', async () => {
+      expect((await imageUsage(db, [])).size).toBe(0);
+    });
+  });
+
+  describe('images that blocks use', () => {
+    it('refuses to delete an image in use, counts the blocks, and deletes it once they let go', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('inuse-editor', on('editor'));
+      const image = await upload(storage, editor, { name: 'inuse', minRole: 'public' });
+      const first = await useImages([image.id]);
+      await useImages([image.id], 'editor');
+
+      const error = await mediaErrorOf(deleteImage(db, storage, editor, image.id));
+
+      expect(error).toMatchObject({ code: 'in_use', blocks: 2 });
+      expect(await getImage(db, image.id)).not.toBeNull();
+      expect(whereAre(storage, image)).toEqual(['public', 'public', 'public', 'public']);
+
+      await db.delete(layouts).where(inArray(layouts.id, layoutIds));
+      layoutIds.length = 0;
+      await deleteImage(db, storage, editor, image.id);
+
+      expect(first.id).toBeTruthy();
+      expect(await getImage(db, image.id)).toBeNull();
+    });
+
+    it('refuses raising an image above the role of a block that uses it', async () => {
+      const storage = createMemoryStorage();
+      const manager = await person('raise-manager', on('manager'));
+      const image = await upload(storage, manager, { name: 'raise', minRole: 'public' });
+      await useImages([image.id], 'member');
+
+      const error = await mediaErrorOf(
+        updateImage(db, storage, manager, image.id, { minRole: 'editor' }),
+      );
+
+      expect(error).toMatchObject({ code: 'used_by_lower_block', blocks: 1 });
+      expect((await getImage(db, image.id))?.minRole).toBe('public');
+      expect(whereAre(storage, image)).toEqual(['public', 'public', 'public', 'public']);
+    });
+
+    it('accepts raising an image to the role of the lowest block, and lowering it', async () => {
+      const storage = createMemoryStorage();
+      const manager = await person('equal-manager', on('manager'));
+      const image = await upload(storage, manager, { name: 'equal', minRole: 'public' });
+      await useImages([image.id], 'member');
+      await useImages([image.id], 'manager');
+
+      const raised = await updateImage(db, storage, manager, image.id, { minRole: 'member' });
+      const lowered = await updateImage(db, storage, manager, image.id, { minRole: 'viewer' });
+
+      expect(raised.minRole).toBe('member');
+      expect(lowered.minRole).toBe('viewer');
+    });
+
+    it('lets the alternative text change while blocks use the image', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('alt-use-editor', on('editor'));
+      const image = await upload(storage, editor, { name: 'alt-use', minRole: 'public' });
+      await useImages([image.id]);
+
+      const updated = await updateImage(db, storage, editor, image.id, { altText: 'Autre' });
+
+      expect(updated.altText).toBe('Autre');
     });
   });
 });

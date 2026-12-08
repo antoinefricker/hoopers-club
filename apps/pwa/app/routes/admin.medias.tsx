@@ -14,6 +14,7 @@ import {
 } from '@hoopers-club/core/media/rules';
 import type { ImagePatch } from '@hoopers-club/core/media/types';
 import { imageUrl } from '@hoopers-club/core/media/urls';
+import { imageUsage } from '@hoopers-club/core/media/usage.server';
 import { data, redirect } from 'react-router';
 
 import { mediaActionError, mediaErrorMessage } from '~/features/media/media-errors';
@@ -72,6 +73,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     const search = params.toString();
     throw redirect(search ? `/admin/medias?${search}` : '/admin/medias');
   }
+  const usage = await imageUsage(
+    database.db,
+    library.images.map((image) => image.id),
+  );
   const scopeName = new Map(scopes.map((scope) => [scope.id, scope.name]));
   const choices = (offered: { global: boolean; scopeIds: string[] }) => ({
     global: offered.global,
@@ -91,6 +96,10 @@ export async function loader({ request }: Route.LoaderArgs) {
         scopeId: image.scopeId,
       }).allowed,
       canDelete: canDeleteImage(actor, image).allowed,
+      usage: {
+        blocks: usage.get(image.id)?.blocks ?? 0,
+        publicBlocks: usage.get(image.id)?.publicBlocks ?? 0,
+      },
     })),
     query,
     minRole,
