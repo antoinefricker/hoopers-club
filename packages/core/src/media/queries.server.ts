@@ -31,6 +31,14 @@ export async function getImage(db: Executor, id: string): Promise<Image | null> 
   return row ? toImage(row) : null;
 }
 
+/** The images with these ids, in no particular order. It checks no access. */
+export async function getImagesByIds(db: Executor, ids: readonly string[]): Promise<Image[]> {
+  const valid = ids.filter(isImageId);
+  if (valid.length === 0) return [];
+  const rows = await db.select().from(images).where(inArray(images.id, valid));
+  return rows.map(toImage);
+}
+
 /**
  * The SQL condition for the images the actor may view: for each scope (and for no scope), the
  * minimum roles that the actor's effective role there reaches. Done in SQL so the pages and the

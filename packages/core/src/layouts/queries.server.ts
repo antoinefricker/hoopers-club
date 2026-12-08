@@ -1,0 +1,114 @@
+// Reads of the layouts (Drizzle). They check no write access: the caller applies `canEditLayout`
+// before saving. What they do enforce is what each reader may receive: a viewer only gets the
+// blocks their role allows, and an editor gets a placeholder, never the content, for a block above
+// their role.
+import { schema } from '@hoopers-club/db';
+import { asc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+
+import type { Executor } from '../access/queries.server';
+import type { Actor } from '../access/types';
+import type { ImageStorage } from '../media/storage.server';
+import { type BlockRegistry, blockRegistry } from './registry';
+import { allowedBlockTypes, canViewBlock, isBlockLocked } from './rules';
+import type {
+  ContentType,
+  EditableLayout,
+  LayoutSubject,
+  LockedBlock,
+  StoredBlock,
+  ViewBlock,
+} from './types';
+
+const { layouts, layoutBlocks, layoutBlockTypes } = schema;
+
+/** A layout row, or null. A malformed id is "not found", not a database error. */
+async function findLayout(db: Executor, id: string) {
+  if (!z.uuid().safeParse(id).success) return null;
+  const [row] = await db.select().from(layouts).where(eq(layouts.id, id));
+  return row ?? null;
+}
+
+/** The blocks of a layout in display order. */
+function blocksOf(db: Executor, layoutId: string) {
+  return db
+    .select()
+    .from(layoutBlocks)
+    .where(eq(layoutBlocks.layoutId, layoutId))
+    .orderBy(asc(layoutBlocks.position), asc(layoutBlocks.id));
+}
+
+/**
+ * A layout for the editor: its blocks in order, with a placeholder (and no content) for each one
+ * above the actor's role or of a type that is not registered, and the block types the actor may
+ * add, in registry order. Null when the layout does not exist.
+ */
+export async function getLayoutForEditing(
+  db: Executor,
+  actor: Actor,
+  layoutId: string,
+  subject: LayoutSubject,
+  registry: BlockRegistry = blockRegistry,
+): Promise<EditableLayout | null> {
+  const layout = await findLayout(db, layoutId);
+  if (!layout) return null;
+
+  const blocks = (await blocksOf(db, layout.id)).map((row): StoredBlock | LockedBlock => {
+    const locked = !registry.get(row.type) || isBlockLocked(actor, subject, row);
+    return locked
+      ? { id: row.id, type: row.type, minRole: row.minRole, locked: true }
+      : { id: row.id, type: row.type, minRole: row.minRole, data: row.data };
+  });
+
+  const rules = await db
+    .select({
+      blockType: layoutBlockTypes.blockType,
+      scopeId: layoutBlockTypes.scopeId,
+      minRoleToAdd: layoutBlockTypes.minRoleToAdd,
+    })
+    .from(layoutBlockTypes)
+    .where(eq(layoutBlockTypes.contentType, layout.contentType));
+  const allowed = new Set(allowedBlockTypes(rules, actor, subject));
+
+  return {
+    id: layout.id,
+    contentType: layout.contentType as ContentType,
+    version: layout.version,
+    blocks,
+    allowedTypes: registry.types().filter((type) => allowed.has(type)),
+  };
+}
+
+/**
+ * A layout as a viewer (a visitor when null) receives it: only the blocks their role on the
+ * content allows, of a registered type and with valid data, each one resolved by its definition.
+ * Hidden blocks are filtered out before anything is read from them, so their content never
+ * leaves the server. Null when the layout does not exist.
+ */
+export async function getLayoutForViewer(
+  db: Executor,
+  storage: ImageStorage,
+  viewer: Actor | null,
+  layoutId: string,
+  subject: LayoutSubject,
+  registry: BlockRegistry = blockRegistry,
+): Promise<ViewBlock[] | null> {
+  const layout = await findLayout(db, layoutId);
+  if (!layout) return null;
+
+  const result: ViewBlock[] = [];
+  for (const row of await blocksOf(db, layout.id)) {
+    const definition = registry.get(row.type);
+    if (!definition || !canViewBlock(viewer, subject, row)) continue;
+
+    // Stored data is checked on the way out too: a corrupt block is left out, not rendered.
+    const parsed = definition.dataSchema.safeParse(row.data);
+    if (!parsed.success) continue;
+
+    const data = definition.resolve
+      ? await definition.resolve(parsed.data, { db, storage, viewer, subject })
+      : parsed.data;
+    result.push({ id: row.id, type: row.type, data });
+  }
+  return result;
+}

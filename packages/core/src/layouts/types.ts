@@ -1,6 +1,6 @@
 // Domain types of the layouts module.
 import type { Executor } from '../access/queries.server';
-import type { Actor } from '../access/types';
+import type { Actor, Role } from '../access/types';
 import type { ImageStorage } from '../media/storage.server';
 
 /** The kinds of content that carry a layout. */
@@ -21,3 +21,36 @@ export type ResolveContext = {
   viewer: Actor | null;
   subject: LayoutSubject;
 };
+
+/** A block as stored, with its content. */
+export type StoredBlock = { id: string; type: string; minRole: Role; data: unknown };
+
+/**
+ * A block the actor may not see, or of a type that is not registered: what an editor receives
+ * instead of it. It can be moved but not edited or removed, and the server keeps its content.
+ */
+export type LockedBlock = { id: string; type: string; minRole: Role; locked: true };
+
+/** A layout as the editor needs it. */
+export type EditableLayout = {
+  id: string;
+  contentType: ContentType;
+  /** Goes up with every save; sent back with the save to detect that someone else saved first. */
+  version: number;
+  blocks: (StoredBlock | LockedBlock)[];
+  /** The registered block types the actor may add. */
+  allowedTypes: string[];
+};
+
+/** An image of a gallery as a viewer receives it. */
+export type ViewImage = {
+  id: string;
+  altText: string;
+  width: number;
+  height: number;
+  /** Where to read each variant: the CDN for a public image, the app for a restricted one. */
+  urls: Record<'320' | '800' | '1600', string>;
+};
+
+/** A block as a viewer receives it. The data of a gallery is `{ images: ViewImage[] }`. */
+export type ViewBlock = { id: string; type: string; data: unknown };

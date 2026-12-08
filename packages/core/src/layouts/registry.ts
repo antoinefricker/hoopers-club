@@ -1,11 +1,10 @@
-// The block types the server knows. A module adds a block type by registering a definition; the
+// The block types the server knows. Server only: the built-in blocks read the database, so the
+// web app imports its types, never this module's values. A module adds a block type by registering a definition; the
 // web app registers the matching views and editors in its own registry, and a test checks that
 // both list the same types.
 import type { z } from 'zod';
 
-import { galleryBlock } from './blocks/gallery';
-import { markdownBlock } from './blocks/markdown';
-import { separatorBlock } from './blocks/separator';
+import { builtInBlocks } from './blocks';
 import type { ResolveContext } from './types';
 
 /** What the server needs to store, validate and read one block type. */
@@ -50,8 +49,4 @@ export function createBlockRegistry(definitions: readonly BlockDefinition[]): Bl
 }
 
 /** The registry of the app, with the built-in blocks. Modules register their own at startup. */
-export const blockRegistry: BlockRegistry = createBlockRegistry([
-  markdownBlock,
-  separatorBlock,
-  galleryBlock,
-]);
+export const blockRegistry: BlockRegistry = createBlockRegistry(builtInBlocks);
