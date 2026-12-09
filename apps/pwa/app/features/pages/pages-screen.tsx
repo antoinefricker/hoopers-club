@@ -1,5 +1,5 @@
 import type { PageTreeItem } from '@hoopers-club/core/pages/types';
-import { Eye, Trash2 } from 'lucide-react';
+import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { Form, Link } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -167,9 +167,13 @@ function PageRow({
               <MoveButton item={item} direction="down" />
             </>
           )}
-          <Button asChild variant="outline" size="sm">
-            <Link to={`/admin/pages/${item.id}`} aria-label={`Modifier la page ${item.title}`}>
-              Modifier
+          <Button asChild variant="outline" size="icon-sm">
+            <Link
+              to={`/admin/pages/${item.id}`}
+              title="Modifier"
+              aria-label={`Modifier la page ${item.title}`}
+            >
+              <Pencil aria-hidden="true" />
             </Link>
           </Button>
           <Button asChild variant="outline" size="icon-sm">

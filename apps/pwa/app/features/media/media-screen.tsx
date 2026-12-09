@@ -1,6 +1,6 @@
 import type { Role } from '@hoopers-club/core/access/types';
 import type { Image } from '@hoopers-club/core/media/types';
-import { Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Form, Link, useFetcher } from 'react-router';
 
@@ -479,8 +479,13 @@ function EditDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`Modifier l’image ${image.filename}`}>
-          Modifier
+        <Button
+          variant="outline"
+          size="icon-sm"
+          title="Modifier"
+          aria-label={`Modifier l’image ${image.filename}`}
+        >
+          <Pencil aria-hidden="true" />
         </Button>
       </DialogTrigger>
       <DialogContent>
