@@ -93,7 +93,6 @@ describe('invitations loader', () => {
         inviterName: 'Camille',
       }),
     ]);
-    expect(data.validityDays).toBe(7);
     // A global manager may invite up to manager, but not admin.
     expect(data.options.map((option) => option.value)).not.toContain('admin:global');
     expect(data.options.map((option) => option.value)).toContain('manager:global');

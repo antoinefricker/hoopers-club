@@ -48,7 +48,6 @@ function renderScreen(
         <InvitationsScreen
           invitations={overrides.invitations ?? rows}
           options={overrides.options ?? options}
-          validityDays={7}
           result={overrides.result}
         />
       ),
@@ -63,12 +62,6 @@ function renderScreen(
 }
 
 describe('InvitationsScreen', () => {
-  it('says how long a link lasts', () => {
-    renderScreen();
-
-    expect(screen.getByText(/valable 7\s+jours et ne peut servir qu’une fois/)).toBeInTheDocument();
-  });
-
   it('lists the invitations with role, sender, expiry and state', () => {
     renderScreen();
 

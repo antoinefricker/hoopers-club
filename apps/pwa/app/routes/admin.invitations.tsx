@@ -51,7 +51,6 @@ export async function loader({ request }: Route.LoaderArgs) {
       value: assignmentValue(option),
       label: label(option.role, option.scopeId),
     })),
-    validityDays: INVITATION_VALIDITY_DAYS,
   };
 }
 

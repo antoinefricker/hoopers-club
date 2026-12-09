@@ -1,3 +1,4 @@
+import { Send, X } from 'lucide-react';
 import { Form } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -43,25 +44,13 @@ type InvitationsScreenProps = {
   invitations: InvitationRow[];
   /** The roles the signed-in user may invite with. */
   options: { value: string; label: string }[];
-  validityDays: number;
   result: InvitationsActionData;
 };
 
-export function InvitationsScreen({
-  invitations,
-  options,
-  validityDays,
-  result,
-}: InvitationsScreenProps) {
+export function InvitationsScreen({ invitations, options, result }: InvitationsScreenProps) {
   return (
     <div className="grid max-w-5xl gap-6">
-      <div>
-        <h1 className="text-3xl font-bold">Invitations</h1>
-        <p className="mt-2 text-muted-foreground">
-          Un compte ne se crée que sur invitation. Le lien reçu par email est valable {validityDays}{' '}
-          jours et ne peut servir qu’une fois.
-        </p>
-      </div>
+      <h1 className="text-3xl font-bold">Invitations</h1>
 
       {result && (
         <Alert
@@ -105,7 +94,9 @@ export function InvitationsScreen({
               <TableHead>Invitée par</TableHead>
               <TableHead>Expire le</TableHead>
               <TableHead>État</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="text-right">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -120,20 +111,23 @@ export function InvitationsScreen({
                     {invitation.status === 'expired' ? 'Expirée' : 'En attente'}
                   </Badge>
                 </TableCell>
-                <TableCell className="flex justify-end gap-2">
-                  <Form method="post">
-                    <input type="hidden" name="intent" value="resend" />
-                    <input type="hidden" name="id" value={invitation.id} />
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Renvoyer l’invitation à ${invitation.email}`}
-                    >
-                      Renvoyer
-                    </Button>
-                  </Form>
-                  <RevokeDialog invitation={invitation} />
+                <TableCell>
+                  <div className="flex justify-end gap-2">
+                    <Form method="post">
+                      <input type="hidden" name="intent" value="resend" />
+                      <input type="hidden" name="id" value={invitation.id} />
+                      <Button
+                        type="submit"
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Renvoyer l’invitation à ${invitation.email}`}
+                      >
+                        <Send aria-hidden="true" />
+                        Renvoyer
+                      </Button>
+                    </Form>
+                    <RevokeDialog invitation={invitation} />
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
@@ -153,6 +147,7 @@ function RevokeDialog({ invitation }: { invitation: InvitationRow }) {
           size="sm"
           aria-label={`Annuler l’invitation à ${invitation.email}`}
         >
+          <X aria-hidden="true" />
           Annuler
         </Button>
       </AlertDialogTrigger>
