@@ -20,6 +20,8 @@ export type AdminPermissions = {
 export type AdminNavItem = {
   key: 'dashboard' | 'pages' | 'media' | 'users' | 'invitations' | 'scopes' | 'blockTypes';
   label: string;
+  /** The titled section of the menu this item belongs to; none for an item on its own. */
+  section?: string;
   to: string;
   /** One line shown on the dashboard. */
   description: string;
@@ -43,7 +45,9 @@ export function adminPermissions(actor: Actor): AdminPermissions {
   };
 }
 
-/** The navigation items for these permissions, in display order. */
+const CONTENT_SECTION = 'Contenus';
+
+/** The navigation items for these permissions, in display order: the content sections (pages, media, block types) are grouped under "Contenus". */
 export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
   const items: AdminNavItem[] = [
     {
@@ -57,6 +61,7 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
     items.push({
       key: 'pages',
       label: 'Pages',
+      section: CONTENT_SECTION,
       to: '/admin/pages',
       description: 'Créer et organiser les pages du site, leur mise en page et leur publication.',
     });
@@ -65,8 +70,18 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
     items.push({
       key: 'media',
       label: 'Médias',
+      section: CONTENT_SECTION,
       to: '/admin/medias',
       description: 'Téléverser des images et choisir qui peut les voir.',
+    });
+  }
+  if (permissions.blockTypes) {
+    items.push({
+      key: 'blockTypes',
+      label: 'Types de blocs',
+      section: CONTENT_SECTION,
+      to: '/admin/types-de-blocs',
+      description: 'Choisir les types de blocs que l’on peut ajouter aux pages et aux articles.',
     });
   }
   if (permissions.users) {
@@ -91,14 +106,6 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
       label: 'Périmètres',
       to: '/admin/perimetres',
       description: 'Créer et organiser les périmètres qui regroupent les contenus.',
-    });
-  }
-  if (permissions.blockTypes) {
-    items.push({
-      key: 'blockTypes',
-      label: 'Types de blocs',
-      to: '/admin/types-de-blocs',
-      description: 'Choisir les types de blocs que l’on peut ajouter aux pages et aux articles.',
     });
   }
   return items;
