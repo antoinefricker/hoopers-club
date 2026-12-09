@@ -1,5 +1,6 @@
 import type { Role } from '@hoopers-club/core/access/types';
 import type { Image } from '@hoopers-club/core/media/types';
+import { Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Form, Link, useFetcher } from 'react-router';
 
@@ -525,8 +526,13 @@ function DeleteDialog({ image }: { image: MediaItem }) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="destructive" size="sm" aria-label={`Supprimer l’image ${image.filename}`}>
-          Supprimer
+        <Button
+          variant="destructive"
+          size="icon-sm"
+          title="Supprimer"
+          aria-label={`Supprimer l’image ${image.filename}`}
+        >
+          <Trash2 aria-hidden="true" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>

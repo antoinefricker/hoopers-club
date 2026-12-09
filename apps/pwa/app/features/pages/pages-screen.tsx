@@ -1,4 +1,5 @@
 import type { PageTreeItem } from '@hoopers-club/core/pages/types';
+import { Trash2 } from 'lucide-react';
 import { Form, Link } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -210,14 +211,14 @@ function DeleteDialog({ item }: { item: PageTreeItem }) {
       <AlertDialogTrigger asChild>
         <Button
           variant="destructive"
-          size="sm"
+          size="icon-sm"
           disabled={item.hasChildren}
           title={
-            item.hasChildren ? 'Cette page a des sous-pages : supprimez-les d’abord.' : undefined
+            item.hasChildren ? 'Cette page a des sous-pages : supprimez-les d’abord.' : 'Supprimer'
           }
           aria-label={`Supprimer la page ${item.title}`}
         >
-          Supprimer
+          <Trash2 aria-hidden="true" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>

@@ -1,4 +1,5 @@
 import type { ScopeSummary } from '@hoopers-club/core/access/queries.server';
+import { Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Form } from 'react-router';
 
@@ -190,12 +191,14 @@ function DeleteDialog({ scope, inUse }: { scope: { id: string; name: string }; i
       <AlertDialogTrigger asChild>
         <Button
           variant="destructive"
-          size="sm"
+          size="icon-sm"
           disabled={inUse}
-          title={inUse ? 'Ce périmètre est utilisé : retirez d’abord ce qui l’utilise.' : undefined}
+          title={
+            inUse ? 'Ce périmètre est utilisé : retirez d’abord ce qui l’utilise.' : 'Supprimer'
+          }
           aria-label={`Supprimer le périmètre ${scope.name}`}
         >
-          Supprimer
+          <Trash2 aria-hidden="true" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
