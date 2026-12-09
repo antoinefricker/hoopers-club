@@ -41,12 +41,7 @@ export function UsersList({ page, query, deleted }: UsersListProps) {
 
   return (
     <div className="grid max-w-5xl gap-6">
-      <div>
-        <h1 className="text-3xl font-bold">Utilisateurs</h1>
-        <p className="mt-2 text-muted-foreground">
-          Chaque compte est au moins « Lecteur ». Les rôles ci-dessous s’y ajoutent.
-        </p>
-      </div>
+      <h1 className="text-3xl font-bold">Utilisateurs</h1>
 
       {deleted && (
         <Alert role="status">
