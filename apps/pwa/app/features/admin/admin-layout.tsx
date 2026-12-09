@@ -1,4 +1,14 @@
-import { FileText, Images, LayoutDashboard, LogOut, Mail, Shapes, User, Users } from 'lucide-react';
+import {
+  Blocks,
+  FileText,
+  Images,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  Shapes,
+  User,
+  Users,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Form, Link, NavLink } from 'react-router';
 
@@ -28,6 +38,7 @@ const icons = {
   users: Users,
   invitations: Mail,
   scopes: Shapes,
+  blockTypes: Blocks,
 } satisfies Record<AdminNavItem['key'], unknown>;
 
 type AdminLayoutProps = {

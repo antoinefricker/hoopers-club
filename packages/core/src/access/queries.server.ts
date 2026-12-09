@@ -5,7 +5,7 @@ import { canInvite, canManageInvitation } from './rules';
 import { hashToken } from './tokens';
 import type { Actor, Assignment } from './types';
 
-const { user, roleAssignments, scopes, invitations, images, layoutBlockTypes } = schema;
+const { user, roleAssignments, scopes, invitations, images, layoutBlockTypes, pages } = schema;
 
 /** What the queries need from the database: a client or a transaction. */
 export type Executor = Pick<Database, 'select' | 'insert' | 'update' | 'delete' | 'execute'>;
@@ -131,14 +131,18 @@ export type ScopeSummary = {
   id: string;
   name: string;
   createdAt: Date;
-  /** What blocks the deletion of the scope. Pages and posts will be added by later plans. */
+  /** What blocks the deletion of the scope. Posts will be added by a later plan. */
   assignmentCount: number;
   invitationCount: number;
   imageCount: number;
   blockTypeRuleCount: number;
+  pageCount: number;
 };
 
-/** Scopes ordered by name, with how many assignments, pending invitations, images and block type rules use each. */
+/**
+ * Scopes ordered by name, with how many assignments, pending invitations, images, block type rules
+ * and pages use each.
+ */
 export async function listScopes(db: Executor): Promise<ScopeSummary[]> {
   // Joins keep the column names qualified, which a correlated subquery written in `sql` would not.
   return db
@@ -150,12 +154,14 @@ export async function listScopes(db: Executor): Promise<ScopeSummary[]> {
       invitationCount: sql<number>`(count(distinct ${invitations.id}) filter (where ${invitations.acceptedAt} is null))::int`,
       imageCount: sql<number>`count(distinct ${images.id})::int`,
       blockTypeRuleCount: sql<number>`count(distinct ${layoutBlockTypes.id})::int`,
+      pageCount: sql<number>`count(distinct ${pages.id})::int`,
     })
     .from(scopes)
     .leftJoin(roleAssignments, eq(roleAssignments.scopeId, scopes.id))
     .leftJoin(invitations, eq(invitations.scopeId, scopes.id))
     .leftJoin(images, eq(images.scopeId, scopes.id))
     .leftJoin(layoutBlockTypes, eq(layoutBlockTypes.scopeId, scopes.id))
+    .leftJoin(pages, eq(pages.scopeId, scopes.id))
     .groupBy(scopes.id)
     .orderBy(sql`lower(${scopes.name})`);
 }

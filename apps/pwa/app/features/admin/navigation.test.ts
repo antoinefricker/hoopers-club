@@ -21,33 +21,62 @@ describe('adminPermissions', () => {
         users: boolean;
         invitations: boolean;
         scopes: boolean;
+        blockTypes: boolean;
       },
     ]
   >([
     [
       'an editor',
       person(global('editor')),
-      { pages: true, media: true, users: false, invitations: false, scopes: false },
+      {
+        pages: true,
+        media: true,
+        users: false,
+        invitations: false,
+        scopes: false,
+        blockTypes: false,
+      },
     ],
     [
       'a scoped editor',
       person({ role: 'editor', scopeId: S1 }),
-      { pages: true, media: true, users: false, invitations: false, scopes: false },
+      {
+        pages: true,
+        media: true,
+        users: false,
+        invitations: false,
+        scopes: false,
+        blockTypes: false,
+      },
     ],
     [
       'a global manager',
       person(global('manager')),
-      { pages: true, media: true, users: true, invitations: true, scopes: false },
+      {
+        pages: true,
+        media: true,
+        users: true,
+        invitations: true,
+        scopes: false,
+        blockTypes: false,
+      },
     ],
     [
       'a scoped manager',
       person({ role: 'manager', scopeId: S1 }),
-      { pages: true, media: true, users: true, invitations: true, scopes: false },
+      {
+        pages: true,
+        media: true,
+        users: true,
+        invitations: true,
+        scopes: false,
+        blockTypes: false,
+      },
     ],
     [
       'an admin',
       person(global('admin')),
-      { pages: true, media: true, users: true, invitations: true, scopes: true },
+      { pages: true, media: true, users: true, invitations: true, scopes: true, blockTypes: true },
     ],
   ])('for %s', (_label, actor, expected) => {
     expect(adminPermissions(actor)).toEqual(expected);
@@ -77,6 +106,7 @@ describe('adminNavigation', () => {
       'Utilisateurs',
       'Invitations',
       'Périmètres',
+      'Types de blocs',
     ]);
   });
 
@@ -87,6 +117,7 @@ describe('adminNavigation', () => {
       users: true,
       invitations: true,
       scopes: true,
+      blockTypes: true,
     });
 
     expect(items.map((item) => item.to)).toEqual([
@@ -96,6 +127,7 @@ describe('adminNavigation', () => {
       '/admin/utilisateurs',
       '/admin/invitations',
       '/admin/perimetres',
+      '/admin/types-de-blocs',
     ]);
   });
 
@@ -106,6 +138,7 @@ describe('adminNavigation', () => {
       users: false,
       invitations: false,
       scopes: true,
+      blockTypes: false,
     });
 
     expect(items.map((item) => item.key)).toEqual(['dashboard', 'scopes']);

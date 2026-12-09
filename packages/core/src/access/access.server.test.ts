@@ -204,6 +204,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         invitationCount: 1,
         imageCount: 0,
         blockTypeRuleCount: 0,
+        pageCount: 0,
       });
     });
 
@@ -228,6 +229,41 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
 
       // Joining images and rules must not count one of them once per row of the other.
       expect(found).toMatchObject({ blockTypeRuleCount: 2, imageCount: 1 });
+    });
+
+    it('counts the pages that use a scope without multiplying it by the other counts', async () => {
+      const scopeId = await createTestScope('with-pages');
+      await insertRule(scopeId, 'page');
+      await insertRule(scopeId, 'post');
+      await insertImage(`page-photo-${suffix}`, scopeId);
+      const created: { layoutId: string; pageId: string }[] = [];
+      for (const name of ['a', 'b', 'c']) {
+        const [layout] = await db.insert(layouts).values({ contentType: 'page' }).returning();
+        const [page] = await db
+          .insert(pages)
+          .values({
+            layoutId: layout!.id,
+            slug: `counted-${name}-${suffix}`,
+            path: `counted-${name}-${suffix}`,
+            position: 0,
+            title: 'Page',
+            scopeMode: 'scope',
+            scopeId,
+          })
+          .returning();
+        created.push({ layoutId: layout!.id, pageId: page!.id });
+      }
+
+      try {
+        const found = (await listScopes(db)).find((scope) => scope.id === scopeId);
+
+        expect(found).toMatchObject({ pageCount: 3, blockTypeRuleCount: 2, imageCount: 1 });
+      } finally {
+        for (const { pageId } of created) await db.delete(pages).where(eq(pages.id, pageId));
+        for (const { layoutId } of created) {
+          await db.delete(layouts).where(eq(layouts.id, layoutId));
+        }
+      }
     });
   });
 

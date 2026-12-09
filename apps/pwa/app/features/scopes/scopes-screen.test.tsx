@@ -13,6 +13,7 @@ const scopes = [
     invitationCount: 1,
     imageCount: 4,
     blockTypeRuleCount: 5,
+    pageCount: 3,
   },
   {
     id: 'scope-2',
@@ -21,6 +22,7 @@ const scopes = [
     invitationCount: 0,
     imageCount: 0,
     blockTypeRuleCount: 0,
+    pageCount: 0,
   },
   {
     id: 'scope-3',
@@ -29,6 +31,7 @@ const scopes = [
     invitationCount: 0,
     imageCount: 3,
     blockTypeRuleCount: 0,
+    pageCount: 0,
   },
   {
     id: 'scope-4',
@@ -37,6 +40,16 @@ const scopes = [
     invitationCount: 0,
     imageCount: 0,
     blockTypeRuleCount: 2,
+    pageCount: 0,
+  },
+  {
+    id: 'scope-5',
+    name: 'Pages',
+    assignmentCount: 0,
+    invitationCount: 0,
+    imageCount: 0,
+    blockTypeRuleCount: 0,
+    pageCount: 1,
   },
 ];
 
@@ -71,7 +84,7 @@ describe('ScopesScreen', () => {
       within(row)
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
-    ).toEqual(['Partenaires', '2', '1', '4', '5', 'RenommerSupprimer']);
+    ).toEqual(['Partenaires', '2', '1', '4', '5', '3', 'RenommerSupprimer']);
   });
 
   it('does not let a scope be deleted while only images use it', () => {
@@ -85,6 +98,12 @@ describe('ScopesScreen', () => {
     renderScreen();
 
     expect(screen.getByRole('button', { name: 'Supprimer le périmètre Blocs' })).toBeDisabled();
+  });
+
+  it('does not let a scope be deleted while only pages use it', () => {
+    renderScreen();
+
+    expect(screen.getByRole('button', { name: 'Supprimer le périmètre Pages' })).toBeDisabled();
   });
 
   it('says so when there is no scope', () => {

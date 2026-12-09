@@ -29,3 +29,18 @@ export function layoutErrorMessage(code: LayoutErrorCode, reason?: LayoutDenialR
   if (code === 'forbidden') return forbidden[reason ?? 'insufficient_role'];
   return messages[code];
 }
+
+/** The HTTP status of an answer to a refused layout action. */
+export function layoutErrorStatus(code: LayoutErrorCode): number {
+  switch (code) {
+    case 'forbidden':
+      return 403;
+    case 'not_found':
+      return 404;
+    case 'conflict':
+    case 'duplicate_rule':
+      return 409;
+    default:
+      return 422;
+  }
+}

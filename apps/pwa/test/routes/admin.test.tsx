@@ -39,7 +39,14 @@ describe('admin layout loader', () => {
     expect(requireRole).toHaveBeenCalledWith(request, 'editor');
     expect(data).toEqual({
       user: { name: 'Camille', email: 'camille@club.example' },
-      permissions: { pages: true, media: true, users: true, invitations: true, scopes: false },
+      permissions: {
+        pages: true,
+        media: true,
+        users: true,
+        invitations: true,
+        scopes: false,
+        blockTypes: false,
+      },
     });
   });
 
@@ -117,6 +124,7 @@ describe('dashboard', () => {
       '/admin/utilisateurs',
       '/admin/invitations',
       '/admin/perimetres',
+      '/admin/types-de-blocs',
     ]);
   });
 });
