@@ -14,6 +14,7 @@ import { imageUrl } from '../media/urls';
 import { PageError } from './errors';
 import {
   canCreatePage,
+  canDeleteDraft,
   canDeletePage,
   canEditPage,
   canHaveChild,
@@ -52,6 +53,13 @@ export async function loadPageIndex(db: Executor): Promise<PageIndex> {
   return indexPages((await db.select().from(pages)).map(toPageRecord));
 }
 
+/** A manager deletes a page; an editor deletes their own drafts (see `deletePage`). */
+function mayDelete(actor: Actor, subject: { scopeId: string | null }, page: PageRecord): boolean {
+  return (
+    canDeletePage(actor, subject, page).allowed || canDeleteDraft(actor, subject, page).allowed
+  );
+}
+
 const NO_PARENT: EffectivePage = { scopeId: null, minRole: 'public' };
 
 /**
@@ -71,9 +79,9 @@ function parentOptionsFor(
     if (excluded.has(page.id)) continue;
     const depth = index.chainOf(page.id).length;
     if (!canHaveChild(page, depth + subtreeHeight - 1).allowed) continue;
-    const { scopeId } = index.effectiveOf(page.id);
+    const { scopeId, minRole } = index.effectiveOf(page.id);
     if (!canCreatePage(actor, { scopeId }).allowed) continue;
-    options.push({ id: page.id, title: page.title, path: page.path, depth, scopeId });
+    options.push({ id: page.id, title: page.title, path: page.path, depth, scopeId, minRole });
   }
   return options;
 }
@@ -115,7 +123,7 @@ export async function listPageTree(db: Executor, actor: Actor): Promise<PageTree
       effective,
       hasChildren: (index.childrenOf.get(page.id) ?? []).length > 0,
       canPublish: canPublish(actor, subject).allowed,
-      canDelete: canDeletePage(actor, subject, page).allowed,
+      canDelete: mayDelete(actor, subject, page),
       canMoveUp: position > 0,
       canMoveDown: position >= 0 && position < siblings.length - 1,
     });
@@ -151,7 +159,7 @@ export async function getPageForEditing(
     depth: chain.length,
     hasChildren: (index.childrenOf.get(page.id) ?? []).length > 0,
     canPublish: canPublish(actor, subject).allowed,
-    canDelete: canDeletePage(actor, subject, page).allowed,
+    canDelete: mayDelete(actor, subject, page),
     parentOptions: parentOptionsFor(index, actor, page.id),
     canBeRoot: page.path !== '' && canCreatePage(actor, null).allowed,
   };

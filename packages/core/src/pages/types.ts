@@ -81,6 +81,8 @@ export type ParentOption = {
   depth: number;
   /** The scope a child inheriting from it would get. */
   scopeId: string | null;
+  /** The role a child inheriting from it would get. */
+  minRole: Role;
 };
 
 /** What the page form needs. */

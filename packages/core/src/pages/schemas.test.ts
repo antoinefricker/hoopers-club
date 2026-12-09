@@ -92,6 +92,13 @@ describe('parsePageForm', () => {
 });
 
 describe('parsePageInput', () => {
+  it('ignores the version that the form carries for a new page', () => {
+    const { expectedVersion, ...fields } = parsePageForm(form({ title: 'T', slug: 's' })).input;
+
+    expect(expectedVersion).toBe(1);
+    expect(parsePageInput({ ...fields, expectedVersion })).toEqual(fields);
+  });
+
   it('refuses an unknown key', () => {
     expect(() =>
       parsePageInput({

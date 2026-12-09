@@ -56,9 +56,18 @@ export const updatePageInputSchema = pageInputSchema.extend({
 export type PageInput = z.output<typeof pageInputSchema>;
 export type UpdatePageInput = z.output<typeof updatePageInputSchema>;
 
-/** Checks an input and gives `invalid_input` for anything that does not match. */
+/**
+ * Checks an input and gives `invalid_input` for anything that does not match. The page form
+ * carries an `expectedVersion` for every page, and a new page has no version to compare, so it is
+ * dropped here.
+ */
 export function parsePageInput(raw: unknown): PageInput {
-  const parsed = pageInputSchema.safeParse(raw);
+  let fields = raw;
+  if (typeof raw === 'object' && raw !== null) {
+    fields = { ...raw } as Record<string, unknown>;
+    delete (fields as Record<string, unknown>).expectedVersion;
+  }
+  const parsed = pageInputSchema.safeParse(fields);
   if (!parsed.success) throw new PageError('invalid_input');
   return parsed.data;
 }
