@@ -181,13 +181,14 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       const byId = Object.fromEntries(mine.map((item) => [item.id, item]));
       expect(byId[club.id]).toMatchObject({
         hasChildren: true,
-        canMoveUp: true,
-        canMoveDown: false,
         canPublish: true,
         canDelete: true,
         effective: { scopeId: scopeA, minRole: 'public' },
       });
-      expect(byId[news.id]).toMatchObject({ canMoveUp: false, canMoveDown: true });
+      // Only the children of `club` are ours alone: other tests add root pages at the same time,
+      // so whether a root page can move depends on them.
+      expect(byId[history.id]).toMatchObject({ canMoveUp: false, canMoveDown: true });
+      expect(byId[teams.id]).toMatchObject({ canMoveUp: true, canMoveDown: false });
       expect(byId[u13.id]).toMatchObject({ hasChildren: false, effective: { scopeId: scopeA } });
     });
 
