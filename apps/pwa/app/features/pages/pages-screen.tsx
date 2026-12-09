@@ -1,5 +1,5 @@
 import type { PageTreeItem } from '@hoopers-club/core/pages/types';
-import { Eye, Pencil, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, Pencil, Trash2 } from 'lucide-react';
 import { Form, Link } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -200,10 +200,11 @@ function MoveButton({ item, direction }: { item: PageTreeItem; direction: 'up' |
       <Button
         type="submit"
         variant="outline"
-        size="sm"
+        size="icon-sm"
+        title={label}
         aria-label={`${label} la page ${item.title}`}
       >
-        {label}
+        {direction === 'up' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
       </Button>
     </Form>
   );
