@@ -222,5 +222,5 @@ const src = imageUrl(storage, image, '800'); // CDN address if public, /medias/:
 Seeing an image in the library is not a right to use it elsewhere. The modules that embed images must check `minRole` themselves (plans 007 to 009):
 
 - a layout block can only use images whose `minRole` is at or below its own, so a public page never shows a restricted image. `saveLayout` links each block to its images, which is what makes `deleteImage` and `updateImage` refuse a change that would break a block (`imageUsage` in `usage.server.ts`);
-- `seoImage` must be a public image, since crawlers and social networks are visitors;
+- `seoImage` must be a public image, since crawlers and social networks are visitors. `createPage` and `updatePage` refuse an image that is not public (`seo_image_not_public`), `updateImage` refuses to restrict an image that a page uses (`used_by_page`) and `deleteImage` refuses to delete it (`in_use`, with the number of pages);
 - the picker lists the images the author may view with `listImages`, which already applies the rank.

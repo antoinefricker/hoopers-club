@@ -3,6 +3,8 @@
 - [Kickoff](kickoff.md): stack, architecture, access model and module specifications. The source of truth for decisions.
 - [Roadmap](roadmap.md): the ordered list of implementation plans for the first release.
 - [Backlog](backlog.md): improvements and open questions not handled yet, the base for continuous improvement.
+- [Layouts](layouts.md): the block-based layouts, the save protocol and how to add a block type.
+- [Pages](pages.md): the page tree, scope and role inheritance, publication, redirects, public answers and SEO.
 - [Media routes](media-routes.md): how images are served and managed, with the status codes and examples.
 - [Resources](resources.md)
 - [Implementation plans](plans/index.md): one detailed plan per roadmap item, written just before implementation.

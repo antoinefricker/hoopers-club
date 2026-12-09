@@ -41,7 +41,15 @@ The rules are pure functions in `rules.ts`. A person's role is the one they hold
 
 A row of `layout_block_types` is a rule saying that a block type may be added to a content type, optionally only on content in one scope (`scope_id`) and optionally only for people whose role on the content is at least `min_role_to_add`. Rules only add: a type may be added when at least one rule matches, and none can take a type away from another. A type that no rule matches keeps rendering in the blocks that already use it and stays editable; only new blocks of that type are refused (`block_type_disabled`).
 
-A scope used by a rule cannot be deleted (`deleteScope` counts them as `blockTypeRules`). The screen that edits the rules belongs to plan 008.
+A scope used by a rule cannot be deleted (`deleteScope` counts them as `blockTypeRules`).
+
+Only a global `admin` reads and changes the rules (`canManageBlockTypeRules(actor)`):
+
+- `listBlockTypeRules(db, actor, registry?)` lists every rule with the label of its type, `registered` (false when the type is no longer in the registry) and the name of its scope;
+- `createBlockTypeRule(db, actor, { contentType, blockType, scopeId, minRoleToAdd }, registry?)` adds one. The type must be registered, the scope must exist and the role, when given, must be `editor`, `manager` or `admin`, otherwise `invalid_rule`; the same rule twice is `duplicate_rule`;
+- `deleteBlockTypeRule(db, actor, ruleId)` deletes one (`not_found` for an unknown id). Existing blocks of that type are untouched.
+
+The screen is `/admin/types-de-blocs` (see [pages.md](pages.md)).
 
 ### Locked blocks
 
@@ -94,6 +102,8 @@ Then the blocks are written (positions follow the array), the image links are re
 | `too_many_blocks`     | `400`  | More than 50 blocks.                                                                        |
 | `duplicate_block_id`  | `400`  | Two blocks share an id.                                                                     |
 | `image_not_allowed`   | `400`  | An image does not exist, cannot be viewed by the actor, or is too restricted for the block. |
+| `duplicate_rule`      | `409`  | A block type rule with the same content type, block type, scope and role already exists.    |
+| `invalid_rule`        | `400`  | A block type rule names an unregistered type, an unknown scope or a role that cannot edit.  |
 
 ## Images
 
@@ -108,42 +118,46 @@ A markdown block is untrusted. `MarkdownView` drops raw HTML (`skipHtml`), sanit
 
 ## Embedding in a page or a post
 
-The editor is a field of the host form, not a screen.
+The editor is a field of the host form, not a screen. The page form (`apps/pwa/app/features/pages/page-form.tsx`, routes `admin.pages.nouvelle.tsx` and `admin.pages.$id.tsx`) is the reference.
 
 ```tsx
-// Loader: what the editor needs.
-const layout = await getLayoutForEditing(db, actor, page.layoutId, { scopeId });
+// Loader: what the editor needs. The scope is the effective scope of the page when it was loaded.
+const layout = await getLayoutForEditing(db, actor, page.layoutId, { scopeId: effective.scopeId });
+// For a new page: getNewLayoutForEditing(db, actor, 'page', { scopeId }).
 
-// View: a hidden input named `layout` holds the JSON to save. There is no save button.
-<Form method="post">
+// View: a hidden input named `layout` holds the JSON to save. There is no save button of its own:
+// the page form has one, and it posts the page fields and the layout together.
+<Form method="post" onChange={track}>
+  {/* the page fields */}
   <LayoutEditor
     layout={layout}
     actor={actor}
-    subject={{ scopeId }}
+    subject={{ scopeId: layoutScopeId }}
     errorCode={actionData?.layoutError?.code}
     errorReason={actionData?.layoutError?.reason}
-    onDirtyChange={setDirty} // to guard against leaving with unsaved changes
+    onDirtyChange={setLayoutDirty} // to guard against leaving with unsaved changes (useBlocker)
   />
   <button type="submit">Enregistrer</button>
 </Form>;
 
-// Action: parse, then save with the rest of the content, in the same transaction.
-await db.transaction(async (tx) => {
-  await updatePage(tx, ...);
-  await saveLayout(tx, actor, page.layoutId, { scopeId }, parseSaveLayoutInput(String(form.get('layout'))));
-});
+// Action: parse, then save the page and its layout in the same transaction.
+const { input, layout } = parsePageForm(await request.formData());
+await updatePage(db, actor, params.id, input, layout); // createPage(db, actor, input, layout) for a new page
 ```
+
+`updatePage` and `createPage` open the transaction and pass it to `saveLayout` and `createLayout`, which accept a transaction as their executor, so a conflict or a refusal on either the page or the layout leaves everything unchanged. Render the form with `key={version}` so that a new version starts it over from what was saved.
 
 - `parseSaveLayoutInput(raw)` (`schemas.ts`) enforces a size limit (2 MiB) and the shape of the payload; it throws `LayoutError('invalid_block_data')`.
 - `subject.scopeId` is the effective scope of the content, the same value the content uses for its own access checks.
 - When the host loads the layout again after a save, the new version resets the editor and `onDirtyChange(false)` follows. After a `conflict` the host shows the message through `errorCode` and keeps the user's edits on screen until they reload.
+- A form that creates its content has no layout yet: `getNewLayoutForEditing(db, actor, 'page' | 'post', { scopeId })` returns an empty `EditableLayout` (empty `id`, version 1, the types the actor may add), and the create function makes the real layout when the form is saved.
 - To show a layout, call `getLayoutForViewer(db, storage, viewer, layoutId, { scopeId })` and give the result to `<LayoutView blocks={blocks} />`.
 - A new piece of content creates its layout with `createLayout(tx, actor, { scopeId }, 'page' | 'post')` in the transaction that creates the content, and stores its id.
 
 ## Adding a block type
 
 1. **Core definition.** Write a `BlockDefinition` (data schema, `initialData`, `imageIds`, an optional `resolve`) and register it at startup with `blockRegistry.register(...)`.
-2. **Enable it.** A migration inserts a row in `layout_block_types` for each content type that may use it, with the scope and the role needed to add it if any. Until the screen of plan 008 exists, nothing else changes these rows.
+2. **Enable it.** A migration inserts a row in `layout_block_types` for each content type that may use it, with the scope and the role needed to add it if any. An admin can then change the rules in `/admin/types-de-blocs`.
 3. **Web.** Add an entry to `blockUi` in `block-ui.ts`: `label`, `initialData()`, a `View` and an `Editor` (`BlockEditorProps` is `{ data, onChange, blockMinRole, actor, disabled? }`).
 4. **Parity.** `layout-view.test.tsx` fails when `blockUi` and the registry list different types, labels or initial data.
 5. **Story.** Add a view story and an edit story next to the component (`make storybook`).
