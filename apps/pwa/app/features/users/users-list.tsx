@@ -5,7 +5,6 @@ import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
 import {
   Table,
   TableBody,
@@ -50,10 +49,14 @@ export function UsersList({ page, query, deleted }: UsersListProps) {
       )}
 
       <Form method="get" role="search" className="flex flex-wrap items-end gap-3">
-        <div className="grid gap-2">
-          <Label htmlFor="users-search">Rechercher par nom ou par adresse email</Label>
-          <Input id="users-search" name="q" type="search" defaultValue={query} className="w-80" />
-        </div>
+        <Input
+          name="q"
+          type="search"
+          defaultValue={query}
+          placeholder="Rechercher par nom ou par adresse email"
+          aria-label="Rechercher par nom ou par adresse email"
+          className="w-80"
+        />
         <Button type="submit">Rechercher</Button>
         {query && (
           <Button asChild variant="outline">
