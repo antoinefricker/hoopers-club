@@ -1,5 +1,5 @@
 import type { PageTreeItem } from '@hoopers-club/core/pages/types';
-import { Trash2 } from 'lucide-react';
+import { Eye, Trash2 } from 'lucide-react';
 import { Form, Link } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -172,9 +172,9 @@ function PageRow({
               Modifier
             </Link>
           </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link to={publicPath(item.path)} aria-label={`Voir la page ${item.title}`}>
-              Voir
+          <Button asChild variant="outline" size="icon-sm">
+            <Link to={publicPath(item.path)} title="Voir" aria-label={`Voir la page ${item.title}`}>
+              <Eye aria-hidden="true" />
             </Link>
           </Button>
           {item.canDelete && <DeleteDialog item={item} />}
