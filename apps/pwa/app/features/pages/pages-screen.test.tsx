@@ -208,10 +208,13 @@ describe('PagesScreen', () => {
     await expect.poll(() => submissions).toEqual([{ intent: 'delete', id: 'p1' }]);
   });
 
-  it('keeps the delete button of a page with sub-pages disabled', () => {
+  it('keeps the delete button of a page with sub-pages disabled', async () => {
     renderScreen({ items: [item({ hasChildren: true })] });
 
-    expect(screen.getByRole('button', { name: 'Supprimer la page Le club' })).toBeDisabled();
+    const button = screen.getByRole('button', { name: 'Supprimer la page Le club' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('offers a new page only to someone who may create one', () => {
@@ -240,5 +243,18 @@ describe('PagesScreen', () => {
     renderScreen({ result: { ok: true, message: 'La page a été supprimée.' } });
 
     expect(screen.getByRole('status')).toHaveTextContent('La page a été supprimée.');
+  });
+
+  it('explains in a tooltip why a page with sub-pages cannot be deleted', async () => {
+    renderScreen({ items: [item({ title: 'Parente', hasChildren: true })] });
+
+    const button = within(row('Parente')).getByRole('button', {
+      name: 'Supprimer la page Parente',
+    });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.hover(button);
+    expect(
+      (await screen.findAllByText('Cette page a des sous-pages : supprimez-les d’abord.')).length,
+    ).toBeGreaterThan(0);
   });
 });

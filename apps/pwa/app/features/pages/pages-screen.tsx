@@ -223,16 +223,36 @@ function MoveButton({ item, direction }: { item: PageTreeItem; direction: 'up' |
 }
 
 function DeleteDialog({ item }: { item: PageTreeItem }) {
+  if (item.hasChildren) {
+    // `aria-disabled` rather than `disabled`: the button keeps the pointer and the focus, which
+    // the tooltip needs.
+    return (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="destructive"
+              size="icon-sm"
+              aria-disabled="true"
+              className="cursor-not-allowed opacity-50"
+              aria-label={`Supprimer la page ${item.title}`}
+              onClick={(event) => event.preventDefault()}
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Cette page a des sous-pages : supprimez-les d’abord.</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  }
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button
           variant="destructive"
           size="icon-sm"
-          disabled={item.hasChildren}
-          title={
-            item.hasChildren ? 'Cette page a des sous-pages : supprimez-les d’abord.' : 'Supprimer'
-          }
+          title="Supprimer"
           aria-label={`Supprimer la page ${item.title}`}
         >
           <Trash2 aria-hidden="true" />
