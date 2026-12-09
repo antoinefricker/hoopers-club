@@ -14,6 +14,8 @@ const CODES: LayoutErrorCode[] = [
   'duplicate_block_id',
   'image_not_allowed',
   'locked_block',
+  'duplicate_rule',
+  'invalid_rule',
 ];
 
 describe('layoutErrorMessage', () => {

@@ -13,6 +13,9 @@ const messages: Record<Exclude<LayoutErrorCode, 'forbidden'>, string> = {
   image_not_allowed:
     'Une galerie utilise une image qui n’existe plus, que vous ne pouvez pas voir ou qui est visible par un rôle supérieur à celui du bloc.',
   locked_block: 'Un bloc réservé à un rôle supérieur au vôtre ne peut pas être modifié.',
+  duplicate_rule: 'Cette règle existe déjà.',
+  invalid_rule:
+    'Cette règle n’est pas valide : vérifiez le type de bloc, le périmètre et le rôle choisis.',
 };
 
 const forbidden: Record<LayoutDenialReason, string> = {

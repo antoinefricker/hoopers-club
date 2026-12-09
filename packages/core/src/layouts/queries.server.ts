@@ -62,6 +62,29 @@ export async function getLayoutForEditing(
       : { id: row.id, type: row.type, minRole: row.minRole, data: row.data };
   });
 
+  return {
+    id: layout.id,
+    contentType: layout.contentType as ContentType,
+    version: layout.version,
+    blocks,
+    allowedTypes: await allowedTypesFor(
+      db,
+      actor,
+      layout.contentType as ContentType,
+      subject,
+      registry,
+    ),
+  };
+}
+
+/** The registered block types the actor may add to this content type, in registry order. */
+async function allowedTypesFor(
+  db: Executor,
+  actor: Actor,
+  contentType: ContentType,
+  subject: LayoutSubject,
+  registry: BlockRegistry,
+): Promise<string[]> {
   const rules = await db
     .select({
       blockType: layoutBlockTypes.blockType,
@@ -69,15 +92,29 @@ export async function getLayoutForEditing(
       minRoleToAdd: layoutBlockTypes.minRoleToAdd,
     })
     .from(layoutBlockTypes)
-    .where(eq(layoutBlockTypes.contentType, layout.contentType));
+    .where(eq(layoutBlockTypes.contentType, contentType));
   const allowed = new Set(allowedBlockTypes(rules, actor, subject));
+  return registry.types().filter((type) => allowed.has(type));
+}
 
+/**
+ * An empty layout for a form that creates its content: nothing is stored, so its `id` is empty and
+ * its version is 1. The editor works on it like on any layout, and `createPage` (or `createPost`)
+ * creates the real one when the form is saved.
+ */
+export async function getNewLayoutForEditing(
+  db: Executor,
+  actor: Actor,
+  contentType: ContentType,
+  subject: LayoutSubject,
+  registry: BlockRegistry = blockRegistry,
+): Promise<EditableLayout> {
   return {
-    id: layout.id,
-    contentType: layout.contentType as ContentType,
-    version: layout.version,
-    blocks,
-    allowedTypes: registry.types().filter((type) => allowed.has(type)),
+    id: '',
+    contentType,
+    version: 1,
+    blocks: [],
+    allowedTypes: await allowedTypesFor(db, actor, contentType, subject, registry),
   };
 }
 

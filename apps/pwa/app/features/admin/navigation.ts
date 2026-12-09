@@ -8,6 +8,7 @@ import type { Actor } from '@hoopers-club/core/access/types';
 
 /** What a user may reach in the administration. It only decides what the navigation shows. */
 export type AdminPermissions = {
+  pages: boolean;
   media: boolean;
   users: boolean;
   invitations: boolean;
@@ -15,7 +16,7 @@ export type AdminPermissions = {
 };
 
 export type AdminNavItem = {
-  key: 'dashboard' | 'media' | 'users' | 'invitations' | 'scopes';
+  key: 'dashboard' | 'pages' | 'media' | 'users' | 'invitations' | 'scopes';
   label: string;
   to: string;
   /** One line shown on the dashboard. */
@@ -23,13 +24,15 @@ export type AdminNavItem = {
 };
 
 /**
- * The sections of the administration for this actor: editors and above use the media library,
+ * The sections of the administration for this actor: editors and above use the pages and the media
+ * library,
  * managers and admins manage users and invitations, admins also manage scopes. Every route still
  * checks the rank itself.
  */
 export function adminPermissions(actor: Actor): AdminPermissions {
   const manager = canManageUsers(actor);
   return {
+    pages: atLeast(highestRole(actor.assignments), 'editor'),
     media: atLeast(highestRole(actor.assignments), 'editor'),
     users: manager,
     invitations: manager,
@@ -47,6 +50,14 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
       description: 'Ce que vous pouvez gérer.',
     },
   ];
+  if (permissions.pages) {
+    items.push({
+      key: 'pages',
+      label: 'Pages',
+      to: '/admin/pages',
+      description: 'Créer et organiser les pages du site, leur mise en page et leur publication.',
+    });
+  }
   if (permissions.media) {
     items.push({
       key: 'media',
