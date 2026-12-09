@@ -38,6 +38,8 @@ function renderScreen(
     invitations?: InvitationRow[];
     result?: InvitationsActionData;
     options?: typeof options;
+    total?: number;
+    page?: number;
   } = {},
 ) {
   const submissions: Record<string, string>[] = [];
@@ -48,6 +50,9 @@ function renderScreen(
         <InvitationsScreen
           invitations={overrides.invitations ?? rows}
           options={overrides.options ?? options}
+          total={overrides.total ?? (overrides.invitations ?? rows).length}
+          page={overrides.page ?? 1}
+          pageSize={20}
           result={overrides.result}
         />
       ),
@@ -164,5 +169,24 @@ describe('InvitationsScreen', () => {
       }),
     );
     await vi.waitFor(() => expect(submissions).toEqual([{ intent: 'revoke', id: 'inv-1' }]));
+  });
+
+  it('says which invitations are shown and links to the pages, as the other lists do', () => {
+    renderScreen({ total: 45, page: 2 });
+
+    expect(screen.getByText('Invitations 21 à 40 sur 45')).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(within(nav).getByRole('link', { name: 'Page 1' })).toHaveAttribute(
+      'href',
+      '/admin/invitations',
+    );
+    expect(within(nav).getByRole('link', { name: 'Page 2' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(nav).getByRole('link', { name: 'Page 3' })).toHaveAttribute(
+      'href',
+      '/admin/invitations?page=3',
+    );
   });
 });

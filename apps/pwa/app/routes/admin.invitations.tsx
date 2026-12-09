@@ -33,9 +33,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const label = (role: AssignableRole, scopeId: string | null) =>
     assignmentLabel({ role, scopeId }, scopeId ? (scopeName.get(scopeId) ?? null) : null);
 
-  const invitations = await listInvitations(database.db, actor.userId);
+  const requested = Number.parseInt(new URL(request.url).searchParams.get('page') ?? '1', 10);
+  const page = Number.isFinite(requested) && requested > 0 ? requested : 1;
+  const listed = await listInvitations(database.db, actor.userId, { page });
   return {
-    invitations: invitations.map((invitation) => ({
+    total: listed.total,
+    page: listed.page,
+    pageSize: listed.pageSize,
+    invitations: listed.invitations.map((invitation) => ({
       id: invitation.id,
       email: invitation.email,
       roleLabel: invitation.role ? label(invitation.role, invitation.scopeId) : null,

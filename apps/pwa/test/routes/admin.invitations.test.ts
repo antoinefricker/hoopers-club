@@ -66,26 +66,32 @@ beforeEach(() => {
 describe('invitations loader', () => {
   it('requires a manager and lists what the user may manage, with the roles they may invite with', async () => {
     signedInAs(global('manager'));
-    vi.mocked(listInvitations).mockResolvedValue([
-      {
-        id: 'inv-1',
-        email: 'coach@club.example',
-        role: 'editor',
-        scopeId: S1,
-        scopeName: 'Partenaires',
-        invitedBy: 'x',
-        inviterName: 'Camille',
-        expiresAt: new Date('2026-12-08T10:00:00Z'),
-        createdAt: new Date(),
-        status: 'pending',
-      },
-    ] as never);
-    const request = new Request('http://localhost:5173/admin/invitations');
+    vi.mocked(listInvitations).mockResolvedValue({
+      total: 21,
+      page: 2,
+      pageSize: 20,
+      invitations: [
+        {
+          id: 'inv-1',
+          email: 'coach@club.example',
+          role: 'editor',
+          scopeId: S1,
+          scopeName: 'Partenaires',
+          invitedBy: 'x',
+          inviterName: 'Camille',
+          expiresAt: new Date('2026-12-08T10:00:00Z'),
+          createdAt: new Date(),
+          status: 'pending',
+        },
+      ],
+    } as never);
+    const request = new Request('http://localhost:5173/admin/invitations?page=2');
 
     const data = await loader({ request } as never);
 
     expect(requireRole).toHaveBeenCalledWith(request, 'manager');
-    expect(listInvitations).toHaveBeenCalledWith(db, 'me');
+    expect(listInvitations).toHaveBeenCalledWith(db, 'me', { page: 2 });
+    expect(data).toMatchObject({ total: 21, page: 2, pageSize: 20 });
     expect(data.invitations).toEqual([
       expect.objectContaining({
         email: 'coach@club.example',

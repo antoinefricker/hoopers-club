@@ -1,6 +1,7 @@
 import { Send, X } from 'lucide-react';
 import { Form } from 'react-router';
 
+import { Pagination } from '~/components/pagination';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   AlertDialog,
@@ -44,10 +45,27 @@ type InvitationsScreenProps = {
   invitations: InvitationRow[];
   /** The roles the signed-in user may invite with. */
   options: { value: string; label: string }[];
+  /** How many invitations the user may manage, over all the pages. */
+  total: number;
+  /** The current page, from 1. */
+  page: number;
+  pageSize: number;
   result: InvitationsActionData;
 };
 
-export function InvitationsScreen({ invitations, options, result }: InvitationsScreenProps) {
+/** The address of a page of the list: the first page has no parameter. */
+export function invitationsPageUrl(page: number): string {
+  return page > 1 ? `/admin/invitations?page=${page}` : '/admin/invitations';
+}
+
+export function InvitationsScreen({
+  invitations,
+  options,
+  total,
+  page,
+  pageSize,
+  result,
+}: InvitationsScreenProps) {
   return (
     <div className="grid max-w-5xl gap-6">
       <h1 className="text-3xl font-bold">Invitations</h1>
@@ -134,6 +152,14 @@ export function InvitationsScreen({ invitations, options, result }: InvitationsS
           </TableBody>
         </Table>
       )}
+
+      <Pagination
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        itemsLabel="Invitations"
+        hrefFor={invitationsPageUrl}
+      />
     </div>
   );
 }
