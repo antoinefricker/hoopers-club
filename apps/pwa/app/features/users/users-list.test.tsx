@@ -1,5 +1,5 @@
 import type { UserSummary } from '@hoopers-club/core/access/queries.server';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRoutesStub, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -87,9 +87,13 @@ describe('UsersList', () => {
     renderList();
 
     await person.type(screen.getByLabelText('Rechercher par nom ou par adresse email'), 'camille');
-    await person.click(screen.getByRole('button', { name: 'Rechercher' }));
+    // No search button: the search is sent by itself once the typing stops.
+    expect(screen.queryByRole('button', { name: 'Rechercher' })).not.toBeInTheDocument();
 
-    expect(await screen.findByTestId('where')).toHaveTextContent('/admin/utilisateurs?q=camille');
+    await waitFor(
+      () => expect(screen.getByTestId('where')).toHaveTextContent('/admin/utilisateurs?q=camille'),
+      { timeout: 2000 },
+    );
   });
 
   it('keeps the search in the field and can clear it', () => {

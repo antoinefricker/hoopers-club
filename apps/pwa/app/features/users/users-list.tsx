@@ -2,10 +2,10 @@ import type { UsersPage } from '@hoopers-club/core/access/queries.server';
 import { Form, Link } from 'react-router';
 
 import { Pagination } from '~/components/pagination';
+import { SearchInput } from '~/components/search-input';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
-import { Input } from '~/components/ui/input';
 import {
   Table,
   TableBody,
@@ -46,16 +46,14 @@ export function UsersList({ page, query, deleted }: UsersListProps) {
         </Alert>
       )}
 
-      <Form method="get" role="search" className="flex flex-wrap items-end gap-3">
-        <Input
+      <Form method="get" role="search" replace className="flex flex-wrap items-end gap-3">
+        <SearchInput
           name="q"
-          type="search"
           defaultValue={query}
           placeholder="Rechercher par nom ou par adresse email"
           aria-label="Rechercher par nom ou par adresse email"
           className="w-80"
         />
-        <Button type="submit">Rechercher</Button>
         {query && (
           <Button asChild variant="outline">
             <Link to="/admin/utilisateurs">Effacer la recherche</Link>

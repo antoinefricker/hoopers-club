@@ -5,6 +5,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Form, useFetcher } from 'react-router';
 
 import { Pagination } from '~/components/pagination';
+import { SearchInput } from '~/components/search-input';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   AlertDialog,
@@ -122,21 +123,18 @@ export function MediaScreen({
         </Alert>
       )}
 
-      <Form method="get" role="search" className="flex flex-wrap items-end gap-3">
+      <Form method="get" role="search" replace className="flex flex-wrap items-end gap-3">
         <div className="grid gap-2">
           <Label htmlFor="media-search">Rechercher une image</Label>
-          <Input
+          <SearchInput
             id="media-search"
             name="q"
-            type="search"
             defaultValue={query}
             placeholder="Nom du fichier ou texte alternatif"
+            aria-label="Rechercher une image"
             className="w-80"
           />
         </div>
-        <Button type="submit" variant="outline">
-          Rechercher
-        </Button>
         <div className="grid gap-2">
           <Label htmlFor="media-scope">Périmètre</Label>
           <NativeSelect
