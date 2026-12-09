@@ -141,15 +141,14 @@ describe('PagesScreen', () => {
     expect((await screen.findAllByText(/^Du .* au /)).length).toBeGreaterThan(0);
   });
 
-  it('shows the home page as "/" in the tooltip and offers no move for it', async () => {
+  it('shows the home page as "/" in the tooltip and disables its moves', async () => {
     renderScreen({ items: [item({ title: 'Accueil', path: '' })] });
 
     const home = row('Accueil');
     await userEvent.hover(within(home).getByText('Accueil'));
     expect((await screen.findAllByText('/')).length).toBeGreaterThan(0);
-    expect(
-      within(home).queryByRole('button', { name: /Monter|Descendre/ }),
-    ).not.toBeInTheDocument();
+    expect(within(home).getByRole('button', { name: /Monter/ })).toBeDisabled();
+    expect(within(home).getByRole('button', { name: /Descendre/ })).toBeDisabled();
     expect(within(home).getByRole('link', { name: 'Voir la page Accueil' })).toHaveAttribute(
       'href',
       '/',
@@ -169,7 +168,7 @@ describe('PagesScreen', () => {
     );
   });
 
-  it('hides the buttons the page cannot use', () => {
+  it('disables the move the page cannot make and hides the delete it cannot use', () => {
     renderScreen({
       items: [
         item({ id: '1', title: 'Première', canMoveUp: false, canDelete: false }),
@@ -178,12 +177,12 @@ describe('PagesScreen', () => {
     });
 
     const first = row('Première');
-    expect(within(first).queryByRole('button', { name: /Monter/ })).not.toBeInTheDocument();
-    expect(within(first).getByRole('button', { name: /Descendre/ })).toBeInTheDocument();
+    expect(within(first).getByRole('button', { name: /Monter/ })).toBeDisabled();
+    expect(within(first).getByRole('button', { name: /Descendre/ })).toBeEnabled();
     expect(within(first).queryByRole('button', { name: /Supprimer/ })).not.toBeInTheDocument();
     const last = row('Dernière');
-    expect(within(last).getByRole('button', { name: /Monter/ })).toBeInTheDocument();
-    expect(within(last).queryByRole('button', { name: /Descendre/ })).not.toBeInTheDocument();
+    expect(within(last).getByRole('button', { name: /Monter/ })).toBeEnabled();
+    expect(within(last).getByRole('button', { name: /Descendre/ })).toBeDisabled();
     expect(within(last).getByRole('button', { name: /Supprimer/ })).toBeInTheDocument();
   });
 

@@ -161,12 +161,8 @@ function PageRow({
       </TableCell>
       <TableCell>
         <div className="flex flex-wrap justify-end gap-2">
-          {item.path !== '' && (
-            <>
-              <MoveButton item={item} direction="up" />
-              <MoveButton item={item} direction="down" />
-            </>
-          )}
+          <MoveButton item={item} direction="up" />
+          <MoveButton item={item} direction="down" />
           <Button asChild variant="outline" size="icon-sm">
             <Link
               to={`/admin/pages/${item.id}`}
@@ -189,9 +185,25 @@ function PageRow({
 }
 
 function MoveButton({ item, direction }: { item: PageTreeItem; direction: 'up' | 'down' }) {
-  const enabled = direction === 'up' ? item.canMoveUp : item.canMoveDown;
+  const enabled = item.path !== '' && (direction === 'up' ? item.canMoveUp : item.canMoveDown);
   const label = direction === 'up' ? 'Monter' : 'Descendre';
-  if (!enabled) return null;
+  const icon =
+    direction === 'up' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />;
+  // A move that is not possible stays visible but disabled, so the rows stay aligned.
+  if (!enabled) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-sm"
+        className="disabled:opacity-15"
+        disabled
+        aria-label={`${label} la page ${item.title}`}
+      >
+        {icon}
+      </Button>
+    );
+  }
   return (
     <Form method="post">
       <input type="hidden" name="intent" value="move" />
@@ -204,7 +216,7 @@ function MoveButton({ item, direction }: { item: PageTreeItem; direction: 'up' |
         title={label}
         aria-label={`${label} la page ${item.title}`}
       >
-        {direction === 'up' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
+        {icon}
       </Button>
     </Form>
   );
