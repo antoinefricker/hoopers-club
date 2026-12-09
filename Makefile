@@ -83,7 +83,10 @@ db-reset: ## Delete the local database and its data, then migrate and seed again
 db-studio: services-up ## Open Drizzle Studio on the local database
 	$(DB) db:studio
 
+storybook: ## Run Storybook (the block views and editors) on http://localhost:6006
+	pnpm --filter @hoopers-club/pwa storybook
+
 clean: ## Remove build output, test reports and caches (keeps dependencies and .env)
 	rm -rf .turbo apps/*/.turbo packages/*/.turbo
-	rm -rf apps/pwa/build apps/pwa/.react-router
+	rm -rf apps/pwa/build apps/pwa/.react-router apps/pwa/storybook-static
 	rm -rf apps/pwa/test-results apps/pwa/playwright-report apps/pwa/blob-report

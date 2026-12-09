@@ -36,6 +36,20 @@
       "when": 1796474543489,
       "tag": "0004_images",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796767420265,
+      "tag": "0005_layouts",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796768387805,
+      "tag": "0006_layout_block_types_scope_role",
+      "breakpoints": true
     }
   ]
 }

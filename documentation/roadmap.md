@@ -20,7 +20,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 004 | Member role                    | 003        | yes         |
 | 005 | Rename the user role to viewer | 004        | yes         |
 | 006 | Media                          | 003        | yes         |
-| 007 | Layouts                        | 006        |             |
+| 007 | Layouts                        | 006        | yes         |
 | 008 | Pages                          | 007        |             |
 | 009 | Posts                          | 007        |             |
 | 010 | Menus                          | 008, 009   |             |
@@ -78,17 +78,20 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 - The block registry and the drag-and-drop editor.
 - Markdown, separator and image gallery blocks, with a minimum role per block filtered on the server.
 - Storybook is introduced here.
-- Schema: `layouts` and `layout_blocks`.
+- Schema: `layouts`, `layout_blocks`, `layout_block_images` and `layout_block_types`.
 
 ### 008 Pages
 
 - The page tree with stored paths, redirects, scope inheritance and publication rules.
 - SEO fields, public rendering and the home page.
+- The administration screen that associates block types with content types (the "association area" of the Layouts module): a rule per block type and content type, optionally limited to a scope and to the role needed to add the block (rules only add), for `admin`, on the `layout_block_types` table from plan 007. It adds the queries and the mutation that read and change it, and serves posts too.
+- Embeds `LayoutEditor` in the page form, creates and saves the layout through core inside the page's transaction, renders `LayoutView`, and covers the layout flow end to end (see `documentation/layouts.md`).
 - Schema: `pages` and `redirects`.
 
 ### 009 Posts
 
 - Posts, categories and tags, the `/blog` feed, RSS and the sitemap.
+- The same layout embedding as pages: `LayoutEditor` in the post form, the layout saved in the post's transaction, `LayoutView` on the public post, and an end-to-end test (see `documentation/layouts.md`).
 - Schema: `posts`, `categories` and `tags`.
 
 ### 010 Menus

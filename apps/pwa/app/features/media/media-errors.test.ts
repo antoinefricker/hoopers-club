@@ -14,6 +14,8 @@ const CODES: MediaErrorCode[] = [
   'alt_too_long',
   'not_found',
   'scope_not_found',
+  'in_use',
+  'used_by_lower_block',
   'forbidden',
   'storage_failed',
 ];
@@ -47,6 +49,29 @@ describe('mediaErrorMessage', () => {
   });
 });
 
+describe('the messages about images that blocks use', () => {
+  it('says how many blocks use the image, in the singular and the plural', () => {
+    expect(mediaErrorMessage(new MediaError('in_use', undefined, 1))).toBe(
+      'Cette image est utilisée dans 1 bloc : retirez-la des mises en page avant de la supprimer.',
+    );
+    expect(mediaErrorMessage(new MediaError('in_use', undefined, 3))).toBe(
+      'Cette image est utilisée dans 3 blocs : retirez-la des mises en page avant de la supprimer.',
+    );
+    expect(mediaErrorMessage(new MediaError('used_by_lower_block', undefined, 2))).toBe(
+      'Cette image est utilisée dans 2 blocs visibles par un rôle plus bas : elle ne peut pas être restreinte davantage.',
+    );
+    expect(mediaErrorMessage(new MediaError('used_by_lower_block', undefined, 1))).toBe(
+      'Cette image est utilisée dans 1 bloc visible par un rôle plus bas : elle ne peut pas être restreinte davantage.',
+    );
+  });
+
+  it('still answers when the number of blocks is not known', () => {
+    expect(mediaErrorMessage(new MediaError('in_use'))).toBe(
+      'Cette image est utilisée dans des blocs : retirez-la des mises en page avant de la supprimer.',
+    );
+  });
+});
+
 describe('mediaErrorStatus', () => {
   it.each<[MediaErrorCode, number]>([
     ['empty', 400],
@@ -55,6 +80,8 @@ describe('mediaErrorStatus', () => {
     ['alt_required', 400],
     ['alt_too_long', 400],
     ['scope_not_found', 400],
+    ['in_use', 409],
+    ['used_by_lower_block', 409],
     ['forbidden', 403],
     ['not_found', 404],
     ['too_large', 413],

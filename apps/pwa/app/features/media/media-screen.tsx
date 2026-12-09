@@ -46,6 +46,8 @@ export type MediaItem = Image & {
   canEdit: boolean;
   canChangeVisibility: boolean;
   canDelete: boolean;
+  /** How many blocks of the layouts use the image, and how many of those are public. */
+  usage: { blocks: number; publicBlocks: number };
 };
 
 /** The scopes a form offers, and whether "no scope" is among them. */
@@ -225,7 +227,20 @@ export function MediaScreen({
                     {visibilityLabel(image.minRole)}
                   </Badge>
                   <Badge variant="outline">{image.scopeName ?? 'Aucun périmètre'}</Badge>
+                  {image.usage.blocks > 0 && (
+                    <Badge variant="outline">
+                      Utilisée dans {image.usage.blocks} {image.usage.blocks > 1 ? 'blocs' : 'bloc'}
+                    </Badge>
+                  )}
                 </div>
+                {image.minRole === 'public' &&
+                  image.usage.blocks > 0 &&
+                  image.usage.publicBlocks === 0 && (
+                    <p className="text-sm text-amber-700">
+                      Image publique utilisée uniquement dans des blocs restreints : elle reste
+                      accessible par son adresse.
+                    </p>
+                  )}
               </div>
               {(image.canEdit || image.canDelete) && (
                 <div className="flex gap-2">

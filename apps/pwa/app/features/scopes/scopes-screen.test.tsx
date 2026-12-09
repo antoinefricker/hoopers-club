@@ -6,9 +6,38 @@ import { describe, expect, it, vi } from 'vitest';
 import { type ScopesActionData, ScopesScreen } from './scopes-screen';
 
 const scopes = [
-  { id: 'scope-1', name: 'Partenaires', assignmentCount: 2, invitationCount: 1, imageCount: 4 },
-  { id: 'scope-2', name: 'Jeunes', assignmentCount: 0, invitationCount: 0, imageCount: 0 },
-  { id: 'scope-3', name: 'Photos', assignmentCount: 0, invitationCount: 0, imageCount: 3 },
+  {
+    id: 'scope-1',
+    name: 'Partenaires',
+    assignmentCount: 2,
+    invitationCount: 1,
+    imageCount: 4,
+    blockTypeRuleCount: 5,
+  },
+  {
+    id: 'scope-2',
+    name: 'Jeunes',
+    assignmentCount: 0,
+    invitationCount: 0,
+    imageCount: 0,
+    blockTypeRuleCount: 0,
+  },
+  {
+    id: 'scope-3',
+    name: 'Photos',
+    assignmentCount: 0,
+    invitationCount: 0,
+    imageCount: 3,
+    blockTypeRuleCount: 0,
+  },
+  {
+    id: 'scope-4',
+    name: 'Blocs',
+    assignmentCount: 0,
+    invitationCount: 0,
+    imageCount: 0,
+    blockTypeRuleCount: 2,
+  },
 ];
 
 /** Renders the screen and records the form data of each submission. */
@@ -42,7 +71,7 @@ describe('ScopesScreen', () => {
       within(row)
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
-    ).toEqual(['Partenaires', '2', '1', '4', 'RenommerSupprimer']);
+    ).toEqual(['Partenaires', '2', '1', '4', '5', 'RenommerSupprimer']);
   });
 
   it('does not let a scope be deleted while only images use it', () => {
@@ -50,6 +79,12 @@ describe('ScopesScreen', () => {
 
     expect(screen.getByRole('button', { name: 'Supprimer le périmètre Photos' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Supprimer le périmètre Jeunes' })).toBeEnabled();
+  });
+
+  it('does not let a scope be deleted while only block type rules use it', () => {
+    renderScreen();
+
+    expect(screen.getByRole('button', { name: 'Supprimer le périmètre Blocs' })).toBeDisabled();
   });
 
   it('says so when there is no scope', () => {

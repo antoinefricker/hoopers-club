@@ -3,6 +3,7 @@ pnpm-lock.yaml
 .turbo
 .react-router
 build
+storybook-static
 dist
 coverage
 playwright-report

@@ -48,6 +48,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # A story that no longer compiles fails the build.
+      - run: pnpm --filter @hoopers-club/pwa storybook:build
 
   e2e:
     name: End-to-end tests

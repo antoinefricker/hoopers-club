@@ -17,7 +17,8 @@ import {
 import { getActor, getAssignments, getUser, listScopes, listUsers } from './queries.server';
 import type { Assignment } from './types';
 
-const { user, session, account, scopes, roleAssignments, invitations, images } = schema;
+const { user, session, account, scopes, roleAssignments, invitations, images, layoutBlockTypes } =
+  schema;
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
@@ -64,6 +65,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
 
   afterAll(async () => {
     await db.delete(images).where(like(images.filename, `%-${suffix}`));
+    await db.delete(layoutBlockTypes).where(eq(layoutBlockTypes.blockType, `rule-${suffix}`));
     await db.delete(invitations).where(like(invitations.email, `%-${suffix}@%`));
     await db.delete(user).where(like(user.id, `%-${suffix}`));
     await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
@@ -81,6 +83,12 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
       height: 1,
       scopeId,
     });
+
+  /** A rule that lets a block type be added in a scope, named so that the cleanup finds it. */
+  const insertRule = (scopeId: string, contentType: 'page' | 'post') =>
+    db
+      .insert(layoutBlockTypes)
+      .values({ contentType, blockType: `rule-${suffix}`, scopeId, minRoleToAdd: 'manager' });
 
   describe('queries', () => {
     it('reads the assignments of a user and builds the actor', async () => {
@@ -185,6 +193,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         assignmentCount: 2,
         invitationCount: 1,
         imageCount: 0,
+        blockTypeRuleCount: 0,
       });
     });
 
@@ -197,6 +206,18 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
       const found = (await listScopes(db)).find((scope) => scope.id === scopeId);
 
       expect(found?.imageCount).toBe(2);
+    });
+
+    it('counts the block type rules that use a scope, whatever their content type', async () => {
+      const scopeId = await createTestScope('with-rules');
+      await insertRule(scopeId, 'page');
+      await insertRule(scopeId, 'post');
+      await insertImage(`rule-photo-${suffix}`, scopeId);
+
+      const found = (await listScopes(db)).find((scope) => scope.id === scopeId);
+
+      // Joining images and rules must not count one of them once per row of the other.
+      expect(found).toMatchObject({ blockTypeRuleCount: 2, imageCount: 1 });
     });
   });
 
@@ -270,6 +291,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         assignments: 1,
         invitations: 1,
         images: 0,
+        blockTypeRules: 0,
       });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
     });
@@ -292,6 +314,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         assignments: 0,
         invitations: 1,
         images: 0,
+        blockTypeRules: 0,
       });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
       expect(
@@ -316,6 +339,26 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         assignments: 0,
         invitations: 0,
         images: 2,
+        blockTypeRules: 0,
+      });
+      expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
+    });
+
+    it('refuses to delete a scope that block type rules use and counts them', async () => {
+      const admin = await createUser('br-admin', [global('admin')]);
+      const scopeId = await createTestScope('has-rules');
+      await insertRule(scopeId, 'page');
+      await insertRule(scopeId, 'post');
+
+      const error = await deleteScope(db, admin, scopeId).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(AccessError);
+      expect((error as AccessError).code).toBe('scope_in_use');
+      expect((error as AccessError).blockers).toEqual({
+        assignments: 0,
+        invitations: 0,
+        images: 0,
+        blockTypeRules: 2,
       });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
     });

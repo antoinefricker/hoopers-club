@@ -5,6 +5,7 @@ node_modules/
 .turbo/
 .react-router/
 build/
+storybook-static/
 dist/
 coverage/
 
