@@ -65,13 +65,7 @@ export function PagesScreen({ items, scopeNames, canCreate, now, result }: Pages
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Pages</h1>
-          <p className="mt-2 max-w-2xl text-muted-foreground">
-            Les pages forment une arborescence de 3 niveaux au plus. L’adresse d’une page suit celle
-            de sa page parente.
-          </p>
-        </div>
+        <h1 className="text-3xl font-bold">Pages</h1>
         {canCreate && (
           <Button asChild>
             <Link to="/admin/pages/nouvelle">Nouvelle page</Link>
