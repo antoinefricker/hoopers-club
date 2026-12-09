@@ -159,7 +159,9 @@ function ContentTypeSection({
             ))}
           </NativeSelect>
         </div>
-        <Button type="submit">Ajouter la règle</Button>
+        <Button type="submit" variant="accent">
+          Ajouter la règle
+        </Button>
       </Form>
     </section>
   );

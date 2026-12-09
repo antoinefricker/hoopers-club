@@ -68,7 +68,7 @@ export function PagesScreen({ items, scopeNames, canCreate, now, result }: Pages
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-3xl font-bold">Pages</h1>
         {canCreate && (
-          <Button asChild>
+          <Button asChild variant="accent">
             <Link to="/admin/pages/nouvelle">Nouvelle page</Link>
           </Button>
         )}

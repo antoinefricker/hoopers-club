@@ -89,7 +89,9 @@ export function InvitationsScreen({
             ))}
           </NativeSelect>
         </div>
-        <Button type="submit">Envoyer l’invitation</Button>
+        <Button type="submit" variant="accent">
+          Envoyer l’invitation
+        </Button>
       </Form>
 
       {invitations.length === 0 ? (

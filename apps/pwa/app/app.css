@@ -35,6 +35,8 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-warning-text: var(--warning-text);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -77,15 +79,19 @@
      its "-text" is a darker shade readable as text on a light surface. */
   --destructive: oklch(0.628 0.189 24.4); /* strawberry red #e44c4c: errors, deletion */
   --destructive-foreground: oklch(0.985 0 0);
-  --success: oklch(0.808 0.154 114.7); /* lemon lime #becb47 */
-  --success-foreground: oklch(0.25 0.05 115);
-  --success-text: oklch(0.45 0.1 115);
-  --info: oklch(0.708 0.101 224.8); /* turquoise surf #50aed0 */
-  --info-foreground: oklch(0.22 0.03 225);
-  --info-text: oklch(0.45 0.09 225);
-  --warning: oklch(0.701 0.127 59.4); /* toasted almond #d88a46 */
-  --warning-foreground: oklch(0.25 0.04 60);
-  --warning-text: oklch(0.48 0.1 60);
+  --success: oklch(0.718 0.16 156.9); /* emerald #29c17a */
+  --success-foreground: oklch(0.25 0.05 157);
+  --success-text: oklch(0.5 0.12 157);
+  --info: oklch(0.662 0.115 227.2); /* blue green #2ea0c9 */
+  --info-foreground: oklch(0.22 0.03 227);
+  --info-text: oklch(0.5 0.09 227);
+  --warning: oklch(0.644 0.145 56); /* ochre #ce7221 */
+  --warning-foreground: oklch(0.22 0.04 56);
+  --warning-text: oklch(0.5 0.11 56);
+  /* The accent of the app (the add buttons): purple #9f4e98. Not shadcn's neutral "accent", which
+     colors the hovers of the menus. */
+  --brand: oklch(0.55 0.143 330.6);
+  --brand-foreground: oklch(0.985 0 0);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -122,15 +128,17 @@
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.68 0.19 24.4);
   --destructive-foreground: oklch(0.985 0 0);
-  --success: oklch(0.808 0.154 114.7);
-  --success-foreground: oklch(0.25 0.05 115);
-  --success-text: oklch(0.808 0.154 114.7);
-  --info: oklch(0.708 0.101 224.8);
-  --info-foreground: oklch(0.22 0.03 225);
-  --info-text: oklch(0.708 0.101 224.8);
-  --warning: oklch(0.701 0.127 59.4);
-  --warning-foreground: oklch(0.25 0.04 60);
-  --warning-text: oklch(0.701 0.127 59.4);
+  --success: oklch(0.718 0.16 156.9);
+  --success-foreground: oklch(0.25 0.05 157);
+  --success-text: oklch(0.718 0.16 156.9);
+  --info: oklch(0.662 0.115 227.2);
+  --info-foreground: oklch(0.22 0.03 227);
+  --info-text: oklch(0.662 0.115 227.2);
+  --warning: oklch(0.644 0.145 56);
+  --warning-foreground: oklch(0.22 0.04 56);
+  --warning-text: oklch(0.644 0.145 56);
+  --brand: oklch(0.55 0.143 330.6);
+  --brand-foreground: oklch(0.985 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);

@@ -87,7 +87,9 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
           <Label htmlFor="new-scope-name">Nom du nouveau périmètre</Label>
           <Input id="new-scope-name" name="name" required maxLength={60} className="w-72" />
         </div>
-        <Button type="submit">Créer le périmètre</Button>
+        <Button type="submit" variant="accent">
+          Créer le périmètre
+        </Button>
       </Form>
 
       {scopes.length === 0 ? (

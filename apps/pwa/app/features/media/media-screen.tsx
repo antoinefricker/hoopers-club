@@ -397,7 +397,7 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button>Téléverser des images</Button>
+        <Button variant="accent">Téléverser des images</Button>
       </DialogTrigger>
       <DialogContent>
         <form ref={formRef} onSubmit={onSubmit} className="grid gap-4">
