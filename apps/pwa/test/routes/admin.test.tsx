@@ -39,7 +39,14 @@ describe('admin layout loader', () => {
     expect(requireRole).toHaveBeenCalledWith(request, 'editor');
     expect(data).toEqual({
       user: { name: 'Camille', email: 'camille@club.example' },
-      permissions: { media: true, users: true, invitations: true, scopes: false },
+      permissions: {
+        pages: true,
+        media: true,
+        users: true,
+        invitations: true,
+        scopes: false,
+        blockTypes: false,
+      },
     });
   });
 
@@ -74,7 +81,7 @@ describe('dashboard', () => {
     expect(requireRole).toHaveBeenCalledWith(request, 'editor');
   });
 
-  it('offers an editor the site and the media library', async () => {
+  it('offers an editor the site, the pages and the media library', async () => {
     signedInAs([{ role: 'editor', scopeId: null }]);
 
     await renderDashboard();
@@ -82,6 +89,7 @@ describe('dashboard', () => {
     expect(screen.getByRole('heading', { name: 'Tableau de bord' })).toBeInTheDocument();
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/',
+      '/admin/pages',
       '/admin/medias',
     ]);
     expect(screen.getByRole('heading', { name: 'Accéder au site' })).toBeInTheDocument();
@@ -96,11 +104,12 @@ describe('dashboard', () => {
     const links = screen.getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/',
+      '/admin/pages',
       '/admin/medias',
       '/admin/utilisateurs',
       '/admin/invitations',
     ]);
-    expect(within(links[2]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
+    expect(within(links[3]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
   });
 
   it('lists scopes for an admin too', async () => {
@@ -110,10 +119,12 @@ describe('dashboard', () => {
 
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/',
+      '/admin/pages',
       '/admin/medias',
       '/admin/utilisateurs',
       '/admin/invitations',
       '/admin/perimetres',
+      '/admin/types-de-blocs',
     ]);
   });
 });

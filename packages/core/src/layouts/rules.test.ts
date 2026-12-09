@@ -5,6 +5,7 @@ import {
   allowedBlockTypes,
   type BlockTypeRule,
   canEditLayout,
+  canManageBlockTypeRules,
   canSetBlockMinRole,
   canViewBlock,
   imageFitsBlock,
@@ -220,5 +221,14 @@ describe('allowedBlockTypes', () => {
       'markdown',
     ]);
     expect(allowedBlockTypes([], globalEditor, { scopeId: A })).toEqual([]);
+  });
+});
+
+describe('canManageBlockTypeRules', () => {
+  it('is for a global admin only', () => {
+    expect(canManageBlockTypeRules(admin)).toEqual(allowed);
+    expect(canManageBlockTypeRules(globalManager)).toEqual(refused('insufficient_role'));
+    expect(canManageBlockTypeRules(globalEditor)).toEqual(refused('insufficient_role'));
+    expect(canManageBlockTypeRules(viewer)).toEqual(refused('insufficient_role'));
   });
 });

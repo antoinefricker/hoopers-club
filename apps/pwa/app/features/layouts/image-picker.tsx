@@ -30,6 +30,13 @@ type ImagePickerProps = {
   room: number;
   onPick(images: PickedImage[]): void;
   disabled?: boolean;
+  /**
+   * For an image that everyone sees, like the share image of a page: only public images can be
+   * chosen, whatever `blockMinRole` says.
+   */
+  publicOnly?: boolean;
+  /** The text of the button that opens the dialog. */
+  label?: string;
 };
 
 /**
@@ -43,6 +50,8 @@ export function ImagePicker({
   room,
   onPick,
   disabled,
+  publicOnly = false,
+  label = 'Ajouter des images',
 }: ImagePickerProps): ReactElement {
   const fetcher = useFetcher<LibraryPage>();
   const [open, setOpen] = useState(false);
@@ -61,6 +70,7 @@ export function ImagePicker({
   }, [open, query, page]);
 
   const library = fetcher.data;
+  const requiredRole: Role = publicOnly ? 'public' : blockMinRole;
   const lastPage = library ? Math.max(1, Math.ceil(library.total / library.pageSize)) : 1;
 
   function search(event: FormEvent<HTMLFormElement>) {
@@ -96,14 +106,16 @@ export function ImagePicker({
     >
       <DialogTrigger asChild>
         <Button type="button" variant="outline" size="sm" disabled={disabled || room <= 0}>
-          Ajouter des images
+          {label}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>Choisir des images</DialogTitle>
           <DialogDescription>
-            Vous pouvez encore ajouter {room} image{room > 1 ? 's' : ''} à cette galerie.
+            {publicOnly
+              ? 'Seules les images visibles par tout le monde peuvent être choisies.'
+              : `Vous pouvez encore ajouter ${room} image${room > 1 ? 's' : ''} à cette galerie.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -122,7 +134,7 @@ export function ImagePicker({
           <ul className="grid max-h-96 grid-cols-2 gap-3 overflow-y-auto md:grid-cols-3">
             {library.images.map((image) => {
               const taken = takenIds.includes(image.id);
-              const tooRestricted = !imageFitsBlock(image, blockMinRole);
+              const tooRestricted = !imageFitsBlock(image, requiredRole);
               const selected = chosen.has(image.id);
               const full = !selected && chosen.size >= room;
               return (
@@ -147,7 +159,9 @@ export function ImagePicker({
                   {taken && <p className="text-xs text-muted-foreground">Déjà dans la galerie.</p>}
                   {!taken && tooRestricted && (
                     <p className="text-xs text-muted-foreground">
-                      Visible par un rôle supérieur à celui du bloc.
+                      {publicOnly
+                        ? 'Cette image n’est pas visible par tout le monde.'
+                        : 'Visible par un rôle supérieur à celui du bloc.'}
                     </p>
                   )}
                 </li>

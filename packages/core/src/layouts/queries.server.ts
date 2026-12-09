@@ -3,15 +3,17 @@
 // blocks their role allows, and an editor gets a placeholder, never the content, for a block above
 // their role.
 import { schema } from '@hoopers-club/db';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Executor } from '../access/queries.server';
 import type { Actor } from '../access/types';
 import type { ImageStorage } from '../media/storage.server';
+import { LayoutError } from './errors';
 import { type BlockRegistry, blockRegistry } from './registry';
-import { allowedBlockTypes, canViewBlock, isBlockLocked } from './rules';
+import { allowedBlockTypes, canManageBlockTypeRules, canViewBlock, isBlockLocked } from './rules';
 import type {
+  BlockTypeRuleSummary,
   ContentType,
   EditableLayout,
   LayoutSubject,
@@ -20,7 +22,7 @@ import type {
   ViewBlock,
 } from './types';
 
-const { layouts, layoutBlocks, layoutBlockTypes } = schema;
+const { layouts, layoutBlocks, layoutBlockTypes, scopes } = schema;
 
 /** A layout row, or null. A malformed id is "not found", not a database error. */
 async function findLayout(db: Executor, id: string) {
@@ -60,6 +62,29 @@ export async function getLayoutForEditing(
       : { id: row.id, type: row.type, minRole: row.minRole, data: row.data };
   });
 
+  return {
+    id: layout.id,
+    contentType: layout.contentType as ContentType,
+    version: layout.version,
+    blocks,
+    allowedTypes: await allowedTypesFor(
+      db,
+      actor,
+      layout.contentType as ContentType,
+      subject,
+      registry,
+    ),
+  };
+}
+
+/** The registered block types the actor may add to this content type, in registry order. */
+async function allowedTypesFor(
+  db: Executor,
+  actor: Actor,
+  contentType: ContentType,
+  subject: LayoutSubject,
+  registry: BlockRegistry,
+): Promise<string[]> {
   const rules = await db
     .select({
       blockType: layoutBlockTypes.blockType,
@@ -67,15 +92,29 @@ export async function getLayoutForEditing(
       minRoleToAdd: layoutBlockTypes.minRoleToAdd,
     })
     .from(layoutBlockTypes)
-    .where(eq(layoutBlockTypes.contentType, layout.contentType));
+    .where(eq(layoutBlockTypes.contentType, contentType));
   const allowed = new Set(allowedBlockTypes(rules, actor, subject));
+  return registry.types().filter((type) => allowed.has(type));
+}
 
+/**
+ * An empty layout for a form that creates its content: nothing is stored, so its `id` is empty and
+ * its version is 1. The editor works on it like on any layout, and `createPage` (or `createPost`)
+ * creates the real one when the form is saved.
+ */
+export async function getNewLayoutForEditing(
+  db: Executor,
+  actor: Actor,
+  contentType: ContentType,
+  subject: LayoutSubject,
+  registry: BlockRegistry = blockRegistry,
+): Promise<EditableLayout> {
   return {
-    id: layout.id,
-    contentType: layout.contentType as ContentType,
-    version: layout.version,
-    blocks,
-    allowedTypes: registry.types().filter((type) => allowed.has(type)),
+    id: '',
+    contentType,
+    version: 1,
+    blocks: [],
+    allowedTypes: await allowedTypesFor(db, actor, contentType, subject, registry),
   };
 }
 
@@ -111,4 +150,45 @@ export async function getLayoutForViewer(
     result.push({ id: row.id, type: row.type, data });
   }
   return result;
+}
+
+/**
+ * Every block type rule with the name of its scope, ordered by content type, block type, scope
+ * (rules for every scope first) and role. Only an admin may read them.
+ */
+export async function listBlockTypeRules(
+  db: Executor,
+  actor: Actor,
+  registry: BlockRegistry = blockRegistry,
+): Promise<BlockTypeRuleSummary[]> {
+  const decision = canManageBlockTypeRules(actor);
+  if (!decision.allowed) throw new LayoutError('forbidden', decision.reason);
+
+  const rows = await db
+    .select({
+      id: layoutBlockTypes.id,
+      contentType: layoutBlockTypes.contentType,
+      blockType: layoutBlockTypes.blockType,
+      scopeId: layoutBlockTypes.scopeId,
+      scopeName: scopes.name,
+      minRoleToAdd: layoutBlockTypes.minRoleToAdd,
+    })
+    .from(layoutBlockTypes)
+    .leftJoin(scopes, eq(scopes.id, layoutBlockTypes.scopeId))
+    .orderBy(
+      asc(layoutBlockTypes.contentType),
+      asc(layoutBlockTypes.blockType),
+      sql`${scopes.name} asc nulls first`,
+      sql`${layoutBlockTypes.minRoleToAdd} asc nulls first`,
+    );
+
+  return rows.map((row) => {
+    const definition = registry.get(row.blockType);
+    return {
+      ...row,
+      contentType: row.contentType as ContentType,
+      label: definition?.label ?? row.blockType,
+      registered: definition !== undefined,
+    };
+  });
 }

@@ -1,7 +1,7 @@
 // What the layouts do with the images of the library, read for the media module.
 //
-// It only reads `layout_block_images` and `layout_blocks`, so media never imports the layouts
-// module: the tables are the contract between the two.
+// It only reads `layout_block_images`, `layout_blocks` and `pages`, so media never imports the
+// layouts or pages modules: the tables are the contract between them.
 import { schema } from '@hoopers-club/db';
 import { count, eq, inArray } from 'drizzle-orm';
 
@@ -9,7 +9,7 @@ import type { Executor } from '../access/queries.server';
 import { roleRank } from '../access/rules';
 import type { Role } from '../access/types';
 
-const { layoutBlockImages, layoutBlocks } = schema;
+const { layoutBlockImages, layoutBlocks, pages } = schema;
 
 export type ImageUsage = {
   /** How many blocks use the image. */
@@ -53,5 +53,26 @@ export async function imageUsage(
       if (roleRank(row.minRole) < roleRank(found.lowestMinRole)) found.lowestMinRole = row.minRole;
     }
   }
+  return usage;
+}
+
+/**
+ * How many pages use each of the images as their SEO image, in one query. An image that no page
+ * uses is not in the map. A SEO image must be public, so it may not be restricted or deleted
+ * while a page uses it.
+ */
+export async function seoImageUsage(
+  db: Executor,
+  imageIds: readonly string[],
+): Promise<Map<string, number>> {
+  const usage = new Map<string, number>();
+  if (imageIds.length === 0) return usage;
+
+  const rows = await db
+    .select({ imageId: pages.seoImageId, pages: count() })
+    .from(pages)
+    .where(inArray(pages.seoImageId, [...imageIds]))
+    .groupBy(pages.seoImageId);
+  for (const row of rows) usage.set(row.imageId!, row.pages);
   return usage;
 }

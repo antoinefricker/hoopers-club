@@ -1,0 +1,233 @@
+import type { PageTreeItem } from '@hoopers-club/core/pages/types';
+import { Form, Link } from 'react-router';
+
+import { Alert, AlertDescription } from '~/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '~/components/ui/alert-dialog';
+import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '~/components/ui/table';
+
+import {
+  audienceLabel,
+  PUBLICATION_STATE_LABELS,
+  type PublicationState,
+  publicationState,
+  publicationWindow,
+  scopeLabel,
+} from './publication';
+
+/** What an action answers: a message to show, as a success or as an error. */
+export type PagesActionData = { ok: boolean; message: string } | undefined;
+
+type PagesScreenProps = {
+  items: PageTreeItem[];
+  /** The names of the scopes, by id. */
+  scopeNames: Record<string, string>;
+  /** Whether the person may create a page at all (anywhere they can edit). */
+  canCreate: boolean;
+  /** The time the list was built at: the "Programmée" and "Expirée" states depend on it. */
+  now: Date;
+  result: PagesActionData;
+};
+
+const BADGE_VARIANT: Record<PublicationState, 'default' | 'secondary' | 'outline'> = {
+  published: 'default',
+  draft: 'secondary',
+  withdrawn: 'outline',
+  scheduled: 'outline',
+  expired: 'outline',
+};
+
+/** The public address of a page: the home page is `/`. */
+const publicPath = (path: string) => `/${path}`;
+
+export function PagesScreen({ items, scopeNames, canCreate, now, result }: PagesScreenProps) {
+  const names = new Map(Object.entries(scopeNames));
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold">Pages</h1>
+          <p className="mt-2 max-w-2xl text-muted-foreground">
+            Les pages forment une arborescence de 3 niveaux au plus. L’adresse d’une page suit celle
+            de sa page parente.
+          </p>
+        </div>
+        {canCreate && (
+          <Button asChild>
+            <Link to="/admin/pages/nouvelle">Nouvelle page</Link>
+          </Button>
+        )}
+      </div>
+
+      {result && (
+        <Alert
+          variant={result.ok ? 'default' : 'destructive'}
+          role={result.ok ? 'status' : 'alert'}
+        >
+          <AlertDescription>{result.message}</AlertDescription>
+        </Alert>
+      )}
+
+      {items.length === 0 ? (
+        <p>Aucune page pour le moment.</p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Titre</TableHead>
+              <TableHead>État</TableHead>
+              <TableHead>Périmètre</TableHead>
+              <TableHead>Visible par</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((item) => (
+              <PageRow key={item.id} item={item} names={names} now={now} />
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  );
+}
+
+function PageRow({
+  item,
+  names,
+  now,
+}: {
+  item: PageTreeItem;
+  names: ReadonlyMap<string, string>;
+  now: Date;
+}) {
+  const state = publicationState(item, now);
+  const window = publicationWindow(item);
+
+  return (
+    <TableRow>
+      <TableCell style={{ paddingLeft: `${0.5 + (item.depth - 1) * 1.5}rem` }}>
+        <div className="font-medium">{item.title}</div>
+        <div className="text-xs text-muted-foreground">{publicPath(item.path)}</div>
+      </TableCell>
+      <TableCell>
+        <Badge variant={BADGE_VARIANT[state]}>{PUBLICATION_STATE_LABELS[state]}</Badge>
+        {window && <div className="mt-1 text-xs text-muted-foreground">{window}</div>}
+      </TableCell>
+      <TableCell>
+        {scopeLabel(item.effective.scopeId, names)}
+        {item.scopeMode === 'inherit' && item.depth > 1 && (
+          <span className="text-xs text-muted-foreground"> (hérité)</span>
+        )}
+      </TableCell>
+      <TableCell>
+        {audienceLabel(item.effective.minRole)}
+        {item.minRole === null && item.depth > 1 && (
+          <span className="text-xs text-muted-foreground"> (hérité)</span>
+        )}
+      </TableCell>
+      <TableCell>
+        <div className="flex flex-wrap justify-end gap-2">
+          {item.path !== '' && (
+            <>
+              <MoveButton item={item} direction="up" />
+              <MoveButton item={item} direction="down" />
+            </>
+          )}
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/admin/pages/${item.id}`} aria-label={`Modifier la page ${item.title}`}>
+              Modifier
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to={publicPath(item.path)} aria-label={`Voir la page ${item.title}`}>
+              Voir
+            </Link>
+          </Button>
+          {item.canDelete && <DeleteDialog item={item} />}
+        </div>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+function MoveButton({ item, direction }: { item: PageTreeItem; direction: 'up' | 'down' }) {
+  const enabled = direction === 'up' ? item.canMoveUp : item.canMoveDown;
+  const label = direction === 'up' ? 'Monter' : 'Descendre';
+  if (!enabled) return null;
+  return (
+    <Form method="post">
+      <input type="hidden" name="intent" value="move" />
+      <input type="hidden" name="id" value={item.id} />
+      <input type="hidden" name="direction" value={direction} />
+      <Button
+        type="submit"
+        variant="outline"
+        size="sm"
+        aria-label={`${label} la page ${item.title}`}
+      >
+        {label}
+      </Button>
+    </Form>
+  );
+}
+
+function DeleteDialog({ item }: { item: PageTreeItem }) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="destructive"
+          size="sm"
+          disabled={item.hasChildren}
+          title={
+            item.hasChildren ? 'Cette page a des sous-pages : supprimez-les d’abord.' : undefined
+          }
+          aria-label={`Supprimer la page ${item.title}`}
+        >
+          Supprimer
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <Form method="post">
+          <input type="hidden" name="intent" value="delete" />
+          <input type="hidden" name="id" value={item.id} />
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer la page « {item.title} » ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Cette action est définitive : la page, sa mise en page et ses anciennes adresses sont
+              supprimées.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-4">
+            <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <Button type="submit" variant="destructive">
+                Supprimer la page
+              </Button>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </Form>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

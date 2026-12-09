@@ -9,3 +9,4 @@
 | 005   | [Rename the user role to viewer](005-rename-user-role-12-2026.md) | Done   |
 | 006   | [Media library](006-media-library-12-2026.md)                     | Done   |
 | 007   | [Layouts](007-layouts-12-2026.md)                                 | Done   |
+| 008   | [Pages](008-pages-12-2026.md)                                     | Draft  |

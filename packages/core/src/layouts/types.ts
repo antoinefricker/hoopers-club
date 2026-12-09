@@ -64,3 +64,25 @@ export type SaveBlock =
 
 /** What a save sends: the version the editor loaded, and every block in display order. */
 export type SaveLayoutInput = { expectedVersion: number; blocks: SaveBlock[] };
+
+/** A block type rule as the administration lists it. */
+export type BlockTypeRuleSummary = {
+  id: string;
+  contentType: ContentType;
+  blockType: string;
+  /** The French label of the registered type, or the type itself when it is no longer registered. */
+  label: string;
+  registered: boolean;
+  scopeId: string | null;
+  scopeName: string | null;
+  /** The role needed to add the block; null means every editor. */
+  minRoleToAdd: Role | null;
+};
+
+/** What an admin gives to add a block type rule. */
+export type BlockTypeRuleInput = {
+  contentType: ContentType;
+  blockType: string;
+  scopeId: string | null;
+  minRoleToAdd: Role | null;
+};

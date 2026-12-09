@@ -132,8 +132,14 @@ A page or a post carries a layout: an ordered list of blocks (text, separator, i
 
 `make storybook` shows the layout blocks in their view and edit states, with sample data and no database: each block type, `LayoutView`, and `LayoutEditor` with a locked block and with a conflict message. Stories sit next to their components (`*.stories.tsx`). Storybook uses its own Vite config in `apps/pwa/.storybook/`, so the React Router plugin is not loaded, and it sends no usage data. CI runs `pnpm --filter @hoopers-club/pwa storybook:build`, so a story that stops compiling fails the build.
 
+## Pages
+
+The site is a tree of pages up to three levels deep (`/club/equipes/u13`), edited in `/admin/pages`. Each page has a title, an address that follows its parent, a layout of blocks, publication dates, a scope, a minimum role to read it and SEO fields; an old address redirects when a published page is renamed or moved. An editor can see a draft on its public address with a banner, everyone else gets a 404. The home page is the page with an empty address; until one exists, `/` shows a placeholder. An admin chooses which block types each content type accepts in `/admin/types-de-blocs`. The reference is [documentation/pages.md](documentation/pages.md).
+
 ## Documentation
 
 - [Documentation index](documentation/index.md)
+- [Pages](documentation/pages.md)
+- [Layouts](documentation/layouts.md)
 - [Media routes](documentation/media-routes.md)
 - [Implementation plans](documentation/plans/index.md)

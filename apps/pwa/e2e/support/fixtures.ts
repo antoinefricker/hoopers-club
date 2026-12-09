@@ -53,6 +53,28 @@ function createTestStorage() {
   });
 }
 
+/**
+ * Deletes the pages whose title carries the run id, with their layouts and redirects. A page is
+ * deleted after its children (a parent is `restrict`), at most three levels deep.
+ */
+async function deletePagesOf(database: Database, runId: string) {
+  const layoutIds: string[] = [];
+  for (let level = 0; level < 4; level++) {
+    const { rows } = await database.pool.query(
+      `delete from pages p
+        where p.title like $1
+          and not exists (select 1 from pages c where c.parent_id = p.id)
+        returning p.layout_id`,
+      [`%${runId}%`],
+    );
+    if (rows.length === 0) break;
+    layoutIds.push(...rows.map((row) => row.layout_id as string));
+  }
+  if (layoutIds.length > 0) {
+    await database.pool.query('delete from layouts where id = any($1)', [layoutIds]);
+  }
+}
+
 /** Deletes the images whose alternative text carries the run id: rows first, then the files. */
 async function deleteImagesOf(database: Database, runId: string) {
   const { rows } = await database.pool.query(
@@ -107,8 +129,15 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
     await provide(runId);
 
-    // Images first: a scope cannot be deleted while an image is on it.
+    // Pages first: they hold their layouts, and the images that their blocks use.
+    await deletePagesOf(database, runId);
+    // Images next: a scope cannot be deleted while an image is on it.
     await deleteImagesOf(database, runId);
+    // Block type rules on a scope of this test.
+    await database.pool.query(
+      'delete from layout_block_types where scope_id in (select id from scopes where name like $1)',
+      [`%${runId}`],
+    );
     // Invitations and users first: scopes cannot be deleted while they are used.
     const email = `%${runId}%@hoopers-club.local`;
     await database.pool.query('delete from invitations where email like $1', [email]);

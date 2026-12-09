@@ -22,7 +22,11 @@ export type LayoutErrorCode =
   /** A gallery uses an image that does not exist, that the actor cannot view or that is too restricted for the block. */
   | 'image_not_allowed'
   /** A locked block was changed, removed or left out. */
-  | 'locked_block';
+  | 'locked_block'
+  /** The same block type rule (type, content type, scope and role) already exists. */
+  | 'duplicate_rule'
+  /** A rule names a block type that is not registered, a scope that does not exist or a role that cannot edit. */
+  | 'invalid_rule';
 
 export class LayoutError extends Error {
   constructor(

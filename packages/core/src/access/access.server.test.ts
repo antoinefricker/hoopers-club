@@ -17,8 +17,18 @@ import {
 import { getActor, getAssignments, getUser, listScopes, listUsers } from './queries.server';
 import type { Assignment } from './types';
 
-const { user, session, account, scopes, roleAssignments, invitations, images, layoutBlockTypes } =
-  schema;
+const {
+  user,
+  session,
+  account,
+  scopes,
+  roleAssignments,
+  invitations,
+  images,
+  layoutBlockTypes,
+  layouts,
+  pages,
+} = schema;
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
@@ -194,6 +204,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         invitationCount: 1,
         imageCount: 0,
         blockTypeRuleCount: 0,
+        pageCount: 0,
       });
     });
 
@@ -218,6 +229,41 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
 
       // Joining images and rules must not count one of them once per row of the other.
       expect(found).toMatchObject({ blockTypeRuleCount: 2, imageCount: 1 });
+    });
+
+    it('counts the pages that use a scope without multiplying it by the other counts', async () => {
+      const scopeId = await createTestScope('with-pages');
+      await insertRule(scopeId, 'page');
+      await insertRule(scopeId, 'post');
+      await insertImage(`page-photo-${suffix}`, scopeId);
+      const created: { layoutId: string; pageId: string }[] = [];
+      for (const name of ['a', 'b', 'c']) {
+        const [layout] = await db.insert(layouts).values({ contentType: 'page' }).returning();
+        const [page] = await db
+          .insert(pages)
+          .values({
+            layoutId: layout!.id,
+            slug: `counted-${name}-${suffix}`,
+            path: `counted-${name}-${suffix}`,
+            position: 0,
+            title: 'Page',
+            scopeMode: 'scope',
+            scopeId,
+          })
+          .returning();
+        created.push({ layoutId: layout!.id, pageId: page!.id });
+      }
+
+      try {
+        const found = (await listScopes(db)).find((scope) => scope.id === scopeId);
+
+        expect(found).toMatchObject({ pageCount: 3, blockTypeRuleCount: 2, imageCount: 1 });
+      } finally {
+        for (const { pageId } of created) await db.delete(pages).where(eq(pages.id, pageId));
+        for (const { layoutId } of created) {
+          await db.delete(layouts).where(eq(layouts.id, layoutId));
+        }
+      }
     });
   });
 
@@ -292,6 +338,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         invitations: 1,
         images: 0,
         blockTypeRules: 0,
+        pages: 0,
       });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
     });
@@ -315,6 +362,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         invitations: 1,
         images: 0,
         blockTypeRules: 0,
+        pages: 0,
       });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
       expect(
@@ -340,6 +388,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         invitations: 0,
         images: 2,
         blockTypeRules: 0,
+        pages: 0,
       });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
     });
@@ -359,8 +408,45 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         invitations: 0,
         images: 0,
         blockTypeRules: 2,
+        pages: 0,
       });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
+    });
+
+    it('refuses to delete a scope that pages use and counts them', async () => {
+      const admin = await createUser('pg-admin', [global('admin')]);
+      const scopeId = await createTestScope('has-pages');
+      const [layout] = await db.insert(layouts).values({ contentType: 'page' }).returning();
+      const [page] = await db
+        .insert(pages)
+        .values({
+          layoutId: layout!.id,
+          slug: `has-pages-${suffix}`,
+          path: `has-pages-${suffix}`,
+          position: 0,
+          title: 'Page',
+          scopeMode: 'scope',
+          scopeId,
+        })
+        .returning();
+
+      try {
+        const error = await deleteScope(db, admin, scopeId).catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(AccessError);
+        expect((error as AccessError).code).toBe('scope_in_use');
+        expect((error as AccessError).blockers).toEqual({
+          assignments: 0,
+          invitations: 0,
+          images: 0,
+          blockTypeRules: 0,
+          pages: 1,
+        });
+        expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
+      } finally {
+        await db.delete(pages).where(eq(pages.id, page!.id));
+        await db.delete(layouts).where(eq(layouts.id, layout!.id));
+      }
     });
 
     it('deletes a scope that only accepted invitations still mention', async () => {

@@ -21,7 +21,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 005 | Rename the user role to viewer | 004        | yes         |
 | 006 | Media                          | 003        | yes         |
 | 007 | Layouts                        | 006        | yes         |
-| 008 | Pages                          | 007        |             |
+| 008 | Pages                          | 007        | yes         |
 | 009 | Posts                          | 007        |             |
 | 010 | Menus                          | 008, 009   |             |
 | 011 | Infrastructure and deployment  | 010        |             |
@@ -91,6 +91,7 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 ### 009 Posts
 
 - Posts, categories and tags, the `/blog` feed, RSS and the sitemap.
+- Reuses `isPubliclyVisible` and the `publication_status` values from the pages, and the block types screen (`/admin/types-de-blocs`), which already lists the `post` content type.
 - The same layout embedding as pages: `LayoutEditor` in the post form, the layout saved in the post's transaction, `LayoutView` on the public post, and an end-to-end test (see `documentation/layouts.md`).
 - Schema: `posts`, `categories` and `tags`.
 
@@ -103,7 +104,7 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 
 ### 011 Infrastructure and deployment
 
-Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Email, Secret Manager), continuous deployment and the infrastructure targets of the Makefile. A staging environment comes first, production later. It comes after the menus rather than right after authentication, so until then everything is verified locally and in CI. This plan is also where the first real-environment checks happen: Google OAuth redirect URLs, email deliverability and secure cookies. It also settles what plan 006 left to it: how the CDN of the public image bucket is purged (or its cache lifetime shortened) when an image stops being public, and the request body limit of the proxy in front of the app, which must allow 10 MB uploads. It chooses the trusted proxy headers that give the client address. No schema.
+Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Email, Secret Manager), continuous deployment and the infrastructure targets of the Makefile. A staging environment comes first, production later. It comes after the menus rather than right after authentication, so until then everything is verified locally and in CI. This plan is also where the first real-environment checks happen: Google OAuth redirect URLs, email deliverability and secure cookies. It also settles what plan 006 left to it: how the CDN of the public image bucket is purged (or its cache lifetime shortened) when an image stops being public, and the request body limit of the proxy in front of the app, which must allow 10 MB uploads. It chooses the trusted proxy headers that give the client address, and the cache lifetime of public pages (the app sends no cache headers on them; restricted and unpublished pages are `private, no-store`). No schema.
 
 ### 012 Push notifications
 

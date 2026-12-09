@@ -115,6 +115,7 @@ describe('scopes action', () => {
         invitations: 0,
         images: 0,
         blockTypeRules: 0,
+        pages: 0,
       }),
     );
 

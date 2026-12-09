@@ -60,7 +60,8 @@ hoopers-club/
 │   │   │   │   ├── auth.connexion.tsx, auth.deconnexion.ts, auth.invitation.$token.tsx, auth.reinitialiser-mot-de-passe.tsx
 │   │   │   │   ├── compte.tsx                ← account page of the signed-in user (editors and above are sent to admin.compte.tsx)
 │   │   │   │   ├── admin.tsx, admin._index.tsx, admin.utilisateurs._index.tsx, admin.utilisateurs.$id.tsx, admin.invitations.tsx, admin.perimetres.tsx, admin.compte.tsx
-│   │   │   │   ├── admin.*.tsx               ← later: pages, posts, menus, layouts
+│   │   │   │   ├── admin.pages._index.tsx, admin.pages.nouvelle.tsx, admin.pages.$id.tsx, admin.types-de-blocs.tsx
+│   │   │   │   ├── admin.*.tsx               ← later: posts, menus
 │   │   │   │   ├── api.auth.$.ts             ← Better Auth handler
 │   │   │   │   ├── api.push.subscribe.ts     ← push subscription
 │   │   │   │   └── sitemap[.]xml.ts, rss[.]xml.ts, healthz.ts   ← resource routes
@@ -251,6 +252,8 @@ The Pages module allows pages to be created:
 - pages have no facets (or tags)
 - pages can be organized hierarchically as a tree, a page being able to have a parent page. The hierarchy uses `parent_id` plus a stored, unique `path` (for example `club/teams/u13`) and a `position` for sibling order. It is limited to 3 levels and page URLs mirror it. The home page is a page with an empty path. Moving or renaming a page rewrites its descendants' paths in one transaction and records the old paths in a redirects table.
 - Each page is associated with a Layout instance
+- Moving or renaming a page that is not a draft leaves a redirect from each old path (`301`), which is followed only when the target page is readable or asks for a login
+- The reference, with the data model, the rights, the public answers and the SEO output, is [pages.md](pages.md)
 
 Pages have the following information:
 
@@ -259,7 +262,7 @@ Pages have the following information:
 - `publicationStatus`: publication status (draft / published / withdrawn)
 - `scope`: `inherit` (default), `none` or a scope (see the Access module)
 - `minRole`: minimum role to view the page (inherited from the parent unless overridden; the default at the root is `public`)
-- `slug`: URL segment, unique among siblings; the top-level slugs `blog`, `admin`, `auth`, `api`, `sitemap.xml`, `rss.xml` and `healthz` are reserved
+- `slug`: URL segment, unique among siblings; the top-level slugs `blog`, `admin`, `auth`, `api`, `sitemap.xml`, `rss.xml`, `healthz`, `compte` and `medias` are reserved (the last two are existing routes)
 - `parentId`: parent page (maximum depth of 3 levels)
 - `position`: order among siblings
 - `path`: derived, stored, unique full path (e.g. `club/teams/u13`); empty for the home page
@@ -270,7 +273,7 @@ Pages have the following information:
 
 ### Publication
 
-These rules apply to pages and posts. Content is visible to the public when `publicationStatus` is `published` and now is between `publicationStartDate` and `publicationEndDate` (both optional). Once the end date has passed the content is simply hidden and its status is left unchanged. `draft` and `withdrawn` content is never public. Users who can edit the content still see it in the admin.
+These rules apply to pages and posts. Content is visible to the public when `publicationStatus` is `published` and now is between `publicationStartDate` and `publicationEndDate` (both optional). Once the end date has passed the content is simply hidden and its status is left unchanged. `draft` and `withdrawn` content is never public. Users who can edit the content still see it in the admin, and they also see it on its public path with a "Brouillon" or "Non publiée" banner, so there is no separate preview route; everyone else gets a `404`.
 
 ## 4. Posts module (Articles)
 

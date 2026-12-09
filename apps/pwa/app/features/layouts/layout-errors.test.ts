@@ -1,7 +1,7 @@
 import type { LayoutErrorCode } from '@hoopers-club/core/layouts/errors';
 import { describe, expect, it } from 'vitest';
 
-import { layoutErrorMessage } from './layout-errors';
+import { layoutErrorMessage, layoutErrorStatus } from './layout-errors';
 
 const CODES: LayoutErrorCode[] = [
   'not_found',
@@ -14,6 +14,8 @@ const CODES: LayoutErrorCode[] = [
   'duplicate_block_id',
   'image_not_allowed',
   'locked_block',
+  'duplicate_rule',
+  'invalid_rule',
 ];
 
 describe('layoutErrorMessage', () => {
@@ -42,5 +44,16 @@ describe('layoutErrorMessage', () => {
 
   it('names the number of blocks allowed', () => {
     expect(layoutErrorMessage('too_many_blocks')).toContain('50');
+  });
+});
+
+describe('layoutErrorStatus', () => {
+  it('uses 403, 404 and 409 for a refusal, a missing layout and a conflict or a duplicate', () => {
+    expect(layoutErrorStatus('forbidden')).toBe(403);
+    expect(layoutErrorStatus('not_found')).toBe(404);
+    expect(layoutErrorStatus('conflict')).toBe(409);
+    expect(layoutErrorStatus('duplicate_rule')).toBe(409);
+    expect(layoutErrorStatus('invalid_rule')).toBe(422);
+    expect(layoutErrorStatus('block_type_disabled')).toBe(422);
   });
 });

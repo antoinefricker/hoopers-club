@@ -43,7 +43,13 @@ export type ScopesActionData =
 type ScopesScreenProps = {
   scopes: Pick<
     ScopeSummary,
-    'id' | 'name' | 'assignmentCount' | 'invitationCount' | 'imageCount' | 'blockTypeRuleCount'
+    | 'id'
+    | 'name'
+    | 'assignmentCount'
+    | 'invitationCount'
+    | 'imageCount'
+    | 'blockTypeRuleCount'
+    | 'pageCount'
   >[];
   result: ScopesActionData;
 };
@@ -94,6 +100,7 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
               <TableHead>Invitations en attente</TableHead>
               <TableHead>Images</TableHead>
               <TableHead>Règles de blocs</TableHead>
+              <TableHead>Pages</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -110,7 +117,12 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
 
 function ScopeRow({ scope }: { scope: ScopesScreenProps['scopes'][number] }) {
   const inUse =
-    scope.assignmentCount + scope.invitationCount + scope.imageCount + scope.blockTypeRuleCount > 0;
+    scope.assignmentCount +
+      scope.invitationCount +
+      scope.imageCount +
+      scope.blockTypeRuleCount +
+      scope.pageCount >
+    0;
 
   return (
     <TableRow>
@@ -119,6 +131,7 @@ function ScopeRow({ scope }: { scope: ScopesScreenProps['scopes'][number] }) {
       <TableCell>{scope.invitationCount}</TableCell>
       <TableCell>{scope.imageCount}</TableCell>
       <TableCell>{scope.blockTypeRuleCount}</TableCell>
+      <TableCell>{scope.pageCount}</TableCell>
       <TableCell className="flex justify-end gap-2">
         <RenameDialog scope={scope} />
         <DeleteDialog scope={scope} inUse={inUse} />

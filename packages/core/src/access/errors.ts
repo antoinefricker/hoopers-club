@@ -24,6 +24,8 @@ export type ScopeBlockers = {
   images: number;
   /** Rules of the layouts module that name the scope. */
   blockTypeRules: number;
+  /** Pages that carry the scope, or inherit it from one that does. */
+  pages: number;
 };
 
 /**

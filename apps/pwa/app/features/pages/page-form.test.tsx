@@ -1,0 +1,419 @@
+import type { Actor } from '@hoopers-club/core/access/types';
+import { parseSaveLayoutInput } from '@hoopers-club/core/layouts/schemas';
+import type { EditableLayout } from '@hoopers-club/core/layouts/types';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createRoutesStub } from 'react-router';
+import { describe, expect, it } from 'vitest';
+
+import { emptyFormValues } from './form-values';
+import { PageForm, type PageFormResult, type PageFormValues } from './page-form';
+
+const S1 = '11111111-1111-4111-8111-111111111111';
+const S2 = '22222222-2222-4222-8222-222222222222';
+
+const manager: Actor = { userId: 'u1', assignments: [{ role: 'manager', scopeId: null }] };
+const editor: Actor = { userId: 'u2', assignments: [{ role: 'editor', scopeId: null }] };
+
+const layout: EditableLayout = {
+  id: 'layout-1',
+  contentType: 'page',
+  version: 4,
+  blocks: [],
+  allowedTypes: ['markdown'],
+};
+
+const scopes = [
+  { id: S1, name: 'Jeunes' },
+  { id: S2, name: 'Partenaires' },
+];
+
+const parents = [
+  {
+    id: 'root',
+    title: 'Le club',
+    path: 'club',
+    depth: 1,
+    scopeId: null,
+    minRole: 'public' as const,
+  },
+  {
+    id: 'jeunes',
+    title: 'Jeunes',
+    path: 'club/jeunes',
+    depth: 2,
+    scopeId: S1,
+    minRole: 'member' as const,
+  },
+];
+
+const existing: PageFormValues = {
+  ...emptyFormValues(),
+  title: 'Équipes',
+  slug: 'equipes',
+  parentId: 'root',
+  publicationStatus: 'published',
+  publicationStartDate: '2026-12-10T09:00',
+  scope: 'inherit',
+  minRole: '',
+  version: 7,
+};
+
+type Overrides = Partial<Parameters<typeof PageForm>[0]> & { result?: PageFormResult };
+
+function renderForm(overrides: Overrides = {}) {
+  const posted: Record<string, FormDataEntryValue>[] = [];
+  const Stub = createRoutesStub([
+    {
+      path: '/admin/pages/p1',
+      Component: () => (
+        <PageForm
+          mode="edit"
+          values={existing}
+          layout={layout}
+          actor={manager}
+          layoutScopeId={null}
+          isHome={false}
+          canCreateHome={false}
+          parentOptions={parents}
+          canBeRoot
+          inherited={{ scopeId: null, minRole: 'public' }}
+          scopes={scopes}
+          roles={['manager', 'editor', 'member', 'viewer', 'public']}
+          scopeChoices={[
+            { value: 'inherit', label: 'Hériter du parent' },
+            { value: 'none', label: 'Aucun périmètre' },
+            { value: S1, label: 'Jeunes' },
+            { value: S2, label: 'Partenaires' },
+          ]}
+          canPublish
+          result={undefined}
+          {...overrides}
+        />
+      ),
+      action: async ({ request }) => {
+        posted.push(Object.fromEntries(await request.formData()));
+        return null;
+      },
+    },
+    { path: '/admin/pages', Component: () => <p>Liste</p> },
+  ]);
+  render(<Stub initialEntries={['/admin/pages/p1']} />);
+  return { posted };
+}
+
+const options = (select: HTMLElement) =>
+  within(select)
+    .getAllByRole('option')
+    .map((option) => option.textContent);
+
+describe('PageForm', () => {
+  it('shows the saved values', () => {
+    renderForm();
+
+    expect(screen.getByLabelText('Titre')).toHaveValue('Équipes');
+    expect(screen.getByLabelText('Adresse')).toHaveValue('equipes');
+    expect(screen.getByLabelText('Page parente')).toHaveValue('root');
+    expect(screen.getByLabelText('État')).toHaveValue('published');
+    expect(screen.getByLabelText('Publier à partir du')).toHaveValue('2026-12-10T09:00');
+    expect(screen.getByRole('heading', { name: 'Modifier la page' })).toBeInTheDocument();
+  });
+
+  it('lets a manager change the status and the dates', () => {
+    renderForm();
+
+    expect(screen.getByLabelText('État')).toBeEnabled();
+    expect(screen.getByLabelText('Publier à partir du')).toBeEnabled();
+    expect(screen.getByLabelText('Retirer à partir du')).toBeEnabled();
+  });
+
+  it('locks the status and the dates for an editor, and still posts their current values', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm({ actor: editor, canPublish: false });
+
+    expect(screen.getByLabelText('État')).toBeDisabled();
+    expect(screen.getByLabelText('Publier à partir du')).toBeDisabled();
+    expect(
+      screen.getByText('Seul un gestionnaire peut publier ou retirer une page.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted[0]).toMatchObject({
+      publicationStatus: 'published',
+      publicationStartDate: '2026-12-10T09:00',
+      publicationEndDate: '',
+    });
+  });
+
+  it('offers the scope choices it was given, with what "inherit" gives', () => {
+    renderForm({ parentOptions: parents });
+
+    expect(options(screen.getByLabelText('Périmètre'))).toEqual([
+      'Hériter du parent (Aucun périmètre)',
+      'Aucun périmètre',
+      'Jeunes',
+      'Partenaires',
+    ]);
+  });
+
+  it('shows the scope disabled, and posts it, when the person cannot change it', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm({
+      actor: editor,
+      scopeChoices: null,
+      values: { ...existing, scope: S1 },
+    });
+
+    expect(screen.getByLabelText('Périmètre')).toBeDisabled();
+    expect(
+      screen.getByText('Seul un gestionnaire peut changer le périmètre d’une page.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted[0]?.scope).toBe(S1);
+  });
+
+  it('limits the roles to the ones given and shows the inherited audience', () => {
+    renderForm({
+      roles: ['editor', 'member', 'viewer', 'public'],
+      values: { ...existing, parentId: '' },
+      inherited: { scopeId: null, minRole: 'member' },
+    });
+
+    expect(options(screen.getByLabelText('Visible par'))).toEqual([
+      'Hériter du parent (Membre et plus)',
+      'Éditeur et plus',
+      'Membre et plus',
+      'Lecteur et plus',
+      'Public',
+    ]);
+  });
+
+  it('suggests the address from the title of a new page, until it is edited by hand', async () => {
+    const user = userEvent.setup();
+    renderForm({ mode: 'create', values: emptyFormValues() });
+
+    await user.type(screen.getByLabelText('Titre'), 'Notre équipe');
+    expect(screen.getByLabelText('Adresse')).toHaveValue('notre-equipe');
+
+    await user.clear(screen.getByLabelText('Adresse'));
+    await user.type(screen.getByLabelText('Adresse'), 'equipe');
+    await user.type(screen.getByLabelText('Titre'), ' 2026');
+    expect(screen.getByLabelText('Adresse')).toHaveValue('equipe');
+  });
+
+  it('keeps the address of a page that exists when its title changes', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByLabelText('Titre'), ' et jeunes');
+
+    expect(screen.getByLabelText('Adresse')).toHaveValue('equipes');
+  });
+
+  it('says that old addresses are redirected when a published page changes its address', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    expect(screen.queryByText('Les anciennes adresses seront redirigées.')).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Adresse'), '-2');
+
+    expect(screen.getByText('Les anciennes adresses seront redirigées.')).toBeInTheDocument();
+  });
+
+  it('does not talk about redirects for a draft, whose address was never public', async () => {
+    const user = userEvent.setup();
+    renderForm({ values: { ...existing, publicationStatus: 'draft' } });
+
+    await user.type(screen.getByLabelText('Adresse'), '-2');
+
+    expect(screen.queryByText('Les anciennes adresses seront redirigées.')).not.toBeInTheDocument();
+  });
+
+  it('warns when a move changes the scope the page inherits', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    expect(
+      screen.queryByText('Le périmètre hérité de cette page va changer.'),
+    ).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Page parente'), 'jeunes');
+
+    expect(screen.getByText('Le périmètre hérité de cette page va changer.')).toBeInTheDocument();
+    expect(screen.getByText('Les anciennes adresses seront redirigées.')).toBeInTheDocument();
+  });
+
+  it('does not warn about the scope when the page has its own', async () => {
+    const user = userEvent.setup();
+    renderForm({ values: { ...existing, scope: S2 } });
+
+    await user.selectOptions(screen.getByLabelText('Page parente'), 'jeunes');
+
+    expect(
+      screen.queryByText('Le périmètre hérité de cette page va changer.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers a first-level page only to someone who may create one', () => {
+    renderForm({ canBeRoot: false, values: { ...existing, parentId: 'root' } });
+
+    expect(options(screen.getByLabelText('Page parente'))).toEqual(['Le club', '— Jeunes']);
+  });
+
+  it('starts a new page of a scoped person on a parent, with no first-level choice', () => {
+    renderForm({ mode: 'create', values: emptyFormValues(), canBeRoot: false });
+
+    expect(options(screen.getByLabelText('Page parente'))).toEqual(['Le club', '— Jeunes']);
+    expect(screen.getByLabelText('Page parente')).toHaveValue('root');
+  });
+
+  it('turns a new page into the home page: no address and no parent', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm({
+      mode: 'create',
+      values: emptyFormValues(),
+      canCreateHome: true,
+    });
+
+    await user.type(screen.getByLabelText('Titre'), 'Accueil');
+    await user.click(screen.getByLabelText('Cette page est la page d’accueil du site'));
+    expect(screen.getByLabelText('Adresse')).toBeDisabled();
+    expect(screen.getByLabelText('Page parente')).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted[0]).toMatchObject({ title: 'Accueil', slug: '', parentId: '' });
+  });
+
+  it('does not offer the home page checkbox to everyone', () => {
+    renderForm({ mode: 'create', values: emptyFormValues(), canCreateHome: false });
+
+    expect(
+      screen.queryByLabelText('Cette page est la page d’accueil du site'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('locks the address and the parent of the home page', () => {
+    renderForm({ isHome: true, values: { ...existing, slug: '', parentId: '' } });
+
+    expect(screen.getByLabelText('Adresse')).toBeDisabled();
+    expect(screen.getByLabelText('Page parente')).toBeDisabled();
+    expect(screen.getByText('La page d’accueil est à l’adresse « / ».')).toBeInTheDocument();
+  });
+
+  it('counts the characters of the SEO fields against the recommended length', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByLabelText('Titre pour les moteurs de recherche'), 'Équipes');
+    await user.type(screen.getByLabelText('Description'), 'Toutes nos équipes');
+
+    expect(screen.getByText(/^7 caractères sur 60 recommandés/)).toBeInTheDocument();
+    expect(screen.getByText('18 caractères sur 160 recommandés.')).toBeInTheDocument();
+  });
+
+  it('shows the share image and lets the person remove it', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm({
+      values: {
+        ...existing,
+        seoImage: { id: 'img-1', altText: 'Le groupe', src: '/medias/img-1/320' },
+      },
+    });
+
+    expect(screen.getByText('Le groupe')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retirer l’image' }));
+    expect(screen.getByText('Aucune image choisie.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted[0]?.seoImageId).toBe('');
+  });
+
+  it('posts the page version and a layout that carries its own version', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm();
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted[0]).toMatchObject({
+      intent: 'save',
+      title: 'Équipes',
+      slug: 'equipes',
+      parentId: 'root',
+      expectedVersion: '7',
+      scope: 'inherit',
+      minRole: '',
+    });
+    expect(parseSaveLayoutInput(String(posted[0]!.layout))).toEqual({
+      expectedVersion: 4,
+      blocks: [],
+    });
+  });
+
+  it('shows what the action answered above the form', () => {
+    renderForm({ result: { ok: false, message: 'Une autre page utilise déjà cette adresse.' } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Une autre page utilise déjà cette adresse.',
+    );
+  });
+
+  it('shows a layout conflict above the editor as well as the message above the form', () => {
+    renderForm({
+      result: {
+        ok: false,
+        message: 'Cette mise en page a été modifiée par une autre personne.',
+        layoutError: { code: 'conflict' },
+      },
+    });
+
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(2);
+    expect(alerts[1]).toHaveTextContent(/modifiée par une autre personne/);
+  });
+
+  it('shows a confirmation notice', () => {
+    renderForm({ notice: 'La page a été créée.' });
+
+    expect(screen.getByText('La page a été créée.')).toBeInTheDocument();
+  });
+
+  it('links to the public page only for a page that exists', () => {
+    renderForm({ publicPath: '/club/equipes' });
+
+    expect(screen.getByRole('link', { name: 'Voir la page' })).toHaveAttribute(
+      'href',
+      '/club/equipes',
+    );
+  });
+
+  it('asks before leaving with unsaved changes', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByLabelText('Titre'), ' 2');
+    await user.click(screen.getByRole('link', { name: 'Retour à la liste' }));
+
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Quitter sans enregistrer ?')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Rester sur la page' }));
+    expect(screen.getByLabelText('Titre')).toHaveValue('Équipes 2');
+    await user.click(screen.getByRole('link', { name: 'Retour à la liste' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Quitter' }),
+    );
+
+    expect(await screen.findByText('Liste')).toBeInTheDocument();
+  });
+
+  it('leaves at once when nothing changed', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(screen.getByRole('link', { name: 'Retour à la liste' }));
+
+    expect(await screen.findByText('Liste')).toBeInTheDocument();
+  });
+});
