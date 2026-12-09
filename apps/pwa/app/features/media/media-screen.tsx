@@ -1,8 +1,11 @@
 import type { Role } from '@hoopers-club/core/access/types';
 import type { Image } from '@hoopers-club/core/media/types';
+import { Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { Form, Link, useFetcher } from 'react-router';
+import { Form, useFetcher } from 'react-router';
 
+import { Pagination } from '~/components/pagination';
+import { SearchInput } from '~/components/search-input';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   AlertDialog,
@@ -31,7 +34,6 @@ import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select'
 import { formatDate } from '~/lib/format-date';
 
 import { formatDimensions, formatFileSize } from './format';
-import { pageItems } from './pagination';
 import {
   DEFAULT_MIN_ROLE,
   VISIBILITY_FILTER_OPTIONS,
@@ -93,9 +95,6 @@ export function MediaScreen({
   visibilityOptions,
   result,
 }: MediaScreenProps) {
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const firstShown = (page - 1) * pageSize + 1;
-  const lastShown = Math.min(page * pageSize, total);
   const canUpload = uploadOptions.global || uploadOptions.scopes.length > 0;
   const pageHref = (target: number) => {
     const params = new URLSearchParams();
@@ -124,21 +123,18 @@ export function MediaScreen({
         </Alert>
       )}
 
-      <Form method="get" role="search" className="flex flex-wrap items-end gap-3">
+      <Form method="get" role="search" replace className="flex flex-wrap items-end gap-3">
         <div className="grid gap-2">
           <Label htmlFor="media-search">Rechercher une image</Label>
-          <Input
+          <SearchInput
             id="media-search"
             name="q"
-            type="search"
             defaultValue={query}
             placeholder="Nom du fichier ou texte alternatif"
+            aria-label="Rechercher une image"
             className="w-80"
           />
         </div>
-        <Button type="submit" variant="outline">
-          Rechercher
-        </Button>
         <div className="grid gap-2">
           <Label htmlFor="media-scope">Périmètre</Label>
           <NativeSelect
@@ -255,34 +251,13 @@ export function MediaScreen({
         </ul>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {total > 0 && `Images ${firstShown} à ${lastShown} sur ${total}`}
-        </p>
-        <nav aria-label="Pagination" className="flex flex-wrap items-center justify-end gap-3">
-          <ul className="flex flex-wrap items-center gap-1">
-            {pageItems(page, pageCount).map((item, index) => (
-              <li key={item === 'gap' ? `gap-${index}` : item}>
-                {item === 'gap' ? (
-                  <span aria-hidden="true" className="px-2 text-muted-foreground">
-                    …
-                  </span>
-                ) : (
-                  <Button asChild variant={item === page ? 'default' : 'ghost'} size="sm">
-                    <Link
-                      to={pageHref(item)}
-                      aria-label={`Page ${item}`}
-                      aria-current={item === page ? 'page' : undefined}
-                    >
-                      {item}
-                    </Link>
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </div>
+      <Pagination
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        itemsLabel="Images"
+        hrefFor={pageHref}
+      />
     </div>
   );
 }
@@ -396,7 +371,7 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button>Téléverser des images</Button>
+        <Button variant="accent">Téléverser des images</Button>
       </DialogTrigger>
       <DialogContent>
         <form ref={formRef} onSubmit={onSubmit} className="grid gap-4">
@@ -478,8 +453,13 @@ function EditDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`Modifier l’image ${image.filename}`}>
-          Modifier
+        <Button
+          variant="outline"
+          size="icon-sm"
+          title="Modifier"
+          aria-label={`Modifier l’image ${image.filename}`}
+        >
+          <Pencil aria-hidden="true" />
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -525,8 +505,13 @@ function DeleteDialog({ image }: { image: MediaItem }) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="destructive" size="sm" aria-label={`Supprimer l’image ${image.filename}`}>
-          Supprimer
+        <Button
+          variant="destructive"
+          size="icon-sm"
+          title="Supprimer"
+          aria-label={`Supprimer l’image ${image.filename}`}
+        >
+          <Trash2 aria-hidden="true" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>

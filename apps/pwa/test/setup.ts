@@ -20,6 +20,15 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
     }) as MediaQueryList;
 }
 
+// jsdom has no `ResizeObserver`, which Radix popper (tooltips, popovers) uses. Observe nothing.
+if (typeof window !== 'undefined' && !window.ResizeObserver) {
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 // Any request that is not mocked fails the test instead of reaching the network.
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 

@@ -80,9 +80,6 @@ describe('PagesScreen', () => {
     expect(within(row('Brouillon B')).getByText('Brouillon')).toBeInTheDocument();
     expect(within(row('Retirée C')).getByText('Retirée')).toBeInTheDocument();
     expect(within(row('Programmée D')).getByText('Programmée')).toBeInTheDocument();
-    expect(
-      within(row('Programmée D')).getByText('À partir du 20/12/2026 01:00'),
-    ).toBeInTheDocument();
     expect(within(row('Expirée E')).getByText('Expirée')).toBeInTheDocument();
   });
 
@@ -111,25 +108,47 @@ describe('PagesScreen', () => {
       ],
     });
 
-    expect(within(row('Le club')).getByText('/club')).toBeInTheDocument();
-    expect(within(row('Le club')).getByText('Aucun périmètre')).toBeInTheDocument();
+    expect(within(row('Le club')).queryByText('Aucun périmètre')).not.toBeInTheDocument();
     expect(within(row('Le club')).getByText('Public')).toBeInTheDocument();
     const equipes = row('Équipes');
-    expect(within(equipes).getByText('/club/equipes')).toBeInTheDocument();
     expect(within(equipes).getByText('Jeunes')).toBeInTheDocument();
     expect(within(equipes).getByText('Membre et plus')).toBeInTheDocument();
     expect(within(equipes).getAllByText('(hérité)')).toHaveLength(2);
     expect(within(row('U13')).queryByText('(hérité)')).not.toBeInTheDocument();
   });
 
-  it('shows the home page as "/" and offers no move for it', () => {
+  it('shows the address of a page in a tooltip over its title, not in the row', async () => {
+    renderScreen({ items: [item({ title: 'Équipes', path: 'club/equipes' })] });
+
+    expect(within(row('Équipes')).queryByText('/club/equipes')).not.toBeInTheDocument();
+    await userEvent.hover(within(row('Équipes')).getByText('Équipes'));
+    expect((await screen.findAllByText('/club/equipes')).length).toBeGreaterThan(0);
+  });
+
+  it('shows the publication dates in a tooltip over the status badge, not in the row', async () => {
+    renderScreen({
+      items: [
+        item({
+          title: 'Page datée',
+          publicationStartDate: new Date('2026-12-20T00:00:00Z'),
+          publicationEndDate: new Date('2027-01-20T00:00:00Z'),
+        }),
+      ],
+    });
+
+    expect(within(row('Page datée')).queryByText(/^Du /)).not.toBeInTheDocument();
+    await userEvent.hover(within(row('Page datée')).getByText('Programmée'));
+    expect((await screen.findAllByText(/^Du .* au /)).length).toBeGreaterThan(0);
+  });
+
+  it('shows the home page as "/" in the tooltip and disables its moves', async () => {
     renderScreen({ items: [item({ title: 'Accueil', path: '' })] });
 
     const home = row('Accueil');
-    expect(within(home).getByText('/')).toBeInTheDocument();
-    expect(
-      within(home).queryByRole('button', { name: /Monter|Descendre/ }),
-    ).not.toBeInTheDocument();
+    await userEvent.hover(within(home).getByText('Accueil'));
+    expect((await screen.findAllByText('/')).length).toBeGreaterThan(0);
+    expect(within(home).getByRole('button', { name: /Monter/ })).toBeDisabled();
+    expect(within(home).getByRole('button', { name: /Descendre/ })).toBeDisabled();
     expect(within(home).getByRole('link', { name: 'Voir la page Accueil' })).toHaveAttribute(
       'href',
       '/',
@@ -149,7 +168,7 @@ describe('PagesScreen', () => {
     );
   });
 
-  it('hides the buttons the page cannot use', () => {
+  it('disables the move the page cannot make and hides the delete it cannot use', () => {
     renderScreen({
       items: [
         item({ id: '1', title: 'Première', canMoveUp: false, canDelete: false }),
@@ -158,12 +177,12 @@ describe('PagesScreen', () => {
     });
 
     const first = row('Première');
-    expect(within(first).queryByRole('button', { name: /Monter/ })).not.toBeInTheDocument();
-    expect(within(first).getByRole('button', { name: /Descendre/ })).toBeInTheDocument();
+    expect(within(first).getByRole('button', { name: /Monter/ })).toBeDisabled();
+    expect(within(first).getByRole('button', { name: /Descendre/ })).toBeEnabled();
     expect(within(first).queryByRole('button', { name: /Supprimer/ })).not.toBeInTheDocument();
     const last = row('Dernière');
-    expect(within(last).getByRole('button', { name: /Monter/ })).toBeInTheDocument();
-    expect(within(last).queryByRole('button', { name: /Descendre/ })).not.toBeInTheDocument();
+    expect(within(last).getByRole('button', { name: /Monter/ })).toBeEnabled();
+    expect(within(last).getByRole('button', { name: /Descendre/ })).toBeDisabled();
     expect(within(last).getByRole('button', { name: /Supprimer/ })).toBeInTheDocument();
   });
 
@@ -189,10 +208,13 @@ describe('PagesScreen', () => {
     await expect.poll(() => submissions).toEqual([{ intent: 'delete', id: 'p1' }]);
   });
 
-  it('keeps the delete button of a page with sub-pages disabled', () => {
+  it('keeps the delete button of a page with sub-pages disabled', async () => {
     renderScreen({ items: [item({ hasChildren: true })] });
 
-    expect(screen.getByRole('button', { name: 'Supprimer la page Le club' })).toBeDisabled();
+    const button = screen.getByRole('button', { name: 'Supprimer la page Le club' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('offers a new page only to someone who may create one', () => {
@@ -221,5 +243,18 @@ describe('PagesScreen', () => {
     renderScreen({ result: { ok: true, message: 'La page a été supprimée.' } });
 
     expect(screen.getByRole('status')).toHaveTextContent('La page a été supprimée.');
+  });
+
+  it('explains in a tooltip why a page with sub-pages cannot be deleted', async () => {
+    renderScreen({ items: [item({ title: 'Parente', hasChildren: true })] });
+
+    const button = within(row('Parente')).getByRole('button', {
+      name: 'Supprimer la page Parente',
+    });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.hover(button);
+    expect(
+      (await screen.findAllByText('Cette page a des sous-pages : supprimez-les d’abord.')).length,
+    ).toBeGreaterThan(0);
   });
 });

@@ -1,5 +1,6 @@
 import type { Role } from '@hoopers-club/core/access/types';
 import type { BlockTypeRuleSummary, ContentType } from '@hoopers-club/core/layouts/types';
+import { Trash2 } from 'lucide-react';
 import { Form } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -158,7 +159,9 @@ function ContentTypeSection({
             ))}
           </NativeSelect>
         </div>
-        <Button type="submit">Ajouter la règle</Button>
+        <Button type="submit" variant="accent">
+          Ajouter la règle
+        </Button>
       </Form>
     </section>
   );
@@ -187,10 +190,11 @@ function RuleRow({ rule }: { rule: BlockTypeRuleSummary }) {
           <AlertDialogTrigger asChild>
             <Button
               variant="destructive"
-              size="sm"
+              size="icon-sm"
+              title="Supprimer"
               aria-label={`Supprimer la règle ${rule.label}, ${scope}`}
             >
-              Supprimer
+              <Trash2 aria-hidden="true" />
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>

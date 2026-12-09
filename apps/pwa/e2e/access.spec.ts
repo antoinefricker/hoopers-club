@@ -106,10 +106,10 @@ test.describe('who can enter the administration', () => {
       'Tableau de bord',
       'Pages',
       'Médias',
+      'Types de blocs',
       'Utilisateurs',
       'Invitations',
       'Périmètres',
-      'Types de blocs',
     ]);
   });
 });
@@ -186,9 +186,9 @@ test.describe('users and roles', () => {
     await page
       .getByLabel('Rechercher par nom ou par adresse email')
       .fill(target.email.toUpperCase());
-    await page.getByRole('button', { name: 'Rechercher' }).click();
-    await expect(page.getByText('1 utilisateur pour')).toBeVisible();
+    // The search is sent by itself once the typing stops.
     await expect(page).toHaveURL(/\/admin\/utilisateurs\?q=/);
+    await expect(page.getByText('Utilisateurs 1 à 1 sur 1')).toBeVisible();
     await page.getByRole('link', { name: 'Camille Cible' }).click();
 
     await page.getByLabel('Attribuer un rôle').selectOption({ label: `Éditeur · ${scope.name}` });
@@ -242,19 +242,20 @@ test.describe('users and roles', () => {
     await signIn(page, admin);
 
     await page.goto(`/admin/utilisateurs?q=member-${runId}`);
-    await expect(page.getByText(`22 utilisateurs pour « member-${runId} »`)).toBeVisible();
+    await expect(page.getByText('Utilisateurs 1 à 20 sur 22')).toBeVisible();
     await expect(page.getByRole('row')).toHaveCount(21); // 20 users and the header
-    await expect(page.getByText('Page 1 sur 2')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Page précédente' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Page 1' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
 
-    await page.getByRole('link', { name: 'Page suivante' }).click();
+    await page.getByRole('link', { name: 'Page 2' }).click();
     await expect(page).toHaveURL(new RegExp(`page=2`));
-    await expect(page.getByText('Page 2 sur 2')).toBeVisible();
+    await expect(page.getByText('Utilisateurs 21 à 22 sur 22')).toBeVisible();
     await expect(page.getByRole('row')).toHaveCount(3); // 2 users and the header
-    await expect(page.getByRole('link', { name: 'Page suivante' })).toHaveCount(0);
 
     await page.reload();
-    await expect(page.getByText('Page 2 sur 2')).toBeVisible();
+    await expect(page.getByText('Utilisateurs 21 à 22 sur 22')).toBeVisible();
   });
 
   test('an admin deletes an account after typing its address, and it can no longer sign in', async ({

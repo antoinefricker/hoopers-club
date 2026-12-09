@@ -1,4 +1,5 @@
 import type { ScopeSummary } from '@hoopers-club/core/access/queries.server';
+import { Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Form } from 'react-router';
 
@@ -86,7 +87,9 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
           <Label htmlFor="new-scope-name">Nom du nouveau périmètre</Label>
           <Input id="new-scope-name" name="name" required maxLength={60} className="w-72" />
         </div>
-        <Button type="submit">Créer le périmètre</Button>
+        <Button type="submit" variant="accent">
+          Créer le périmètre
+        </Button>
       </Form>
 
       {scopes.length === 0 ? (
@@ -146,8 +149,13 @@ function RenameDialog({ scope }: { scope: { id: string; name: string } }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`Renommer le périmètre ${scope.name}`}>
-          Renommer
+        <Button
+          variant="outline"
+          size="icon-sm"
+          title="Renommer"
+          aria-label={`Renommer le périmètre ${scope.name}`}
+        >
+          <Pencil aria-hidden="true" />
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -190,12 +198,14 @@ function DeleteDialog({ scope, inUse }: { scope: { id: string; name: string }; i
       <AlertDialogTrigger asChild>
         <Button
           variant="destructive"
-          size="sm"
+          size="icon-sm"
           disabled={inUse}
-          title={inUse ? 'Ce périmètre est utilisé : retirez d’abord ce qui l’utilise.' : undefined}
+          title={
+            inUse ? 'Ce périmètre est utilisé : retirez d’abord ce qui l’utilise.' : 'Supprimer'
+          }
           aria-label={`Supprimer le périmètre ${scope.name}`}
         >
-          Supprimer
+          <Trash2 aria-hidden="true" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>

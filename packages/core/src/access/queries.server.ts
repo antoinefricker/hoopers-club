@@ -205,17 +205,37 @@ function withStatus(row: Omit<InvitationSummary, 'status'>, now: Date): Invitati
   return { ...row, status: row.expiresAt.getTime() > now.getTime() ? 'pending' : 'expired' };
 }
 
+export type ListInvitationsOptions = {
+  /** 1-based. */
+  page?: number;
+  pageSize?: number;
+  now?: Date;
+};
+
+export type InvitationsPage = {
+  invitations: InvitationSummary[];
+  /** How many invitations this user may manage, over all the pages. */
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
 /**
- * The invitations that are not accepted yet and that this user may manage, oldest first:
+ * The invitations that are not accepted yet and that this user may manage, oldest first and paged:
  * a global manager sees them all, a scoped manager the ones they sent and the ones on their scopes.
+ * What a person may manage is decided by the access rules, not by SQL, so the rows are filtered
+ * before they are paged.
  */
 export async function listInvitations(
   db: Executor,
   actorId: string,
-  now = new Date(),
-): Promise<InvitationSummary[]> {
+  options: ListInvitationsOptions = {},
+): Promise<InvitationsPage> {
+  const now = options.now ?? new Date();
+  const pageSize = Math.max(1, Math.floor(options.pageSize ?? DEFAULT_PAGE_SIZE));
+  const page = Math.max(1, Math.floor(options.page ?? 1));
   const actor = await getActor(db, actorId);
-  if (!actor) return [];
+  if (!actor) return { invitations: [], total: 0, page, pageSize };
 
   const rows = await db
     .select(invitationColumns)
@@ -225,9 +245,15 @@ export async function listInvitations(
     .where(isNull(invitations.acceptedAt))
     .orderBy(asc(invitations.createdAt));
 
-  return rows
-    .filter((row) => canManageInvitation(actor, row).allowed)
-    .map((row) => withStatus(row, now));
+  const manageable = rows.filter((row) => canManageInvitation(actor, row).allowed);
+  return {
+    invitations: manageable
+      .slice((page - 1) * pageSize, page * pageSize)
+      .map((row) => withStatus(row, now)),
+    total: manageable.length,
+    page,
+    pageSize,
+  };
 }
 
 /**

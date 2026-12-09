@@ -14,7 +14,12 @@ import {
   resendInvitation,
   revokeInvitation,
 } from './mutations.server';
-import { findInvitationByToken, getAssignments, listInvitations } from './queries.server';
+import {
+  findInvitationByToken,
+  getAssignments,
+  type InvitationSummary,
+  listInvitations,
+} from './queries.server';
 import { hashToken } from './tokens';
 import type { Assignment } from './types';
 
@@ -322,11 +327,13 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       );
       const done = await invite(admin, 'l-done');
       await accept(done.token);
-      const mine_ = (list: Awaited<ReturnType<typeof listInvitations>>) =>
+      const mine_ = (list: InvitationSummary[]) =>
         list.filter((item) => item.email.endsWith(`-${suffix}@hoopers-club.local`));
+      // A page large enough to hold every invitation of the test database.
+      const all = { now, pageSize: 1000 };
 
-      const forAdmin = mine_(await listInvitations(db, admin, now));
-      const forScoped = mine_(await listInvitations(db, scoped, now));
+      const forAdmin = mine_((await listInvitations(db, admin, all)).invitations);
+      const forScoped = mine_((await listInvitations(db, scoped, all)).invitations);
 
       expect(forAdmin.map((item) => item.email)).toEqual(
         expect.arrayContaining([
@@ -349,7 +356,36 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       expect(forAdmin.find((item) => item.email === email('l-expired'))).toMatchObject({
         status: 'expired',
       });
-      expect(await listInvitations(db, 'nobody')).toEqual([]);
+      expect(await listInvitations(db, 'nobody')).toMatchObject({ invitations: [], total: 0 });
+    });
+
+    it('pages the invitations a manager may manage, oldest first, counting only those', async () => {
+      const scopeA = await createTestScope('pg-a');
+      const scopeB = await createTestScope('pg-b');
+      const scoped = await createUser('pg-scoped', [on('manager', scopeA)]);
+      const admin = await createUser('pg-admin', [global('admin')]);
+      const now = new Date('2026-12-10T00:00:00Z');
+      for (const [index, name] of ['pg-1', 'pg-2', 'pg-3'].entries()) {
+        await createInvitation(
+          db,
+          scoped,
+          { email: email(name), role: 'editor', scopeId: scopeA },
+          new Date(now.getTime() + index * 1000),
+        );
+      }
+      await createInvitation(
+        db,
+        admin,
+        { email: email('pg-elsewhere'), role: 'editor', scopeId: scopeB },
+        now,
+      );
+
+      const first = await listInvitations(db, scoped, { now, page: 1, pageSize: 2 });
+      const second = await listInvitations(db, scoped, { now, page: 2, pageSize: 2 });
+
+      expect(first).toMatchObject({ total: 3, page: 1, pageSize: 2 });
+      expect(first.invitations.map((item) => item.email)).toEqual([email('pg-1'), email('pg-2')]);
+      expect(second.invitations.map((item) => item.email)).toEqual([email('pg-3')]);
     });
   });
 

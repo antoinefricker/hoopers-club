@@ -121,10 +121,10 @@ describe('dashboard', () => {
       '/',
       '/admin/pages',
       '/admin/medias',
+      '/admin/types-de-blocs',
       '/admin/utilisateurs',
       '/admin/invitations',
       '/admin/perimetres',
-      '/admin/types-de-blocs',
     ]);
   });
 });

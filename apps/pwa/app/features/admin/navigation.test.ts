@@ -103,10 +103,10 @@ describe('adminNavigation', () => {
       'Tableau de bord',
       'Pages',
       'Médias',
+      'Types de blocs',
       'Utilisateurs',
       'Invitations',
       'Périmètres',
-      'Types de blocs',
     ]);
   });
 
@@ -124,10 +124,10 @@ describe('adminNavigation', () => {
       '/admin',
       '/admin/pages',
       '/admin/medias',
+      '/admin/types-de-blocs',
       '/admin/utilisateurs',
       '/admin/invitations',
       '/admin/perimetres',
-      '/admin/types-de-blocs',
     ]);
   });
 
@@ -142,5 +142,30 @@ describe('adminNavigation', () => {
     });
 
     expect(items.map((item) => item.key)).toEqual(['dashboard', 'scopes']);
+  });
+
+  it('groups pages, media and block types under "Contenus" and users, invitations and scopes under "Accès"', () => {
+    const items = adminNavigation({
+      pages: true,
+      media: true,
+      users: true,
+      invitations: true,
+      scopes: true,
+      blockTypes: true,
+    });
+
+    expect(items.filter((item) => item.section === 'Contenus').map((item) => item.label)).toEqual([
+      'Pages',
+      'Médias',
+      'Types de blocs',
+    ]);
+    expect(items.filter((item) => item.section === 'Accès').map((item) => item.label)).toEqual([
+      'Utilisateurs',
+      'Invitations',
+      'Périmètres',
+    ]);
+    expect(items.filter((item) => item.section === undefined).map((item) => item.key)).toEqual([
+      'dashboard',
+    ]);
   });
 });

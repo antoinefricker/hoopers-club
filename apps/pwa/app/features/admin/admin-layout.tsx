@@ -19,6 +19,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -41,6 +42,40 @@ const icons = {
   blockTypes: Blocks,
 } satisfies Record<AdminNavItem['key'], unknown>;
 
+type NavGroup = { section: string | undefined; items: AdminNavItem[] };
+
+/** Consecutive items of the same section go under one title; an item without section stands alone. */
+function groupItems(items: AdminNavItem[]): NavGroup[] {
+  const groups: NavGroup[] = [];
+  for (const item of items) {
+    const last = groups[groups.length - 1];
+    if (item.section !== undefined && last?.section === item.section) {
+      last.items.push(item);
+    } else {
+      groups.push({ section: item.section, items: [item] });
+    }
+  }
+  return groups;
+}
+
+function NavItem({ item }: { item: AdminNavItem }) {
+  const Icon = icons[item.key];
+  return (
+    <SidebarMenuItem>
+      <NavLink to={item.to} end={item.to === '/admin'}>
+        {({ isActive }) => (
+          <SidebarMenuButton asChild isActive={isActive}>
+            <span>
+              <Icon aria-hidden="true" />
+              {item.label}
+            </span>
+          </SidebarMenuButton>
+        )}
+      </NavLink>
+    </SidebarMenuItem>
+  );
+}
+
 type AdminLayoutProps = {
   user: { name: string; email: string };
   items: AdminNavItem[];
@@ -57,29 +92,27 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
             <Link to="/admin" className="px-2 py-1 text-lg font-semibold">
               HoopersClub
             </Link>
-            <p className="px-2 text-xs text-muted-foreground">Administration</p>
           </SidebarHeader>
           <SidebarContent>
             <SidebarGroup>
               <SidebarGroupContent>
                 <SidebarMenu aria-label="Administration">
-                  {items.map((item) => {
-                    const Icon = icons[item.key];
-                    return (
-                      <SidebarMenuItem key={item.key}>
-                        <NavLink to={item.to} end={item.to === '/admin'}>
-                          {({ isActive }) => (
-                            <SidebarMenuButton asChild isActive={isActive}>
-                              <span>
-                                <Icon aria-hidden="true" />
-                                {item.label}
-                              </span>
-                            </SidebarMenuButton>
-                          )}
-                        </NavLink>
+                  {groupItems(items).map((group) =>
+                    group.section === undefined ? (
+                      group.items.map((item) => <NavItem key={item.key} item={item} />)
+                    ) : (
+                      <SidebarMenuItem key={group.section} className="mt-4">
+                        <SidebarGroupLabel className="h-9 text-base font-semibold after:ml-3 after:h-px after:flex-1 after:bg-sidebar-border after:content-['']">
+                          {group.section}
+                        </SidebarGroupLabel>
+                        <SidebarMenu aria-label={group.section}>
+                          {group.items.map((item) => (
+                            <NavItem key={item.key} item={item} />
+                          ))}
+                        </SidebarMenu>
                       </SidebarMenuItem>
-                    );
-                  })}
+                    ),
+                  )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>

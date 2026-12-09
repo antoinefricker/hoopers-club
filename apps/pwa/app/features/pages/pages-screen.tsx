@@ -1,4 +1,18 @@
 import type { PageTreeItem } from '@hoopers-club/core/pages/types';
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarArrowLeft,
+  CalendarArrowRight,
+  Check,
+  Eye,
+  FileX,
+  type LucideIcon,
+  NotebookPen,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { Form, Link } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -23,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 
 import {
   audienceLabel,
@@ -47,12 +62,22 @@ type PagesScreenProps = {
   result: PagesActionData;
 };
 
-const BADGE_VARIANT: Record<PublicationState, 'default' | 'secondary' | 'outline'> = {
-  published: 'default',
-  draft: 'secondary',
-  withdrawn: 'outline',
-  scheduled: 'outline',
-  expired: 'outline',
+/** Green for what is online, yellow for what is not online yet, red for what is no longer online. */
+export const BADGE_VARIANT: Record<PublicationState, ComponentProps<typeof Badge>['variant']> = {
+  published: 'success',
+  scheduled: 'warning',
+  draft: 'warning',
+  withdrawn: 'destructive',
+  expired: 'destructive',
+};
+
+/** The icon of each state, so that the states of the same color are told apart. */
+export const STATE_ICON: Record<PublicationState, LucideIcon> = {
+  published: Check,
+  draft: NotebookPen,
+  withdrawn: FileX,
+  scheduled: CalendarArrowRight,
+  expired: CalendarArrowLeft,
 };
 
 /** The public address of a page: the home page is `/`. */
@@ -64,15 +89,9 @@ export function PagesScreen({ items, scopeNames, canCreate, now, result }: Pages
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Pages</h1>
-          <p className="mt-2 max-w-2xl text-muted-foreground">
-            Les pages forment une arborescence de 3 niveaux au plus. L’adresse d’une page suit celle
-            de sa page parente.
-          </p>
-        </div>
+        <h1 className="text-3xl font-bold">Pages</h1>
         {canCreate && (
-          <Button asChild>
+          <Button asChild variant="accent">
             <Link to="/admin/pages/nouvelle">Nouvelle page</Link>
           </Button>
         )}
@@ -95,9 +114,11 @@ export function PagesScreen({ items, scopeNames, canCreate, now, result }: Pages
             <TableRow>
               <TableHead>Titre</TableHead>
               <TableHead>État</TableHead>
-              <TableHead>Périmètre</TableHead>
               <TableHead>Visible par</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>Périmètre</TableHead>
+              <TableHead className="text-right">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -121,23 +142,40 @@ function PageRow({
   now: Date;
 }) {
   const state = publicationState(item, now);
+  const StateIcon = STATE_ICON[state];
   const window = publicationWindow(item);
 
   return (
     <TableRow>
-      <TableCell style={{ paddingLeft: `${0.5 + (item.depth - 1) * 1.5}rem` }}>
-        <div className="font-medium">{item.title}</div>
-        <div className="text-xs text-muted-foreground">{publicPath(item.path)}</div>
+      <TableCell>
+        <div
+          className="flex items-center gap-2"
+          style={{ paddingLeft: `${(item.depth - 1) * 1.5}rem` }}
+        >
+          <MoveButton item={item} direction="up" />
+          <MoveButton item={item} direction="down" />
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="font-medium">{item.title}</span>
+              </TooltipTrigger>
+              <TooltipContent>{publicPath(item.path)}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
       </TableCell>
       <TableCell>
-        <Badge variant={BADGE_VARIANT[state]}>{PUBLICATION_STATE_LABELS[state]}</Badge>
-        {window && <div className="mt-1 text-xs text-muted-foreground">{window}</div>}
-      </TableCell>
-      <TableCell>
-        {scopeLabel(item.effective.scopeId, names)}
-        {item.scopeMode === 'inherit' && item.depth > 1 && (
-          <span className="text-xs text-muted-foreground"> (hérité)</span>
-        )}
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Badge variant={BADGE_VARIANT[state]}>
+                <StateIcon aria-hidden="true" />
+                {PUBLICATION_STATE_LABELS[state]}
+              </Badge>
+            </TooltipTrigger>
+            {window && <TooltipContent>{window}</TooltipContent>}
+          </Tooltip>
+        </TooltipProvider>
       </TableCell>
       <TableCell>
         {audienceLabel(item.effective.minRole)}
@@ -146,21 +184,29 @@ function PageRow({
         )}
       </TableCell>
       <TableCell>
+        {item.effective.scopeId !== null && (
+          <>
+            {scopeLabel(item.effective.scopeId, names)}
+            {item.scopeMode === 'inherit' && item.depth > 1 && (
+              <span className="text-xs text-muted-foreground"> (hérité)</span>
+            )}
+          </>
+        )}
+      </TableCell>
+      <TableCell>
         <div className="flex flex-wrap justify-end gap-2">
-          {item.path !== '' && (
-            <>
-              <MoveButton item={item} direction="up" />
-              <MoveButton item={item} direction="down" />
-            </>
-          )}
-          <Button asChild variant="outline" size="sm">
-            <Link to={`/admin/pages/${item.id}`} aria-label={`Modifier la page ${item.title}`}>
-              Modifier
+          <Button asChild variant="outline" size="icon-sm">
+            <Link
+              to={`/admin/pages/${item.id}`}
+              title="Modifier"
+              aria-label={`Modifier la page ${item.title}`}
+            >
+              <Pencil aria-hidden="true" />
             </Link>
           </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link to={publicPath(item.path)} aria-label={`Voir la page ${item.title}`}>
-              Voir
+          <Button asChild variant="outline" size="icon-sm">
+            <Link to={publicPath(item.path)} title="Voir" aria-label={`Voir la page ${item.title}`}>
+              <Eye aria-hidden="true" />
             </Link>
           </Button>
           {item.canDelete && <DeleteDialog item={item} />}
@@ -171,9 +217,25 @@ function PageRow({
 }
 
 function MoveButton({ item, direction }: { item: PageTreeItem; direction: 'up' | 'down' }) {
-  const enabled = direction === 'up' ? item.canMoveUp : item.canMoveDown;
+  const enabled = item.path !== '' && (direction === 'up' ? item.canMoveUp : item.canMoveDown);
   const label = direction === 'up' ? 'Monter' : 'Descendre';
-  if (!enabled) return null;
+  const icon =
+    direction === 'up' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />;
+  // A move that is not possible stays visible but disabled, so the rows stay aligned.
+  if (!enabled) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-sm"
+        className="disabled:opacity-15"
+        disabled
+        aria-label={`${label} la page ${item.title}`}
+      >
+        {icon}
+      </Button>
+    );
+  }
   return (
     <Form method="post">
       <input type="hidden" name="intent" value="move" />
@@ -182,29 +244,50 @@ function MoveButton({ item, direction }: { item: PageTreeItem; direction: 'up' |
       <Button
         type="submit"
         variant="outline"
-        size="sm"
+        size="icon-sm"
+        title={label}
         aria-label={`${label} la page ${item.title}`}
       >
-        {label}
+        {icon}
       </Button>
     </Form>
   );
 }
 
 function DeleteDialog({ item }: { item: PageTreeItem }) {
+  if (item.hasChildren) {
+    // `aria-disabled` rather than `disabled`: the button keeps the pointer and the focus, which
+    // the tooltip needs.
+    return (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="destructive"
+              size="icon-sm"
+              aria-disabled="true"
+              className="cursor-not-allowed opacity-50"
+              aria-label={`Supprimer la page ${item.title}`}
+              onClick={(event) => event.preventDefault()}
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Cette page a des sous-pages : supprimez-les d’abord.</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  }
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button
           variant="destructive"
-          size="sm"
-          disabled={item.hasChildren}
-          title={
-            item.hasChildren ? 'Cette page a des sous-pages : supprimez-les d’abord.' : undefined
-          }
+          size="icon-sm"
+          title="Supprimer"
           aria-label={`Supprimer la page ${item.title}`}
         >
-          Supprimer
+          <Trash2 aria-hidden="true" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>

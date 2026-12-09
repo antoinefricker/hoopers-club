@@ -155,4 +155,54 @@ describe('AdminLayout', () => {
     await person.tab();
     expect(screen.getByRole('link', { name: 'Utilisateurs' })).toHaveFocus();
   });
+
+  it('lists pages, media and block types under a "Contenus" title', () => {
+    renderAdmin({
+      pages: true,
+      media: true,
+      users: true,
+      invitations: false,
+      scopes: false,
+      blockTypes: true,
+    });
+
+    const section = screen.getByRole('list', { name: 'Contenus' });
+    expect(
+      within(section)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Pages', 'Médias', 'Types de blocs']);
+    expect(within(section).queryByText('Utilisateurs')).not.toBeInTheDocument();
+  });
+
+  it('shows no "Contenus" title when the user reaches none of its items', () => {
+    renderAdmin({
+      pages: false,
+      media: false,
+      users: true,
+      invitations: false,
+      scopes: false,
+      blockTypes: false,
+    });
+
+    expect(screen.queryByText('Contenus')).not.toBeInTheDocument();
+  });
+
+  it('lists users, invitations and scopes under an "Accès" title', () => {
+    renderAdmin({
+      pages: true,
+      media: true,
+      users: true,
+      invitations: true,
+      scopes: true,
+      blockTypes: false,
+    });
+
+    const section = screen.getByRole('list', { name: 'Accès' });
+    expect(
+      within(section)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Utilisateurs', 'Invitations', 'Périmètres']);
+  });
 });
