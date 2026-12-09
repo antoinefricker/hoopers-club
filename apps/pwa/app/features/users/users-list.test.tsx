@@ -70,7 +70,7 @@ describe('UsersList', () => {
     expect(within(first).getByText('05/03/2026')).toBeInTheDocument();
     const second = screen.getByRole('row', { name: /Personne 2/ });
     expect(within(second).getByText('—')).toBeInTheDocument();
-    expect(screen.getByText('2 utilisateurs au total')).toBeInTheDocument();
+    expect(screen.getByText('Utilisateurs 1 à 2 sur 2')).toBeInTheDocument();
   });
 
   it('links each name to the page of the user', async () => {
@@ -92,11 +92,10 @@ describe('UsersList', () => {
     expect(await screen.findByTestId('where')).toHaveTextContent('/admin/utilisateurs?q=camille');
   });
 
-  it('keeps the search in the field, says how many matched, and can clear it', () => {
+  it('keeps the search in the field and can clear it', () => {
     renderList({ total: 3 }, { query: 'camille' });
 
     expect(screen.getByLabelText('Rechercher par nom ou par adresse email')).toHaveValue('camille');
-    expect(screen.getByText('3 utilisateurs pour « camille »')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Effacer la recherche' })).toHaveAttribute(
       'href',
       '/admin/utilisateurs',
@@ -114,36 +113,28 @@ describe('UsersList', () => {
     expect(screen.getByText('Aucun utilisateur.')).toBeInTheDocument();
   });
 
-  it('has no pagination for a single page', () => {
-    renderList({ total: 20, pageSize: 20 });
+  it('says which users are shown out of how many', () => {
+    renderList({ total: 45, page: 2, pageSize: 20 });
 
-    expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
+    expect(screen.getByText('Utilisateurs 21 à 40 sur 45')).toBeInTheDocument();
   });
 
-  it('pages the result, keeping the search in the links', () => {
+  it('pages the result with numbered links, keeping the search', () => {
     renderList({ total: 45, page: 2, pageSize: 20 }, { query: 'camille' });
 
     const nav = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(within(nav).getByText('Page 2 sur 3')).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Page précédente' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Page 1' })).toHaveAttribute(
       'href',
       '/admin/utilisateurs?q=camille',
     );
-    expect(within(nav).getByRole('link', { name: 'Page suivante' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Page 2' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(nav).getByRole('link', { name: 'Page 3' })).toHaveAttribute(
       'href',
       '/admin/utilisateurs?q=camille&page=3',
     );
-  });
-
-  it('has no link before the first page nor after the last', () => {
-    const { unmount } = renderList({ total: 45, page: 1 });
-    expect(screen.queryByRole('link', { name: 'Page précédente' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Page suivante' })).toBeInTheDocument();
-    unmount();
-
-    renderList({ total: 45, page: 3 });
-    expect(screen.queryByRole('link', { name: 'Page suivante' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Page précédente' })).toBeInTheDocument();
   });
 
   it('confirms that an account was deleted', () => {

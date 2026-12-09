@@ -1,6 +1,7 @@
 import type { UsersPage } from '@hoopers-club/core/access/queries.server';
 import { Form, Link } from 'react-router';
 
+import { Pagination } from '~/components/pagination';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
@@ -35,9 +36,6 @@ export function usersPageUrl(query: string, page: number): string {
 }
 
 export function UsersList({ page, query, deleted }: UsersListProps) {
-  const pageCount = Math.max(1, Math.ceil(page.total / page.pageSize));
-  const users = (count: number) => `${count} utilisateur${count > 1 ? 's' : ''}`;
-
   return (
     <div className="grid max-w-5xl gap-6">
       <h1 className="text-3xl font-bold">Utilisateurs</h1>
@@ -64,10 +62,6 @@ export function UsersList({ page, query, deleted }: UsersListProps) {
           </Button>
         )}
       </Form>
-
-      <p aria-live="polite">
-        {query ? `${users(page.total)} pour « ${query} »` : `${users(page.total)} au total`}
-      </p>
 
       {page.users.length === 0 ? (
         <p>{query ? 'Aucun utilisateur ne correspond à cette recherche.' : 'Aucun utilisateur.'}</p>
@@ -113,35 +107,13 @@ export function UsersList({ page, query, deleted }: UsersListProps) {
         </Table>
       )}
 
-      {pageCount > 1 && (
-        <nav aria-label="Pagination" className="flex items-center gap-4">
-          {page.page > 1 ? (
-            <Link
-              to={usersPageUrl(query, page.page - 1)}
-              rel="prev"
-              className="underline underline-offset-4"
-            >
-              Page précédente
-            </Link>
-          ) : (
-            <span className="text-muted-foreground">Page précédente</span>
-          )}
-          <span>
-            Page {page.page} sur {pageCount}
-          </span>
-          {page.page < pageCount ? (
-            <Link
-              to={usersPageUrl(query, page.page + 1)}
-              rel="next"
-              className="underline underline-offset-4"
-            >
-              Page suivante
-            </Link>
-          ) : (
-            <span className="text-muted-foreground">Page suivante</span>
-          )}
-        </nav>
-      )}
+      <Pagination
+        page={page.page}
+        pageSize={page.pageSize}
+        total={page.total}
+        itemsLabel="Utilisateurs"
+        hrefFor={(target) => usersPageUrl(query, target)}
+      />
     </div>
   );
 }
