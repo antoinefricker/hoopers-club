@@ -123,15 +123,22 @@ function PageRow({
 
   return (
     <TableRow>
-      <TableCell style={{ paddingLeft: `${0.5 + (item.depth - 1) * 1.5}rem` }}>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="font-medium">{item.title}</span>
-            </TooltipTrigger>
-            <TooltipContent>{publicPath(item.path)}</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+      <TableCell>
+        <div
+          className="flex items-center gap-2"
+          style={{ paddingLeft: `${(item.depth - 1) * 1.5}rem` }}
+        >
+          <MoveButton item={item} direction="up" />
+          <MoveButton item={item} direction="down" />
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="font-medium">{item.title}</span>
+              </TooltipTrigger>
+              <TooltipContent>{publicPath(item.path)}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
       </TableCell>
       <TableCell>
         <TooltipProvider>
@@ -161,8 +168,6 @@ function PageRow({
       </TableCell>
       <TableCell>
         <div className="flex flex-wrap justify-end gap-2">
-          <MoveButton item={item} direction="up" />
-          <MoveButton item={item} direction="down" />
           <Button asChild variant="outline" size="icon-sm">
             <Link
               to={`/admin/pages/${item.id}`}
