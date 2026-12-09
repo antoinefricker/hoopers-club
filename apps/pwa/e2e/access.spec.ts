@@ -53,7 +53,7 @@ test.describe('who can enter the administration', () => {
     await expect(page.getByRole('heading', { name: 'Accès refusé' })).toBeVisible();
   });
 
-  test('an editor reaches the dashboard and the media library only', async ({
+  test('an editor reaches the dashboard, the pages and the media library only', async ({
     page,
     makeAccount,
   }) => {
@@ -62,13 +62,18 @@ test.describe('who can enter the administration', () => {
     await page.goto('/admin');
 
     const navigation = page.getByRole('list', { name: 'Administration' });
-    await expect(navigation.getByRole('link')).toHaveText(['Tableau de bord', 'Médias']);
+    await expect(navigation.getByRole('link')).toHaveText(['Tableau de bord', 'Pages', 'Médias']);
     await page.getByRole('link', { name: 'Accéder au site' }).click();
     await expect(page).toHaveURL('/');
     await expect(page.getByRole('heading', { name: 'HoopersClub' })).toBeVisible();
     await page.goto('/admin');
 
-    for (const path of ['/admin/utilisateurs', '/admin/invitations', '/admin/perimetres']) {
+    for (const path of [
+      '/admin/utilisateurs',
+      '/admin/invitations',
+      '/admin/perimetres',
+      '/admin/types-de-blocs',
+    ]) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(403);
     }
@@ -81,6 +86,7 @@ test.describe('who can enter the administration', () => {
 
     await expect(page.getByRole('list', { name: 'Administration' }).getByRole('link')).toHaveText([
       'Tableau de bord',
+      'Pages',
       'Médias',
       'Utilisateurs',
       'Invitations',
@@ -88,6 +94,7 @@ test.describe('who can enter the administration', () => {
     expect((await page.goto('/admin/utilisateurs'))?.status()).toBe(200);
     expect((await page.goto('/admin/invitations'))?.status()).toBe(200);
     expect((await page.goto('/admin/perimetres'))?.status()).toBe(403);
+    expect((await page.goto('/admin/types-de-blocs'))?.status()).toBe(403);
   });
 
   test('an admin sees every section', async ({ page, makeAccount }) => {
@@ -97,10 +104,12 @@ test.describe('who can enter the administration', () => {
 
     await expect(page.getByRole('list', { name: 'Administration' }).getByRole('link')).toHaveText([
       'Tableau de bord',
+      'Pages',
       'Médias',
       'Utilisateurs',
       'Invitations',
       'Périmètres',
+      'Types de blocs',
     ]);
   });
 });
@@ -392,6 +401,7 @@ test.describe('a manager limited to a scope', () => {
     expect(await rolesOf(database, target.email)).toEqual([`editor:${own.name}`]);
     expect(await rolesOf(database, boss.email)).toEqual(['admin']);
     expect((await page.goto('/admin/perimetres'))?.status()).toBe(403);
+    expect((await page.goto('/admin/types-de-blocs'))?.status()).toBe(403);
   });
 });
 
