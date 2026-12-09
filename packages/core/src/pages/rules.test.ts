@@ -13,6 +13,7 @@ import {
   canSetMinRole,
   canViewPage,
   isPubliclyVisible,
+  normalizePagePath,
   type PageDenialReason,
   RESERVED_SLUGS,
   resolveEffective,
@@ -336,5 +337,17 @@ describe('validateSlug', () => {
   it('refuses the file-like reserved slugs as malformed', () => {
     expect(validateSlug('sitemap.xml', { atRoot: true }).valid).toBe(false);
     expect(validateSlug('rss.xml', { atRoot: true }).valid).toBe(false);
+  });
+});
+
+describe('normalizePagePath', () => {
+  it.each([
+    ['', ''],
+    ['/', ''],
+    ['club', 'club'],
+    ['/club/', 'club'],
+    ['/Club//Teams/U13/', 'club/teams/u13'],
+  ])('turns %j into %j', (raw, expected) => {
+    expect(normalizePagePath(raw)).toBe(expected);
   });
 });

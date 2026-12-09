@@ -215,3 +215,15 @@ export function validateSlug(slug: string, options: { atRoot: boolean }): SlugCh
   }
   return { valid: true };
 }
+
+/**
+ * The path a request asks for, in the form pages are stored: no slashes at either end, no empty
+ * segment and lowercase. The home page is the empty path.
+ */
+export function normalizePagePath(raw: string): string {
+  return raw
+    .split('/')
+    .filter((segment) => segment.length > 0)
+    .join('/')
+    .toLowerCase();
+}
