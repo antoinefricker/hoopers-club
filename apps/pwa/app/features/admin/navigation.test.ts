@@ -144,7 +144,7 @@ describe('adminNavigation', () => {
     expect(items.map((item) => item.key)).toEqual(['dashboard', 'scopes']);
   });
 
-  it('groups pages, media and block types under "Contenus"', () => {
+  it('groups pages, media and block types under "Contenus" and users, invitations and scopes under "Accès"', () => {
     const items = adminNavigation({
       pages: true,
       media: true,
@@ -159,11 +159,13 @@ describe('adminNavigation', () => {
       'Médias',
       'Types de blocs',
     ]);
+    expect(items.filter((item) => item.section === 'Accès').map((item) => item.label)).toEqual([
+      'Utilisateurs',
+      'Invitations',
+      'Périmètres',
+    ]);
     expect(items.filter((item) => item.section === undefined).map((item) => item.key)).toEqual([
       'dashboard',
-      'users',
-      'invitations',
-      'scopes',
     ]);
   });
 });

@@ -46,8 +46,9 @@ export function adminPermissions(actor: Actor): AdminPermissions {
 }
 
 const CONTENT_SECTION = 'Contenus';
+const ACCESS_SECTION = 'Accès';
 
-/** The navigation items for these permissions, in display order: the content sections (pages, media, block types) are grouped under "Contenus". */
+/** The navigation items for these permissions, in display order: the content sections (pages, media, block types) are grouped under "Contenus" and the access ones (users, invitations, scopes) under "Accès". */
 export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
   const items: AdminNavItem[] = [
     {
@@ -88,6 +89,7 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
     items.push({
       key: 'users',
       label: 'Utilisateurs',
+      section: ACCESS_SECTION,
       to: '/admin/utilisateurs',
       description: 'Rechercher des comptes, attribuer des rôles ou supprimer un compte.',
     });
@@ -96,6 +98,7 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
     items.push({
       key: 'invitations',
       label: 'Invitations',
+      section: ACCESS_SECTION,
       to: '/admin/invitations',
       description: 'Inviter de nouvelles personnes à créer un compte.',
     });
@@ -104,6 +107,7 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
     items.push({
       key: 'scopes',
       label: 'Périmètres',
+      section: ACCESS_SECTION,
       to: '/admin/perimetres',
       description: 'Créer et organiser les périmètres qui regroupent les contenus.',
     });

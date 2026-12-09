@@ -187,4 +187,22 @@ describe('AdminLayout', () => {
 
     expect(screen.queryByText('Contenus')).not.toBeInTheDocument();
   });
+
+  it('lists users, invitations and scopes under an "Accès" title', () => {
+    renderAdmin({
+      pages: true,
+      media: true,
+      users: true,
+      invitations: true,
+      scopes: true,
+      blockTypes: false,
+    });
+
+    const section = screen.getByRole('list', { name: 'Accès' });
+    expect(
+      within(section)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Utilisateurs', 'Invitations', 'Périmètres']);
+  });
 });
