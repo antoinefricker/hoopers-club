@@ -96,8 +96,8 @@ export function PagesScreen({ items, scopeNames, canCreate, now, result }: Pages
             <TableRow>
               <TableHead>Titre</TableHead>
               <TableHead>État</TableHead>
-              <TableHead>Périmètre</TableHead>
               <TableHead>Visible par</TableHead>
+              <TableHead>Périmètre</TableHead>
               <TableHead className="text-right">
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -149,6 +149,12 @@ function PageRow({
         </TooltipProvider>
       </TableCell>
       <TableCell>
+        {audienceLabel(item.effective.minRole)}
+        {item.minRole === null && item.depth > 1 && (
+          <span className="text-xs text-muted-foreground"> (hérité)</span>
+        )}
+      </TableCell>
+      <TableCell>
         {item.effective.scopeId !== null && (
           <>
             {scopeLabel(item.effective.scopeId, names)}
@@ -156,12 +162,6 @@ function PageRow({
               <span className="text-xs text-muted-foreground"> (hérité)</span>
             )}
           </>
-        )}
-      </TableCell>
-      <TableCell>
-        {audienceLabel(item.effective.minRole)}
-        {item.minRole === null && item.depth > 1 && (
-          <span className="text-xs text-muted-foreground"> (hérité)</span>
         )}
       </TableCell>
       <TableCell>
