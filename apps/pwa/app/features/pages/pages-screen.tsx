@@ -1,5 +1,18 @@
 import type { PageTreeItem } from '@hoopers-club/core/pages/types';
-import { ArrowDown, ArrowUp, Eye, Pencil, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarArrowLeft,
+  CalendarArrowRight,
+  Check,
+  Eye,
+  FileX,
+  type LucideIcon,
+  NotebookPen,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { Form, Link } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -49,12 +62,22 @@ type PagesScreenProps = {
   result: PagesActionData;
 };
 
-const BADGE_VARIANT: Record<PublicationState, 'default' | 'secondary' | 'outline'> = {
-  published: 'default',
-  draft: 'secondary',
-  withdrawn: 'outline',
-  scheduled: 'outline',
-  expired: 'outline',
+/** Green for what is online, yellow for what is not online yet, red for what is no longer online. */
+export const BADGE_VARIANT: Record<PublicationState, ComponentProps<typeof Badge>['variant']> = {
+  published: 'success',
+  scheduled: 'warning',
+  draft: 'warning',
+  withdrawn: 'destructive',
+  expired: 'destructive',
+};
+
+/** The icon of each state, so that the states of the same color are told apart. */
+export const STATE_ICON: Record<PublicationState, LucideIcon> = {
+  published: Check,
+  draft: NotebookPen,
+  withdrawn: FileX,
+  scheduled: CalendarArrowRight,
+  expired: CalendarArrowLeft,
 };
 
 /** The public address of a page: the home page is `/`. */
@@ -119,6 +142,7 @@ function PageRow({
   now: Date;
 }) {
   const state = publicationState(item, now);
+  const StateIcon = STATE_ICON[state];
   const window = publicationWindow(item);
 
   return (
@@ -144,7 +168,10 @@ function PageRow({
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Badge variant={BADGE_VARIANT[state]}>{PUBLICATION_STATE_LABELS[state]}</Badge>
+              <Badge variant={BADGE_VARIANT[state]}>
+                <StateIcon aria-hidden="true" />
+                {PUBLICATION_STATE_LABELS[state]}
+              </Badge>
             </TooltipTrigger>
             {window && <TooltipContent>{window}</TooltipContent>}
           </Tooltip>

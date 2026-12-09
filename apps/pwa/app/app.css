@@ -79,15 +79,15 @@
      its "-text" is a darker shade readable as text on a light surface. */
   --destructive: oklch(0.628 0.189 24.4); /* strawberry red #e44c4c: errors, deletion */
   --destructive-foreground: oklch(0.985 0 0);
-  --success: oklch(0.718 0.16 156.9); /* emerald #29c17a */
+  --success: oklch(0.713 0.157 157.2); /* emerald #2bbf7a */
   --success-foreground: oklch(0.25 0.05 157);
   --success-text: oklch(0.5 0.12 157);
   --info: oklch(0.662 0.115 227.2); /* blue green #2ea0c9 */
   --info-foreground: oklch(0.22 0.03 227);
   --info-text: oklch(0.5 0.09 227);
-  --warning: oklch(0.644 0.145 56); /* ochre #ce7221 */
-  --warning-foreground: oklch(0.22 0.04 56);
-  --warning-text: oklch(0.5 0.11 56);
+  --warning: oklch(0.72 0.128 87.8); /* gold #c69f36 */
+  --warning-foreground: oklch(0.22 0.04 88);
+  --warning-text: oklch(0.5 0.1 88);
   /* The accent of the app (the add buttons): purple #9f4e98. Not shadcn's neutral "accent", which
      colors the hovers of the menus. */
   --brand: oklch(0.55 0.143 330.6);
@@ -128,15 +128,15 @@
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.68 0.19 24.4);
   --destructive-foreground: oklch(0.985 0 0);
-  --success: oklch(0.718 0.16 156.9);
+  --success: oklch(0.713 0.157 157.2);
   --success-foreground: oklch(0.25 0.05 157);
-  --success-text: oklch(0.718 0.16 156.9);
+  --success-text: oklch(0.713 0.157 157.2);
   --info: oklch(0.662 0.115 227.2);
   --info-foreground: oklch(0.22 0.03 227);
   --info-text: oklch(0.662 0.115 227.2);
-  --warning: oklch(0.644 0.145 56);
-  --warning-foreground: oklch(0.22 0.04 56);
-  --warning-text: oklch(0.644 0.145 56);
+  --warning: oklch(0.72 0.128 87.8);
+  --warning-foreground: oklch(0.22 0.04 88);
+  --warning-text: oklch(0.72 0.128 87.8);
   --brand: oklch(0.55 0.143 330.6);
   --brand-foreground: oklch(0.985 0 0);
   --border: oklch(1 0 0 / 10%);
