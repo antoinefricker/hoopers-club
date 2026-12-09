@@ -80,9 +80,6 @@ describe('PagesScreen', () => {
     expect(within(row('Brouillon B')).getByText('Brouillon')).toBeInTheDocument();
     expect(within(row('Retirée C')).getByText('Retirée')).toBeInTheDocument();
     expect(within(row('Programmée D')).getByText('Programmée')).toBeInTheDocument();
-    expect(
-      within(row('Programmée D')).getByText('À partir du 20/12/2026 01:00'),
-    ).toBeInTheDocument();
     expect(within(row('Expirée E')).getByText('Expirée')).toBeInTheDocument();
   });
 
@@ -126,6 +123,22 @@ describe('PagesScreen', () => {
     expect(within(row('Équipes')).queryByText('/club/equipes')).not.toBeInTheDocument();
     await userEvent.hover(within(row('Équipes')).getByText('Équipes'));
     expect((await screen.findAllByText('/club/equipes')).length).toBeGreaterThan(0);
+  });
+
+  it('shows the publication dates in a tooltip over the status badge, not in the row', async () => {
+    renderScreen({
+      items: [
+        item({
+          title: 'Page datée',
+          publicationStartDate: new Date('2026-12-20T00:00:00Z'),
+          publicationEndDate: new Date('2027-01-20T00:00:00Z'),
+        }),
+      ],
+    });
+
+    expect(within(row('Page datée')).queryByText(/^Du /)).not.toBeInTheDocument();
+    await userEvent.hover(within(row('Page datée')).getByText('Programmée'));
+    expect((await screen.findAllByText(/^Du .* au /)).length).toBeGreaterThan(0);
   });
 
   it('shows the home page as "/" in the tooltip and offers no move for it', async () => {

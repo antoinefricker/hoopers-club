@@ -137,8 +137,14 @@ function PageRow({
         </TooltipProvider>
       </TableCell>
       <TableCell>
-        <Badge variant={BADGE_VARIANT[state]}>{PUBLICATION_STATE_LABELS[state]}</Badge>
-        {window && <div className="mt-1 text-xs text-muted-foreground">{window}</div>}
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Badge variant={BADGE_VARIANT[state]}>{PUBLICATION_STATE_LABELS[state]}</Badge>
+            </TooltipTrigger>
+            {window && <TooltipContent>{window}</TooltipContent>}
+          </Tooltip>
+        </TooltipProvider>
       </TableCell>
       <TableCell>
         {item.effective.scopeId !== null && (
