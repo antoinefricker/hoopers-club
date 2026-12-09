@@ -84,7 +84,7 @@ describe('ScopesScreen', () => {
       within(row)
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
-    ).toEqual(['Partenaires', '2', '1', '4', '5', '3', 'Renommer']);
+    ).toEqual(['Partenaires', '2', '1', '4', '5', '3', '']);
   });
 
   it('does not let a scope be deleted while only images use it', () => {

@@ -1,5 +1,5 @@
 import type { ScopeSummary } from '@hoopers-club/core/access/queries.server';
-import { Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Form } from 'react-router';
 
@@ -149,8 +149,13 @@ function RenameDialog({ scope }: { scope: { id: string; name: string } }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`Renommer le périmètre ${scope.name}`}>
-          Renommer
+        <Button
+          variant="outline"
+          size="icon-sm"
+          title="Renommer"
+          aria-label={`Renommer le périmètre ${scope.name}`}
+        >
+          <Pencil aria-hidden="true" />
         </Button>
       </DialogTrigger>
       <DialogContent>
