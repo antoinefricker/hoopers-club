@@ -13,6 +13,12 @@ erDiagram
     layout_blocks ||--o{ layout_block_images : "uses"
     images ||--o{ layout_block_images : "used by"
     scopes |o--o{ layout_block_types : "limits"
+    layouts ||--o| pages : "carried by"
+    pages |o--o{ pages : "parent of"
+    scopes |o--o{ pages : "scopes"
+    images |o--o{ pages : "SEO image of"
+    user |o--o{ pages : "created by"
+    pages ||--o{ redirects : "old paths of"
 
     user {
         text id PK
@@ -139,4 +145,34 @@ erDiagram
         text block_type "a block type that may be added"
         uuid scope_id FK "null means every content; restrict on delete"
         min_role min_role_to_add "null means every editor; editor, manager or admin"
+    }
+
+    pages {
+        uuid id PK
+        uuid layout_id FK UK "restrict on delete"
+        uuid parent_id FK "null for a root page; restrict on delete"
+        text slug "empty only for the home page"
+        text path UK "parent path plus slug; empty for the home page"
+        integer position "order among siblings"
+        text title
+        publication_status publication_status "draft, published or withdrawn"
+        timestamptz publication_start_date
+        timestamptz publication_end_date
+        page_scope_mode scope_mode "inherit, none or scope"
+        uuid scope_id FK "set exactly when scope_mode is scope; restrict on delete"
+        min_role min_role "null means inherit; public at the root"
+        text seo_title
+        text seo_description
+        uuid seo_image_id FK "a public image; restrict on delete"
+        integer version "goes up with every save"
+        text created_by FK "set null on delete"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    redirects {
+        uuid id PK
+        text from_path UK "an old path of the page"
+        uuid page_id FK "cascade on delete"
+        timestamptz created_at
     }
