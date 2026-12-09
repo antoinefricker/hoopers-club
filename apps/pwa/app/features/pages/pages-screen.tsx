@@ -98,7 +98,9 @@ export function PagesScreen({ items, scopeNames, canCreate, now, result }: Pages
               <TableHead>État</TableHead>
               <TableHead>Périmètre</TableHead>
               <TableHead>Visible par</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="text-right">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
