@@ -113,20 +113,27 @@ describe('PagesScreen', () => {
 
     expect(within(row('Le club')).queryByText('Aucun périmètre')).not.toBeInTheDocument();
     expect(within(row('Le club')).getByText('Public')).toBeInTheDocument();
-    expect(within(row('Le club')).getByText('/club')).toBeInTheDocument();
     const equipes = row('Équipes');
-    expect(within(equipes).getByText('/club/equipes')).toBeInTheDocument();
     expect(within(equipes).getByText('Jeunes')).toBeInTheDocument();
     expect(within(equipes).getByText('Membre et plus')).toBeInTheDocument();
     expect(within(equipes).getAllByText('(hérité)')).toHaveLength(2);
     expect(within(row('U13')).queryByText('(hérité)')).not.toBeInTheDocument();
   });
 
-  it('shows the home page as "/" and offers no move for it', () => {
+  it('shows the address of a page in a tooltip over its title, not in the row', async () => {
+    renderScreen({ items: [item({ title: 'Équipes', path: 'club/equipes' })] });
+
+    expect(within(row('Équipes')).queryByText('/club/equipes')).not.toBeInTheDocument();
+    await userEvent.hover(within(row('Équipes')).getByText('Équipes'));
+    expect((await screen.findAllByText('/club/equipes')).length).toBeGreaterThan(0);
+  });
+
+  it('shows the home page as "/" in the tooltip and offers no move for it', async () => {
     renderScreen({ items: [item({ title: 'Accueil', path: '' })] });
 
     const home = row('Accueil');
-    expect(within(home).getByText('/')).toBeInTheDocument();
+    await userEvent.hover(within(home).getByText('Accueil'));
+    expect((await screen.findAllByText('/')).length).toBeGreaterThan(0);
     expect(
       within(home).queryByRole('button', { name: /Monter|Descendre/ }),
     ).not.toBeInTheDocument();

@@ -23,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 
 import {
   audienceLabel,
@@ -126,8 +127,14 @@ function PageRow({
   return (
     <TableRow>
       <TableCell style={{ paddingLeft: `${0.5 + (item.depth - 1) * 1.5}rem` }}>
-        <div className="font-medium">{item.title}</div>
-        <div className="text-xs text-muted-foreground">{publicPath(item.path)}</div>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="font-medium">{item.title}</span>
+            </TooltipTrigger>
+            <TooltipContent>{publicPath(item.path)}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
       </TableCell>
       <TableCell>
         <Badge variant={BADGE_VARIANT[state]}>{PUBLICATION_STATE_LABELS[state]}</Badge>
