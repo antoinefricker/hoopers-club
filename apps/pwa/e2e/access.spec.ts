@@ -106,10 +106,10 @@ test.describe('who can enter the administration', () => {
       'Tableau de bord',
       'Pages',
       'Médias',
+      'Types de blocs',
       'Utilisateurs',
       'Invitations',
       'Périmètres',
-      'Types de blocs',
     ]);
   });
 });
