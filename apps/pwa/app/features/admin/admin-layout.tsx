@@ -102,8 +102,10 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
                     group.section === undefined ? (
                       group.items.map((item) => <NavItem key={item.key} item={item} />)
                     ) : (
-                      <SidebarMenuItem key={group.section}>
-                        <SidebarGroupLabel>{group.section}</SidebarGroupLabel>
+                      <SidebarMenuItem key={group.section} className="mt-4">
+                        <SidebarGroupLabel className="h-9 text-base font-semibold after:ml-3 after:h-px after:flex-1 after:bg-sidebar-border after:content-['']">
+                          {group.section}
+                        </SidebarGroupLabel>
                         <SidebarMenu aria-label={group.section}>
                           {group.items.map((item) => (
                             <NavItem key={item.key} item={item} />
