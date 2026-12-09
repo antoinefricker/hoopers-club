@@ -26,7 +26,7 @@ import {
 import { altTextSchema, FILENAME_MAX_LENGTH, minRoleSchema } from './schemas';
 import type { Bucket, ImageStorage } from './storage.server';
 import type { Image, ImagePatch, UploadInput } from './types';
-import { imageUsage } from './usage.server';
+import { imageUsage, seoImageUsage } from './usage.server';
 
 const { images } = schema;
 
@@ -142,11 +142,18 @@ async function lockImage(tx: Transaction, id: string): Promise<Image> {
   return toImage(row);
 }
 
-/** An image may not be more restricted than a block that shows it: that block would lose it. */
+/**
+ * An image may not be more restricted than a block that shows it: that block would lose it. Nor
+ * may it stop being public while a page uses it as its SEO image, which is read by everyone.
+ */
 async function requireFitsBlocks(tx: Transaction, id: string, minRole: Role) {
   const used = (await imageUsage(tx, [id])).get(id);
   if (used && !atLeast(used.lowestMinRole, minRole)) {
     throw new MediaError('used_by_lower_block', undefined, used.blocks);
+  }
+  const seoPages = (await seoImageUsage(tx, [id])).get(id);
+  if (seoPages && minRole !== 'public') {
+    throw new MediaError('used_by_page', undefined, undefined, seoPages);
   }
 }
 
@@ -266,7 +273,9 @@ export async function deleteImage(
     // The row is locked, so no layout can link the image between this check and the delete. The
     // foreign key is the last line of defence.
     const used = (await imageUsage(tx, [id])).get(id);
-    if (used) throw new MediaError('in_use', undefined, used.blocks);
+    const seoPages = (await seoImageUsage(tx, [id])).get(id);
+    if (used || seoPages)
+      throw new MediaError('in_use', undefined, used?.blocks ?? 0, seoPages ?? 0);
     try {
       await tx.delete(images).where(eq(images.id, id));
     } catch (error) {

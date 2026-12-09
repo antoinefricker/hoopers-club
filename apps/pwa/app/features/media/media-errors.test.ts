@@ -16,6 +16,7 @@ const CODES: MediaErrorCode[] = [
   'scope_not_found',
   'in_use',
   'used_by_lower_block',
+  'used_by_page',
   'forbidden',
   'storage_failed',
 ];
@@ -28,6 +29,19 @@ describe('mediaErrorMessage', () => {
       expect(message.length).toBeGreaterThan(10);
       expect(message).toMatch(/[.»]$/);
     }
+  });
+
+  it('says when a page uses the image as its SEO image', () => {
+    expect(mediaErrorMessage(new MediaError('in_use', undefined, 0, 2))).toBe(
+      "Cette image est l'image de partage de 2 pages : retirez-la de ces pages avant de la supprimer.",
+    );
+    expect(mediaErrorMessage(new MediaError('in_use', undefined, 3, 1))).toBe(
+      'Cette image est utilisée dans 3 blocs et comme image de partage de 1 page : retirez-la avant de la supprimer.',
+    );
+    expect(mediaErrorMessage(new MediaError('used_by_page', undefined, undefined, 1))).toBe(
+      "Cette image est l'image de partage de 1 page : elle doit rester publique.",
+    );
+    expect(mediaErrorStatus(new MediaError('used_by_page'))).toBe(409);
   });
 
   it('says what is wrong with a file in words an editor understands', () => {

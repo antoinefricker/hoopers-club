@@ -28,7 +28,8 @@ import { acceptInvitationSchema, invitationSchema, scopeNameSchema } from './sch
 import { generateToken, hashToken } from './tokens';
 import type { Actor, Assignment } from './types';
 
-const { user, account, roleAssignments, scopes, invitations, images, layoutBlockTypes } = schema;
+const { user, account, roleAssignments, scopes, invitations, images, layoutBlockTypes, pages } =
+  schema;
 
 export const INVITATION_VALIDITY_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -141,6 +142,8 @@ export async function deleteScope(db: Database, actorId: string, scopeId: string
           .from(layoutBlockTypes)
           .where(eq(layoutBlockTypes.scopeId, scopeId))
       ).length,
+      pages: (await tx.select({ id: pages.id }).from(pages).where(eq(pages.scopeId, scopeId)))
+        .length,
     };
     if (Object.values(blockers).some((count) => count > 0)) {
       throw new AccessError('scope_in_use', blockers);

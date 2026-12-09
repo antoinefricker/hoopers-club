@@ -6,8 +6,10 @@ import { ZodError } from 'zod';
 const blocksOf = (blocks: number | undefined, one: string, many: string) =>
   blocks === undefined ? `des blocs` : `${blocks} ${blocks > 1 ? many : one}`;
 
+const pagesOf = (pages: number) => `${pages} ${pages > 1 ? 'pages' : 'page'}`;
+
 const messages: Record<
-  Exclude<MediaErrorCode, 'forbidden' | 'in_use' | 'used_by_lower_block'>,
+  Exclude<MediaErrorCode, 'forbidden' | 'in_use' | 'used_by_lower_block' | 'used_by_page'>,
   string
 > = {
   empty: 'Le fichier est vide.',
@@ -32,7 +34,17 @@ const forbidden: Record<MediaDenialReason, string> = {
 export function mediaErrorMessage(error: MediaError): string {
   if (error.code === 'forbidden') return forbidden[error.reason ?? 'insufficient_role'];
   if (error.code === 'in_use') {
-    return `Cette image est utilisée dans ${blocksOf(error.blocks, 'bloc', 'blocs')} : retirez-la des mises en page avant de la supprimer.`;
+    const pages = error.pages ?? 0;
+    if (pages === 0) {
+      return `Cette image est utilisée dans ${blocksOf(error.blocks, 'bloc', 'blocs')} : retirez-la des mises en page avant de la supprimer.`;
+    }
+    if (!error.blocks) {
+      return `Cette image est l'image de partage de ${pagesOf(pages)} : retirez-la de ${pages > 1 ? 'ces pages' : 'cette page'} avant de la supprimer.`;
+    }
+    return `Cette image est utilisée dans ${blocksOf(error.blocks, 'bloc', 'blocs')} et comme image de partage de ${pagesOf(pages)} : retirez-la avant de la supprimer.`;
+  }
+  if (error.code === 'used_by_page') {
+    return `Cette image est l'image de partage de ${pagesOf(error.pages ?? 1)} : elle doit rester publique.`;
   }
   if (error.code === 'used_by_lower_block') {
     return `Cette image est utilisée dans ${blocksOf(error.blocks, 'bloc visible', 'blocs visibles')} par un rôle plus bas : elle ne peut pas être restreinte davantage.`;
@@ -47,6 +59,7 @@ export function mediaErrorStatus(error: MediaError): number {
       return 403;
     case 'in_use':
     case 'used_by_lower_block':
+    case 'used_by_page':
       return 409;
     case 'not_found':
       return 404;

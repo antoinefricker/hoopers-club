@@ -13,9 +13,9 @@ import { deleteImage, updateImage, uploadImage } from './mutations.server';
 import { getImage, listImages } from './queries.server';
 import type { Bucket } from './storage.server';
 import type { Image } from './types';
-import { imageUsage } from './usage.server';
+import { imageUsage, seoImageUsage } from './usage.server';
 
-const { user, scopes, images, layouts, layoutBlocks, layoutBlockImages } = schema;
+const { user, scopes, images, layouts, layoutBlocks, layoutBlockImages, pages } = schema;
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
@@ -30,9 +30,15 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
   const label = (name: string) => `${name}-${suffix}`;
 
   const layoutIds: string[] = [];
+  const pageIds: string[] = [];
+  const pageLayoutIds: string[] = [];
 
   afterAll(async () => {
-    // Blocks keep their images alive, so the layouts go first.
+    // Pages and blocks keep their images alive, so they go first.
+    if (pageIds.length > 0) await db.delete(pages).where(inArray(pages.id, pageIds));
+    if (pageLayoutIds.length > 0) {
+      await db.delete(layouts).where(inArray(layouts.id, pageLayoutIds));
+    }
     if (layoutIds.length > 0) await db.delete(layouts).where(inArray(layouts.id, layoutIds));
     await db.delete(images).where(like(images.filename, `%-${suffix}.png`));
     await db.delete(user).where(like(user.id, `%-${suffix}`));
@@ -780,6 +786,97 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
 
     it('answers nothing for no image', async () => {
       expect((await imageUsage(db, [])).size).toBe(0);
+    });
+  });
+
+  /** A page that uses the image as its SEO image. */
+  async function useAsSeoImage(imageId: string) {
+    const [layout] = await db.insert(layouts).values({ contentType: 'page' }).returning();
+    pageLayoutIds.push(layout!.id);
+    const slug = `seo-${randomUUID().slice(0, 8)}-${suffix}`;
+    const [page] = await db
+      .insert(pages)
+      .values({
+        layoutId: layout!.id,
+        slug,
+        path: slug,
+        position: 0,
+        title: 'Page',
+        seoImageId: imageId,
+      })
+      .returning();
+    pageIds.push(page!.id);
+    return page!;
+  }
+
+  describe('images that pages use', () => {
+    it('counts the pages that use each image as their SEO image', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('seo-count-editor', on('editor'));
+      const used = await upload(storage, editor, { name: 'seo-count', minRole: 'public' });
+      const unused = await upload(storage, editor, { name: 'seo-count-none', minRole: 'public' });
+      await useAsSeoImage(used.id);
+      await useAsSeoImage(used.id);
+
+      const usage = await seoImageUsage(db, [used.id, unused.id]);
+
+      expect(usage.get(used.id)).toBe(2);
+      expect(usage.has(unused.id)).toBe(false);
+      expect((await seoImageUsage(db, [])).size).toBe(0);
+    });
+
+    it('refuses to delete an image that a page uses, and deletes it once the page lets go', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('seo-del-editor', on('editor'));
+      const image = await upload(storage, editor, { name: 'seo-del', minRole: 'public' });
+      const page = await useAsSeoImage(image.id);
+
+      const error = await mediaErrorOf(deleteImage(db, storage, editor, image.id));
+
+      expect(error).toMatchObject({ code: 'in_use', blocks: 0, pages: 1 });
+      expect(await getImage(db, image.id)).not.toBeNull();
+
+      await db.update(pages).set({ seoImageId: null }).where(eq(pages.id, page.id));
+      await deleteImage(db, storage, editor, image.id);
+      expect(await getImage(db, image.id)).toBeNull();
+    });
+
+    it('reports blocks and pages together', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('seo-both-editor', on('editor'));
+      const image = await upload(storage, editor, { name: 'seo-both', minRole: 'public' });
+      await useAsSeoImage(image.id);
+      await useImages([image.id]);
+
+      const error = await mediaErrorOf(deleteImage(db, storage, editor, image.id));
+
+      expect(error).toMatchObject({ code: 'in_use', blocks: 1, pages: 1 });
+    });
+
+    it('refuses to restrict an image that a page uses, and keeps its files public', async () => {
+      const storage = createMemoryStorage();
+      const manager = await person('seo-restrict-manager', on('manager'));
+      const image = await upload(storage, manager, { name: 'seo-restrict', minRole: 'public' });
+      await useAsSeoImage(image.id);
+
+      const error = await mediaErrorOf(
+        updateImage(db, storage, manager, image.id, { minRole: 'viewer' }),
+      );
+
+      expect(error).toMatchObject({ code: 'used_by_page', pages: 1 });
+      expect((await getImage(db, image.id))?.minRole).toBe('public');
+      expect(whereAre(storage, image)).toEqual(['public', 'public', 'public', 'public']);
+    });
+
+    it('lets the alternative text change while a page uses the image', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('seo-alt-editor', on('editor'));
+      const image = await upload(storage, editor, { name: 'seo-alt', minRole: 'public' });
+      await useAsSeoImage(image.id);
+
+      const updated = await updateImage(db, storage, editor, image.id, { altText: 'Nouveau' });
+
+      expect(updated.altText).toBe('Nouveau');
     });
   });
 
