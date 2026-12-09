@@ -134,9 +134,13 @@ function PageRow({
         {window && <div className="mt-1 text-xs text-muted-foreground">{window}</div>}
       </TableCell>
       <TableCell>
-        {scopeLabel(item.effective.scopeId, names)}
-        {item.scopeMode === 'inherit' && item.depth > 1 && (
-          <span className="text-xs text-muted-foreground"> (hérité)</span>
+        {item.effective.scopeId !== null && (
+          <>
+            {scopeLabel(item.effective.scopeId, names)}
+            {item.scopeMode === 'inherit' && item.depth > 1 && (
+              <span className="text-xs text-muted-foreground"> (hérité)</span>
+            )}
+          </>
         )}
       </TableCell>
       <TableCell>

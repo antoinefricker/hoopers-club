@@ -111,9 +111,9 @@ describe('PagesScreen', () => {
       ],
     });
 
-    expect(within(row('Le club')).getByText('/club')).toBeInTheDocument();
-    expect(within(row('Le club')).getByText('Aucun périmètre')).toBeInTheDocument();
+    expect(within(row('Le club')).queryByText('Aucun périmètre')).not.toBeInTheDocument();
     expect(within(row('Le club')).getByText('Public')).toBeInTheDocument();
+    expect(within(row('Le club')).getByText('/club')).toBeInTheDocument();
     const equipes = row('Équipes');
     expect(within(equipes).getByText('/club/equipes')).toBeInTheDocument();
     expect(within(equipes).getByText('Jeunes')).toBeInTheDocument();
