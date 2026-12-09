@@ -13,7 +13,7 @@ export async function getUser(request: Request) {
 }
 
 /** Sends a visitor to the login page, which brings them back to the requested page. */
-function redirectToLogin(request: Request) {
+export function redirectToLogin(request: Request) {
   const url = new URL(request.url);
   const redirectTo = encodeURIComponent(`${url.pathname}${url.search}`);
   return redirect(`/auth/connexion?redirectTo=${redirectTo}`);

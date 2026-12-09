@@ -1,27 +1,46 @@
-import { atLeast, highestRole } from '@hoopers-club/core/access/rules';
-import { Link } from 'react-router';
+import { data, Link } from 'react-router';
 
 import { Button } from '~/components/ui/button';
-import { getAccess } from '~/lib/session.server';
+import { PageView } from '~/features/pages/page-view';
+import { PRIVATE_HEADERS, readPublicPage } from '~/features/pages/public-page.server';
+import { pageMeta } from '~/features/pages/seo';
 
 import type { Route } from './+types/_public._index';
 
-export function meta(_args: Route.MetaArgs) {
-  return [
-    { title: 'HoopersClub' },
-    { name: 'description', content: 'Le site internet de votre club de basket.' },
-  ];
+const PLACEHOLDER_META = [
+  { title: 'HoopersClub' },
+  { name: 'description', content: 'Le site internet de votre club de basket.' },
+];
+
+// The home page is the page with an empty path. Until one exists, the site shows a placeholder, so
+// a fresh install works. Editors and above (on any scope) can enter the administration.
+export async function loader({ request }: Route.LoaderArgs) {
+  const result = await readPublicPage(request, '');
+  return data(result, {
+    headers: result.kind === 'page' && result.restricted ? PRIVATE_HEADERS : {},
+  });
 }
 
-// Editors and above (on any scope) can enter the administration, like in the admin route.
-export async function loader({ request }: Route.LoaderArgs) {
-  const access = await getAccess(request);
-  return {
-    canAccessAdmin: access !== null && atLeast(highestRole(access.actor.assignments), 'editor'),
-  };
+export function headers({ loaderHeaders }: Route.HeadersArgs) {
+  return loaderHeaders;
+}
+
+export function meta({ loaderData: result }: Route.MetaArgs) {
+  return result?.kind === 'page' ? pageMeta(result) : PLACEHOLDER_META;
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
+  if (loaderData.kind === 'page') {
+    return (
+      <PageView
+        page={loaderData.page}
+        blocks={loaderData.blocks}
+        unpublished={loaderData.unpublished}
+        canEdit={loaderData.canEdit}
+      />
+    );
+  }
+
   return (
     <main className="container mx-auto p-4 pt-16">
       <h1 className="text-3xl font-bold">HoopersClub</h1>
