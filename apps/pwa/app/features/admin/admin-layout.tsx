@@ -92,7 +92,6 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
             <Link to="/admin" className="px-2 py-1 text-lg font-semibold">
               HoopersClub
             </Link>
-            <p className="px-2 text-xs text-muted-foreground">Administration</p>
           </SidebarHeader>
           <SidebarContent>
             <SidebarGroup>
