@@ -81,7 +81,7 @@ describe('public page route', () => {
   });
 
   it('answers 301 to the current address of a page that moved', async () => {
-    vi.mocked(getPageForViewer).mockResolvedValue({ kind: 'redirect', to: 'club/teams' });
+    vi.mocked(getPageForViewer).mockResolvedValue({ kind: 'redirect', to: '/club/teams' });
 
     const thrown = await loader(args('club/equipes')).catch((error: Response) => error);
 

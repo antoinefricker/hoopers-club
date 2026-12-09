@@ -261,6 +261,13 @@ describe('PageForm', () => {
     expect(options(screen.getByLabelText('Page parente'))).toEqual(['Le club', '— Jeunes']);
   });
 
+  it('starts a new page of a scoped person on a parent, with no first-level choice', () => {
+    renderForm({ mode: 'create', values: emptyFormValues(), canBeRoot: false });
+
+    expect(options(screen.getByLabelText('Page parente'))).toEqual(['Le club', '— Jeunes']);
+    expect(screen.getByLabelText('Page parente')).toHaveValue('root');
+  });
+
   it('turns a new page into the home page: no address and no parent', async () => {
     const user = userEvent.setup();
     const { posted } = renderForm({

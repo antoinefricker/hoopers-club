@@ -38,7 +38,8 @@ export async function readPublicPage(request: Request, path: string): Promise<Pu
     case 'page':
       return view;
     case 'redirect':
-      throw redirect(`/${view.to}`, 301);
+      // `to` is the current path of the page, already with its leading slash.
+      throw redirect(view.to, 301);
     case 'login_required':
       throw redirectToLogin(request);
     case 'forbidden':

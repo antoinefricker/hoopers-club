@@ -139,7 +139,12 @@ export function PageForm({
   const [slug, setSlug] = useState(values.slug);
   // A page that exists keeps its address when the title changes: only a new page follows it.
   const [slugTouched, setSlugTouched] = useState(mode === 'edit');
-  const [parentId, setParentId] = useState(values.parentId);
+  // Someone who cannot create a first-level page starts on the first parent they may choose.
+  const [parentId, setParentId] = useState(
+    mode === 'create' && values.parentId === '' && !canBeRoot
+      ? (parentOptions[0]?.id ?? '')
+      : values.parentId,
+  );
   const [home, setHome] = useState(isHome);
   const [scope, setScope] = useState(values.scope);
   const [seoTitle, setSeoTitle] = useState(values.seoTitle);
