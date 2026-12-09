@@ -10,7 +10,7 @@ import { type Database, schema } from '@hoopers-club/db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { isConstraintViolation, UNIQUE_VIOLATION } from '../access/errors';
+import { FOREIGN_KEY_VIOLATION, isConstraintViolation, UNIQUE_VIOLATION } from '../access/errors';
 import type { Executor } from '../access/queries.server';
 import type { Actor, Role } from '../access/types';
 import { ROLES } from '../access/types';
@@ -23,12 +23,14 @@ import { type BlockRegistry, blockRegistry } from './registry';
 import {
   allowedBlockTypes,
   canEditLayout,
+  canManageBlockTypeRules,
   canSetBlockMinRole,
   imageFitsBlock,
   isBlockLocked,
   type LayoutDecision,
 } from './rules';
 import {
+  type BlockTypeRuleInput,
   CONTENT_TYPES,
   type ContentType,
   type EditableLayout,
@@ -291,4 +293,68 @@ export async function saveLayout(
 
     return (await getLayoutForEditing(tx, actor, layout.id, subject, registry))!;
   });
+}
+
+/** The roles a rule can ask for to add a block: only people who can edit add blocks. */
+const ROLES_TO_ADD: readonly Role[] = ['editor', 'manager', 'admin'];
+
+/**
+ * Adds a block type rule: the type may be added to the content type, optionally only on content in
+ * one scope and only by people whose role there is at least `minRoleToAdd`. Only an admin may. The
+ * type must be registered and the scope must exist (`invalid_rule`), and the same rule is given
+ * once (`duplicate_rule`). Rules only add: this never takes a type away from anyone.
+ */
+export async function createBlockTypeRule(
+  db: Executor,
+  actor: Actor,
+  input: BlockTypeRuleInput,
+  registry: BlockRegistry = blockRegistry,
+): Promise<{ id: string }> {
+  requireAllowed(canManageBlockTypeRules(actor));
+  if (
+    !(CONTENT_TYPES as readonly string[]).includes(input.contentType) ||
+    !registry.get(input.blockType) ||
+    (input.minRoleToAdd !== null && !ROLES_TO_ADD.includes(input.minRoleToAdd)) ||
+    (input.scopeId !== null && !z.uuid().safeParse(input.scopeId).success)
+  ) {
+    throw new LayoutError('invalid_rule');
+  }
+
+  try {
+    const [row] = await db
+      .insert(layoutBlockTypes)
+      .values({
+        contentType: input.contentType,
+        blockType: input.blockType,
+        scopeId: input.scopeId,
+        minRoleToAdd: input.minRoleToAdd,
+      })
+      .returning({ id: layoutBlockTypes.id });
+    return row!;
+  } catch (error) {
+    if (isConstraintViolation(error, UNIQUE_VIOLATION, 'layout_block_types_rule_unique')) {
+      throw new LayoutError('duplicate_rule');
+    }
+    if (isConstraintViolation(error, FOREIGN_KEY_VIOLATION)) throw new LayoutError('invalid_rule');
+    throw error;
+  }
+}
+
+/**
+ * Deletes a block type rule. Only an admin may. Blocks of that type that already exist keep
+ * rendering and stay editable: a rule only decides who may add new ones.
+ */
+export async function deleteBlockTypeRule(
+  db: Executor,
+  actor: Actor,
+  ruleId: string,
+): Promise<void> {
+  requireAllowed(canManageBlockTypeRules(actor));
+  if (!z.uuid().safeParse(ruleId).success) throw new LayoutError('not_found');
+
+  const deleted = await db
+    .delete(layoutBlockTypes)
+    .where(eq(layoutBlockTypes.id, ruleId))
+    .returning({ id: layoutBlockTypes.id });
+  if (deleted.length === 0) throw new LayoutError('not_found');
 }

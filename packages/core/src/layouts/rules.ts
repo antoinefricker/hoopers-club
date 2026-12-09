@@ -116,3 +116,10 @@ export function canViewBlock(
 export function imageFitsBlock(image: { minRole: Role }, blockMinRole: Role): boolean {
   return atLeast(blockMinRole, image.minRole);
 }
+
+/** The block type rules are global configuration: only an admin reads and changes them. */
+export function canManageBlockTypeRules(actor: Actor): LayoutDecision {
+  return atLeast(effectiveRole(actor.assignments, null), 'admin')
+    ? allow
+    : deny('insufficient_role');
+}

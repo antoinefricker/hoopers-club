@@ -10,8 +10,14 @@ import { createMemoryStorage } from '../media/memory-storage.server';
 import { builtInBlocks } from './blocks';
 import { MAX_BLOCKS, MAX_MARKDOWN_LENGTH } from './constants';
 import { LayoutError } from './errors';
-import { createLayout, deleteLayout, saveLayout } from './mutations.server';
-import { getLayoutForEditing, getLayoutForViewer } from './queries.server';
+import {
+  createBlockTypeRule,
+  createLayout,
+  deleteBlockTypeRule,
+  deleteLayout,
+  saveLayout,
+} from './mutations.server';
+import { getLayoutForEditing, getLayoutForViewer, listBlockTypeRules } from './queries.server';
 import { type BlockDefinition, blockRegistry, createBlockRegistry } from './registry';
 import type { ContentType, LayoutSubject, SaveBlock } from './types';
 
@@ -1190,6 +1196,220 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
       await refusedWith(deleteLayout(db, admin, randomUUID(), nobody), 'not_found');
       await refusedWith(deleteLayout(db, admin, 'not-an-id', nobody), 'not_found');
       expect(await storedBlocks(layout.id)).toHaveLength(1);
+    });
+  });
+
+  describe('block type rules', () => {
+    it('lets an admin list, add and delete rules', async () => {
+      const { type, registry } = freshQuote();
+      const scopeId = await makeScope('brule-list');
+      await createBlockTypeRule(
+        db,
+        admin,
+        { contentType: 'page', blockType: type, scopeId: null, minRoleToAdd: null },
+        registry,
+      );
+      const scoped = await createBlockTypeRule(
+        db,
+        admin,
+        { contentType: 'post', blockType: type, scopeId, minRoleToAdd: 'manager' },
+        registry,
+      );
+
+      const rules = (await listBlockTypeRules(db, admin, registry)).filter(
+        (rule) => rule.blockType === type,
+      );
+      expect(rules).toMatchObject([
+        {
+          contentType: 'page',
+          scopeId: null,
+          scopeName: null,
+          minRoleToAdd: null,
+          label: 'Citation',
+          registered: true,
+        },
+        { contentType: 'post', scopeId, scopeName: label('brule-list'), minRoleToAdd: 'manager' },
+      ]);
+
+      await deleteBlockTypeRule(db, admin, scoped.id);
+      expect(
+        (await listBlockTypeRules(db, admin, registry)).filter((rule) => rule.blockType === type),
+      ).toHaveLength(1);
+      await refusedWith(deleteBlockTypeRule(db, admin, scoped.id), 'not_found');
+      await refusedWith(deleteBlockTypeRule(db, admin, 'not-an-id'), 'not_found');
+    });
+
+    it('lists the built-in rules and marks a type that is no longer registered', async () => {
+      const ghost = `ghost_rule_${suffix}`;
+      await db.insert(layoutBlockTypes).values({ contentType: 'page', blockType: ghost });
+
+      const rules = await listBlockTypeRules(db, admin);
+
+      expect(rules.filter((rule) => rule.blockType === 'markdown')).toMatchObject([
+        { contentType: 'page', scopeId: null, minRoleToAdd: null, label: 'Texte' },
+        { contentType: 'post', scopeId: null, minRoleToAdd: null },
+      ]);
+      expect(rules.find((rule) => rule.blockType === ghost)).toMatchObject({
+        registered: false,
+        label: ghost,
+      });
+    });
+
+    it('is refused to everyone but a global admin', async () => {
+      const { type, registry } = freshQuote();
+      const input = {
+        contentType: 'page' as const,
+        blockType: type,
+        scopeId: null,
+        minRoleToAdd: null,
+      };
+      const manager = person('rule-manager', on('manager'));
+      const rule = await createBlockTypeRule(db, admin, input, registry);
+
+      for (const actor of [manager, globalEditor, viewer]) {
+        await refusedWith(listBlockTypeRules(db, actor), 'forbidden', 'insufficient_role');
+        await refusedWith(createBlockTypeRule(db, actor, input, registry), 'forbidden');
+        await refusedWith(deleteBlockTypeRule(db, actor, rule.id), 'forbidden');
+      }
+      expect(
+        await listBlockTypeRules(db, admin, registry).then((all) =>
+          all.some((r) => r.id === rule.id),
+        ),
+      ).toBe(true);
+    });
+
+    it('refuses a type that is not registered, an unknown scope and a role that cannot edit', async () => {
+      const { type, registry } = freshQuote();
+      const input = {
+        contentType: 'page' as const,
+        blockType: type,
+        scopeId: null,
+        minRoleToAdd: null,
+      };
+
+      await refusedWith(
+        createBlockTypeRule(db, admin, { ...input, blockType: `unknown_${suffix}` }, registry),
+        'invalid_rule',
+      );
+      await refusedWith(
+        createBlockTypeRule(db, admin, { ...input, scopeId: randomUUID() }, registry),
+        'invalid_rule',
+      );
+      await refusedWith(
+        createBlockTypeRule(db, admin, { ...input, scopeId: 'not-an-id' }, registry),
+        'invalid_rule',
+      );
+      for (const role of ['member', 'viewer', 'public'] as const) {
+        await refusedWith(
+          createBlockTypeRule(db, admin, { ...input, minRoleToAdd: role }, registry),
+          'invalid_rule',
+        );
+      }
+      await refusedWith(
+        createBlockTypeRule(db, admin, { ...input, contentType: 'menu' as ContentType }, registry),
+        'invalid_rule',
+      );
+      expect(
+        (await listBlockTypeRules(db, admin, registry)).filter((rule) => rule.blockType === type),
+      ).toEqual([]);
+    });
+
+    it('refuses the same rule twice, whether the scope and the role are set or not', async () => {
+      const { type, registry } = freshQuote();
+      const scopeId = await makeScope('brule-dup');
+      const inputs = [
+        { contentType: 'page' as const, blockType: type, scopeId: null, minRoleToAdd: null },
+        { contentType: 'page' as const, blockType: type, scopeId, minRoleToAdd: null },
+        {
+          contentType: 'page' as const,
+          blockType: type,
+          scopeId: null,
+          minRoleToAdd: 'admin' as const,
+        },
+        {
+          contentType: 'page' as const,
+          blockType: type,
+          scopeId,
+          minRoleToAdd: 'manager' as const,
+        },
+      ];
+      for (const input of inputs) await createBlockTypeRule(db, admin, input, registry);
+      for (const input of inputs) {
+        await refusedWith(createBlockTypeRule(db, admin, input, registry), 'duplicate_rule');
+      }
+    });
+
+    it('lets a rule for a scope show the type to the editors of that scope only', async () => {
+      const { type, registry } = freshQuote();
+      const scopeA = await makeScope('brule-a');
+      const scopeB = await makeScope('brule-b');
+      const editorA = person('rule-ea', on('editor', scopeA));
+      const editorB = person('rule-eb', on('editor', scopeB));
+      const layoutA = await makeLayout();
+      await createBlockTypeRule(
+        db,
+        admin,
+        { contentType: 'page', blockType: type, scopeId: scopeA, minRoleToAdd: null },
+        registry,
+      );
+
+      const typesFor = async (actor: Actor, scopeId: string) =>
+        (await getLayoutForEditing(db, actor, layoutA.id, { scopeId }, registry))?.allowedTypes;
+      expect(await typesFor(editorA, scopeA)).toContain(type);
+      expect(await typesFor(editorB, scopeB)).not.toContain(type);
+      expect(await typesFor(editorA, scopeB)).not.toContain(type);
+    });
+
+    it('stops offering a type when its last rule goes, while blocks of that type still save', async () => {
+      const { type, registry } = freshQuote();
+      const rule = await createBlockTypeRule(
+        db,
+        admin,
+        { contentType: 'page', blockType: type, scopeId: null, minRoleToAdd: null },
+        registry,
+      );
+      const author = await persisted(person('rule-author', on('editor')));
+      const created = await createLayout(db, author, nobody, 'page', registry).then(trackLayout);
+      const blockId = randomUUID();
+      const saved = await saveLayout(
+        db,
+        author,
+        created.id,
+        nobody,
+        { expectedVersion: created.version, blocks: [quoteBlock(blockId, type, 'Un')] },
+        registry,
+      );
+      expect(saved.allowedTypes).toContain(type);
+
+      await deleteBlockTypeRule(db, admin, rule.id);
+
+      const editable = await getLayoutForEditing(db, author, created.id, nobody, registry);
+      expect(editable?.allowedTypes).not.toContain(type);
+      expect(editable?.blocks).toHaveLength(1);
+      // The block that exists stays editable; a new one of that type is refused.
+      const edited = await saveLayout(
+        db,
+        author,
+        created.id,
+        nobody,
+        { expectedVersion: saved.version, blocks: [quoteBlock(blockId, type, 'Deux')] },
+        registry,
+      );
+      expect(edited.version).toBe(saved.version + 1);
+      await refusedWith(
+        saveLayout(
+          db,
+          author,
+          created.id,
+          nobody,
+          {
+            expectedVersion: edited.version,
+            blocks: [quoteBlock(blockId, type), quoteBlock(randomUUID(), type)],
+          },
+          registry,
+        ),
+        'block_type_disabled',
+      );
     });
   });
 
