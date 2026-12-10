@@ -60,7 +60,12 @@ const scopes = [
 
 /** Renders the screen and records the form data of each submission. */
 function renderScreen(
-  options: { result?: ScopesActionData; list?: typeof scopes; answer?: ScopesActionData } = {},
+  options: {
+    result?: ScopesActionData;
+    list?: typeof scopes;
+    /** What the action answers; with several, one per submission, the last one repeating. */
+    answer?: ScopesActionData | ScopesActionData[];
+  } = {},
 ) {
   const submissions: Record<string, string>[] = [];
   const Stub = createRoutesStub([
@@ -72,7 +77,8 @@ function renderScreen(
       },
       action: async ({ request }) => {
         submissions.push(Object.fromEntries(await request.formData()) as Record<string, string>);
-        return options.answer ?? null;
+        const answers = Array.isArray(options.answer) ? options.answer : [options.answer];
+        return answers[Math.min(submissions.length, answers.length) - 1] ?? null;
       },
     },
   ]);
@@ -208,6 +214,30 @@ describe('ScopesScreen', () => {
     await screen.findByRole('status');
     expect(screen.getByLabelText('Libellé du nouveau périmètre')).toHaveValue('');
     expect(screen.getByLabelText('Identifiant du nouveau périmètre')).toHaveValue('');
+  });
+
+  it('keeps what was typed when a creation fails after another one worked', async () => {
+    const person = userEvent.setup();
+    renderScreen({
+      answer: [
+        { ok: true, intent: 'create', message: 'Le périmètre « X » a été créé.' },
+        { ok: false, intent: 'create', message: 'Un périmètre porte déjà ce libellé.' },
+      ],
+    });
+    // The fields are read again each time: a creation that worked replaces them.
+    const label = () => screen.getByLabelText('Libellé du nouveau périmètre');
+
+    await person.type(label(), 'X');
+    await person.click(screen.getByRole('button', { name: 'Créer le périmètre' }));
+    await screen.findByRole('status');
+    expect(label()).toHaveValue('');
+
+    await person.type(label(), 'Jeunes');
+    await person.click(screen.getByRole('button', { name: 'Créer le périmètre' }));
+
+    await screen.findByRole('alert');
+    expect(label()).toHaveValue('Jeunes');
+    expect(screen.getByLabelText('Identifiant du nouveau périmètre')).toHaveValue('jeunes');
   });
 
   it('keeps what was typed when the creation fails', async () => {

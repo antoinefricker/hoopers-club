@@ -58,9 +58,15 @@ type ScopesScreenProps = {
 };
 
 export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
-  // The fields start again from nothing once a scope is created, and keep what was typed after a
-  // failure: the message of a success changes with the scope, so it works as the key.
-  const createdKey = result?.ok && result.intent === 'create' ? result.message : '';
+  // The fields start again from nothing each time a scope is created, and keep what was typed
+  // after a failure, even one that follows a success. Each answer is a new object, so the count
+  // goes up once per creation that worked (and not again when the screen renders twice).
+  const [handled, setHandled] = useState<ScopesActionData>(undefined);
+  const [createdCount, setCreatedCount] = useState(0);
+  if (result?.ok && result.intent === 'create' && result !== handled) {
+    setHandled(result);
+    setCreatedCount(createdCount + 1);
+  }
 
   return (
     <div className="grid max-w-4xl gap-6">
@@ -84,7 +90,7 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
       <Form method="post" className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="intent" value="create" />
         <ScopeFields
-          key={createdKey}
+          key={createdCount}
           labelText="Libellé du nouveau périmètre"
           nameText="Identifiant du nouveau périmètre"
           className="w-72"
