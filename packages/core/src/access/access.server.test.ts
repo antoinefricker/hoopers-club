@@ -161,8 +161,8 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
       });
 
       it('orders by name, pages the result and gives the total', async () => {
-        for (const name of ['E', 'B', 'D', 'A', 'C']) await createUser(`page-${name}`);
-        const query = `page-`;
+        for (const name of ['E', 'B', 'D', 'A', 'C']) await createUser(`userlist-paging-${name}`);
+        const query = `userlist-paging-`;
         const ids = (page: number) =>
           listUsers(db, { query: `${query}`, pageSize: 2, page }).then((r) =>
             r.users.map((u) => u.id.replace(`-${suffix}`, '')),
@@ -171,9 +171,9 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         const first = await listUsers(db, { query, pageSize: 2, page: 1 });
 
         expect(first).toMatchObject({ total: 5, page: 1, pageSize: 2 });
-        expect(await ids(1)).toEqual(['page-A', 'page-B']);
-        expect(await ids(2)).toEqual(['page-C', 'page-D']);
-        expect(await ids(3)).toEqual(['page-E']);
+        expect(await ids(1)).toEqual(['userlist-paging-A', 'userlist-paging-B']);
+        expect(await ids(2)).toEqual(['userlist-paging-C', 'userlist-paging-D']);
+        expect(await ids(3)).toEqual(['userlist-paging-E']);
         expect(await ids(4)).toEqual([]);
       });
 
