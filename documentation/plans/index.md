@@ -11,3 +11,4 @@
 | 007   | [Layouts](007-layouts-12-2026.md)                                 | Done   |
 | 008   | [Pages](008-pages-12-2026.md)                                     | Draft  |
 | 014   | [Scope slugs and display labels](014-scope-slugs-12-2026.md)      | Done   |
+| 015   | [Site header](015-site-header-12-2026.md)                         | Draft  |
