@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Actor, Assignment } from '../access/types';
+import { isPubliclyVisible } from '../pages/rules';
 import { indexPages } from '../pages/tree';
 import type { PageRecord } from '../pages/types';
 import {
@@ -10,6 +11,7 @@ import {
   isTargetVisible,
   isUrlTargetAllowed,
   MAX_ITEMS_PER_MENU,
+  pageStateOf,
   validateTree,
   type VisibilityContext,
   visibleMenuTree,
@@ -334,5 +336,47 @@ describe('visibleMenuTree', () => {
 
   it('returns nothing for an empty menu', () => {
     expect(visibleMenuTree([], visitor)).toEqual([]);
+  });
+});
+
+describe('pageStateOf', () => {
+  const state = (override: Partial<PageRecord> | null) =>
+    pageStateOf(override === null ? null : page('p', override), NOW);
+
+  it('is ok for a page that is public now', () => {
+    expect(state({})).toBe('ok');
+    expect(
+      state({
+        publicationStartDate: new Date(NOW.getTime() - DAY),
+        publicationEndDate: new Date(NOW.getTime() + DAY),
+      }),
+    ).toBe('ok');
+  });
+
+  it('says why a page is not public', () => {
+    expect(state({ publicationStatus: 'draft' })).toBe('draft');
+    expect(state({ publicationStatus: 'withdrawn' })).toBe('withdrawn');
+    expect(state({ publicationStartDate: new Date(NOW.getTime() + DAY) })).toBe('scheduled');
+    expect(state({ publicationEndDate: new Date(NOW.getTime() - DAY) })).toBe('expired');
+  });
+
+  it('puts the end at the moment the page stops being public', () => {
+    expect(state({ publicationEndDate: NOW })).toBe('expired');
+  });
+
+  it('is deleted when there is no page', () => {
+    expect(state(null)).toBe('deleted');
+  });
+
+  it('agrees with the visibility rule: ok exactly when the page is public', () => {
+    for (const override of [
+      {},
+      { publicationStatus: 'draft' as const },
+      { publicationStartDate: new Date(NOW.getTime() + DAY) },
+      { publicationEndDate: new Date(NOW.getTime() - DAY) },
+    ]) {
+      const record = page('p', override);
+      expect(pageStateOf(record, NOW) === 'ok').toBe(isPubliclyVisible(record, NOW));
+    }
   });
 });

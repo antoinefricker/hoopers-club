@@ -4,7 +4,15 @@ import { atLeast, effectiveRole } from '../access/rules';
 import type { Actor } from '../access/types';
 import { canViewPage, isPubliclyVisible } from '../pages/rules';
 import type { PageIndex } from '../pages/tree';
-import type { MenuItemNode, MenuTarget, MenuTreeNode, RouteAudience, RouteKey } from './types';
+import type { PageNode } from '../pages/types';
+import type {
+  MenuItemNode,
+  MenuTarget,
+  MenuTreeNode,
+  PageState,
+  RouteAudience,
+  RouteKey,
+} from './types';
 
 /** A menu has at most two levels: root items and their children. */
 export const MAX_MENU_DEPTH = 2;
@@ -106,6 +114,22 @@ export function buildMenuTree(items: readonly MenuItemNode[]): MenuTreeNode[] {
   roots.sort(byPosition);
   for (const node of nodes.values()) node.children.sort(byPosition);
   return roots;
+}
+
+/**
+ * What the editor says about a page item: `ok` when the page is public now, else why not. A page
+ * that is published but outside its dates is `scheduled` or `expired`.
+ */
+export function pageStateOf(
+  page: Pick<PageNode, 'publicationStatus' | 'publicationStartDate' | 'publicationEndDate'> | null,
+  now: Date,
+): PageState {
+  if (!page) return 'deleted';
+  if (page.publicationStatus === 'draft') return 'draft';
+  if (page.publicationStatus === 'withdrawn') return 'withdrawn';
+  if (page.publicationStartDate && now < page.publicationStartDate) return 'scheduled';
+  if (page.publicationEndDate && now >= page.publicationEndDate) return 'expired';
+  return 'ok';
 }
 
 /** What a viewer's visibility depends on: the pages, who looks (a visitor when null) and when. */
