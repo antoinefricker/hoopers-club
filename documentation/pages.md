@@ -53,18 +53,18 @@ Dates are typed in Europe/Paris time in `datetime-local` fields and stored in UT
 
 ## Rights
 
-| Action                          | Who                                                                                                                                        |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Create a page                   | `editor` on the effective scope of the parent; a first-level page needs a global role.                                                     |
-| Edit a page and its layout      | `editor` on the effective scope of the page.                                                                                               |
-| Change the status and the dates | `manager` on the page. Others see the fields disabled.                                                                                     |
-| Delete a page                   | `manager` on the page, or an `editor` for their own draft. A page with children is refused.                                                |
-| Change the scope                | `manager` on the page, to a scope they hold as a manager. `inherit` and `none` need a global `manager`, since they can widen the audience. |
-| Set `minRole`                   | Up to the person's own role on the page, so nobody locks themselves out.                                                                   |
-| Move a page                     | The edit right on the page and on the new parent. The form warns when the inherited scope changes.                                         |
-| Create or delete the home page  | Create: a global `manager`. Delete: a global `admin`.                                                                                      |
+| Action                          | Who                                                                                                                                                                                                                                                       |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create a page                   | `editor` on the effective scope of the parent; a first-level page needs a global role.                                                                                                                                                                    |
+| Edit a page and its layout      | `editor` on the effective scope of the page.                                                                                                                                                                                                              |
+| Change the status and the dates | `manager` on the page. Others see the fields disabled.                                                                                                                                                                                                    |
+| Delete a page                   | `manager` on the page, or an `editor` for their own draft. A page with children is refused.                                                                                                                                                               |
+| Change the scope                | `manager` on the page, to a scope they hold as a manager. `inherit` and `none` need a global `manager`, since they can widen the audience.                                                                                                                |
+| Set `minRole`                   | Up to the person's own role on the page, so nobody locks themselves out. The restriction in force must not be above that role either: nobody opens up a page restricted above their rank. A move changes the inherited role, so it follows the same rule. |
+| Move a page                     | The edit right on the page and on the new parent. The form warns when the inherited scope changes.                                                                                                                                                        |
+| Create or delete the home page  | Create: a global `manager`. Delete: a global `admin`.                                                                                                                                                                                                     |
 
-The rules are pure functions in `rules.ts` (`canCreatePage`, `canEditPage`, `canPublish`, `canDeletePage`, `canDeleteDraft`, `canChangeScope`, `canSetMinRole`, `canMovePage`, `scopeChangesOnMove`, `canHaveChild`); mutations enforce them again, and screens only offer what they allow. A refusal is `PageError('forbidden', reason)` with the reason `insufficient_role`, `out_of_scope`, `above_own_rank`, `max_depth`, `home_page` or `not_own_draft`.
+The rules are pure functions in `rules.ts` (`canCreatePage`, `canEditPage`, `canPublish`, `canDeletePage`, `canDeleteDraft`, `canChangeScope`, `canSetMinRole`, `canChangeMinRole`, `canMovePage`, `scopeChangesOnMove`, `canHaveChild`); mutations enforce them again, and screens only offer what they allow. A refusal is `PageError('forbidden', reason)` with the reason `insufficient_role`, `out_of_scope`, `above_own_rank`, `max_depth`, `home_page` or `not_own_draft`.
 
 ## Core API
 

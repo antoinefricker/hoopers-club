@@ -161,6 +161,23 @@ export function canSetMinRole(actor: Actor, subject: PageSubject, minRole: Role)
 }
 
 /**
+ * Changing who may view a page (its own minimum role, or the one it inherits when it moves) needs
+ * the rank of both the old and the new audience: nobody opens up a page restricted above their own
+ * role, and nobody restricts one above it. Each side is measured on its own effective scope. A
+ * change that leaves the effective role as it is needs nothing more than the edit right.
+ */
+export function canChangeMinRole(
+  actor: Actor,
+  current: EffectivePage,
+  next: EffectivePage,
+): PageDecision {
+  if (current.minRole === next.minRole) return allow;
+  const holdsCurrent = atLeast(roleOn(actor, current), current.minRole);
+  const holdsNext = atLeast(roleOn(actor, next), next.minRole);
+  return holdsCurrent && holdsNext ? allow : deny('above_own_rank');
+}
+
+/**
  * Moving a page needs the edit right on the page and on the new parent (a global role for the
  * root). The home page stays where it is.
  */

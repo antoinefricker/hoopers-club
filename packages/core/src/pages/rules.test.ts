@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Actor, Assignment } from '../access/types';
 import {
+  canChangeMinRole,
   canChangeScope,
   canCreatePage,
   canDeleteDraft,
@@ -166,6 +167,59 @@ describe('canSetMinRole', () => {
     expect(canSetMinRole(editorA, { scopeId: A }, 'editor')).toEqual(allowed);
     expect(canSetMinRole(editorA, { scopeId: B }, 'editor')).toEqual(refused('above_own_rank'));
     expect(canSetMinRole(editorA, { scopeId: B }, 'viewer')).toEqual(allowed);
+  });
+});
+
+describe('canChangeMinRole', () => {
+  const effective = (
+    minRole: 'public' | 'viewer' | 'member' | 'editor' | 'manager',
+    scopeId: string | null = null,
+  ) => ({
+    scopeId,
+    minRole,
+  });
+
+  it('allows a change that leaves the effective role as it is', () => {
+    expect(canChangeMinRole(editorA, effective('manager', A), effective('manager', A))).toEqual(
+      allowed,
+    );
+  });
+
+  it('refuses to lower a restriction above the actor rank, and to remove it', () => {
+    expect(canChangeMinRole(editorA, effective('manager', A), effective('public', A))).toEqual(
+      refused('above_own_rank'),
+    );
+    expect(canChangeMinRole(editorA, effective('manager', A), effective('member', A))).toEqual(
+      refused('above_own_rank'),
+    );
+  });
+
+  it('refuses to restrict a page above the actor rank', () => {
+    expect(canChangeMinRole(editorA, effective('public', A), effective('manager', A))).toEqual(
+      refused('above_own_rank'),
+    );
+  });
+
+  it('lets an actor change a restriction up to the role they hold', () => {
+    expect(canChangeMinRole(editorA, effective('editor', A), effective('public', A))).toEqual(
+      allowed,
+    );
+    expect(canChangeMinRole(editorA, effective('public', A), effective('editor', A))).toEqual(
+      allowed,
+    );
+    expect(canChangeMinRole(managerA, effective('manager', A), effective('public', A))).toEqual(
+      allowed,
+    );
+  });
+
+  it('measures each side on its own scope', () => {
+    // Moved out of scope A: the new role is measured on scope B, where the editor holds nothing.
+    expect(canChangeMinRole(editorA, effective('public', A), effective('editor', B))).toEqual(
+      refused('above_own_rank'),
+    );
+    expect(canChangeMinRole(editorA, effective('editor', B), effective('public', A))).toEqual(
+      refused('above_own_rank'),
+    );
   });
 });
 
