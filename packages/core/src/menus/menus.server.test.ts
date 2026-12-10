@@ -509,6 +509,12 @@ describe.skipIf(!process.env.DATABASE_URL)('menus (database)', () => {
         expect.arrayContaining([open.id, draft.id]),
       );
       expect(menu.pages.map((page) => page.id)).not.toContain(gone.id);
+      const choices = new Map(menu.pages.map((page) => [page.id, page.state]));
+      expect([choices.get(open.id), choices.get(draft.id), choices.get(over.id)]).toEqual([
+        'ok',
+        'draft',
+        'expired',
+      ]);
     });
   });
 

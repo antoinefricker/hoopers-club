@@ -107,6 +107,7 @@ export async function getMenuForEditing(
     path: page.path,
     depth: index.chainOf(page.id).length,
     minRole: index.effectiveOf(page.id).minRole,
+    state: pageStateOf(page, now),
   }));
   return { key, version: menu.version, items, pages };
 }

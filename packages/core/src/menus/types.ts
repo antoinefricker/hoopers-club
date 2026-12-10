@@ -50,7 +50,15 @@ export type EditorMenuItem = MenuItemNode & {
 };
 
 /** A page that an item can point to, in tree order. */
-export type PageChoice = { id: string; title: string; path: string; depth: number; minRole: Role };
+export type PageChoice = {
+  id: string;
+  title: string;
+  path: string;
+  depth: number;
+  minRole: Role;
+  /** Whether the page is public now, so the editor can flag a choice that is not. */
+  state: PageState;
+};
 
 /** A menu as the editor reads it. `items` is flat, in tree order: a parent, then its children. */
 export type MenuForEditing = {
