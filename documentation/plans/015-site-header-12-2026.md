@@ -146,3 +146,11 @@ Done when the roadmap, the index, the kickoff and the README agree with the code
 4. **Title length.** 80 characters.
 5. **Error pages.** The 404 and error pages keep their present look, without the header.
 6. **Order with plan 010.** The roadmap puts Menus first. Whichever plan lands first creates `_public.tsx`; the other adds to it.
+
+## Changes made while implementing
+
+- The banner is an `<img>` behind the header (with `alt=""`), not a CSS background, so that the browser can pick the cached `1600` variant and the preview and the public site draw the same markup.
+- `/admin/entete` is open to a global admin only: a scoped admin gets a 403 when the page loads, instead of a form that the module would refuse to save.
+- Tests that change the shared settings row take a lock (`test-site-settings-lock.ts`), and the schema tests of `packages/db` run on a scratch copy of the table, because test files run in parallel on one database.
+- `FALLBACK_SITE_TITLE` (`HoopersClub`) stays in `features/pages/seo.ts` for the tags of the error pages, where the layout has not loaded.
+- The roadmap entry is not updated by this branch: the 015 row and section come with the roadmap pull request (`roadmap-updates`), and are marked implemented once it is merged.

@@ -217,7 +217,11 @@ Managers and admins reach the users screen. It lists every user (name, email, ro
 
 ### Administration area
 
-`/admin` is for `editor` and above. Its navigation is filtered by rank (users and invitations for managers, scopes for admins) and becomes a drawer on small screens. Every route checks its own rank, since a child loader can be called without the layout: a visitor is redirected to the login page, and a signed-in user whose rank is too low gets a 403 shown as an "Accès refusé" page.
+`/admin` is for `editor` and above. Its navigation is filtered by rank (users and invitations for managers, scopes, block types and the site header for admins) and becomes a drawer on small screens. Every route checks its own rank, since a child loader can be called without the layout: a visitor is redirected to the login page, and a signed-in user whose rank is too low gets a 403 shown as an "Accès refusé" page.
+
+### Site settings
+
+The title, the header colour and the two header images (a banner and a logo) of the public site are settings of the whole site, kept in one row. Everyone reads them; only a global `admin` changes them, in `/admin/entete`. The images must be public, and the library refuses to restrict or delete one that the header uses. The reference is [site.md](site.md).
 
 ### Authentication
 
@@ -343,5 +347,5 @@ The Media module is a library of images used by `seoImage` fields and by layout 
 - public images (`minRole` `public`) are stored in a public bucket and cached through the CDN; restricted images are stored in a private bucket and served through the app, which checks the user's rank and redirects to a short-lived presigned URL
 - a block can only use images whose `minRole` is at or below the block's own; the admin warns when a public image is used only in restricted blocks
 - an image that a block uses cannot be deleted, and cannot be made more restricted than the least restricted block that uses it; the refusal says how many blocks use it
-- `seoImage` must be a public image
+- `seoImage` and the banner and logo of the site header must be public images, and an image that a page or the header uses as such cannot be restricted or deleted
 - every image is addressed as `/medias/:id/:variant`: a public image redirects to the CDN, a restricted one to a presigned URL valid for 60 seconds after the rank check, with `401` for a visitor, `403` for a signed-in user whose rank is too low and `404` for an unknown id or variant; the routes, the limits and the error codes are described in [media-routes.md](media-routes.md)
