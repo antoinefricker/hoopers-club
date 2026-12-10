@@ -1,4 +1,5 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { Link } from 'react-router';
 
 type SiteHeaderProps = {
   title: string;
@@ -12,6 +13,8 @@ type SiteHeaderProps = {
   logoSrc: string | null;
   /** When set, the title and the logo link there (the public site links to the home page). */
   href?: string;
+  /** A place after the title, for the menu of the site. */
+  children?: ReactNode;
 };
 
 /**
@@ -26,6 +29,7 @@ export function SiteHeader({
   bannerSrc,
   logoSrc,
   href,
+  children,
 }: SiteHeaderProps): ReactElement {
   const content = (
     <>
@@ -59,12 +63,13 @@ export function SiteHeader({
       )}
       <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-6">
         {href ? (
-          <a href={href} className="flex items-center gap-3" style={{ color: 'inherit' }}>
+          <Link to={href} className="flex items-center gap-3" style={{ color: 'inherit' }}>
             {content}
-          </a>
+          </Link>
         ) : (
           <div className="flex items-center gap-3">{content}</div>
         )}
+        {children}
       </div>
     </header>
   );

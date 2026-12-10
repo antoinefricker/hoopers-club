@@ -194,6 +194,33 @@ describe('home page from the pages', () => {
     expect(screen.queryByRole('link', { name: 'Se connecter' })).not.toBeInTheDocument();
   });
 
+  it('puts the title of the site in the placeholder, its tab title and its page tags', async () => {
+    const matches = [{ id: 'routes/_public', loaderData: { site: { title: 'Les Hoopers' } } }];
+    const Stub = createRoutesStub([
+      {
+        id: 'routes/_public',
+        path: '/',
+        loader: () => ({ site: { title: 'Les Hoopers' } }),
+        children: [
+          {
+            index: true,
+            Component: Home as never,
+            loader: () => ({ kind: 'none', canAccessAdmin: false }),
+          },
+        ],
+      },
+    ]);
+    render(<Stub />);
+    expect(await screen.findByRole('heading', { name: 'Les Hoopers' })).toBeInTheDocument();
+
+    expect(
+      meta({ loaderData: { kind: 'none', canAccessAdmin: false }, matches } as never),
+    ).toContainEqual({ title: 'Les Hoopers' });
+    expect(meta({ loaderData: view(), matches } as never)).toContainEqual({
+      title: 'Accueil – Les Hoopers',
+    });
+  });
+
   it('describes the home page with its own tags', () => {
     const tags = meta({ loaderData: view() } as unknown as Parameters<typeof meta>[0]);
 

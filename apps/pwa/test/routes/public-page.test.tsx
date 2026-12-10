@@ -145,6 +145,20 @@ describe('public page route', () => {
     ]);
   });
 
+  it('puts the title of the site in the tab title and in og:site_name', () => {
+    const matches = [{ id: 'routes/_public', loaderData: { site: { title: 'Les Hoopers' } } }];
+
+    expect(meta({ loaderData: view(), matches } as never)).toEqual(
+      expect.arrayContaining([
+        { title: 'Nos équipes – Les Hoopers' },
+        { property: 'og:site_name', content: 'Les Hoopers' },
+      ]),
+    );
+    expect(meta({ loaderData: undefined, matches } as never)).toEqual([
+      { title: 'Page introuvable – Les Hoopers' },
+    ]);
+  });
+
   it('renders the page', async () => {
     const Stub = createRoutesStub([
       { path: '/club/equipes', Component: PublicPage as never, loader: () => view() },
