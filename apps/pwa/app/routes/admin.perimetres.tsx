@@ -23,9 +23,10 @@ export async function action({ request }: Route.ActionArgs) {
   const { actor } = await requireRole(request, 'admin');
   const form = await request.formData();
   const text = (name: string) => String(form.get(name) ?? '');
+  const intent = form.get('intent');
 
   try {
-    switch (form.get('intent')) {
+    switch (intent) {
       case 'create': {
         const scope = await createScope(database.db, actor.userId, {
           label: text('label'),
@@ -56,7 +57,15 @@ export async function action({ request }: Route.ActionArgs) {
         return data({ ok: false, message: 'Action inconnue.' }, { status: 400 });
     }
   } catch (error) {
-    return data({ ok: false, message: actionErrorMessage(error) }, { status: 400 });
+    // The intent tells the screen which form the failure belongs to.
+    return data(
+      {
+        ok: false,
+        intent: intent === 'create' ? ('create' as const) : undefined,
+        message: actionErrorMessage(error),
+      },
+      { status: 400 },
+    );
   }
 }
 

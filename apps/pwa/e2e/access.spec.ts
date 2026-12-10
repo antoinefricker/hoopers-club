@@ -121,8 +121,14 @@ test.describe('scopes', () => {
     const identifier = `equipe-jeunes-${runId}`;
     const newLabel = page.getByLabel('Libellé du nouveau périmètre');
     const newIdentifier = page.getByLabel('Identifiant du nouveau périmètre');
+    const open = page.getByRole('button', { name: 'Créer un périmètre' });
     await signIn(page, admin);
     await page.goto('/admin/perimetres');
+
+    // The form is in a dialog, closed until the button is used.
+    await expect(newLabel).toHaveCount(0);
+    await open.click();
+    await expect(newLabel).toBeFocused();
 
     // The identifier follows the label, and the screen says what will be stored.
     await newLabel.fill(label);
@@ -133,11 +139,14 @@ test.describe('scopes', () => {
     const row = page.getByRole('row', { name: new RegExp(label) });
     await expect(row.getByRole('cell').nth(0)).toHaveText(label);
     await expect(row.getByRole('cell').nth(1)).toHaveText(identifier);
-    // Both fields are empty again for the next one.
+    // The dialog closes, and opens with empty fields for the next one.
+    await expect(newLabel).toHaveCount(0);
+    await open.click();
     await expect(newLabel).toHaveValue('');
     await expect(newIdentifier).toHaveValue('');
 
-    // The same label, whatever its case, is refused on its own; what was typed is kept.
+    // The same label, whatever its case, is refused on its own; the dialog stays open with what
+    // was typed.
     await newLabel.fill(`Équipe jeunes ${runId}`);
     await newIdentifier.fill(`autre-${runId}`);
     await page.getByRole('button', { name: 'Créer le périmètre' }).click();
@@ -150,6 +159,10 @@ test.describe('scopes', () => {
     await newIdentifier.fill(identifier.toUpperCase());
     await page.getByRole('button', { name: 'Créer le périmètre' }).click();
     await expect(page.getByRole('alert')).toHaveText('Un périmètre porte déjà cet identifiant.');
+
+    // The dialog can be left without creating anything.
+    await page.getByRole('button', { name: 'Annuler' }).click();
+    await expect(newLabel).toHaveCount(0);
 
     // Renaming: the identifier was the slug of the label, so it follows the new label.
     const renamed = `Jeunes U13 ${runId}`;
@@ -183,6 +196,7 @@ test.describe('scopes', () => {
     const identifier = `equipe-partenaires-${runId}`;
     await signIn(page, admin);
     await page.goto('/admin/perimetres');
+    await page.getByRole('button', { name: 'Créer un périmètre' }).click();
     await page.getByLabel('Libellé du nouveau périmètre').fill(label);
     await page.getByRole('button', { name: 'Créer le périmètre' }).click();
     await expect(page.getByRole('status')).toHaveText(`Le périmètre « ${label} » a été créé.`);

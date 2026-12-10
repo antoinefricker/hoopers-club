@@ -1,6 +1,6 @@
 import type { ScopeSummary } from '@hoopers-club/core/access/queries.server';
 import { slugifyScopeName } from '@hoopers-club/core/access/slug';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Form } from 'react-router';
 
@@ -58,27 +58,66 @@ type ScopesScreenProps = {
 };
 
 export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
-  // The fields start again from nothing each time a scope is created, and keep what was typed
-  // after a failure, even one that follows a success. Each answer is a new object, so the count
-  // goes up once per creation that worked (and not again when the screen renders twice).
+  // The form closes once a scope is created, and its fields are made again the next time it opens.
+  // After a failure it stays open with what was typed. Each answer is a new object, so this runs
+  // once per creation that worked, and not again when the screen renders twice.
+  const [createOpen, setCreateOpen] = useState(false);
   const [handled, setHandled] = useState<ScopesActionData>(undefined);
-  const [createdCount, setCreatedCount] = useState(0);
   if (result?.ok && result.intent === 'create' && result !== handled) {
     setHandled(result);
-    setCreatedCount(createdCount + 1);
+    setCreateOpen(false);
   }
+
+  const createFailed = result?.ok === false && result.intent === 'create';
 
   return (
     <div className="grid max-w-4xl gap-6">
-      <div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <h1 className="text-3xl font-bold">Périmètres</h1>
-        <p className="mt-2 text-muted-foreground">
-          Un périmètre regroupe des contenus. Un gestionnaire ou un éditeur peut être limité à un ou
-          plusieurs périmètres.
-        </p>
+        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+          <DialogTrigger asChild>
+            <Button variant="accent">
+              <Plus aria-hidden="true" />
+              Créer un périmètre
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <Form method="post" className="grid gap-4">
+              <DialogHeader>
+                <DialogTitle>Nouveau périmètre</DialogTitle>
+                <DialogDescription>
+                  Un périmètre regroupe des contenus. Un gestionnaire ou un éditeur peut être limité
+                  à un ou plusieurs périmètres. Le libellé est affiché partout ; l’identifiant en
+                  est tiré, et peut être modifié.
+                </DialogDescription>
+              </DialogHeader>
+              {/* The page behind a dialog cannot be read, so a failure is told here. */}
+              {createFailed && (
+                <Alert variant="destructive" role="alert">
+                  <AlertDescription>{result.message}</AlertDescription>
+                </Alert>
+              )}
+              <input type="hidden" name="intent" value="create" />
+              <ScopeFields
+                labelText="Libellé du nouveau périmètre"
+                nameText="Identifiant du nouveau périmètre"
+              />
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button type="button" variant="outline">
+                    Annuler
+                  </Button>
+                </DialogClose>
+                <Button type="submit" variant="accent">
+                  Créer le périmètre
+                </Button>
+              </DialogFooter>
+            </Form>
+          </DialogContent>
+        </Dialog>
       </div>
 
-      {result && (
+      {result && !(createOpen && createFailed) && (
         <Alert
           variant={result.ok ? 'default' : 'destructive'}
           role={result.ok ? 'status' : 'alert'}
@@ -86,19 +125,6 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
           <AlertDescription>{result.message}</AlertDescription>
         </Alert>
       )}
-
-      <Form method="post" className="flex flex-wrap items-end gap-3">
-        <input type="hidden" name="intent" value="create" />
-        <ScopeFields
-          key={createdCount}
-          labelText="Libellé du nouveau périmètre"
-          nameText="Identifiant du nouveau périmètre"
-          className="w-72"
-        />
-        <Button type="submit" variant="accent">
-          Créer le périmètre
-        </Button>
-      </Form>
 
       {scopes.length === 0 ? (
         <p>Aucun périmètre pour le moment.</p>

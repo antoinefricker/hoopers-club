@@ -125,7 +125,12 @@ describe('scopes action', () => {
     };
 
     expect(result.init.status).toBe(400);
-    expect(result.data).toEqual({ ok: false, message: 'Un périmètre porte déjà ce libellé.' });
+    // The intent comes back, so that the screen knows which form the failure belongs to.
+    expect(result.data).toEqual({
+      ok: false,
+      intent: 'create',
+      message: 'Un périmètre porte déjà ce libellé.',
+    });
   });
 
   it('answers a taken identifier in French', async () => {
