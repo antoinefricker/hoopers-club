@@ -24,6 +24,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 008 | Pages                          | 007        | yes         |
 | 009 | Posts                          | 007        |             |
 | 010 | Menus                          | 008, 009   |             |
+| 015 | Site header                    | 003, 006   |             |
 | 011 | Infrastructure and deployment  | 010        |             |
 | 012 | Push notifications             | 009        |             |
 | 013 | Observability and hardening    | 002        |             |
@@ -120,6 +121,13 @@ Sentry (EU region), `pino` logging, security headers and CSP, and a review of ra
 
 - A scope name is always a slug, made from what an admin types, and a scope has a separate label that every screen shows. Names that exist before it are left as they are.
 - Schema: `label` column on `scopes`, filled from the existing names.
+
+### 015 Site header
+
+- A settings screen in the administration, admin only, where an admin sets three things for the header of the public site: the site title, the colour of the header and an image for the header.
+- The image is picked in the media library (006), so it follows the rules of the images: a header image must be readable by everyone, since visitors are not signed in.
+- The public header and the title of the browser tab read the site title, instead of a name written in the code. The plan decides what happens with a colour that makes the header text hard to read.
+- Schema: a table for the site settings; its shape is decided when the plan is written.
 
 ## Not in the first release
 
