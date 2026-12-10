@@ -3,6 +3,7 @@ import {
   FileText,
   Images,
   LayoutDashboard,
+  ListTree,
   LogOut,
   Mail,
   PanelTop,
@@ -42,6 +43,7 @@ const icons = {
   scopes: Shapes,
   blockTypes: Blocks,
   siteHeader: PanelTop,
+  menus: ListTree,
 } satisfies Record<AdminNavItem['key'], unknown>;
 
 type NavGroup = { section: string | undefined; items: AdminNavItem[] };

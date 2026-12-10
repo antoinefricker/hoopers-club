@@ -6,6 +6,7 @@ import {
 } from '@hoopers-club/core/access/rules';
 import type { Actor } from '@hoopers-club/core/access/types';
 import { canManageBlockTypeRules } from '@hoopers-club/core/layouts/rules';
+import { canManageMenus } from '@hoopers-club/core/menus/rules';
 import { canManageSiteSettings } from '@hoopers-club/core/site/rules';
 
 /** What a user may reach in the administration. It only decides what the navigation shows. */
@@ -17,6 +18,7 @@ export type AdminPermissions = {
   scopes: boolean;
   blockTypes: boolean;
   siteHeader: boolean;
+  menus: boolean;
 };
 
 export type AdminNavItem = {
@@ -28,7 +30,8 @@ export type AdminNavItem = {
     | 'invitations'
     | 'scopes'
     | 'blockTypes'
-    | 'siteHeader';
+    | 'siteHeader'
+    | 'menus';
   label: string;
   /** The titled section of the menu this item belongs to; none for an item on its own. */
   section?: string;
@@ -53,6 +56,7 @@ export function adminPermissions(actor: Actor): AdminPermissions {
     scopes: canManageScopes(actor),
     blockTypes: canManageBlockTypeRules(actor).allowed,
     siteHeader: canManageSiteSettings(actor),
+    menus: canManageMenus(actor),
   };
 }
 
@@ -103,6 +107,15 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
       section: CONTENT_SECTION,
       to: '/admin/entete',
       description: 'Choisir le titre, la couleur et les images affichés en haut du site.',
+    });
+  }
+  if (permissions.menus) {
+    items.push({
+      key: 'menus',
+      label: 'Menus',
+      section: CONTENT_SECTION,
+      to: '/admin/menus',
+      description: 'Choisir les liens du menu principal et du pied de page du site.',
     });
   }
   if (permissions.users) {
