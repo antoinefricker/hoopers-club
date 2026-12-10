@@ -1,5 +1,13 @@
 // Pure rules of the site settings: no database, no request. The header of the public site, the
 // live preview in the admin form and the tests all apply them.
+import type { Actor } from '../access/types';
+
+/** The settings of the site are changed by an admin, globally. Everyone can read them. */
+export function canManageSiteSettings(actor: Actor): boolean {
+  return actor.assignments.some(
+    (assignment) => assignment.role === 'admin' && assignment.scopeId === null,
+  );
+}
 
 /** The colour of the header on a fresh install: a near-black that matches the neutral theme. */
 export const DEFAULT_HEADER_COLOR = '#18181b';

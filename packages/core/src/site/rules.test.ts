@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { contrastRatio, DEFAULT_HEADER_COLOR, normalizeHexColor, readableTextColor } from './rules';
+import type { Actor, Assignment } from '../access/types';
+import {
+  canManageSiteSettings,
+  contrastRatio,
+  DEFAULT_HEADER_COLOR,
+  normalizeHexColor,
+  readableTextColor,
+} from './rules';
 
 const WHITE = '#ffffff';
 const BLACK = '#000000';
@@ -106,5 +113,34 @@ describe('readableTextColor', () => {
     expect(() => readableTextColor('red')).toThrow(RangeError);
     expect(() => readableTextColor('')).toThrow(RangeError);
     expect(() => readableTextColor('#12345g')).toThrow(RangeError);
+  });
+});
+
+describe('canManageSiteSettings', () => {
+  const actor = (...assignments: Assignment[]): Actor => ({ userId: 'someone', assignments });
+  const on = (role: Assignment['role'], scopeId: string | null = null): Assignment => ({
+    role,
+    scopeId,
+  });
+
+  it('lets a global admin change the settings', () => {
+    expect(canManageSiteSettings(actor(on('admin')))).toBe(true);
+  });
+
+  it.each(['manager', 'editor', 'member'] as const)(
+    'refuses a %s, global or on a scope',
+    (role) => {
+      expect(canManageSiteSettings(actor(on(role)))).toBe(false);
+      expect(canManageSiteSettings(actor(on(role, 'scope-1')))).toBe(false);
+    },
+  );
+
+  it('refuses an account with no role, and an admin limited to a scope', () => {
+    expect(canManageSiteSettings(actor())).toBe(false);
+    expect(canManageSiteSettings(actor(on('admin', 'scope-1')))).toBe(false);
+  });
+
+  it('lets an admin who also holds other roles change the settings', () => {
+    expect(canManageSiteSettings(actor(on('editor', 'scope-1'), on('admin')))).toBe(true);
   });
 });
