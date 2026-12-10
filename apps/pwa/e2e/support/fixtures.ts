@@ -42,6 +42,13 @@ type Fixtures = {
    * test that changes it leaves the row as it found it. It is automatic.
    */
   siteSettings: void;
+  /**
+   * Starts every test from two empty menus and puts the menus back as they were when the test ends,
+   * for the same reason as the site settings: the two menus are shared by the whole database, and a
+   * link that somebody added by hand must not show in the pages the other specs look at. It is
+   * automatic.
+   */
+  menus: void;
 };
 
 type WorkerFixtures = { database: Database };
@@ -213,6 +220,39 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       );
     },
     // Every test, not only the ones about the header: the title is in the tab of every public page.
+    { auto: true },
+  ],
+
+  // Depends on `runId` so that it is restored before the pages of the test are deleted.
+  menus: [
+    async ({ database, runId: _runId }, provide) => {
+      const menusBefore = (await database.pool.query('select * from menus')).rows;
+      const itemsBefore = (await database.pool.query('select * from menu_items')).rows;
+      await database.pool.query('delete from menu_items');
+      await database.pool.query('update menus set version = 1, updated_by = null');
+
+      await provide();
+
+      await database.pool.query('delete from menu_items');
+      // A parent goes in before its children.
+      for (const rows of [
+        itemsBefore.filter((row) => row.parent_id === null),
+        itemsBefore.filter((row) => row.parent_id !== null),
+      ]) {
+        if (rows.length === 0) continue;
+        await database.pool.query(
+          'insert into menu_items select * from json_populate_recordset(null::menu_items, $1)',
+          [JSON.stringify(rows)],
+        );
+      }
+      for (const menu of menusBefore) {
+        await database.pool.query(
+          'update menus set version = $2, updated_at = $3, updated_by = $4 where id = $1',
+          [menu.id, menu.version, menu.updated_at, menu.updated_by],
+        );
+      }
+    },
+    // Every test: the footer and the main menu are on every public page.
     { auto: true },
   ],
 
