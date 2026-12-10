@@ -35,6 +35,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     values: {
       title: settings.title,
       headerColor: settings.headerColor,
+      headerTextColor: settings.headerTextColorChoice,
       headerImage: picked(settings.headerImage),
       headerLogo: picked(settings.headerLogo),
     },
@@ -56,6 +57,8 @@ export async function action({ request }: Route.ActionArgs) {
     await updateSiteSettings(database.db, actor.userId, {
       title: text(form, 'title'),
       headerColor: text(form, 'headerColor'),
+      // An empty field is the automatic colour.
+      headerTextColor: text(form, 'headerTextColor').trim() || null,
       headerImageId: text(form, 'headerImageId') || null,
       headerLogoId: text(form, 'headerLogoId') || null,
     });

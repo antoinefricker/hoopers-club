@@ -1,5 +1,11 @@
-import { normalizeHexColor, readableTextColor } from '@hoopers-club/core/site/rules';
-import { headerColorSchema } from '@hoopers-club/core/site/schemas';
+import {
+  contrastRatio,
+  headerTextColorOf,
+  isReadableOn,
+  MIN_TEXT_CONTRAST,
+  normalizeHexColor,
+} from '@hoopers-club/core/site/rules';
+import { headerColorSchema, headerTextColorSchema } from '@hoopers-club/core/site/schemas';
 import { type FormEvent, type ReactElement, useId, useState } from 'react';
 import { Form } from 'react-router';
 
@@ -18,6 +24,8 @@ type SiteHeaderScreenProps = {
   values: {
     title: string;
     headerColor: string;
+    /** The text colour that was chosen, or null when it follows the colour. */
+    headerTextColor: string | null;
     headerImage: PickedImage | null;
     headerLogo: PickedImage | null;
   };
@@ -78,6 +86,8 @@ export function SiteHeaderScreen({ values, result }: SiteHeaderScreenProps): Rea
   const [title, setTitle] = useState(values.title);
   // What is typed in the hexadecimal field; the picker and the preview follow it while it is valid.
   const [colorText, setColorText] = useState(values.headerColor);
+  // What is typed for the text colour; empty means the automatic one.
+  const [textColorText, setTextColorText] = useState(values.headerTextColor ?? '');
   const [banner, setBanner] = useState(values.headerImage);
   const [logo, setLogo] = useState(values.headerLogo);
 
@@ -90,9 +100,23 @@ export function SiteHeaderScreen({ values, result }: SiteHeaderScreenProps): Rea
     ? null
     : (parsed.error.issues[0]?.message ?? 'Couleur invalide.');
 
+  const automaticText = textColorText.trim() === '';
+  const parsedText = automaticText ? null : headerTextColorSchema.safeParse(textColorText);
+  const customText = parsedText?.success ? parsedText.data : null;
+  const textColorError =
+    parsedText && !parsedText.success
+      ? (parsedText.error.issues[0]?.message ?? 'Couleur invalide.')
+      : null;
+  // The preview keeps the last valid text colour while the field is being typed.
+  const [shownText, setShownText] = useState<string | null>(values.headerTextColor);
+  if (!textColorError && customText !== shownText) setShownText(customText);
+  const shownTextColor = headerTextColorOf(shownColor, shownText);
+  // A chosen colour is never refused, but a hard one to read is told.
+  const lowContrast = shownText !== null && !isReadableOn(shownText, shownColor);
+
   function submit(event: FormEvent<HTMLFormElement>) {
     // An invalid colour is not sent: the message next to the field says why.
-    if (color === null) event.preventDefault();
+    if (color === null || textColorError !== null) event.preventDefault();
   }
 
   return (
@@ -108,7 +132,7 @@ export function SiteHeaderScreen({ values, result }: SiteHeaderScreenProps): Rea
           <SiteHeader
             title={title.trim() === '' ? 'Titre du site' : title.trim().replace(/\s+/g, ' ')}
             color={shownColor}
-            textColor={readableTextColor(shownColor)}
+            textColor={shownTextColor}
             bannerSrc={banner?.src ?? null}
             logoSrc={logo?.src ?? null}
           />
@@ -161,6 +185,55 @@ export function SiteHeaderScreen({ values, result }: SiteHeaderScreenProps): Rea
           {colorError && (
             <p id={`${ids}-color-error`} className="text-sm text-destructive">
               {colorError}
+            </p>
+          )}
+        </div>
+
+        <div className="grid gap-2">
+          <Label htmlFor={`${ids}-text-color`}>Couleur du texte</Label>
+          <div className="flex items-center gap-3">
+            <input
+              type="color"
+              aria-label="Choisir la couleur du texte"
+              value={shownTextColor}
+              className="h-9 w-14 cursor-pointer rounded-md border bg-transparent p-1"
+              onChange={(event) => setTextColorText(normalizeHexColor(event.target.value) ?? '')}
+            />
+            <Input
+              id={`${ids}-text-color`}
+              name="headerTextColor"
+              value={textColorText}
+              placeholder="Automatique"
+              className="w-36 font-mono"
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={textColorError !== null}
+              aria-describedby={`${ids}-text-color-help`}
+              onChange={(event) => setTextColorText(event.target.value)}
+            />
+            {!automaticText && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setTextColorText('')}
+              >
+                Automatique
+              </Button>
+            )}
+          </div>
+          <p id={`${ids}-text-color-help`} className="text-sm text-muted-foreground">
+            {automaticText
+              ? `Automatique : le texte est ${shownTextColor === '#ffffff' ? 'blanc' : 'noir'}, le plus lisible sur la couleur de l’en-tête.`
+              : 'Laissez vide pour un texte blanc ou noir choisi automatiquement.'}
+          </p>
+          {textColorError && <p className="text-sm text-destructive">{textColorError}</p>}
+          {lowContrast && !textColorError && (
+            <p role="note" className="text-sm text-amber-700 dark:text-amber-400">
+              Contraste faible (
+              {contrastRatio(shownTextColor, shownColor).toFixed(1).replace('.', ',')}
+              :1) : ce texte risque d’être difficile à lire. Un contraste d’au moins{' '}
+              {String(MIN_TEXT_CONTRAST).replace('.', ',')}:1 est recommandé.
             </p>
           )}
         </div>

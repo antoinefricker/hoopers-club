@@ -26,6 +26,7 @@ function post(fields: Record<string, string>) {
 const fields = {
   title: 'Les Hoopers',
   headerColor: '#112233',
+  headerTextColor: '',
   headerImageId: '',
   headerLogoId: 'img-logo',
 };
@@ -40,7 +41,8 @@ describe('site header loader', () => {
     vi.mocked(getSiteSettings).mockResolvedValue({
       title: 'Les Hoopers',
       headerColor: '#112233',
-      headerTextColor: '#ffffff',
+      headerTextColor: '#ffee00',
+      headerTextColorChoice: '#ffee00',
       headerImage: { id: 'img-banner', altText: 'La salle' },
       headerLogo: null,
       updatedAt: new Date(),
@@ -55,6 +57,7 @@ describe('site header loader', () => {
       values: {
         title: 'Les Hoopers',
         headerColor: '#112233',
+        headerTextColor: '#ffee00',
         headerImage: { id: 'img-banner', altText: 'La salle', src: '/medias/img-banner/320' },
         headerLogo: null,
       },
@@ -94,10 +97,29 @@ describe('site header action', () => {
     expect(updateSiteSettings).toHaveBeenCalledWith(db, 'admin-1', {
       title: 'Les Hoopers',
       headerColor: '#112233',
+      headerTextColor: null,
       headerImageId: null,
       headerLogoId: 'img-logo',
     });
     expect(result).toEqual({ ok: true, message: 'L’en-tête du site a été enregistré.' });
+  });
+
+  it('sends the text colour that was chosen, and null for an empty or blank field', async () => {
+    vi.mocked(updateSiteSettings).mockResolvedValue({} as never);
+
+    await action(post({ ...fields, headerTextColor: '#FFEE00' }));
+    expect(updateSiteSettings).toHaveBeenLastCalledWith(
+      db,
+      'admin-1',
+      expect.objectContaining({ headerTextColor: '#FFEE00' }),
+    );
+
+    await action(post({ ...fields, headerTextColor: '   ' }));
+    expect(updateSiteSettings).toHaveBeenLastCalledWith(
+      db,
+      'admin-1',
+      expect.objectContaining({ headerTextColor: null }),
+    );
   });
 
   it('sends nothing but text, even when fields are missing', async () => {
@@ -108,6 +130,7 @@ describe('site header action', () => {
     expect(updateSiteSettings).toHaveBeenCalledWith(db, 'admin-1', {
       title: '',
       headerColor: '',
+      headerTextColor: null,
       headerImageId: null,
       headerLogoId: null,
     });

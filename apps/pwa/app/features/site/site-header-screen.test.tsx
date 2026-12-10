@@ -13,7 +13,13 @@ const library = [
   { id: 'img-closed', filename: 'c.png', altText: 'Réservée', minRole: 'viewer', src: '/m/c/320' },
 ];
 
-const saved = { title: 'Les Hoopers', headerColor: '#18181b', headerImage: null, headerLogo: null };
+const saved = {
+  title: 'Les Hoopers',
+  headerColor: '#18181b',
+  headerTextColor: null,
+  headerImage: null,
+  headerLogo: null,
+};
 
 /** Renders the screen and records the form data of each submission. */
 function renderScreen(
@@ -47,6 +53,8 @@ function renderScreen(
 const preview = () => screen.getByRole('region', { name: 'Aperçu de l’en-tête' });
 const header = () => preview().querySelector('header') as HTMLElement;
 const colorField = () => screen.getByLabelText('Couleur de l’en-tête');
+const textField = () => screen.getByLabelText('Couleur du texte', { exact: true });
+const textPicker = () => screen.getByLabelText('Choisir la couleur du texte') as HTMLInputElement;
 const picker = () => screen.getByLabelText('Choisir la couleur de l’en-tête') as HTMLInputElement;
 
 describe('SiteHeaderScreen', () => {
@@ -190,8 +198,24 @@ describe('SiteHeaderScreen', () => {
     await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
     expect(submissions).toEqual([
-      { title: 'Nouveau titre', headerColor: '#ABC', headerImageId: '', headerLogoId: 'img-logo' },
+      {
+        title: 'Nouveau titre',
+        headerColor: '#ABC',
+        headerTextColor: '',
+        headerImageId: '',
+        headerLogoId: 'img-logo',
+      },
     ]);
+  });
+
+  it('sends the text colour that was typed', async () => {
+    const person = userEvent.setup();
+    const submissions = renderScreen();
+
+    await person.type(textField(), '#FFEE00');
+    await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect(submissions[0]).toMatchObject({ headerTextColor: '#FFEE00' });
   });
 
   it('shows the answer as a status when it worked', async () => {
@@ -222,5 +246,119 @@ describe('SiteHeaderScreen', () => {
     );
     expect(screen.getByLabelText('Titre du site')).toHaveValue('Mon titre');
     expect(colorField()).toHaveValue('#123456');
+  });
+
+  describe('the text colour', () => {
+    it('is automatic by default: empty field, no button, and the preview follows the colour', async () => {
+      const person = userEvent.setup();
+      renderScreen();
+
+      expect(textField()).toHaveValue('');
+      expect(textField()).toHaveAttribute('placeholder', 'Automatique');
+      expect(screen.queryByRole('button', { name: 'Automatique' })).not.toBeInTheDocument();
+      expect(screen.getByText(/Automatique : le texte est blanc/)).toBeInTheDocument();
+      expect(header()).toHaveStyle({ color: '#ffffff' });
+
+      await person.clear(colorField());
+      await person.type(colorField(), '#ffee88');
+      expect(header()).toHaveStyle({ color: '#000000' });
+      expect(screen.getByText(/Automatique : le texte est noir/)).toBeInTheDocument();
+    });
+
+    it('starts from the colour that was chosen, and does not follow the background any more', async () => {
+      const person = userEvent.setup();
+      renderScreen({ values: { headerTextColor: '#ffee00' } });
+
+      expect(textField()).toHaveValue('#ffee00');
+      expect(textPicker().value).toBe('#ffee00');
+      expect(header()).toHaveStyle({ color: '#ffee00' });
+
+      await person.clear(colorField());
+      await person.type(colorField(), '#ffffff');
+      expect(header()).toHaveStyle({ color: '#ffee00' });
+    });
+
+    it('updates the preview and the picker when a colour is typed, short form and capitals included', async () => {
+      const person = userEvent.setup();
+      renderScreen();
+
+      await person.type(textField(), '#F0A');
+
+      expect(header()).toHaveStyle({ color: '#ff00aa' });
+      expect(textPicker().value).toBe('#ff00aa');
+    });
+
+    it('updates the field when the picker changes', () => {
+      renderScreen();
+
+      const input = textPicker();
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      set.call(input, '#00ff00');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+
+      expect(textField()).toHaveValue('#00ff00');
+      expect(header()).toHaveStyle({ color: '#00ff00' });
+    });
+
+    it('goes back to automatic with the button, and the preview follows the colour again', async () => {
+      const person = userEvent.setup();
+      renderScreen({ values: { headerTextColor: '#ff0000' } });
+
+      await person.click(screen.getByRole('button', { name: 'Automatique' }));
+
+      expect(textField()).toHaveValue('');
+      expect(header()).toHaveStyle({ color: '#ffffff' });
+      expect(screen.queryByRole('button', { name: 'Automatique' })).not.toBeInTheDocument();
+    });
+
+    it('shows a message for a bad colour, keeps the preview, and does not send it', async () => {
+      const person = userEvent.setup();
+      const submissions = renderScreen({ values: { headerTextColor: '#ffee00' } });
+
+      // One character less than a colour: invalid, and the preview keeps the last valid one.
+      await person.type(textField(), '{Backspace}');
+
+      expect(
+        screen.getByText('Choisissez une couleur de texte au format #rrggbb, par exemple #ffffff.'),
+      ).toBeInTheDocument();
+      expect(textField()).toHaveAttribute('aria-invalid', 'true');
+      expect(header()).toHaveStyle({ color: '#ffee00' });
+
+      await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      expect(submissions).toEqual([]);
+    });
+
+    it('warns about a low contrast with the ratio, and still lets it be saved', async () => {
+      const person = userEvent.setup();
+      const submissions = renderScreen();
+
+      // Dark grey on the near-black of the header.
+      await person.type(textField(), '#333333');
+
+      expect(screen.getByRole('note')).toHaveTextContent(/Contraste faible \(1,\d:1\)/);
+      expect(screen.getByRole('note')).toHaveTextContent('4,5:1 est recommandé');
+      await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      expect(submissions[0]).toMatchObject({ headerTextColor: '#333333' });
+    });
+
+    it('does not warn when the contrast is enough, or when the colour is automatic', async () => {
+      const person = userEvent.setup();
+      renderScreen();
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+
+      await person.type(textField(), '#ffffff');
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    });
+
+    it('warns again when the background changes under a colour that was readable', async () => {
+      const person = userEvent.setup();
+      renderScreen({ values: { headerTextColor: '#ffffff' } });
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+
+      await person.clear(colorField());
+      await person.type(colorField(), '#ffee88');
+
+      expect(screen.getByRole('note')).toHaveTextContent('Contraste faible');
+    });
   });
 });
