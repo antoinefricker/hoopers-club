@@ -149,6 +149,54 @@ test.describe('site header', () => {
     await visitorContext.close();
   });
 
+  test('an admin chooses the text colour, is warned about a low contrast, and can go back to automatic', async ({
+    page,
+    browser,
+    baseURL,
+    makeAccount,
+    siteSettings: _siteSettings,
+  }) => {
+    const admin = await makeAccount({ label: 'admin', roles: [{ role: 'admin' }] });
+    await signIn(page, admin);
+    await page.goto('/admin/entete');
+    await page.getByLabel('Couleur de l’en-tête', { exact: true }).fill('#112233');
+    const textField = page.getByLabel('Couleur du texte', { exact: true });
+    const preview = page.getByRole('region', { name: 'Aperçu de l’en-tête' }).locator('header');
+
+    // Automatic: white on a dark colour.
+    await expect(textField).toHaveValue('');
+    await expect(preview).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(page.getByRole('note')).toHaveCount(0);
+
+    // A colour that is hard to read is told, and still saved.
+    await textField.fill('#223344');
+    await expect(preview).toHaveCSS('color', 'rgb(34, 51, 68)');
+    await expect(page.getByRole('note')).toContainText('Contraste faible');
+    await textField.fill('#ffee00');
+    await expect(page.getByRole('note')).toHaveCount(0);
+    await save(page);
+
+    const visitorContext = await browser.newContext({ baseURL: baseURL!, locale: 'fr-FR' });
+    const visitor = await visitorContext.newPage();
+    await visitor.goto('/');
+    await expect(visitor.locator('header[data-site-header]')).toHaveCSS(
+      'color',
+      'rgb(255, 238, 0)',
+    );
+
+    // The saved choice is still there when the screen is opened again; « Automatique » drops it.
+    await page.goto('/admin/entete');
+    await expect(page.getByLabel('Couleur du texte', { exact: true })).toHaveValue('#ffee00');
+    await page.getByRole('button', { name: 'Automatique' }).click();
+    await save(page);
+    await visitor.goto('/');
+    await expect(visitor.locator('header[data-site-header]')).toHaveCSS(
+      'color',
+      'rgb(255, 255, 255)',
+    );
+    await visitorContext.close();
+  });
+
   test('an image that the header uses cannot be restricted or deleted from the library', async ({
     page,
     makeAccount,
