@@ -65,7 +65,7 @@ A chosen colour is **never refused for its contrast**: the form warns under the 
 
 ## What the public site shows
 
-`apps/pwa/app/routes/_public.tsx` is the layout route of the public pages. Its loader calls `getSiteSettings`, and it renders `SiteHeader` above the page. The admin, the sign-in pages and the error pages are outside it and have no header.
+`apps/pwa/app/routes/_public.tsx` is the layout route of the public pages. Its loader calls `getSiteSettings`, and it renders `SiteHeader` above the page, with the main menu in its slot, and the footer under it. The admin, the sign-in pages and the error pages are outside it and have no header.
 
 `SiteHeader` (`features/site/site-header.tsx`) is also what the preview of the admin form draws, so the preview is the header:
 
@@ -73,7 +73,7 @@ A chosen colour is **never refused for its contrast**: the form warns under the 
 - the banner, when set, is an `<img>` behind the header (`/medias/:id/1600`) with a layer of the same colour at 70% opacity over it, so the computed text colour stays readable over any picture;
 - the logo, when set, is `/medias/:id/320` with an empty `alt`: it sits next to the title, which says the same thing;
 - the title is a link to `/`, in the text colour;
-- `children` is a place after the title for the menu of plan 010.
+- `children` is a place after the title, filled by the main menu (see [menus.md](menus.md)).
 
 The site title also replaces the old `SITE_NAME` constant: the tab title is `<page> – <site title>`, `og:site_name` is the site title, and so are the home placeholder and the title of the 404 page. They read it from the data of the layout (`siteTitleOf(matches)` in `features/pages/seo.ts`). When the layout did not load, as on an error page, the tags fall back to `HoopersClub`, the title of a fresh install.
 

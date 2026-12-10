@@ -22,6 +22,10 @@ erDiagram
     images |o--o| site_settings : "banner of"
     images |o--o| site_settings : "logo of"
     user |o--o{ site_settings : "last saved by"
+    menus ||--o{ menu_items : "contains"
+    menu_items |o--o{ menu_items : "parent of"
+    pages |o--o{ menu_items : "target of"
+    user |o--o{ menus : "last saved by"
 
     user {
         text id PK
@@ -190,4 +194,24 @@ erDiagram
         uuid header_logo_id FK "logo next to the title; null means none; restrict on delete"
         timestamptz updated_at
         text updated_by FK "set null on delete"
+    }
+
+    menus {
+        uuid id PK
+        text key UK "main or footer: the two rows are inserted by the migration"
+        integer version "goes up with every save"
+        timestamptz updated_at
+        text updated_by FK "set null on delete"
+    }
+
+    menu_items {
+        uuid id PK
+        uuid menu_id FK "cascade on delete"
+        uuid parent_id FK "null for a root item; two levels at most, checked by core; cascade on delete"
+        integer position "from 0; distinct among siblings, checked by core"
+        text label "1 to 60 characters"
+        menu_target_type target_type "none (a heading), page, url or route"
+        uuid page_id FK "only for the page type; set null when the page is deleted, the type stays"
+        text url "only for the url type; http or https, 2048 characters at most"
+        text route "only for the route type; login or account"
     }

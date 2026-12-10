@@ -47,6 +47,7 @@ describe('admin layout loader', () => {
         scopes: false,
         blockTypes: false,
         siteHeader: false,
+        menus: false,
       },
     });
   });
@@ -107,10 +108,11 @@ describe('dashboard', () => {
       '/',
       '/admin/pages',
       '/admin/medias',
+      '/admin/menus',
       '/admin/utilisateurs',
       '/admin/invitations',
     ]);
-    expect(within(links[3]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
+    expect(within(links[4]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
   });
 
   it('lists scopes for an admin too', async () => {
@@ -124,6 +126,7 @@ describe('dashboard', () => {
       '/admin/medias',
       '/admin/types-de-blocs',
       '/admin/entete',
+      '/admin/menus',
       '/admin/utilisateurs',
       '/admin/invitations',
       '/admin/perimetres',

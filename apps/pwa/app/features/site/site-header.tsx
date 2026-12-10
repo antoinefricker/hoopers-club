@@ -41,27 +41,28 @@ export function SiteHeader({
   return (
     <header
       data-site-header
-      className="relative isolate overflow-hidden"
+      className="relative isolate"
       style={{ backgroundColor: color, color: textColor }}
     >
       {bannerSrc && (
-        <>
+        // The picture is clipped here and not on the header, so that the sub-menus of the site can
+        // open below the header.
+        <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden">
           <img
             src={bannerSrc}
             alt=""
             data-site-header-banner
-            className="absolute inset-0 -z-20 h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover"
           />
           {/* The colour over the picture is what keeps the title readable. */}
           <div
-            aria-hidden="true"
             data-site-header-layer
-            className="absolute inset-0 -z-10"
+            className="absolute inset-0"
             style={{ backgroundColor: color, opacity: 0.7 }}
           />
-        </>
+        </div>
       )}
-      <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-6">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-6">
         {href ? (
           <Link to={href} className="flex items-center gap-3" style={{ color: 'inherit' }}>
             {content}

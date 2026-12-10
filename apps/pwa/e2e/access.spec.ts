@@ -88,6 +88,7 @@ test.describe('who can enter the administration', () => {
       'Tableau de bord',
       'Pages',
       'Médias',
+      'Menus',
       'Utilisateurs',
       'Invitations',
     ]);
@@ -108,6 +109,7 @@ test.describe('who can enter the administration', () => {
       'Médias',
       'Types de blocs',
       'En-tête du site',
+      'Menus',
       'Utilisateurs',
       'Invitations',
       'Périmètres',

@@ -1,0 +1,396 @@
+import type { EditorMenuItem, MenuForEditing, PageChoice } from '@hoopers-club/core/menus/types';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createRoutesStub } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+
+import { type MenuActionData, MenuEditor } from './menu-editor';
+
+const page = (id: string, state: PageChoice['state'] = 'ok'): PageChoice => ({
+  id,
+  title: `Page ${id}`,
+  path: id,
+  depth: 1,
+  minRole: 'public',
+  state,
+});
+
+const pages: PageChoice[] = [
+  page('accueil'),
+  page('brouillon', 'draft'),
+  page('retiree', 'withdrawn'),
+  page('bientot', 'scheduled'),
+  page('finie', 'expired'),
+  { ...page('club'), depth: 1 },
+  { ...page('club/histoire'), title: 'Histoire', depth: 2 },
+];
+
+function entry(id: string, label: string, overrides: Partial<EditorMenuItem> = {}): EditorMenuItem {
+  return {
+    id,
+    parentId: null,
+    position: 0,
+    label,
+    target: { type: 'none' },
+    state: null,
+    page: null,
+    ...overrides,
+  };
+}
+
+/** A menu of: Accueil (page), Le club (heading) with Histoire (page) and Externe (url), Contact. */
+function menu(overrides: Partial<MenuForEditing> = {}): MenuForEditing {
+  return {
+    key: 'main',
+    version: 3,
+    pages,
+    items: [
+      entry('i1', 'Accueil', { target: { type: 'page', pageId: 'accueil' } }),
+      entry('i2', 'Le club', { position: 1 }),
+      entry('i3', 'Histoire', {
+        parentId: 'i2',
+        target: { type: 'page', pageId: 'club/histoire' },
+      }),
+      entry('i4', 'Externe', {
+        parentId: 'i2',
+        position: 1,
+        target: { type: 'url', url: 'https://example.com' },
+      }),
+      entry('i5', 'Contact', { position: 2, target: { type: 'route', route: 'login' } }),
+    ],
+    ...overrides,
+  };
+}
+
+type Saved = { menu: string; tree: { version: number; items: Record<string, unknown>[] } };
+
+function renderEditor(
+  value: MenuForEditing = menu(),
+  options: { result?: MenuActionData; onDirtyChange?(dirty: boolean): void } = {},
+) {
+  const submissions: Saved[] = [];
+  const Stub = createRoutesStub([
+    {
+      path: '/admin/menus',
+      Component: () => (
+        <MenuEditor menu={value} result={options.result} onDirtyChange={options.onDirtyChange} />
+      ),
+      action: async ({ request }) => {
+        const form = await request.formData();
+        submissions.push({
+          menu: String(form.get('menu')),
+          tree: JSON.parse(String(form.get('tree'))),
+        });
+        return null;
+      },
+    },
+  ]);
+  render(<Stub initialEntries={['/admin/menus']} />);
+  return submissions;
+}
+
+const label = (path: string) => screen.getByLabelText(`Libellé de l’élément ${path}`);
+const button = (name: string) => screen.getByRole('button', { name });
+const labels = () =>
+  screen
+    .getAllByLabelText(/^Libellé de l’élément/)
+    .map((input) => (input as HTMLInputElement).value);
+const save = () => screen.getByRole('button', { name: 'Enregistrer' });
+
+describe('MenuEditor', () => {
+  it('starts with the stored tree, each item numbered by its place', () => {
+    renderEditor();
+
+    expect(labels()).toEqual(['Accueil', 'Le club', 'Histoire', 'Externe', 'Contact']);
+    const children = screen.getByRole('list', { name: 'Sous-éléments de l’élément 2' });
+    expect(within(children).getAllByRole('listitem', { name: /^Élément 2\.\d : / })).toHaveLength(
+      2,
+    );
+    expect(label('2.1')).toHaveValue('Histoire');
+    expect(label('2.2')).toHaveValue('Externe');
+  });
+
+  it('shows the target of each item in its own field', () => {
+    renderEditor();
+
+    expect(screen.getByLabelText('Type de lien de l’élément 1')).toHaveValue('page');
+    expect(screen.getByLabelText('Page de l’élément 1')).toHaveValue('accueil');
+    expect(screen.getByLabelText('Type de lien de l’élément 2')).toHaveValue('none');
+    expect(screen.getByLabelText('Adresse de l’élément 2.2')).toHaveValue('https://example.com');
+    expect(screen.getByLabelText('Page intégrée de l’élément 3')).toHaveValue('login');
+    expect(screen.queryByLabelText('Page de l’élément 2')).not.toBeInTheDocument();
+  });
+
+  it('shows an empty menu as empty', () => {
+    renderEditor(menu({ items: [] }));
+
+    expect(screen.getByText('Ce menu est vide.')).toBeInTheDocument();
+    expect(button('Ajouter un élément')).toBeEnabled();
+  });
+
+  describe('the state of the pages', () => {
+    it('flags a page that is not public, and says nothing about a public one', () => {
+      renderEditor(
+        menu({
+          items: [
+            entry('a', 'Public', { target: { type: 'page', pageId: 'accueil' } }),
+            entry('b', 'Brouillon', { position: 1, target: { type: 'page', pageId: 'brouillon' } }),
+            entry('c', 'Retirée', { position: 2, target: { type: 'page', pageId: 'retiree' } }),
+            entry('d', 'Programmée', { position: 3, target: { type: 'page', pageId: 'bientot' } }),
+            entry('e', 'Expirée', { position: 4, target: { type: 'page', pageId: 'finie' } }),
+          ],
+        }),
+      );
+
+      const badge = (path: string) =>
+        within(screen.getByRole('listitem', { name: new RegExp(`^Élément ${path} :`) }));
+      expect(badge('1').queryByText(/Brouillon|Retirée|Programmée|Expirée|supprimée/)).toBeNull();
+      expect(
+        badge('2').getByText('Brouillon', { selector: '[data-slot=badge]' }),
+      ).toBeInTheDocument();
+      expect(
+        badge('3').getByText('Retirée', { selector: '[data-slot=badge]' }),
+      ).toBeInTheDocument();
+      expect(
+        badge('4').getByText('Programmée', { selector: '[data-slot=badge]' }),
+      ).toBeInTheDocument();
+      expect(
+        badge('5').getByText('Expirée', { selector: '[data-slot=badge]' }),
+      ).toBeInTheDocument();
+    });
+
+    it('flags a page that was deleted, and asks to pick another or remove the item', () => {
+      renderEditor(
+        menu({
+          items: [
+            entry('a', 'Perdue', { target: { type: 'page', pageId: null }, state: 'deleted' }),
+          ],
+        }),
+      );
+
+      expect(
+        screen.getByText('Page supprimée', { selector: '[data-slot=badge]' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Choisissez une page\./)).toBeInTheDocument();
+      expect(screen.getByLabelText('Page de l’élément 1')).toHaveValue('');
+    });
+
+    it('follows the page that is chosen', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+
+      await person.selectOptions(screen.getByLabelText('Page de l’élément 1'), 'brouillon');
+
+      expect(screen.getByText('Brouillon', { selector: '[data-slot=badge]' })).toBeInTheDocument();
+      await person.selectOptions(screen.getByLabelText('Page de l’élément 1'), 'accueil');
+      expect(screen.queryByText('Brouillon', { selector: '[data-slot=badge]' })).toBeNull();
+    });
+
+    it('lists the pages in tree order, with their address', () => {
+      renderEditor();
+
+      const options = within(screen.getByLabelText('Page de l’élément 1'))
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+      expect(options.slice(0, 2)).toEqual(['Choisir une page…', 'Page accueil (/accueil)']);
+      expect(options).toContain('— Histoire (/club/histoire)');
+    });
+  });
+
+  describe('editing', () => {
+    it('renames an item', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+
+      await person.clear(label('1'));
+      await person.type(label('1'), 'Bienvenue');
+
+      expect(label('1')).toHaveValue('Bienvenue');
+      expect(screen.getByRole('listitem', { name: 'Élément 1 : Bienvenue' })).toBeInTheDocument();
+    });
+
+    it('changes the type of an item and shows the field of the new type', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+
+      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'url');
+
+      expect(screen.queryByLabelText('Page de l’élément 1')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Adresse de l’élément 1')).toHaveValue('');
+      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'route');
+      expect(screen.getByLabelText('Page intégrée de l’élément 1')).toHaveValue('login');
+      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'none');
+      expect(screen.queryByLabelText('Page intégrée de l’élément 1')).not.toBeInTheDocument();
+    });
+
+    it('adds an item at the end and removes one with its children', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+
+      await person.click(button('Ajouter un élément'));
+      expect(label('4')).toHaveValue('Nouvel élément');
+      expect(screen.getByText('6 sur 50 éléments au plus')).toBeInTheDocument();
+
+      await person.click(button('Supprimer l’élément 2'));
+      expect(labels()).toEqual(['Accueil', 'Contact', 'Nouvel élément']);
+    });
+
+    it('stops adding at 50 items', () => {
+      const items = Array.from({ length: 50 }, (_, index) =>
+        entry(`i${index}`, `Élément ${index}`),
+      );
+      renderEditor(menu({ items }));
+
+      expect(button('Ajouter un élément')).toBeDisabled();
+      expect(screen.getByText('50 sur 50 éléments au plus')).toBeInTheDocument();
+    });
+  });
+
+  describe('moving without dragging', () => {
+    it('moves an item up and down among its siblings', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+
+      await person.click(button('Descendre l’élément 1'));
+      expect(labels()).toEqual(['Le club', 'Histoire', 'Externe', 'Accueil', 'Contact']);
+
+      await person.click(button('Monter l’élément 1.2'));
+      expect(labels()).toEqual(['Le club', 'Externe', 'Histoire', 'Accueil', 'Contact']);
+    });
+
+    it('disables the moves that are not possible', () => {
+      renderEditor();
+
+      expect(button('Monter l’élément 1')).toBeDisabled();
+      expect(button('Descendre l’élément 3')).toBeDisabled();
+      expect(button('Monter l’élément 2.1')).toBeDisabled();
+      expect(button('Descendre l’élément 2.2')).toBeDisabled();
+      expect(button('Descendre l’élément 1')).toBeEnabled();
+    });
+
+    it('changes the level, and does not let a parent or the first item go down a level', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+
+      expect(button('Mettre l’élément 1 en sous-élément')).toBeDisabled();
+      expect(button('Mettre l’élément 2 en sous-élément')).toBeDisabled();
+      expect(button('Remonter l’élément 2 d’un niveau')).toBeDisabled();
+
+      await person.click(button('Mettre l’élément 3 en sous-élément'));
+      expect(
+        within(screen.getByRole('list', { name: 'Sous-éléments de l’élément 2' })).getAllByRole(
+          'listitem',
+          { name: /^Élément/ },
+        ),
+      ).toHaveLength(3);
+
+      await person.click(button('Remonter l’élément 2.1 d’un niveau'));
+      expect(label('3')).toHaveValue('Histoire');
+    });
+  });
+
+  describe('saving', () => {
+    it('sends the menu, the version and the whole tree', async () => {
+      const person = userEvent.setup();
+      const submissions = renderEditor();
+
+      await person.click(save());
+
+      expect(submissions).toHaveLength(1);
+      expect(submissions[0]!.menu).toBe('main');
+      expect(submissions[0]!.tree.version).toBe(3);
+      expect(
+        submissions[0]!.tree.items.map((item) => [item.id, item.parentId, item.position]),
+      ).toEqual([
+        ['i1', null, 0],
+        ['i2', null, 1],
+        ['i3', 'i2', 0],
+        ['i4', 'i2', 1],
+        ['i5', null, 2],
+      ]);
+      expect(submissions[0]!.tree.items[3]).toMatchObject({
+        label: 'Externe',
+        target: { type: 'url', url: 'https://example.com' },
+      });
+    });
+
+    it('sends what was changed', async () => {
+      const person = userEvent.setup();
+      const submissions = renderEditor();
+
+      await person.click(button('Descendre l’élément 1'));
+      await person.clear(label('2'));
+      await person.type(label('2'), 'Bienvenue');
+      await person.click(save());
+
+      expect(submissions[0]!.tree.items.map((item) => item.label)).toEqual([
+        'Le club',
+        'Histoire',
+        'Externe',
+        'Bienvenue',
+        'Contact',
+      ]);
+    });
+
+    it('does not send an address that is not valid, and says why', async () => {
+      const person = userEvent.setup();
+      const submissions = renderEditor();
+
+      const address = screen.getByLabelText('Adresse de l’élément 2.2');
+      await person.clear(address);
+      await person.type(address, 'javascript:alert(1)');
+      await person.click(save());
+
+      expect(submissions).toEqual([]);
+      expect(
+        screen.getByText('Saisissez une adresse complète, commençant par http:// ou https://.'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('Corrigez les éléments signalés');
+      expect(address).toHaveAttribute('aria-invalid', 'true');
+
+      await person.clear(address);
+      await person.type(address, 'https://example.org');
+      await person.click(save());
+      expect(submissions).toHaveLength(1);
+    });
+
+    it('does not send a blank label or a page that is not chosen', async () => {
+      const person = userEvent.setup();
+      const submissions = renderEditor();
+
+      await person.clear(label('1'));
+      await person.selectOptions(screen.getByLabelText('Page de l’élément 2.1'), '');
+      await person.click(save());
+
+      expect(submissions).toEqual([]);
+      expect(screen.getByText('Saisissez un libellé.')).toBeInTheDocument();
+      expect(screen.getByText('Choisissez une page.')).toBeInTheDocument();
+    });
+
+    it('shows the answer of the last save', () => {
+      renderEditor(menu(), { result: { ok: true, message: 'Le menu a été enregistré.' } });
+      // The drag and drop library has its own `status` region: the alert is found by its text.
+      expect(screen.getByText('Le menu a été enregistré.').closest('[role=status]')).not.toBeNull();
+    });
+
+    it('shows a refusal as an alert', () => {
+      renderEditor(menu(), { result: { ok: false, message: 'Ce menu a été modifié.' } });
+      expect(screen.getByRole('alert')).toHaveTextContent('Ce menu a été modifié.');
+    });
+  });
+
+  describe('unsaved changes', () => {
+    it('tells the host when something changed, and only then', async () => {
+      const person = userEvent.setup();
+      const onDirtyChange = vi.fn();
+      renderEditor(menu(), { onDirtyChange });
+
+      expect(onDirtyChange).not.toHaveBeenCalled();
+      await person.click(button('Ajouter un élément'));
+      expect(onDirtyChange).toHaveBeenCalledTimes(1);
+      expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+      await person.click(button('Ajouter un élément'));
+      expect(onDirtyChange).toHaveBeenCalledTimes(1);
+    });
+  });
+});
