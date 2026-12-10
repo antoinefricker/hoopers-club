@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { createDb } from '../client';
@@ -32,39 +32,42 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings schema', () => {
   const suffix = randomUUID();
   const name = (label: string) => `${label}-${suffix}`;
 
-  type Row = {
-    title: string;
-    header_color: string;
-    header_image_id: string | null;
-    header_logo_id: string | null;
-    updated_at: Date;
-    updated_by: string | null;
-  };
+  // The table has one row, shared by the application, the other test files and the tests of the
+  // module in `packages/core`, which run at the same time. So these tests never write to it:
+  // they run the migration on a scratch schema and work on that copy. Its foreign keys still
+  // point to the real `images` and `user` tables, found through the search path.
+  const schema = `site_settings_${suffix.replaceAll('-', '')}`;
+  let client: PoolClient;
+  let migration: string[];
 
-  // The row is shared by every test file and the application, so it is put back as it was found.
-  let saved: Row;
   beforeAll(async () => {
-    const { rows } = await pool.query('select * from site_settings');
-    saved = rows[0] as Row;
+    const files = readdirSync(MIGRATIONS_DIR).filter((file) =>
+      /^\d{4}_site_settings\.sql$/.test(file),
+    );
+    expect(files).toHaveLength(1);
+    migration = readFileSync(join(MIGRATIONS_DIR, files[0]!), 'utf8')
+      .split('--> statement-breakpoint')
+      .map((statement) => statement.trim())
+      .filter(Boolean);
+
+    client = await pool.connect();
+    await client.query(`create schema "${schema}"`);
+    await client.query(`set search_path to "${schema}", public`);
+    for (const statement of migration) await client.query(statement);
   });
 
-  const restore = () =>
-    pool.query(
+  const defaults = async () =>
+    client.query(
       `update site_settings
-          set title = $1, header_color = $2, header_image_id = $3, header_logo_id = $4,
-              updated_at = $5, updated_by = $6`,
-      [
-        saved.title,
-        saved.header_color,
-        saved.header_image_id,
-        saved.header_logo_id,
-        saved.updated_at,
-        saved.updated_by,
-      ],
+          set title = 'HoopersClub', header_color = '#18181b', header_image_id = null,
+              header_logo_id = null, updated_by = null`,
     );
-  afterEach(restore);
+  afterEach(defaults);
 
   afterAll(async () => {
+    await client.query('reset search_path');
+    await client.query(`drop schema if exists "${schema}" cascade`);
+    client.release();
     await pool.query('delete from images where filename like $1', [`%-${suffix}`]);
     await pool.query('delete from "user" where id like $1', [`%-${suffix}`]);
     await close();
@@ -80,21 +83,43 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings schema', () => {
     return result.rows[0].id as string;
   }
 
+  describe('the migration', () => {
+    it('leaves one row with the default values, and the application table has one too', async () => {
+      // The copy has just been made by the migration, and nothing has changed it yet.
+      const { rows } = await client.query(
+        `select id, title, header_color, header_image_id, header_logo_id, updated_by
+           from "${schema}".site_settings`,
+      );
+      expect(rows).toEqual([
+        {
+          id: 1,
+          title: 'HoopersClub',
+          header_color: '#18181b',
+          header_image_id: null,
+          header_logo_id: null,
+          updated_by: null,
+        },
+      ]);
+
+      // The real table is only read: whoever saved it since the migration changed the values,
+      // but there is still exactly one row.
+      const real = await pool.query('select id from public.site_settings');
+      expect(real.rows).toEqual([{ id: 1 }]);
+    });
+  });
+
   describe('the row', () => {
     it('is the only one, and the table accepts no other', async () => {
-      const { rows } = await pool.query('select id from site_settings');
-      expect(rows).toEqual([{ id: 1 }]);
-
       expect(
         await constraintOf(
-          pool.query(
+          client.query(
             "insert into site_settings (id, title, header_color) values (2, 'x', '#000000')",
           ),
         ),
       ).toBe('site_settings_singleton');
       expect(
         await constraintOf(
-          pool.query(
+          client.query(
             "insert into site_settings (id, title, header_color) values (1, 'x', '#000000')",
           ),
         ),
@@ -102,34 +127,34 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings schema', () => {
     });
 
     it('takes a title of 1 to 80 characters', async () => {
-      await pool.query("update site_settings set title = 'A'");
-      await pool.query('update site_settings set title = $1', ['é'.repeat(80)]);
+      await client.query("update site_settings set title = 'A'");
+      await client.query('update site_settings set title = $1', ['é'.repeat(80)]);
 
-      expect(await constraintOf(pool.query("update site_settings set title = ''"))).toBe(
+      expect(await constraintOf(client.query("update site_settings set title = ''"))).toBe(
         'site_settings_title_length',
       );
       expect(
-        await constraintOf(pool.query('update site_settings set title = $1', ['é'.repeat(81)])),
+        await constraintOf(client.query('update site_settings set title = $1', ['é'.repeat(81)])),
       ).toBe('site_settings_title_length');
     });
 
     it('takes a colour written as #rrggbb in lower case, and nothing else', async () => {
-      await pool.query("update site_settings set header_color = '#0a1b2c'");
+      await client.query("update site_settings set header_color = '#0a1b2c'");
 
       for (const colour of ['red', '#fff', '#AABBCC', '#12345g', '#aabbccdd', 'aabbcc', '']) {
         expect(
-          await constraintOf(pool.query('update site_settings set header_color = $1', [colour])),
+          await constraintOf(client.query('update site_settings set header_color = $1', [colour])),
           colour,
         ).toBe('site_settings_header_color_hex');
       }
     });
 
     it('needs a title and a colour', async () => {
-      await expect(pool.query('update site_settings set title = null')).rejects.toMatchObject({
+      await expect(client.query('update site_settings set title = null')).rejects.toMatchObject({
         code: '23502',
       });
       await expect(
-        pool.query('update site_settings set header_color = null'),
+        client.query('update site_settings set header_color = null'),
       ).rejects.toMatchObject({ code: '23502' });
     });
   });
@@ -139,24 +164,24 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings schema', () => {
       const banner = await addImage();
       const logo = await addImage();
 
-      await pool.query('update site_settings set header_image_id = $1, header_logo_id = $2', [
+      await client.query('update site_settings set header_image_id = $1, header_logo_id = $2', [
         banner,
         logo,
       ]);
-      await pool.query('update site_settings set header_image_id = null, header_logo_id = null');
+      await client.query('update site_settings set header_image_id = null, header_logo_id = null');
       // The same image can be both.
-      await pool.query('update site_settings set header_image_id = $1, header_logo_id = $1', [
+      await client.query('update site_settings set header_image_id = $1, header_logo_id = $1', [
         banner,
       ]);
 
       expect(
         await constraintOf(
-          pool.query('update site_settings set header_image_id = $1', [randomUUID()]),
+          client.query('update site_settings set header_image_id = $1', [randomUUID()]),
         ),
       ).toBe('site_settings_header_image_id_images_id_fk');
       expect(
         await constraintOf(
-          pool.query('update site_settings set header_logo_id = $1', [randomUUID()]),
+          client.query('update site_settings set header_logo_id = $1', [randomUUID()]),
         ),
       ).toBe('site_settings_header_logo_id_images_id_fk');
     });
@@ -164,7 +189,7 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings schema', () => {
     it('keep an image of the library from being deleted while the row points to it', async () => {
       const banner = await addImage();
       const logo = await addImage();
-      await pool.query('update site_settings set header_image_id = $1, header_logo_id = $2', [
+      await client.query('update site_settings set header_image_id = $1, header_logo_id = $2', [
         banner,
         logo,
       ]);
@@ -177,7 +202,7 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings schema', () => {
       );
 
       // Once the row points elsewhere, the images can go.
-      await pool.query('update site_settings set header_image_id = null, header_logo_id = null');
+      await client.query('update site_settings set header_image_id = null, header_logo_id = null');
       await pool.query('delete from images where id = any($1)', [[banner, logo]]);
     });
   });
@@ -189,54 +214,12 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings schema', () => {
         id,
         `${id}@hoopers-club.local`,
       ]);
-      await pool.query('update site_settings set updated_by = $1', [id]);
+      await client.query('update site_settings set updated_by = $1', [id]);
 
       await pool.query('delete from "user" where id = $1', [id]);
 
-      const { rows } = await pool.query('select updated_by from site_settings');
+      const { rows } = await client.query('select updated_by from site_settings');
       expect(rows).toEqual([{ updated_by: null }]);
-    });
-  });
-
-  describe('the migration', () => {
-    it('leaves one row with the default values, on a database that has none', async () => {
-      const files = readdirSync(MIGRATIONS_DIR).filter((file) =>
-        /^\d{4}_site_settings\.sql$/.test(file),
-      );
-      expect(files).toHaveLength(1);
-      const statements = readFileSync(join(MIGRATIONS_DIR, files[0]!), 'utf8')
-        .split('--> statement-breakpoint')
-        .map((statement) => statement.trim())
-        .filter(Boolean);
-
-      // A scratch schema receives the table, so that the real one is not touched.
-      const schema = `migration_${suffix.replaceAll('-', '')}`;
-      const client = await pool.connect();
-      try {
-        await client.query(`create schema "${schema}"`);
-        await client.query(`set search_path to "${schema}", public`);
-
-        for (const statement of statements) await client.query(statement);
-
-        const { rows } = await client.query(
-          `select id, title, header_color, header_image_id, header_logo_id, updated_by
-             from "${schema}".site_settings`,
-        );
-        expect(rows).toEqual([
-          {
-            id: 1,
-            title: 'HoopersClub',
-            header_color: '#18181b',
-            header_image_id: null,
-            header_logo_id: null,
-            updated_by: null,
-          },
-        ]);
-      } finally {
-        await client.query('reset search_path');
-        await client.query(`drop schema if exists "${schema}" cascade`);
-        client.release();
-      }
     });
   });
 });
