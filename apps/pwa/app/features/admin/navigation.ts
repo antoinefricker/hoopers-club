@@ -6,6 +6,7 @@ import {
 } from '@hoopers-club/core/access/rules';
 import type { Actor } from '@hoopers-club/core/access/types';
 import { canManageBlockTypeRules } from '@hoopers-club/core/layouts/rules';
+import { canManageSiteSettings } from '@hoopers-club/core/site/rules';
 
 /** What a user may reach in the administration. It only decides what the navigation shows. */
 export type AdminPermissions = {
@@ -15,10 +16,19 @@ export type AdminPermissions = {
   invitations: boolean;
   scopes: boolean;
   blockTypes: boolean;
+  siteHeader: boolean;
 };
 
 export type AdminNavItem = {
-  key: 'dashboard' | 'pages' | 'media' | 'users' | 'invitations' | 'scopes' | 'blockTypes';
+  key:
+    | 'dashboard'
+    | 'pages'
+    | 'media'
+    | 'users'
+    | 'invitations'
+    | 'scopes'
+    | 'blockTypes'
+    | 'siteHeader';
   label: string;
   /** The titled section of the menu this item belongs to; none for an item on its own. */
   section?: string;
@@ -42,13 +52,14 @@ export function adminPermissions(actor: Actor): AdminPermissions {
     invitations: manager,
     scopes: canManageScopes(actor),
     blockTypes: canManageBlockTypeRules(actor).allowed,
+    siteHeader: canManageSiteSettings(actor),
   };
 }
 
 const CONTENT_SECTION = 'Contenus';
 const ACCESS_SECTION = 'Accès';
 
-/** The navigation items for these permissions, in display order: the content sections (pages, media, block types) are grouped under "Contenus" and the access ones (users, invitations, scopes) under "Accès". */
+/** The navigation items for these permissions, in display order: the content sections (pages, media, block types, site header) are grouped under "Contenus" and the access ones (users, invitations, scopes) under "Accès". */
 export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
   const items: AdminNavItem[] = [
     {
@@ -83,6 +94,15 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
       section: CONTENT_SECTION,
       to: '/admin/types-de-blocs',
       description: 'Choisir les types de blocs que l’on peut ajouter aux pages et aux articles.',
+    });
+  }
+  if (permissions.siteHeader) {
+    items.push({
+      key: 'siteHeader',
+      label: 'En-tête du site',
+      section: CONTENT_SECTION,
+      to: '/admin/entete',
+      description: 'Choisir le titre, la couleur et les images affichés en haut du site.',
     });
   }
   if (permissions.users) {

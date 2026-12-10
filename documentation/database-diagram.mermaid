@@ -19,6 +19,9 @@ erDiagram
     images |o--o{ pages : "SEO image of"
     user |o--o{ pages : "created by"
     pages ||--o{ redirects : "old paths of"
+    images |o--o| site_settings : "banner of"
+    images |o--o| site_settings : "logo of"
+    user |o--o{ site_settings : "last saved by"
 
     user {
         text id PK
@@ -176,4 +179,15 @@ erDiagram
         text from_path UK "an old path of the page"
         uuid page_id FK "cascade on delete"
         timestamptz created_at
+    }
+
+    site_settings {
+        smallint id PK "always 1: the table holds one row, inserted by the migration"
+        text title "1 to 80 characters"
+        text header_color "#rrggbb in lower case"
+        text header_text_color "#rrggbb in lower case; null means computed from header_color"
+        uuid header_image_id FK "banner behind the header; null means none; restrict on delete"
+        uuid header_logo_id FK "logo next to the title; null means none; restrict on delete"
+        timestamptz updated_at
+        text updated_by FK "set null on delete"
     }

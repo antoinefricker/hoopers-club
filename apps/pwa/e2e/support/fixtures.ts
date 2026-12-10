@@ -35,6 +35,13 @@ type Fixtures = {
   makeAccount: (options?: { label?: string; name?: string; roles?: RoleSpec[] }) => Promise<Person>;
   /** Creates a scope whose name is unique to the test. */
   makeScope: (label?: string) => Promise<TestScope>;
+  /**
+   * Starts every test from the default header of a fresh install and puts the settings back as they
+   * were when the test ends. The row is shared by the whole database: a header that somebody set by
+   * hand on the local database must not change the tab titles that the other specs expect, and a
+   * test that changes it leaves the row as it found it. It is automatic.
+   */
+  siteSettings: void;
 };
 
 type WorkerFixtures = { database: Database };
@@ -77,6 +84,15 @@ async function deletePagesOf(database: Database, runId: string) {
 
 /** Deletes the images whose alternative text carries the run id: rows first, then the files. */
 async function deleteImagesOf(database: Database, runId: string) {
+  // The header of the site keeps its images alive, so it lets go of the ones of this test first.
+  await database.pool.query(
+    `update site_settings
+        set header_image_id = case when header_image_id in (select id from images where alt_text like $1)
+                                   then null else header_image_id end,
+            header_logo_id = case when header_logo_id in (select id from images where alt_text like $1)
+                                  then null else header_logo_id end`,
+    [`%${runId}%`],
+  );
   const { rows } = await database.pool.query(
     `delete from images where alt_text like $1 returning id, mime_type, min_role`,
     [`%${runId}%`],
@@ -162,6 +178,43 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       return { id: userId, name, email, password: PASSWORD };
     });
   },
+
+  // Depends on `runId` so that it is restored before the images of the test are deleted.
+  siteSettings: [
+    async ({ database, runId: _runId }, provide) => {
+      const { rows } = await database.pool.query('select * from site_settings where id = 1');
+      const saved = rows[0] as Record<string, unknown>;
+
+      // Start from the defaults whatever the local database holds, so that the tests do not depend
+      // on a header that somebody set by hand; the saved values come back at the end.
+      await database.pool.query(
+        `update site_settings
+            set title = 'HoopersClub', header_color = '#18181b', header_text_color = null,
+                header_image_id = null, header_logo_id = null
+          where id = 1`,
+      );
+
+      await provide();
+
+      await database.pool.query(
+        `update site_settings
+            set title = $1, header_color = $2, header_text_color = $7, header_image_id = $3,
+                header_logo_id = $4, updated_at = $5, updated_by = $6
+          where id = 1`,
+        [
+          saved.title,
+          saved.header_color,
+          saved.header_image_id,
+          saved.header_logo_id,
+          saved.updated_at,
+          saved.updated_by,
+          saved.header_text_color,
+        ],
+      );
+    },
+    // Every test, not only the ones about the header: the title is in the tab of every public page.
+    { auto: true },
+  ],
 
   makeScope: async ({ database, runId }, provide) => {
     await provide(async (label = 'perimetre') => {

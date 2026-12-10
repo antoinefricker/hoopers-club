@@ -23,7 +23,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 007 | Layouts                        | 006        | yes         |
 | 008 | Pages                          | 007        | yes         |
 | 010 | Menus                          | 008        |             |
-| 015 | Site header                    | 003, 006   |             |
+| 015 | Site header                    | 003, 006   | yes         |
 | 011 | Infrastructure and deployment  | 010, 015   |             |
 | 009 | Posts                          | 007        |             |
 | 012 | Push notifications             | 009        |             |
@@ -125,10 +125,10 @@ Sentry (EU region), `pino` logging, security headers and CSP, and a review of ra
 
 ### 015 Site header
 
-- A settings screen in the administration, admin only, where an admin sets three things for the header of the public site: the site title, the colour of the header and an image for the header.
-- The image is picked in the media library (006), so it follows the rules of the images: a header image must be readable by everyone, since visitors are not signed in.
-- The public header and the title of the browser tab read the site title, instead of a name written in the code. The plan decides what happens with a colour that makes the header text hard to read.
-- Schema: a table for the site settings; its shape is decided when the plan is written.
+- A settings screen in the administration, admin only, where an admin sets what the header of the public site shows: the site title, the colour of the header, the colour of its text, and two optional images, a banner and a logo.
+- The images are picked in the media library (006), so they follow the rules of the images: a header image must be public, since visitors are not signed in, and the library refuses to restrict or delete one that the header uses.
+- The public header and the title of the browser tab read the site title, instead of a name written in the code. The text is white or black from the colour by default, and an admin can choose its colour; a low contrast is warned about, not refused.
+- Schema: `site_settings`, a table with one row (title, header colour, text colour, banner and logo, who saved it and when). Reference: [site.md](site.md).
 
 ## Not in the first release
 

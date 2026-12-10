@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   LogOut,
   Mail,
+  PanelTop,
   Shapes,
   User,
   Users,
@@ -40,6 +41,7 @@ const icons = {
   invitations: Mail,
   scopes: Shapes,
   blockTypes: Blocks,
+  siteHeader: PanelTop,
 } satisfies Record<AdminNavItem['key'], unknown>;
 
 type NavGroup = { section: string | undefined; items: AdminNavItem[] };

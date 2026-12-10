@@ -107,6 +107,7 @@ test.describe('who can enter the administration', () => {
       'Pages',
       'Médias',
       'Types de blocs',
+      'En-tête du site',
       'Utilisateurs',
       'Invitations',
       'Périmètres',

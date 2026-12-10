@@ -2,7 +2,7 @@ import { data } from 'react-router';
 
 import { PageView } from '~/features/pages/page-view';
 import { PRIVATE_HEADERS, readPublicPage } from '~/features/pages/public-page.server';
-import { pageMeta } from '~/features/pages/seo';
+import { pageMeta, siteTitleOf } from '~/features/pages/seo';
 
 import type { Route } from './+types/_public.$';
 
@@ -19,8 +19,9 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
   return loaderHeaders;
 }
 
-export function meta({ loaderData: page }: Route.MetaArgs) {
-  return page ? pageMeta(page) : [{ title: 'Page introuvable – HoopersClub' }];
+export function meta({ loaderData: page, matches }: Route.MetaArgs) {
+  const siteTitle = siteTitleOf(matches);
+  return page ? pageMeta(page, siteTitle) : [{ title: `Page introuvable – ${siteTitle}` }];
 }
 
 export default function PublicPage({ loaderData }: Route.ComponentProps) {

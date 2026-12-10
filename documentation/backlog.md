@@ -72,6 +72,15 @@ Tests missing for the items above and for the feature in general:
 | **The invitation list is paged in memory.** `listInvitations` loads every pending invitation and filters it with the access rules before slicing the page, because what a manager may manage is not expressible in SQL. It is fine for the few pending invitations of a club; move the filter into the query if the list grows.                                     | Low    | `packages/core/src/access/queries.server.ts` (`listInvitations`)                         |
 | **Scope names created before plan 014 are not slugs.** They keep their capitals, accents and spaces in `name` (and the same text in `label`), so the identifiers mix both forms, and a new identifier `partenaires` is refused while `Partenaires` exists. Rewrite them in a migration (resolve collisions with a numeric suffix) or save each one from the screen. | Low    | `packages/db/migrations`, `packages/core/src/access/mutations.server.ts` (`renameScope`) |
 
+## Site settings
+
+From plan 015 (`feat/015-site-header`). Paths are relative to the repository root.
+
+| Item                                                                                                                                                                                                                                                                                               | Impact | Where                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------- |
+| **The site title is not used by the web manifest and the emails.** The installed app name, the sender name and the texts of the emails still say `HoopersClub` when an admin gives the site another title. Read the title from the settings (the manifest needs a route instead of a static file). | Low    | `apps/pwa/public/manifest.webmanifest`, `apps/pwa/app/emails/*`, `apps/pwa/app/lib/mail.server.ts`             |
+| **The tab titles of the sign-in, account and admin pages hard-code `HoopersClub`.** Only the public pages read the site title, so a renamed site shows its new name on the public site and the old one on the pages around it.                                                                     | Low    | `apps/pwa/app/routes/auth.*.tsx`, `apps/pwa/app/routes/compte.tsx`, `apps/pwa/app/routes/admin.*.tsx` (`meta`) |
+
 ## Tooling and local environment
 
 | Item                                                                                                                                                                                                                                                                                  | Impact | Where                                    |

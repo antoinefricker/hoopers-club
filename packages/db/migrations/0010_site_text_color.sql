@@ -1,0 +1,2 @@
+ALTER TABLE "site_settings" ADD COLUMN "header_text_color" text;--> statement-breakpoint
+ALTER TABLE "site_settings" ADD CONSTRAINT "site_settings_header_text_color_hex" CHECK ("site_settings"."header_text_color" IS NULL OR "site_settings"."header_text_color" ~ '^#[0-9a-f]{6}$');
