@@ -5,6 +5,7 @@ import { eq, inArray, like } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 
+import { cleanUpAfterTests } from '../test-cleanup';
 import { AccessError, type AccessErrorCode } from './errors';
 import {
   assignRole,
@@ -76,12 +77,18 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
   }
 
   afterAll(async () => {
-    await db.delete(images).where(like(images.filename, `%-${suffix}`));
-    await db.delete(layoutBlockTypes).where(eq(layoutBlockTypes.blockType, `rule-${suffix}`));
-    await db.delete(invitations).where(like(invitations.email, `%-${suffix}@%`));
-    await db.delete(user).where(like(user.id, `%-${suffix}`));
-    await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
-    await close();
+    try {
+      // Run again from the start if Postgres stops it to break a deadlock with another file.
+      await cleanUpAfterTests(async () => {
+        await db.delete(images).where(like(images.filename, `%-${suffix}`));
+        await db.delete(layoutBlockTypes).where(eq(layoutBlockTypes.blockType, `rule-${suffix}`));
+        await db.delete(invitations).where(like(invitations.email, `%-${suffix}@%`));
+        await db.delete(user).where(like(user.id, `%-${suffix}`));
+        await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
+      });
+    } finally {
+      await close();
+    }
   });
 
   /** An image of the library on a scope, named so that the cleanup finds it. */

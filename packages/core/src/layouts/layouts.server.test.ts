@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import type { Actor, Assignment, Role } from '../access/types';
 import { createMemoryStorage } from '../media/memory-storage.server';
+import { cleanUpAfterTests } from '../test-cleanup';
 import { builtInBlocks } from './blocks';
 import { MAX_BLOCKS, MAX_MARKDOWN_LENGTH } from './constants';
 import { LayoutError } from './errors';
@@ -50,12 +51,18 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
   const registryWithQuote = createBlockRegistry([...builtInBlocks, quote]);
 
   afterAll(async () => {
-    await db.delete(layouts).where(inArray(layouts.id, layoutIds));
-    await db.delete(layoutBlockTypes).where(like(layoutBlockTypes.blockType, `%_${suffix}`));
-    await db.delete(images).where(like(images.filename, `%-${suffix}.png`));
-    await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
-    await db.delete(user).where(like(user.id, `%-${suffix}`));
-    await close();
+    try {
+      // Run again from the start if Postgres stops it to break a deadlock with another file.
+      await cleanUpAfterTests(async () => {
+        await db.delete(layouts).where(inArray(layouts.id, layoutIds));
+        await db.delete(layoutBlockTypes).where(like(layoutBlockTypes.blockType, `%_${suffix}`));
+        await db.delete(images).where(like(images.filename, `%-${suffix}.png`));
+        await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
+        await db.delete(user).where(like(user.id, `%-${suffix}`));
+      });
+    } finally {
+      await close();
+    }
   });
 
   const on = (role: Assignment['role'], scopeId: string | null = null): Assignment => ({

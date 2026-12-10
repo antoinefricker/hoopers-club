@@ -5,6 +5,7 @@ import { and, eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 
+import { cleanUpAfterTests } from '../test-cleanup';
 import { AccessError, type AccessErrorCode } from './errors';
 import {
   acceptInvitation,
@@ -87,11 +88,17 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
   }
 
   afterAll(async () => {
-    await db.delete(invitations).where(like(invitations.email, `%-${suffix}@%`));
-    await db.delete(user).where(like(user.id, `%-${suffix}`));
-    await db.delete(user).where(like(user.email, `%-${suffix}@%`));
-    await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
-    await close();
+    try {
+      // Run again from the start if Postgres stops it to break a deadlock with another file.
+      await cleanUpAfterTests(async () => {
+        await db.delete(invitations).where(like(invitations.email, `%-${suffix}@%`));
+        await db.delete(user).where(like(user.id, `%-${suffix}`));
+        await db.delete(user).where(like(user.email, `%-${suffix}@%`));
+        await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
+      });
+    } finally {
+      await close();
+    }
   });
 
   describe('createInvitation', () => {
