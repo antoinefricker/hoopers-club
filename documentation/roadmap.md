@@ -24,6 +24,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 008 | Pages                          | 007        | yes         |
 | 010 | Menus                          | 008        | yes         |
 | 015 | Site header                    | 003, 006   | yes         |
+| 016 | Demo seed                      | 010, 015   |             |
 | 011 | Infrastructure and deployment  | 010, 015   |             |
 | 009 | Posts                          | 007        |             |
 | 012 | Push notifications             | 009        |             |
@@ -96,6 +97,7 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 - Reuses `isPubliclyVisible` and the `publication_status` values from the pages, and the block types screen (`/admin/types-de-blocs`), which already lists the `post` content type.
 - The same layout embedding as pages: `LayoutEditor` in the post form, the layout saved in the post's transaction, `LayoutView` on the public post, and an end-to-end test (see `documentation/layouts.md`).
 - Adds the post as a target of the menu items (plan 010 built the menus without it): the `post_id` column of `menu_items`, the choice in the editor, the visibility rule, and the blog feed as a built-in route (`BUILT_IN_ROUTES` in `packages/core/src/menus/rules.ts`).
+- Adds its demo content and its export to the demo seed (plan 016).
 - Schema: `posts`, `categories` and `tags`.
 
 ### 010 Menus
@@ -113,6 +115,7 @@ Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Emai
 ### 012 Push notifications
 
 - The service worker with `vite-plugin-pwa`, subscriptions, the `notifySubscribers` toggle and the worker job that sends on publication.
+- Adds its demo content and its export to the demo seed (plan 016).
 - Schema: `push_subscriptions`.
 
 ### 013 Observability and hardening
@@ -136,3 +139,10 @@ Sentry (EU region), `pino` logging, security headers and CSP, and a review of ra
 - FFBB module (calendar synchronization), which needs its own design.
 - Analytics (Plausible or Umami).
 - Legal pages and consent, which are regular pages once plan 008 exists.
+
+### 016 Demo seed
+
+- A demo of the whole site, made of files in the repository (JSON, Markdown and the original images) that `make db-seed` imports through the domain modules, outside production only. It is the reference data set of the end-to-end tests, which only read it.
+- `make db-export-seed` writes those files from the local database, so the demo is edited in the administration and exported again.
+- A new package, `packages/seed`. Posts, push and FFBB are not covered: plans 009 and 012 add their own content.
+- No schema. Reference: [016-demo-seed-12-2026.md](plans/016-demo-seed-12-2026.md).
