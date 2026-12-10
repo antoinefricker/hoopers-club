@@ -46,6 +46,7 @@ describe('admin layout loader', () => {
         invitations: true,
         scopes: false,
         blockTypes: false,
+        siteHeader: false,
       },
     });
   });
@@ -122,6 +123,7 @@ describe('dashboard', () => {
       '/admin/pages',
       '/admin/medias',
       '/admin/types-de-blocs',
+      '/admin/entete',
       '/admin/utilisateurs',
       '/admin/invitations',
       '/admin/perimetres',

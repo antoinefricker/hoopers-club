@@ -38,6 +38,7 @@ const none = {
   invitations: false,
   scopes: false,
   blockTypes: false,
+  siteHeader: false,
 };
 
 describe('AdminLayout', () => {
@@ -58,6 +59,7 @@ describe('AdminLayout', () => {
       invitations: false,
       scopes: false,
       blockTypes: false,
+      siteHeader: false,
     });
 
     expect(screen.getByRole('link', { name: 'Mon compte' })).toHaveAttribute(
@@ -76,6 +78,7 @@ describe('AdminLayout', () => {
       invitations: true,
       scopes: false,
       blockTypes: false,
+      siteHeader: false,
     });
 
     const navigation = screen.getByRole('list', { name: 'Administration' });
@@ -96,6 +99,7 @@ describe('AdminLayout', () => {
       invitations: false,
       scopes: false,
       blockTypes: false,
+      siteHeader: false,
     });
 
     const navigation = screen.getByRole('list', { name: 'Administration' });
@@ -107,7 +111,15 @@ describe('AdminLayout', () => {
 
   it('marks the current section, and only that one', () => {
     renderAdmin(
-      { pages: true, media: true, users: true, invitations: true, scopes: true, blockTypes: true },
+      {
+        pages: true,
+        media: true,
+        users: true,
+        invitations: true,
+        scopes: true,
+        blockTypes: true,
+        siteHeader: true,
+      },
       '/admin/utilisateurs',
     );
 
@@ -128,6 +140,7 @@ describe('AdminLayout', () => {
       invitations: true,
       scopes: true,
       blockTypes: true,
+      siteHeader: true,
     });
 
     expect(screen.getByRole('link', { name: 'Tableau de bord' })).toHaveAttribute(
@@ -146,6 +159,7 @@ describe('AdminLayout', () => {
       invitations: false,
       scopes: false,
       blockTypes: false,
+      siteHeader: false,
     });
 
     await person.tab();
@@ -156,7 +170,7 @@ describe('AdminLayout', () => {
     expect(screen.getByRole('link', { name: 'Utilisateurs' })).toHaveFocus();
   });
 
-  it('lists pages, media and block types under a "Contenus" title', () => {
+  it('lists pages, media, block types and the site header under a "Contenus" title', () => {
     renderAdmin({
       pages: true,
       media: true,
@@ -164,6 +178,7 @@ describe('AdminLayout', () => {
       invitations: false,
       scopes: false,
       blockTypes: true,
+      siteHeader: true,
     });
 
     const section = screen.getByRole('list', { name: 'Contenus' });
@@ -171,7 +186,7 @@ describe('AdminLayout', () => {
       within(section)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Pages', 'Médias', 'Types de blocs']);
+    ).toEqual(['Pages', 'Médias', 'Types de blocs', 'En-tête du site']);
     expect(within(section).queryByText('Utilisateurs')).not.toBeInTheDocument();
   });
 
@@ -183,6 +198,7 @@ describe('AdminLayout', () => {
       invitations: false,
       scopes: false,
       blockTypes: false,
+      siteHeader: false,
     });
 
     expect(screen.queryByText('Contenus')).not.toBeInTheDocument();
@@ -196,6 +212,7 @@ describe('AdminLayout', () => {
       invitations: true,
       scopes: true,
       blockTypes: false,
+      siteHeader: false,
     });
 
     const section = screen.getByRole('list', { name: 'Accès' });

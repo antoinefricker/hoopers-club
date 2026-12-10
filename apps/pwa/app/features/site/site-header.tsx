@@ -1,0 +1,71 @@
+import type { ReactElement } from 'react';
+
+type SiteHeaderProps = {
+  title: string;
+  /** `#rrggbb`: the colour of the header. */
+  color: string;
+  /** `#ffffff` or `#000000`: whichever is readable on `color`, from `readableTextColor`. */
+  textColor: string;
+  /** The picture behind the header, under a layer of `color`. */
+  bannerSrc: string | null;
+  /** The logo before the title. It is decoration: the title says the name of the site. */
+  logoSrc: string | null;
+  /** When set, the title and the logo link there (the public site links to the home page). */
+  href?: string;
+};
+
+/**
+ * The header of the site: a colour, an optional banner under a 70% layer of that colour, an
+ * optional logo and the title. The public site and the preview of the administration both draw it,
+ * so that what an admin sees is what visitors get.
+ */
+export function SiteHeader({
+  title,
+  color,
+  textColor,
+  bannerSrc,
+  logoSrc,
+  href,
+}: SiteHeaderProps): ReactElement {
+  const content = (
+    <>
+      {logoSrc && <img src={logoSrc} alt="" className="h-10 w-auto max-w-40 object-contain" />}
+      <span className="text-xl font-bold">{title}</span>
+    </>
+  );
+
+  return (
+    <header
+      data-site-header
+      className="relative isolate overflow-hidden"
+      style={{ backgroundColor: color, color: textColor }}
+    >
+      {bannerSrc && (
+        <>
+          <img
+            src={bannerSrc}
+            alt=""
+            data-site-header-banner
+            className="absolute inset-0 -z-20 h-full w-full object-cover"
+          />
+          {/* The colour over the picture is what keeps the title readable. */}
+          <div
+            aria-hidden="true"
+            data-site-header-layer
+            className="absolute inset-0 -z-10"
+            style={{ backgroundColor: color, opacity: 0.7 }}
+          />
+        </>
+      )}
+      <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-6">
+        {href ? (
+          <a href={href} className="flex items-center gap-3" style={{ color: 'inherit' }}>
+            {content}
+          </a>
+        ) : (
+          <div className="flex items-center gap-3">{content}</div>
+        )}
+      </div>
+    </header>
+  );
+}
