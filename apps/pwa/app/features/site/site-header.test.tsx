@@ -49,7 +49,11 @@ describe('SiteHeader', () => {
     );
     const layer = header.querySelector('[data-site-header-layer]') as HTMLElement;
     expect(layer).toHaveStyle({ backgroundColor: '#18181b', opacity: '0.7' });
-    expect(layer).toHaveAttribute('aria-hidden', 'true');
+    // The picture and the layer are decoration, hidden from screen readers together, and clipped
+    // by their own box so that the sub-menus can open below the header.
+    expect(layer.parentElement).toHaveAttribute('aria-hidden', 'true');
+    expect(layer.parentElement).toHaveClass('overflow-hidden');
+    expect(header).not.toHaveClass('overflow-hidden');
   });
 
   it('shows the logo as decoration, with an empty alternative text', () => {
