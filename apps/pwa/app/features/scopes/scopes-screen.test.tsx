@@ -142,6 +142,25 @@ describe('ScopesScreen', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Un périmètre porte déjà ce nom.');
   });
 
+  it('names the columns of the table, with no visible title over the actions', () => {
+    renderScreen();
+
+    const headers = screen.getAllByRole('columnheader');
+
+    expect(headers.map((header) => header.textContent)).toEqual([
+      'Libellé',
+      'Identifiant',
+      'Rôles',
+      'Invitations',
+      'Images',
+      'Blocs',
+      'Pages',
+      'Actions',
+    ]);
+    // The last one stays for screen readers only.
+    expect(within(headers.at(-1) as HTMLElement).getByText('Actions')).toHaveClass('sr-only');
+  });
+
   it('keeps the creation dialog closed until the button is used', async () => {
     const person = userEvent.setup();
     renderScreen();

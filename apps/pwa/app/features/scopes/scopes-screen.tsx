@@ -134,12 +134,14 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
             <TableRow>
               <TableHead>Libellé</TableHead>
               <TableHead>Identifiant</TableHead>
-              <TableHead>Rôles attribués</TableHead>
-              <TableHead>Invitations en attente</TableHead>
+              <TableHead>Rôles</TableHead>
+              <TableHead>Invitations</TableHead>
               <TableHead>Images</TableHead>
-              <TableHead>Règles de blocs</TableHead>
+              <TableHead>Blocs</TableHead>
               <TableHead>Pages</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
