@@ -22,14 +22,15 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 006 | Media                          | 003        | yes         |
 | 007 | Layouts                        | 006        | yes         |
 | 008 | Pages                          | 007        | yes         |
+| 010 | Menus                          | 008        |             |
+| 015 | Site header                    | 003, 006   |             |
+| 011 | Infrastructure and deployment  | 010, 015   |             |
 | 009 | Posts                          | 007        |             |
-| 010 | Menus                          | 008, 009   |             |
-| 011 | Infrastructure and deployment  | 010        |             |
 | 012 | Push notifications             | 009        |             |
 | 013 | Observability and hardening    | 002        |             |
 | 014 | Scope slugs and display labels | 003        | yes         |
 
-Plans 008 and 009 can run in parallel, since both only depend on 007. Infrastructure only needs the scaffold technically, but it is sequenced after the menus so that the first deployment ships a complete public site.
+The table is in the order of implementation, and the numbers only name the plans. Posts come after the deployment: the first release ships a public site made of pages, with its menus and its header, and the blog follows. Infrastructure only needs the scaffold technically, but it is sequenced after the menus and the site header so that the first deployment ships a complete public site.
 
 ## Scope of each plan
 
@@ -94,12 +95,13 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 - Posts, categories and tags, the `/blog` feed, RSS and the sitemap.
 - Reuses `isPubliclyVisible` and the `publication_status` values from the pages, and the block types screen (`/admin/types-de-blocs`), which already lists the `post` content type.
 - The same layout embedding as pages: `LayoutEditor` in the post form, the layout saved in the post's transaction, `LayoutView` on the public post, and an end-to-end test (see `documentation/layouts.md`).
+- Adds the post as a target of the menu items (plan 010).
 - Schema: `posts`, `categories` and `tags`.
 
 ### 010 Menus
 
 - The two fixed menus (`main` and `footer`), two levels deep.
-- Items pointing to a page, a post, a URL or a built-in route, and the drag-and-drop tree editor.
+- Items pointing to a page, a URL or a built-in route, and the drag-and-drop tree editor. Items pointing to a post are added by plan 009.
 - Visibility filtering by role. Seed of the two menus.
 - Schema: `menus` and `menu_items`.
 
@@ -120,6 +122,13 @@ Sentry (EU region), `pino` logging, security headers and CSP, and a review of ra
 
 - A scope name is always a slug, made from what an admin types, and a scope has a separate label that every screen shows. Names that exist before it are left as they are.
 - Schema: `label` column on `scopes`, filled from the existing names.
+
+### 015 Site header
+
+- A settings screen in the administration, admin only, where an admin sets three things for the header of the public site: the site title, the colour of the header and an image for the header.
+- The image is picked in the media library (006), so it follows the rules of the images: a header image must be readable by everyone, since visitors are not signed in.
+- The public header and the title of the browser tab read the site title, instead of a name written in the code. The plan decides what happens with a colour that makes the header text hard to read.
+- Schema: a table for the site settings; its shape is decided when the plan is written.
 
 ## Not in the first release
 
