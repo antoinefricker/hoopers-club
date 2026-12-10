@@ -103,6 +103,7 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 - The two fixed menus (`main` and `footer`), two levels deep.
 - Items pointing to a page, a URL or a built-in route, and the drag-and-drop tree editor. Items pointing to a post are added by plan 009.
 - Visibility filtering by role. Seed of the two menus.
+- The public layout route (`_public.tsx`) and the header already exist (plan 015): the main menu goes in the slot that `SiteHeader` leaves after the title, and the layout is extended rather than created.
 - Schema: `menus` and `menu_items`.
 
 ### 011 Infrastructure and deployment
