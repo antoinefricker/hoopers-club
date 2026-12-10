@@ -54,7 +54,7 @@ export type PagesActionData = { ok: boolean; message: string } | undefined;
 type PagesScreenProps = {
   items: PageTreeItem[];
   /** The names of the scopes, by id. */
-  scopeNames: Record<string, string>;
+  scopeLabels: Record<string, string>;
   /** Whether the person may create a page at all (anywhere they can edit). */
   canCreate: boolean;
   /** The time the list was built at: the "Programmée" and "Expirée" states depend on it. */
@@ -83,8 +83,8 @@ export const STATE_ICON: Record<PublicationState, LucideIcon> = {
 /** The public address of a page: the home page is `/`. */
 const publicPath = (path: string) => `/${path}`;
 
-export function PagesScreen({ items, scopeNames, canCreate, now, result }: PagesScreenProps) {
-  const names = new Map(Object.entries(scopeNames));
+export function PagesScreen({ items, scopeLabels, canCreate, now, result }: PagesScreenProps) {
+  const names = new Map(Object.entries(scopeLabels));
 
   return (
     <div className="grid gap-6">

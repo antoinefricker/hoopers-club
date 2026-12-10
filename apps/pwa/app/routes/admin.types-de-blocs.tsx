@@ -34,7 +34,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       type,
       label: blockRegistry.get(type)?.label ?? type,
     })),
-    scopes: scopes.map((scope) => ({ id: scope.id, name: scope.name })),
+    scopes: scopes.map((scope) => ({ id: scope.id, label: scope.label })),
   };
 }
 

@@ -32,7 +32,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const layout = await getNewLayoutForEditing(database.db, actor, 'page', {
     scopeId: layoutScopeId,
   });
-  const scopeList = scopes.map((scope) => ({ id: scope.id, name: scope.name }));
+  const scopeList = scopes.map((scope) => ({ id: scope.id, label: scope.label }));
 
   return {
     actor,

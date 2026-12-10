@@ -167,7 +167,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     await provide(async (label = 'perimetre') => {
       const name = `${label}-${runId}`;
       const result = await database.pool.query(
-        'insert into scopes (name) values ($1) returning id',
+        'insert into scopes (name, label) values ($1, $1) returning id',
         [name],
       );
       return { id: result.rows[0].id as string, name };

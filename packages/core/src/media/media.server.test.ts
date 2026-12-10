@@ -65,7 +65,7 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
   async function makeScope(name: string): Promise<string> {
     const [created] = await db
       .insert(scopes)
-      .values({ name: label(name) })
+      .values({ name: label(name), label: label(name) })
       .returning({ id: scopes.id });
     return created!.id;
   }

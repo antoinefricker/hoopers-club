@@ -27,7 +27,7 @@ export function selectablePageRoles(actor: Actor, scopeId: string | null | 'any'
 export function selectableScopeChoices(
   actor: Actor,
   page: { scopeId: string | null } | null,
-  scopes: readonly { id: string; name: string }[],
+  scopes: readonly { id: string; label: string }[],
   inheritLabel: string,
 ): ScopeChoiceOption[] | null {
   const allowed = (choice: PageScopeChoice) => {
@@ -45,7 +45,7 @@ export function selectableScopeChoices(
   }
   for (const scope of scopes) {
     if (allowed({ mode: 'scope', scopeId: scope.id })) {
-      options.push({ value: scope.id, label: scope.name });
+      options.push({ value: scope.id, label: scope.label });
     }
   }
   return options.length > 1 ? options : null;

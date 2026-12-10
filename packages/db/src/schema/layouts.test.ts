@@ -28,9 +28,10 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts schema', () => {
   const layoutIds: string[] = [];
 
   async function createScope(label: string) {
-    const result = await pool.query('insert into scopes (name) values ($1) returning id', [
-      `${label}-${suffix}`,
-    ]);
+    const result = await pool.query(
+      'insert into scopes (name, label) values ($1, $1) returning id',
+      [`${label}-${suffix}`],
+    );
     return result.rows[0].id as string;
   }
 

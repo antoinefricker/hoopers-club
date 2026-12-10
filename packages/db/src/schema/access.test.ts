@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,6 +17,19 @@ async function constraintOf(attempt: Promise<unknown>): Promise<string | undefin
   }
   throw new Error('The query was accepted, but the database should have refused it');
 }
+
+/** Runs a query that the database must refuse, and returns the code of the error. */
+async function codeOf(attempt: Promise<unknown>): Promise<string | undefined> {
+  try {
+    await attempt;
+  } catch (error) {
+    return (error as { code?: string }).code;
+  }
+  throw new Error('The query was accepted, but the database should have refused it');
+}
+
+const NOT_NULL_VIOLATION = '23502';
+const MIGRATIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../migrations');
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('access schema', () => {
@@ -37,9 +53,10 @@ describe.skipIf(!process.env.DATABASE_URL)('access schema', () => {
   }
 
   async function createScope(label: string) {
-    const result = await pool.query('insert into scopes (name) values ($1) returning id', [
-      name(label),
-    ]);
+    const result = await pool.query(
+      'insert into scopes (name, label) values ($1, $2) returning id',
+      [name(label), `Libellé ${name(label)}`],
+    );
     return result.rows[0].id as string;
   }
 
@@ -80,10 +97,107 @@ describe.skipIf(!process.env.DATABASE_URL)('access schema', () => {
       await createScope('Partenaires');
 
       const constraint = await constraintOf(
-        pool.query('insert into scopes (name) values ($1)', [name('PARTENAIRES')]),
+        pool.query('insert into scopes (name, label) values ($1, $2)', [
+          name('PARTENAIRES'),
+          name('un autre libellé'),
+        ]),
       );
 
       expect(constraint).toBe('scopes_name_lower_unique');
+    });
+
+    it('needs a label', async () => {
+      const code = await codeOf(
+        pool.query('insert into scopes (name) values ($1)', [name('no-label')]),
+      );
+
+      expect(code).toBe(NOT_NULL_VIOLATION);
+    });
+
+    it('refuses two labels that differ only by case', async () => {
+      await pool.query('insert into scopes (name, label) values ($1, $2)', [
+        name('label-one'),
+        `Équipe Jeunes ${suffix}`,
+      ]);
+
+      const constraint = await constraintOf(
+        pool.query('insert into scopes (name, label) values ($1, $2)', [
+          name('label-two'),
+          `ÉQUIPE JEUNES ${suffix}`.toLowerCase(),
+        ]),
+      );
+
+      expect(constraint).toBe('scopes_label_lower_unique');
+    });
+
+    it('lets a name repeat the label of another scope', async () => {
+      const first = name('same-text');
+      await pool.query('insert into scopes (name, label) values ($1, $2)', [
+        name('holder-of-the-text'),
+        first,
+      ]);
+
+      // The two texts are unique on their own, not together.
+      await expect(
+        pool.query('insert into scopes (name, label) values ($1, $2)', [
+          first,
+          name('another-label'),
+        ]),
+      ).resolves.toBeDefined();
+    });
+
+    it('fills the label of the scopes that exist before the migration, with their name', async () => {
+      const files = readdirSync(MIGRATIONS_DIR).filter((file) =>
+        /^\d{4}_scope_labels\.sql$/.test(file),
+      );
+      expect(files).toHaveLength(1);
+      const statements = readFileSync(join(MIGRATIONS_DIR, files[0]!), 'utf8')
+        .split('--> statement-breakpoint')
+        .map((statement) => statement.trim())
+        .filter(Boolean);
+
+      // A scratch schema holds the table as it was before, with rows, and the migration runs on it.
+      const schema = `migration_${suffix.replaceAll('-', '')}`;
+      const client = await pool.connect();
+      try {
+        await client.query(`create schema "${schema}"`);
+        await client.query(`set search_path to "${schema}"`);
+        await client.query(
+          `create table scopes (
+             id uuid primary key default gen_random_uuid(),
+             name text not null,
+             created_at timestamptz not null default now()
+           )`,
+        );
+        await client.query('create unique index scopes_name_lower_unique on scopes (lower(name))');
+        await client.query(
+          "insert into scopes (name) values ('Partenaires'), ('équipe jeunes'), ('u13')",
+        );
+
+        for (const statement of statements) await client.query(statement);
+
+        const { rows } = await client.query(
+          'select name, label from scopes order by name collate "C"',
+        );
+        expect(rows).toEqual([
+          { name: 'Partenaires', label: 'Partenaires' },
+          { name: 'u13', label: 'u13' },
+          { name: 'équipe jeunes', label: 'équipe jeunes' },
+        ]);
+        // The new column is required and unique whatever the case, as on the real table.
+        expect(await codeOf(client.query("insert into scopes (name) values ('x')"))).toBe(
+          NOT_NULL_VIOLATION,
+        );
+        expect(
+          await constraintOf(
+            client.query("insert into scopes (name, label) values ('y', 'PARTENAIRES')"),
+          ),
+        ).toBe('scopes_label_lower_unique');
+      } finally {
+        await client.query('reset search_path');
+        await client.query(`drop schema if exists "${schema}" cascade`);
+        client.release();
+      }
     });
 
     it('cannot be deleted while an assignment uses it', async () => {

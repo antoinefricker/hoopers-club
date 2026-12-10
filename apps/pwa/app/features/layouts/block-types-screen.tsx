@@ -45,7 +45,7 @@ type BlockTypesScreenProps = {
   rules: BlockTypeRuleSummary[];
   /** The block types the server knows, for the form that adds a rule. */
   blockTypes: { type: string; label: string }[];
-  scopes: { id: string; name: string }[];
+  scopes: { id: string; label: string }[];
   result: BlockTypesActionData;
 };
 
@@ -143,7 +143,7 @@ function ContentTypeSection({
             <option value="">Tous les périmètres</option>
             {scopes.map((scope) => (
               <option key={scope.id} value={scope.id}>
-                {scope.name}
+                {scope.label}
               </option>
             ))}
           </NativeSelect>
@@ -169,7 +169,7 @@ function ContentTypeSection({
 
 function RuleRow({ rule }: { rule: BlockTypeRuleSummary }) {
   const scope =
-    rule.scopeId === null ? 'Tous les périmètres' : (rule.scopeName ?? 'Périmètre supprimé');
+    rule.scopeId === null ? 'Tous les périmètres' : (rule.scopeLabel ?? 'Périmètre supprimé');
   const role =
     rule.minRoleToAdd === null ? 'Tous les éditeurs' : `${ROLE_LABELS[rule.minRoleToAdd]} et plus`;
 

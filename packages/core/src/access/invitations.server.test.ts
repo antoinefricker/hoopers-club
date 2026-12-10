@@ -56,7 +56,7 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
   async function createTestScope(name: string) {
     const [created] = await db
       .insert(scopes)
-      .values({ name: label(name) })
+      .values({ name: label(name), label: `Libellé ${label(name)}` })
       .returning();
     return created!.id;
   }
@@ -349,7 +349,7 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       );
       expect(forAdmin.find((item) => item.id === mine.id)).toMatchObject({
         role: 'editor',
-        scopeName: label('l-a'),
+        scopeLabel: `Libellé ${label('l-a')}`,
         inviterName: scoped,
         status: 'pending',
       });
@@ -398,7 +398,7 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       expect(await findInvitationByToken(db, created.token)).toMatchObject({
         email: email('t-one'),
         role: 'editor',
-        scopeName: label('t-scope'),
+        scopeLabel: `Libellé ${label('t-scope')}`,
         inviterName: admin,
       });
       expect(await findInvitationByToken(db, 'never-existed')).toBeNull();

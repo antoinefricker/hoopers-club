@@ -8,7 +8,8 @@ import { type ScopesActionData, ScopesScreen } from './scopes-screen';
 const scopes = [
   {
     id: 'scope-1',
-    name: 'Partenaires',
+    name: 'partenaires',
+    label: 'Partenaires',
     assignmentCount: 2,
     invitationCount: 1,
     imageCount: 4,
@@ -17,7 +18,8 @@ const scopes = [
   },
   {
     id: 'scope-2',
-    name: 'Jeunes',
+    name: 'jeunes',
+    label: 'Jeunes',
     assignmentCount: 0,
     invitationCount: 0,
     imageCount: 0,
@@ -26,7 +28,8 @@ const scopes = [
   },
   {
     id: 'scope-3',
-    name: 'Photos',
+    name: 'photos',
+    label: 'Photos',
     assignmentCount: 0,
     invitationCount: 0,
     imageCount: 3,
@@ -35,7 +38,8 @@ const scopes = [
   },
   {
     id: 'scope-4',
-    name: 'Blocs',
+    name: 'blocs',
+    label: 'Blocs',
     assignmentCount: 0,
     invitationCount: 0,
     imageCount: 0,
@@ -44,7 +48,8 @@ const scopes = [
   },
   {
     id: 'scope-5',
-    name: 'Pages',
+    name: 'pages',
+    label: 'Pages',
     assignmentCount: 0,
     invitationCount: 0,
     imageCount: 0,
@@ -55,7 +60,12 @@ const scopes = [
 
 /** Renders the screen and records the form data of each submission. */
 function renderScreen(
-  options: { result?: ScopesActionData; list?: typeof scopes; answer?: ScopesActionData } = {},
+  options: {
+    result?: ScopesActionData;
+    list?: typeof scopes;
+    /** What the action answers; with several, one per submission, the last one repeating. */
+    answer?: ScopesActionData | ScopesActionData[];
+  } = {},
 ) {
   const submissions: Record<string, string>[] = [];
   const Stub = createRoutesStub([
@@ -67,7 +77,8 @@ function renderScreen(
       },
       action: async ({ request }) => {
         submissions.push(Object.fromEntries(await request.formData()) as Record<string, string>);
-        return options.answer ?? null;
+        const answers = Array.isArray(options.answer) ? options.answer : [options.answer];
+        return answers[Math.min(submissions.length, answers.length) - 1] ?? null;
       },
     },
   ]);
@@ -75,8 +86,14 @@ function renderScreen(
   return submissions;
 }
 
+/** Opens the dialog of the creation form with its button. */
+async function openCreateForm(person: ReturnType<typeof userEvent.setup>) {
+  await person.click(screen.getByRole('button', { name: 'Créer un périmètre' }));
+  await screen.findByLabelText('Libellé du nouveau périmètre');
+}
+
 describe('ScopesScreen', () => {
-  it('lists the scopes with what uses each', () => {
+  it('lists the scopes by label, with their identifier and what uses each', () => {
     renderScreen();
 
     const row = screen.getByRole('row', { name: /Partenaires/ });
@@ -84,7 +101,7 @@ describe('ScopesScreen', () => {
       within(row)
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
-    ).toEqual(['Partenaires', '2', '1', '4', '5', '3', '']);
+    ).toEqual(['Partenaires', 'partenaires', '2', '1', '4', '5', '3', '']);
   });
 
   it('does not let a scope be deleted while only images use it', () => {
@@ -125,42 +142,240 @@ describe('ScopesScreen', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Un périmètre porte déjà ce nom.');
   });
 
-  it('creates a scope', async () => {
+  it('names the columns of the table, with no visible title over the actions', () => {
+    renderScreen();
+
+    const headers = screen.getAllByRole('columnheader');
+
+    expect(headers.map((header) => header.textContent)).toEqual([
+      'Libellé',
+      'Identifiant',
+      'Rôles',
+      'Invitations',
+      'Images',
+      'Blocs',
+      'Pages',
+      'Actions',
+    ]);
+    // The last one stays for screen readers only.
+    expect(within(headers.at(-1) as HTMLElement).getByText('Actions')).toHaveClass('sr-only');
+  });
+
+  it('gives the counter columns a fixed width of 90px', () => {
+    renderScreen();
+
+    const headers = screen.getAllByRole('columnheader');
+    const counters = headers.slice(2, 7);
+
+    expect(counters.map((header) => header.textContent)).toEqual([
+      'Rôles',
+      'Invitations',
+      'Images',
+      'Blocs',
+      'Pages',
+    ]);
+    for (const header of counters) expect(header).toHaveClass('w-[90px]');
+    for (const header of [headers[0], headers[1]]) expect(header).not.toHaveClass('w-[90px]');
+  });
+
+  it('keeps the creation dialog closed until the button is used', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Libellé du nouveau périmètre')).not.toBeInTheDocument();
+
+    await openCreateForm(person);
+
+    const dialog = screen.getByRole('dialog', { name: 'Nouveau périmètre' });
+    expect(within(dialog).getByLabelText('Libellé du nouveau périmètre')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Créer le périmètre' })).toBeInTheDocument();
+  });
+
+  it('explains what a scope is in the creation dialog, not under the title', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+    const explanation = /Un périmètre regroupe des contenus/;
+
+    expect(screen.queryByText(explanation)).not.toBeInTheDocument();
+
+    await openCreateForm(person);
+
+    const dialog = screen.getByRole('dialog', { name: 'Nouveau périmètre' });
+    expect(within(dialog).getByText(explanation)).toBeInTheDocument();
+  });
+
+  it('offers the button when there is no scope yet', async () => {
+    const person = userEvent.setup();
+    renderScreen({ list: [] });
+
+    await openCreateForm(person);
+
+    expect(screen.getByLabelText('Libellé du nouveau périmètre')).toBeInTheDocument();
+  });
+
+  it('focuses the label when the form opens, and closes it with Escape without sending', async () => {
     const person = userEvent.setup();
     const submissions = renderScreen();
 
-    await person.type(screen.getByLabelText('Nom du nouveau périmètre'), 'Partenaires 2');
+    await openCreateForm(person);
+    expect(screen.getByLabelText('Libellé du nouveau périmètre')).toHaveFocus();
+    await person.type(screen.getByLabelText('Libellé du nouveau périmètre'), 'Jeunes');
+    await person.keyboard('{Escape}');
+
+    expect(screen.queryByLabelText('Libellé du nouveau périmètre')).not.toBeInTheDocument();
+    expect(submissions).toEqual([]);
+    // The button is where the focus goes back to.
+    expect(screen.getByRole('button', { name: 'Créer un périmètre' })).toHaveFocus();
+  });
+
+  it('creates a scope from a label, the identifier following it', async () => {
+    const person = userEvent.setup();
+    const submissions = renderScreen();
+    await openCreateForm(person);
+
+    await person.type(screen.getByLabelText('Libellé du nouveau périmètre'), 'Équipe Jeunes');
+
+    expect(screen.getByLabelText('Identifiant du nouveau périmètre')).toHaveValue('equipe-jeunes');
+    expect(screen.getByText('Enregistré sous : equipe-jeunes')).toBeInTheDocument();
+
     await person.click(screen.getByRole('button', { name: 'Créer le périmètre' }));
 
     await vi.waitFor(() =>
-      expect(submissions).toEqual([{ intent: 'create', name: 'Partenaires 2' }]),
+      expect(submissions).toEqual([
+        { intent: 'create', label: 'Équipe Jeunes', name: 'equipe-jeunes' },
+      ]),
     );
   });
 
-  it('empties the field once a scope is created, but not after a failure', async () => {
+  it('shows the slug of what is typed in the identifier, and stops following the label', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+    await openCreateForm(person);
+    const label = screen.getByLabelText('Libellé du nouveau périmètre');
+    const identifier = screen.getByLabelText('Identifiant du nouveau périmètre');
+
+    await person.type(label, 'Équipe');
+    await person.clear(identifier);
+    await person.type(identifier, 'Mon Identifiant');
+    await person.type(label, ' Jeunes');
+
+    expect(identifier).toHaveValue('Mon Identifiant');
+    expect(screen.getByText('Enregistré sous : mon-identifiant')).toBeInTheDocument();
+  });
+
+  it('falls back to the slug of the label when the identifier is emptied', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+    await openCreateForm(person);
+
+    await person.type(screen.getByLabelText('Libellé du nouveau périmètre'), 'Équipe Jeunes');
+    await person.clear(screen.getByLabelText('Identifiant du nouveau périmètre'));
+
+    expect(screen.getByText('Enregistré sous : equipe-jeunes')).toBeInTheDocument();
+  });
+
+  it('says when there is nothing left to store, and still lets the server answer', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+    await openCreateForm(person);
+
+    await person.type(screen.getByLabelText('Libellé du nouveau périmètre'), '🏀');
+
+    expect(
+      screen.getByText(
+        'Aucun identifiant enregistrable : saisissez au moins une lettre ou un chiffre.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Créer le périmètre' })).toBeEnabled();
+  });
+
+  it('links the preview to the identifier field and announces it politely', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+    await openCreateForm(person);
+
+    const identifier = screen.getByLabelText('Identifiant du nouveau périmètre');
+    const hint = document.getElementById(identifier.getAttribute('aria-describedby') ?? '');
+    expect(hint).not.toBeNull();
+    expect(hint).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('closes the dialog with its cancel button without sending', async () => {
+    const person = userEvent.setup();
+    const submissions = renderScreen();
+    await openCreateForm(person);
+
+    await person.type(screen.getByLabelText('Libellé du nouveau périmètre'), 'Jeunes');
+    await person.click(screen.getByRole('button', { name: 'Annuler' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(submissions).toEqual([]);
+  });
+
+  it('closes the form once a scope is created, and opens it empty the next time', async () => {
     const person = userEvent.setup();
     renderScreen({
       answer: { ok: true, intent: 'create', message: 'Le périmètre « X » a été créé.' },
     });
+    await openCreateForm(person);
 
-    await person.type(screen.getByLabelText('Nom du nouveau périmètre'), 'X');
+    await person.type(screen.getByLabelText('Libellé du nouveau périmètre'), 'X');
     await person.click(screen.getByRole('button', { name: 'Créer le périmètre' }));
 
     await screen.findByRole('status');
-    expect(screen.getByLabelText('Nom du nouveau périmètre')).toHaveValue('');
+    expect(screen.queryByLabelText('Libellé du nouveau périmètre')).not.toBeInTheDocument();
+
+    await openCreateForm(person);
+    expect(screen.getByLabelText('Libellé du nouveau périmètre')).toHaveValue('');
+    expect(screen.getByLabelText('Identifiant du nouveau périmètre')).toHaveValue('');
   });
 
-  it('keeps what was typed when the creation fails', async () => {
+  it('keeps the form open, with what was typed, when a creation fails after another one worked', async () => {
     const person = userEvent.setup();
     renderScreen({
-      answer: { ok: false, intent: 'create', message: 'Un périmètre porte déjà ce nom.' },
+      answer: [
+        { ok: true, intent: 'create', message: 'Le périmètre « X » a été créé.' },
+        { ok: false, intent: 'create', message: 'Un périmètre porte déjà ce libellé.' },
+      ],
     });
+    // The fields are read again each time: they are made again whenever the form opens.
+    const label = () => screen.getByLabelText('Libellé du nouveau périmètre');
 
-    await person.type(screen.getByLabelText('Nom du nouveau périmètre'), 'Jeunes');
+    await openCreateForm(person);
+    await person.type(label(), 'X');
+    await person.click(screen.getByRole('button', { name: 'Créer le périmètre' }));
+    await screen.findByRole('status');
+
+    await openCreateForm(person);
+    await person.type(label(), 'Jeunes');
     await person.click(screen.getByRole('button', { name: 'Créer le périmètre' }));
 
-    await screen.findByRole('alert');
-    expect(screen.getByLabelText('Nom du nouveau périmètre')).toHaveValue('Jeunes');
+    // The dialog hides the page behind it, so the failure is told inside the dialog.
+    const dialog = screen.getByRole('dialog');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Un périmètre porte déjà ce libellé.',
+    );
+    expect(label()).toHaveValue('Jeunes');
+    expect(screen.getByLabelText('Identifiant du nouveau périmètre')).toHaveValue('jeunes');
+  });
+
+  it('keeps the form open, with what was typed, when the creation fails', async () => {
+    const person = userEvent.setup();
+    renderScreen({
+      answer: { ok: false, intent: 'create', message: 'Un périmètre porte déjà ce libellé.' },
+    });
+    await openCreateForm(person);
+
+    await person.type(screen.getByLabelText('Libellé du nouveau périmètre'), 'Jeunes');
+    await person.click(screen.getByRole('button', { name: 'Créer le périmètre' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Un périmètre porte déjà ce libellé.',
+    );
+    expect(screen.getByLabelText('Libellé du nouveau périmètre')).toHaveValue('Jeunes');
+    expect(screen.getByLabelText('Identifiant du nouveau périmètre')).toHaveValue('jeunes');
   });
 
   it('renames a scope from a dialog, keeping its id', async () => {
@@ -169,16 +384,38 @@ describe('ScopesScreen', () => {
 
     await person.click(screen.getByRole('button', { name: 'Renommer le périmètre Jeunes' }));
     const dialog = await screen.findByRole('dialog', { name: 'Renommer le périmètre' });
-    const field = within(dialog).getByLabelText('Nom');
-    expect(field).toHaveValue('Jeunes');
-    await person.clear(field);
-    await person.type(field, 'Jeunes U13');
+    const label = within(dialog).getByLabelText('Libellé');
+    const identifier = within(dialog).getByLabelText('Identifiant');
+    expect(label).toHaveValue('Jeunes');
+    expect(identifier).toHaveValue('jeunes');
+
+    // The identifier was the slug of the label, so it follows the new label.
+    await person.clear(label);
+    await person.type(label, 'Équipe U13');
+    expect(identifier).toHaveValue('equipe-u13');
     await person.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
 
     await vi.waitFor(() =>
-      expect(submissions).toEqual([{ intent: 'rename', id: 'scope-2', name: 'Jeunes U13' }]),
+      expect(submissions).toEqual([
+        { intent: 'rename', id: 'scope-2', label: 'Équipe U13', name: 'equipe-u13' },
+      ]),
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('does not rewrite the identifier of a scope that predates the slugs', async () => {
+    const person = userEvent.setup();
+    renderScreen({
+      list: [{ ...scopes[0]!, id: 'scope-old', name: 'Vieux Nom', label: 'Vieux Nom' }],
+    });
+
+    await person.click(screen.getByRole('button', { name: 'Renommer le périmètre Vieux Nom' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Renommer le périmètre' });
+    const label = within(dialog).getByLabelText('Libellé');
+    await person.type(label, ' 2');
+
+    expect(within(dialog).getByLabelText('Identifiant')).toHaveValue('Vieux Nom');
+    expect(within(dialog).getByText('Enregistré sous : vieux-nom')).toBeInTheDocument();
   });
 
   it('disables deletion while a scope is in use, and explains why', () => {

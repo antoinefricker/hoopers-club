@@ -117,30 +117,65 @@ test.describe('who can enter the administration', () => {
 test.describe('scopes', () => {
   test('an admin creates, renames and deletes a scope', async ({ page, makeAccount, runId }) => {
     const admin = await makeAccount({ roles: [{ role: 'admin' }] });
-    const name = `Partenaires-${runId}`;
+    const label = `Équipe Jeunes ${runId}`;
+    const identifier = `equipe-jeunes-${runId}`;
+    const newLabel = page.getByLabel('Libellé du nouveau périmètre');
+    const newIdentifier = page.getByLabel('Identifiant du nouveau périmètre');
+    const open = page.getByRole('button', { name: 'Créer un périmètre' });
     await signIn(page, admin);
     await page.goto('/admin/perimetres');
 
-    await page.getByLabel('Nom du nouveau périmètre').fill(name);
-    await page.getByRole('button', { name: 'Créer le périmètre' }).click();
-    await expect(page.getByRole('status')).toHaveText(`Le périmètre « ${name} » a été créé.`);
-    await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
-    // The field is empty again for the next one.
-    await expect(page.getByLabel('Nom du nouveau périmètre')).toHaveValue('');
+    // The form is in a dialog, closed until the button is used.
+    await expect(newLabel).toHaveCount(0);
+    await open.click();
+    await expect(newLabel).toBeFocused();
 
-    // Another scope with the same name in capitals is refused, and what was typed is kept.
-    await page.getByLabel('Nom du nouveau périmètre').fill(name.toUpperCase());
+    // The identifier follows the label, and the screen says what will be stored.
+    await newLabel.fill(label);
+    await expect(newIdentifier).toHaveValue(identifier);
+    await expect(page.getByText(`Enregistré sous : ${identifier}`)).toBeVisible();
     await page.getByRole('button', { name: 'Créer le périmètre' }).click();
-    await expect(page.getByRole('alert')).toHaveText('Un périmètre porte déjà ce nom.');
-    await expect(page.getByLabel('Nom du nouveau périmètre')).toHaveValue(name.toUpperCase());
+    await expect(page.getByRole('status')).toHaveText(`Le périmètre « ${label} » a été créé.`);
+    const row = page.getByRole('row', { name: new RegExp(label) });
+    await expect(row.getByRole('cell').nth(0)).toHaveText(label);
+    await expect(row.getByRole('cell').nth(1)).toHaveText(identifier);
+    // The dialog closes, and opens with empty fields for the next one.
+    await expect(newLabel).toHaveCount(0);
+    await open.click();
+    await expect(newLabel).toHaveValue('');
+    await expect(newIdentifier).toHaveValue('');
 
-    const renamed = `Jeunes-${runId}`;
-    await page.getByRole('button', { name: `Renommer le périmètre ${name}` }).click();
+    // The same label, whatever its case, is refused on its own; the dialog stays open with what
+    // was typed.
+    await newLabel.fill(`Équipe jeunes ${runId}`);
+    await newIdentifier.fill(`autre-${runId}`);
+    await page.getByRole('button', { name: 'Créer le périmètre' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Un périmètre porte déjà ce libellé.');
+    await expect(newLabel).toHaveValue(`Équipe jeunes ${runId}`);
+    await expect(newIdentifier).toHaveValue(`autre-${runId}`);
+
+    // The same identifier, with another label, is refused on its own.
+    await newLabel.fill(`Autre libellé ${runId}`);
+    await newIdentifier.fill(identifier.toUpperCase());
+    await page.getByRole('button', { name: 'Créer le périmètre' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Un périmètre porte déjà cet identifiant.');
+
+    // The dialog can be left without creating anything.
+    await page.getByRole('button', { name: 'Annuler' }).click();
+    await expect(newLabel).toHaveCount(0);
+
+    // Renaming: the identifier was the slug of the label, so it follows the new label.
+    const renamed = `Jeunes U13 ${runId}`;
+    await page.getByRole('button', { name: `Renommer le périmètre ${label}` }).click();
     const dialog = page.getByRole('dialog', { name: 'Renommer le périmètre' });
-    await dialog.getByLabel('Nom').fill(renamed);
+    await expect(dialog.getByLabel('Libellé')).toHaveValue(label);
+    await expect(dialog.getByLabel('Identifiant')).toHaveValue(identifier);
+    await dialog.getByLabel('Libellé').fill(renamed);
+    await expect(dialog.getByLabel('Identifiant')).toHaveValue(`jeunes-u13-${runId}`);
     await dialog.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.getByRole('status')).toContainText(renamed);
-    await expect(page.getByRole('row', { name: new RegExp(renamed) })).toBeVisible();
+    const renamedRow = page.getByRole('row', { name: new RegExp(renamed) });
+    await expect(renamedRow.getByRole('cell').nth(1)).toHaveText(`jeunes-u13-${runId}`);
 
     await page.getByRole('button', { name: `Supprimer le périmètre ${renamed}` }).click();
     await expect(page.getByRole('alertdialog')).toContainText(
@@ -149,6 +184,46 @@ test.describe('scopes', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click();
     await expect(page.getByRole('status')).toHaveText('Le périmètre a été supprimé.');
     await expect(page.getByRole('row', { name: new RegExp(renamed) })).toHaveCount(0);
+  });
+
+  test('a scope is shown by its label elsewhere, never by its identifier', async ({
+    page,
+    makeAccount,
+    runId,
+  }) => {
+    const admin = await makeAccount({ roles: [{ role: 'admin' }] });
+    const label = `Équipe Partenaires ${runId}`;
+    const identifier = `equipe-partenaires-${runId}`;
+    await signIn(page, admin);
+    await page.goto('/admin/perimetres');
+    await page.getByRole('button', { name: 'Créer un périmètre' }).click();
+    await page.getByLabel('Libellé du nouveau périmètre').fill(label);
+    await page.getByRole('button', { name: 'Créer le périmètre' }).click();
+    await expect(page.getByRole('status')).toHaveText(`Le périmètre « ${label} » a été créé.`);
+
+    // The upload form offers the scope by its label.
+    const alt = `Photo du club ${runId}`;
+    await page.goto('/admin/medias');
+    await page.getByRole('button', { name: 'Téléverser des images' }).click();
+    const upload = page.getByRole('dialog');
+    await upload.getByLabel('Images').setInputFiles({
+      name: 'photo.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await upload.getByLabel('Texte alternatif').fill(alt);
+    await upload.getByLabel('Périmètre').selectOption({ label });
+    await upload.getByRole('button', { name: 'Téléverser', exact: true }).click();
+    await expect(upload.getByText('a été ajoutée')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // The badge of the image shows the label, and the identifier is shown nowhere on the page.
+    const card = page.getByRole('listitem').filter({ has: page.getByRole('img', { name: alt }) });
+    await expect(card.getByText(label)).toBeVisible();
+    await expect(page.getByText(identifier)).toHaveCount(0);
   });
 
   test('a scope in use cannot be deleted, and says what uses it', async ({
@@ -163,7 +238,8 @@ test.describe('scopes', () => {
     await page.goto('/admin/perimetres');
 
     const row = page.getByRole('row', { name: new RegExp(scope.name) });
-    await expect(row.getByRole('cell').nth(1)).toHaveText('1');
+    // The count of roles comes after the label and the identifier.
+    await expect(row.getByRole('cell').nth(2)).toHaveText('1');
     await expect(
       page.getByRole('button', { name: `Supprimer le périmètre ${scope.name}` }),
     ).toBeDisabled();

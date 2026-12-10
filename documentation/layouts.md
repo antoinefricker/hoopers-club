@@ -45,7 +45,7 @@ A scope used by a rule cannot be deleted (`deleteScope` counts them as `blockTyp
 
 Only a global `admin` reads and changes the rules (`canManageBlockTypeRules(actor)`):
 
-- `listBlockTypeRules(db, actor, registry?)` lists every rule with the label of its type, `registered` (false when the type is no longer in the registry) and the name of its scope;
+- `listBlockTypeRules(db, actor, registry?)` lists every rule with the label of its type, `registered` (false when the type is no longer in the registry) and the label of its scope (`scopeLabel`);
 - `createBlockTypeRule(db, actor, { contentType, blockType, scopeId, minRoleToAdd }, registry?)` adds one. The type must be registered, the scope must exist and the role, when given, must be `editor`, `manager` or `admin`, otherwise `invalid_rule`; the same rule twice is `duplicate_rule`;
 - `deleteBlockTypeRule(db, actor, ruleId)` deletes one (`not_found` for an unknown id). Existing blocks of that type are untouched.
 

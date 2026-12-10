@@ -35,13 +35,15 @@ beforeEach(() => {
 
 describe('scopes loader', () => {
   it('requires an admin and lists the scopes', async () => {
-    vi.mocked(listScopes).mockResolvedValue([{ id: 's1', name: 'Partenaires' }] as never);
+    vi.mocked(listScopes).mockResolvedValue([
+      { id: 's1', name: 'partenaires', label: 'Partenaires' },
+    ] as never);
     const request = new Request('http://localhost:5173/admin/perimetres');
 
     const data = await loader({ request } as never);
 
     expect(requireRole).toHaveBeenCalledWith(request, 'admin');
-    expect(data).toEqual({ scopes: [{ id: 's1', name: 'Partenaires' }] });
+    expect(data).toEqual({ scopes: [{ id: 's1', name: 'partenaires', label: 'Partenaires' }] });
   });
 
   it('lets the redirect of a visitor, or the 403 of anyone else, through', async () => {
@@ -51,31 +53,49 @@ describe('scopes loader', () => {
     await expect(
       loader({ request: new Request('http://localhost:5173/admin/perimetres') } as never),
     ).rejects.toBe(refusal);
-    await expect(action(post({ intent: 'create', name: 'X' }))).rejects.toBe(refusal);
+    await expect(action(post({ intent: 'create', label: 'X', name: '' }))).rejects.toBe(refusal);
     expect(createScope).not.toHaveBeenCalled();
   });
 });
 
 describe('scopes action', () => {
   it('creates a scope as the signed-in admin', async () => {
-    vi.mocked(createScope).mockResolvedValue({ id: 's1', name: 'Jeunes' } as never);
+    vi.mocked(createScope).mockResolvedValue({
+      id: 's1',
+      name: 'equipe-jeunes',
+      label: 'Équipe Jeunes',
+    } as never);
 
-    const result = await action(post({ intent: 'create', name: 'Jeunes' }));
+    const result = await action(
+      post({ intent: 'create', label: 'Équipe Jeunes', name: 'equipe-jeunes' }),
+    );
 
-    expect(createScope).toHaveBeenCalledWith(db, 'admin-1', 'Jeunes');
+    expect(createScope).toHaveBeenCalledWith(db, 'admin-1', {
+      label: 'Équipe Jeunes',
+      name: 'equipe-jeunes',
+    });
     expect(result).toEqual({
       ok: true,
       intent: 'create',
-      message: 'Le périmètre « Jeunes » a été créé.',
+      message: 'Le périmètre « Équipe Jeunes » a été créé.',
     });
   });
 
   it('renames a scope', async () => {
-    vi.mocked(renameScope).mockResolvedValue({ id: 's1', name: 'Jeunes U13' } as never);
+    vi.mocked(renameScope).mockResolvedValue({
+      id: 's1',
+      name: 'jeunes-u13',
+      label: 'Jeunes U13',
+    } as never);
 
-    const result = await action(post({ intent: 'rename', id: 's1', name: 'Jeunes U13' }));
+    const result = await action(
+      post({ intent: 'rename', id: 's1', label: 'Jeunes U13', name: 'jeunes-u13' }),
+    );
 
-    expect(renameScope).toHaveBeenCalledWith(db, 'admin-1', 's1', 'Jeunes U13');
+    expect(renameScope).toHaveBeenCalledWith(db, 'admin-1', 's1', {
+      label: 'Jeunes U13',
+      name: 'jeunes-u13',
+    });
     expect(result).toEqual({
       ok: true,
       intent: 'rename',
@@ -97,15 +117,42 @@ describe('scopes action', () => {
   });
 
   it('answers a refusal with a 400 and the French message', async () => {
-    vi.mocked(createScope).mockRejectedValue(new AccessError('scope_name_taken'));
+    vi.mocked(createScope).mockRejectedValue(new AccessError('scope_label_taken'));
 
-    const result = (await action(post({ intent: 'create', name: 'Jeunes' }))) as {
+    const result = (await action(post({ intent: 'create', label: 'Jeunes', name: '' }))) as {
       data: { ok: boolean; message: string };
       init: { status: number };
     };
 
     expect(result.init.status).toBe(400);
-    expect(result.data).toEqual({ ok: false, message: 'Un périmètre porte déjà ce nom.' });
+    // The intent comes back, so that the screen knows which form the failure belongs to.
+    expect(result.data).toEqual({
+      ok: false,
+      intent: 'create',
+      message: 'Un périmètre porte déjà ce libellé.',
+    });
+  });
+
+  it('answers a taken identifier in French', async () => {
+    vi.mocked(createScope).mockRejectedValue(new AccessError('scope_name_taken'));
+
+    const result = (await action(post({ intent: 'create', label: 'Jeunes', name: 'jeunes' }))) as {
+      data: { message: string };
+    };
+
+    expect(result.data.message).toBe('Un périmètre porte déjà cet identifiant.');
+  });
+
+  it('sends an empty identifier on, so that the label decides', async () => {
+    vi.mocked(createScope).mockResolvedValue({
+      id: 's1',
+      name: 'jeunes',
+      label: 'Jeunes',
+    } as never);
+
+    await action(post({ intent: 'create', label: 'Jeunes', name: '' }));
+
+    expect(createScope).toHaveBeenCalledWith(db, 'admin-1', { label: 'Jeunes', name: '' });
   });
 
   it('says what blocks the deletion of a scope in use', async () => {
@@ -138,6 +185,6 @@ describe('scopes action', () => {
     const failure = new Error('database is down');
     vi.mocked(createScope).mockRejectedValue(failure);
 
-    await expect(action(post({ intent: 'create', name: 'X' }))).rejects.toBe(failure);
+    await expect(action(post({ intent: 'create', label: 'X', name: '' }))).rejects.toBe(failure);
   });
 });

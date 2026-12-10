@@ -6,6 +6,7 @@ export type AccessErrorCode =
   | 'user_not_found'
   | 'scope_not_found'
   | 'scope_name_taken'
+  | 'scope_label_taken'
   | 'scope_in_use'
   | 'assignment_not_found'
   | 'last_admin'

@@ -48,7 +48,9 @@ const validForm = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(limitRequests).mockResolvedValue(undefined);
-  vi.mocked(listScopes).mockResolvedValue([{ id: S1, name: 'Partenaires' }] as never);
+  vi.mocked(listScopes).mockResolvedValue([
+    { id: S1, name: 'partenaires', label: 'Partenaires' },
+  ] as never);
 });
 
 describe('invitation loader', () => {

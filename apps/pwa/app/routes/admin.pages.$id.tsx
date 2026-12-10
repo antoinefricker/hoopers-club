@@ -47,8 +47,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     listScopes(database.db),
     page.seoImageId ? getImage(database.db, page.seoImageId) : null,
   ]);
-  const scopeList = scopes.map((scope) => ({ id: scope.id, name: scope.name }));
-  const names = new Map(scopeList.map((scope) => [scope.id, scope.name]));
+  const scopeList = scopes.map((scope) => ({ id: scope.id, label: scope.label }));
+  const names = new Map(scopeList.map((scope) => [scope.id, scope.label]));
   const seoImage = image
     ? { id: image.id, altText: image.altText, src: imageUrl(storage, image, '320') }
     : null;

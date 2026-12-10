@@ -24,7 +24,7 @@ const item = (overrides: Partial<MediaItem> = {}): MediaItem => ({
   createdBy: 'u1',
   createdAt: new Date('2026-12-05T10:00:00Z'),
   src: '/medias/img-1/320',
-  scopeName: null,
+  scopeLabel: null,
   canEdit: true,
   canChangeVisibility: false,
   canDelete: true,
@@ -32,7 +32,7 @@ const item = (overrides: Partial<MediaItem> = {}): MediaItem => ({
   ...overrides,
 });
 
-const everywhere: ScopeChoices = { global: true, scopes: [{ id: 's1', name: 'Partenaires' }] };
+const everywhere: ScopeChoices = { global: true, scopes: [{ id: 's1', label: 'Partenaires' }] };
 const nowhere: ScopeChoices = { global: false, scopes: [] };
 
 type Overrides = {
@@ -44,7 +44,7 @@ type Overrides = {
   roleFilters?: Role[];
   scopeFilter?: string;
   visibleBy?: Role | '';
-  scopeFilters?: { id: string; name: string }[];
+  scopeFilters?: { id: string; label: string }[];
   uploadOptions?: ScopeChoices;
   visibilityOptions?: ScopeChoices;
   result?: MediaActionData;
@@ -67,7 +67,7 @@ function renderScreen(overrides: Overrides = {}) {
           roleFilters={overrides.roleFilters ?? ['public', 'viewer', 'member', 'editor']}
           scopeFilter={overrides.scopeFilter ?? ''}
           visibleBy={overrides.visibleBy ?? ''}
-          scopeFilters={overrides.scopeFilters ?? [{ id: 's1', name: 'Partenaires' }]}
+          scopeFilters={overrides.scopeFilters ?? [{ id: 's1', label: 'Partenaires' }]}
           pageSize={24}
           uploadOptions={overrides.uploadOptions ?? everywhere}
           visibilityOptions={overrides.visibilityOptions ?? nowhere}
@@ -93,7 +93,7 @@ function renderScreen(overrides: Overrides = {}) {
 describe('MediaScreen', () => {
   it('shows each image with its alternative text, size, visibility and scope', () => {
     renderScreen({
-      images: [item({ minRole: 'public', scopeId: 's1', scopeName: 'Partenaires' })],
+      images: [item({ minRole: 'public', scopeId: 's1', scopeLabel: 'Partenaires' })],
     });
 
     const card = screen.getByText('tournoi.png').closest('li') as HTMLElement;
@@ -206,8 +206,8 @@ describe('MediaScreen', () => {
     renderScreen({
       scopeFilter: 'global',
       scopeFilters: [
-        { id: 's1', name: 'Partenaires' },
-        { id: 's2', name: 'Jeunes' },
+        { id: 's1', label: 'Partenaires' },
+        { id: 's2', label: 'Jeunes' },
       ],
     });
 
@@ -368,7 +368,9 @@ describe('MediaScreen', () => {
 
   it('offers "Aucun périmètre" in the upload form only to someone who may upload without scope', async () => {
     const person = userEvent.setup();
-    renderScreen({ uploadOptions: { global: false, scopes: [{ id: 's1', name: 'Partenaires' }] } });
+    renderScreen({
+      uploadOptions: { global: false, scopes: [{ id: 's1', label: 'Partenaires' }] },
+    });
 
     await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
     const scope = within(screen.getByRole('dialog')).getByLabelText('Périmètre');

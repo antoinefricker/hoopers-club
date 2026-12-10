@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { createDb, type Database, schema } from '@hoopers-club/db';
-import { eq, like } from 'drizzle-orm';
+import { eq, inArray, like } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 
@@ -41,6 +41,8 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
 
   const suffix = randomUUID().slice(0, 8);
   const label = (name: string) => `${name}-${suffix}`;
+  /** The text shown for a test scope: it differs from its name, to prove which one is read. */
+  const shown = (name: string) => `Libellé ${label(name)}`;
 
   async function createUser(name: string, assignments: Assignment[] = []) {
     const id = label(name);
@@ -54,7 +56,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
   async function createTestScope(name: string) {
     const [created] = await db
       .insert(scopes)
-      .values({ name: label(name) })
+      .values({ name: label(name), label: shown(name) })
       .returning();
     return created!.id;
   }
@@ -123,7 +125,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
 
       expect(found).toMatchObject({ id, name: id });
       expect(found!.assignments).toEqual([
-        expect.objectContaining({ role: 'editor', scopeId, scopeName: label('u-scope') }),
+        expect.objectContaining({ role: 'editor', scopeId, scopeLabel: shown('u-scope') }),
       ]);
       expect(await getUser(db, 'nobody')).toBeNull();
     });
@@ -179,7 +181,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
       });
     });
 
-    it('lists scopes by name with what uses each', async () => {
+    it('lists scopes by label with what uses each', async () => {
       const scopeId = await createTestScope('counted');
       const first = await createUser('counted-1', [on('editor', scopeId)]);
       await createUser('counted-2', [on('manager', scopeId)]);
@@ -200,6 +202,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
 
       expect(found).toMatchObject({
         name: label('counted'),
+        label: shown('counted'),
         assignmentCount: 2,
         invitationCount: 1,
         imageCount: 0,
@@ -271,47 +274,144 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
     it('lets an admin create, rename and delete a scope', async () => {
       const admin = await createUser('s-admin', [global('admin')]);
 
-      const created = await createScope(db, admin, `  ${label('Club')}  `);
-      expect(created.name).toBe(label('Club'));
+      const created = await createScope(db, admin, { label: `  Club  ${label('Haut')}  ` });
+      expect(created.label).toBe(`Club ${label('Haut')}`);
+      expect(created.name).toBe(label('club-haut'));
 
-      const renamed = await renameScope(db, admin, created.id, label('Clubs'));
-      expect(renamed.name).toBe(label('Clubs'));
+      const renamed = await renameScope(db, admin, created.id, {
+        label: `Clubs ${label('Haut')}`,
+        name: label('clubs-haut'),
+      });
+      expect(renamed.label).toBe(`Clubs ${label('Haut')}`);
+      expect(renamed.name).toBe(label('clubs-haut'));
 
       await deleteScope(db, admin, created.id);
       expect(await db.select().from(scopes).where(eq(scopes.id, created.id))).toEqual([]);
+    });
+
+    it('stores a typed name as a slug, and takes the slug of the label when there is none', async () => {
+      const admin = await createUser('slug-admin', [global('admin')]);
+
+      const typed = await createScope(db, admin, {
+        label: `Équipe ${label('A')}`,
+        name: `Mon Identifiant ${label('A')}`,
+      });
+      const derived = await createScope(db, admin, {
+        label: `Équipe Jeunes ${label('B')}`,
+        name: '',
+      });
+
+      expect(typed.name).toBe(`mon-identifiant-${label('a')}`);
+      expect(derived.name).toBe(`equipe-jeunes-${label('b')}`);
+      // Whatever the caller sends, what is stored is a slug.
+      for (const row of await db.select().from(scopes).where(eq(scopes.id, typed.id))) {
+        expect(row.name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+      }
+    });
+
+    it('refuses a text with nothing to keep, and stores nothing', async () => {
+      const admin = await createUser('sym-admin', [global('admin')]);
+
+      await expect(createScope(db, admin, { label: '🏀' })).rejects.toBeInstanceOf(ZodError);
+      await expect(
+        createScope(db, admin, { label: label('Symbols'), name: '!!!' }),
+      ).rejects.toBeInstanceOf(ZodError);
+
+      // Only the rows of this test are looked at: other test files add scopes to the same database.
+      const stored = await db
+        .select()
+        .from(scopes)
+        .where(inArray(scopes.label, ['🏀', label('Symbols')]));
+      expect(stored).toEqual([]);
     });
 
     it('refuses everyone who is not an admin', async () => {
       const manager = await createUser('s-manager', [global('manager')]);
       const scopeId = await createTestScope('s-existing');
 
-      expect(await codeOf(createScope(db, manager, label('Nope')))).toBe('insufficient_role');
-      expect(await codeOf(renameScope(db, manager, scopeId, label('Nope')))).toBe(
+      expect(await codeOf(createScope(db, manager, { label: label('Nope') }))).toBe(
+        'insufficient_role',
+      );
+      expect(await codeOf(renameScope(db, manager, scopeId, { label: label('Nope') }))).toBe(
         'insufficient_role',
       );
       expect(await codeOf(deleteScope(db, manager, scopeId))).toBe('insufficient_role');
     });
 
-    it('refuses a name that is taken, whatever its case', async () => {
+    it('refuses a name that is taken, whatever its case or its accents', async () => {
       const admin = await createUser('t-admin', [global('admin')]);
       await createTestScope('Taken');
       const other = await createTestScope('Other');
 
-      expect(await codeOf(createScope(db, admin, label('TAKEN')))).toBe('scope_name_taken');
-      expect(await codeOf(renameScope(db, admin, other, label('taken')))).toBe('scope_name_taken');
+      // Another label, so that only the name collides.
+      expect(
+        await codeOf(createScope(db, admin, { label: `Pris ${label('1')}`, name: label('TAKEN') })),
+      ).toBe('scope_name_taken');
+      expect(
+        await codeOf(
+          renameScope(db, admin, other, { label: `Pris ${label('2')}`, name: label('taken') }),
+        ),
+      ).toBe('scope_name_taken');
+      // Two labels that differ by an accent give the same slug: the name is what collides.
+      await createScope(db, admin, { label: `Équipe ${label('3')}` });
+      expect(await codeOf(createScope(db, admin, { label: `Equipe ${label('3')}` }))).toBe(
+        'scope_name_taken',
+      );
+      expect(
+        await codeOf(
+          createScope(db, admin, { label: `Autre ${label('3')}`, name: `Équipe ${label('3')}` }),
+        ),
+      ).toBe('scope_name_taken');
     });
 
-    it('rejects an invalid name', async () => {
+    it('refuses a label that is taken, whatever its case', async () => {
+      const admin = await createUser('l-admin', [global('admin')]);
+      await createTestScope('Shown');
+      const other = await createTestScope('Another');
+
+      // Another name, so that only the label collides.
+      expect(
+        await codeOf(
+          createScope(db, admin, { label: shown('SHOWN').toUpperCase(), name: label('free-1') }),
+        ),
+      ).toBe('scope_label_taken');
+      expect(
+        await codeOf(
+          renameScope(db, admin, other, {
+            label: shown('shown').toLowerCase(),
+            name: label('free-2'),
+          }),
+        ),
+      ).toBe('scope_label_taken');
+    });
+
+    it('lets a scope be renamed to its own label in another case, and keep its name', async () => {
+      const admin = await createUser('same-admin', [global('admin')]);
+      const created = await createScope(db, admin, { label: `Equipe ${label('same')}` });
+
+      const renamed = await renameScope(db, admin, created.id, {
+        label: `EQUIPE ${label('same')}`.toLowerCase(),
+        name: created.name,
+      });
+
+      expect(renamed.id).toBe(created.id);
+      expect(renamed.label).toBe(`equipe ${label('same')}`);
+      expect(renamed.name).toBe(created.name);
+    });
+
+    it('rejects an invalid label', async () => {
       const admin = await createUser('v-admin', [global('admin')]);
 
-      await expect(createScope(db, admin, '   ')).rejects.toBeInstanceOf(ZodError);
-      await expect(createScope(db, admin, 'a'.repeat(61))).rejects.toBeInstanceOf(ZodError);
+      await expect(createScope(db, admin, { label: '   ' })).rejects.toBeInstanceOf(ZodError);
+      await expect(createScope(db, admin, { label: 'a'.repeat(61) })).rejects.toBeInstanceOf(
+        ZodError,
+      );
     });
 
     it('reports a scope that does not exist', async () => {
       const admin = await createUser('n-admin', [global('admin')]);
 
-      expect(await codeOf(renameScope(db, admin, randomUUID(), label('x')))).toBe(
+      expect(await codeOf(renameScope(db, admin, randomUUID(), { label: label('x') }))).toBe(
         'scope_not_found',
       );
       expect(await codeOf(deleteScope(db, admin, randomUUID()))).toBe('scope_not_found');

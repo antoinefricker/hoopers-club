@@ -24,8 +24,8 @@ const layout: EditableLayout = {
 };
 
 const scopes = [
-  { id: S1, name: 'Jeunes' },
-  { id: S2, name: 'Partenaires' },
+  { id: S1, label: 'Jeunes' },
+  { id: S2, label: 'Partenaires' },
 ];
 
 const parents = [

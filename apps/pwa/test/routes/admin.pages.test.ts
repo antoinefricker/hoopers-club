@@ -91,7 +91,7 @@ const form = (extra: Record<string, string> = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireRole).mockResolvedValue({ actor: admin } as never);
-  vi.mocked(listScopes).mockResolvedValue([{ id: S1, name: 'Jeunes' }] as never);
+  vi.mocked(listScopes).mockResolvedValue([{ id: S1, name: 'jeunes', label: 'Jeunes' }] as never);
 });
 
 describe('pages list route', () => {
@@ -105,7 +105,7 @@ describe('pages list route', () => {
     expect(listPageTree).toHaveBeenCalledWith(db, admin);
     expect(result).toMatchObject({
       items: [{ id: 'p1', depth: 1 }],
-      scopeNames: { [S1]: 'Jeunes' },
+      scopeLabels: { [S1]: 'Jeunes' },
       canCreate: true,
     });
     expect(result.now).toBeInstanceOf(Date);
@@ -248,7 +248,7 @@ describe('new page route', () => {
       canPublish: true,
       parentOptions: [{ id: 'root' }],
       roles: ['admin', 'manager', 'editor', 'member', 'viewer', 'public'],
-      scopes: [{ id: S1, name: 'Jeunes' }],
+      scopes: [{ id: S1, label: 'Jeunes' }],
     });
     expect(result.scopeChoices?.map((choice) => choice.value)).toEqual(['inherit', 'none', S1]);
   });

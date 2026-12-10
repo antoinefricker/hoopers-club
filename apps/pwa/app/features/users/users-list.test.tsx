@@ -56,8 +56,8 @@ describe('UsersList', () => {
     renderList({
       users: [
         user(1, [
-          { id: 'a1', role: 'manager', scopeId: null, scopeName: null },
-          { id: 'a2', role: 'editor', scopeId: S1, scopeName: 'Partenaires' },
+          { id: 'a1', role: 'manager', scopeId: null, scopeLabel: null },
+          { id: 'a2', role: 'editor', scopeId: S1, scopeLabel: 'Partenaires' },
         ]),
         user(2),
       ],

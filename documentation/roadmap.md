@@ -27,6 +27,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 011 | Infrastructure and deployment  | 010        |             |
 | 012 | Push notifications             | 009        |             |
 | 013 | Observability and hardening    | 002        |             |
+| 014 | Scope slugs and display labels | 003        | yes         |
 
 Plans 008 and 009 can run in parallel, since both only depend on 007. Infrastructure only needs the scaffold technically, but it is sequenced after the menus so that the first deployment ships a complete public site.
 
@@ -114,6 +115,11 @@ Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Emai
 ### 013 Observability and hardening
 
 Sentry (EU region), `pino` logging, security headers and CSP, and a review of rate limits, including the client address they rely on (Better Auth currently falls back to one shared bucket per path when it cannot read one). No schema.
+
+### 014 Scope slugs and display labels
+
+- A scope name is always a slug, made from what an admin types, and a scope has a separate label that every screen shows. Names that exist before it are left as they are.
+- Schema: `label` column on `scopes`, filled from the existing names.
 
 ## Not in the first release
 

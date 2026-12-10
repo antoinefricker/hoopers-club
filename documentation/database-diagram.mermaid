@@ -75,7 +75,8 @@ erDiagram
 
     scopes {
         uuid id PK
-        text name UK "unique ignoring case"
+        text name UK "slug identifier, unique ignoring case"
+        text label UK "text shown to people, unique ignoring case"
         timestamptz created_at
     }
 

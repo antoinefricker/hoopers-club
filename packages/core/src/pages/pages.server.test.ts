@@ -69,7 +69,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
   async function makeScope(name: string): Promise<string> {
     const [created] = await db
       .insert(scopes)
-      .values({ name: label(name) })
+      .values({ name: label(name), label: label(name) })
       .returning({ id: scopes.id });
     return created!.id;
   }
@@ -901,6 +901,46 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       expect(
         await codeOf(updatePage(db, admin, randomUUID(), { ...base('x'), expectedVersion: 1 })),
       ).toBe('not_found');
+    });
+
+    it('keeps an editor from opening up a page restricted above their rank, or moving it there', async () => {
+      const scopeA = await makeScope('minrole-a');
+      const admin = await makeActor('minrole-admin', on('admin'));
+      const editorA = await makeActor('minrole-ea', on('editor', scopeA));
+      const managerA = await makeActor('minrole-ma', on('manager', scopeA));
+      const inScope = { scope: { mode: 'scope', scopeId: scopeA } };
+      const restricted = await create(admin, 'minrole-restricted', {
+        ...inScope,
+        minRole: 'manager',
+      });
+      const open = await create(admin, 'minrole-open', { ...inScope, minRole: 'public' });
+      const child = await create(admin, 'minrole-child', { parentId: restricted.page.id });
+      const fresh = async (id: string) => toRecord((await pageRow(id))!);
+
+      // Lowering the restriction, or removing it, is refused; the text can still be edited.
+      expect(
+        await codeOf(update(editorA, await fresh(restricted.page.id), { minRole: 'member' })),
+      ).toBe('forbidden');
+      expect(
+        await codeOf(update(editorA, await fresh(restricted.page.id), { minRole: null })),
+      ).toBe('forbidden');
+      await update(editorA, await fresh(restricted.page.id), { title: 'Titre' });
+      expect((await pageRow(restricted.page.id))!.minRole).toBe('manager');
+
+      // A move changes the inherited role: out of a restricted parent, or into one, is refused.
+      expect(
+        await codeOf(update(editorA, await fresh(child.page.id), { parentId: open.page.id })),
+      ).toBe('forbidden');
+      const openChild = await create(admin, 'minrole-open-child', { parentId: open.page.id });
+      expect(
+        await codeOf(
+          update(editorA, await fresh(openChild.page.id), { parentId: restricted.page.id }),
+        ),
+      ).toBe('forbidden');
+
+      // A manager of the scope may do all of it.
+      await update(managerA, await fresh(restricted.page.id), { minRole: 'member' });
+      await update(managerA, await fresh(child.page.id), { parentId: open.page.id });
     });
 
     it('rewrites the paths of the page and its descendants and redirects the old ones', async () => {

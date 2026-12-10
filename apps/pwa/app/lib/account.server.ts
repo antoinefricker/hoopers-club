@@ -14,14 +14,14 @@ export async function accountPageData(
   request: Request,
 ) {
   const scopes = await listScopes(database.db);
-  const scopeName = new Map(scopes.map((scope) => [scope.id, scope.name]));
+  const scopeLabel = new Map(scopes.map((scope) => [scope.id, scope.label]));
 
   return {
     user: { name: user.name, email: user.email },
     roles: actor.assignments.map((assignment) =>
       assignmentLabel(
         assignment,
-        assignment.scopeId ? (scopeName.get(assignment.scopeId) ?? null) : null,
+        assignment.scopeId ? (scopeLabel.get(assignment.scopeId) ?? null) : null,
       ),
     ),
     emailConfirmed: new URL(request.url).searchParams.get('email') === 'confirm',

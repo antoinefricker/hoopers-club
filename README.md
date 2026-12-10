@@ -73,13 +73,13 @@ Every account is at least a `viewer`. The roles above it, from the most to the l
 | `editor`  | Creates and edits content (later plans) in its scope                         |
 | `member`  | Takes part in the club's life (later plans); no access to the administration |
 
-A **scope** is a named group of content, created by an admin. A `manager`, `editor` or `member` can be global or limited to one scope, and a manager can only give roles inside their own scopes.
+A **scope** is a named group of content, created by an admin. It has a label, the text shown everywhere (`Équipe Jeunes`), and an identifier, a slug made from it (`equipe-jeunes`) that can be changed; both are unique. A `manager`, `editor` or `member` can be global or limited to one scope, and a manager can only give roles inside their own scopes.
 
 The administration lives at `/admin` (for `editor` and above; the navigation shows what your role allows):
 
 - **Utilisateurs** (`/admin/utilisateurs`): search, give or take back roles, and (admin only) delete an account.
 - **Invitations** (`/admin/invitations`): invite an address with an optional role. The link is valid 7 days and works once.
-- **Périmètres** (`/admin/perimetres`, admin only): create, rename and delete scopes.
+- **Périmètres** (`/admin/perimetres`, admin only): create, rename and delete scopes, with their label and their identifier.
 
 To invite someone locally, sign in as the first account, open **Invitations**, enter an address and a role, then open the email in Mailpit and follow its link. The invitee chooses a name and a password and is signed in.
 

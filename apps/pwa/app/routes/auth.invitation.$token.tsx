@@ -30,14 +30,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!invitation) return data({ valid: false as const }, { status: 404 });
 
   const scopes = await listScopes(database.db);
-  const scopeName = scopes.find((scope) => scope.id === invitation.scopeId)?.name ?? null;
+  const scopeLabel = scopes.find((scope) => scope.id === invitation.scopeId)?.label ?? null;
   return {
     valid: true as const,
     invitation: {
       email: invitation.email,
       inviterName: invitation.inviterName,
       roleLabel: invitation.role
-        ? assignmentLabel({ role: invitation.role, scopeId: invitation.scopeId }, scopeName)
+        ? assignmentLabel({ role: invitation.role, scopeId: invitation.scopeId }, scopeLabel)
         : null,
     },
   };

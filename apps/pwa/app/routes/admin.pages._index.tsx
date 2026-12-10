@@ -24,7 +24,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   return {
     items,
-    scopeNames: Object.fromEntries(scopes.map((scope) => [scope.id, scope.name])),
+    scopeLabels: Object.fromEntries(scopes.map((scope) => [scope.id, scope.label])),
     // A first-level page needs a global role; a page under another one needs the edit right on it,
     // and a person who can edit a page can create under it.
     canCreate: canCreatePage(actor, null).allowed || items.some((item) => item.depth < 3),
@@ -61,7 +61,7 @@ export default function Pages({ loaderData, actionData }: Route.ComponentProps) 
   return (
     <PagesScreen
       items={loaderData.items}
-      scopeNames={loaderData.scopeNames}
+      scopeLabels={loaderData.scopeLabels}
       canCreate={loaderData.canCreate}
       now={loaderData.now}
       result={actionData}

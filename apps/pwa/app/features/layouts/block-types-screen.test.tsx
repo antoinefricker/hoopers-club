@@ -13,7 +13,7 @@ const rule = (overrides: Partial<BlockTypeRuleSummary> = {}): BlockTypeRuleSumma
   label: 'Texte',
   registered: true,
   scopeId: null,
-  scopeName: null,
+  scopeLabel: null,
   minRoleToAdd: null,
   ...overrides,
 });
@@ -22,7 +22,7 @@ const blockTypes = [
   { type: 'markdown', label: 'Texte' },
   { type: 'gallery', label: 'Galerie' },
 ];
-const scopes = [{ id: 's1', name: 'Jeunes' }];
+const scopes = [{ id: 's1', label: 'Jeunes' }];
 
 function renderScreen(
   options: { rules?: BlockTypeRuleSummary[]; result?: BlockTypesActionData } = {},
@@ -81,7 +81,7 @@ describe('BlockTypesScreen', () => {
           blockType: 'gallery',
           label: 'Galerie',
           scopeId: 's1',
-          scopeName: 'Jeunes',
+          scopeLabel: 'Jeunes',
           minRoleToAdd: 'manager',
         }),
       ],

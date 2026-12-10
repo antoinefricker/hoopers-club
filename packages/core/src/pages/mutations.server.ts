@@ -17,6 +17,7 @@ import { getImage } from '../media/queries.server';
 import { PageError } from './errors';
 import { loadPageIndex, toPageRecord } from './queries.server';
 import {
+  canChangeMinRole,
   canChangeScope,
   canCreatePage,
   canDeleteDraft,
@@ -272,13 +273,14 @@ export async function updatePage(
       input.scope.mode !== page.scopeMode || input.scope.scopeId !== page.scopeId;
     if (scopeChanged) requireAllowed(canChangeScope(actor, currentSubject, input.scope));
 
-    if (input.minRole !== page.minRole && input.minRole !== null) {
-      const next = resolveEffective([
-        { scopeMode: input.scope.mode, scopeId: input.scope.scopeId, minRole: input.minRole },
-        ...parentChain,
-      ]);
-      requireAllowed(canSetMinRole(actor, { scopeId: next.scopeId }, input.minRole));
-    }
+    // Who may view the page changes with its own role, with its scope and with a move (the role
+    // is inherited). Compare the effective audience before and after, so that nobody opens up a
+    // page restricted above their rank, or restricts one above it, whatever the field they use.
+    const nextEffective = resolveEffective([
+      { scopeMode: input.scope.mode, scopeId: input.scope.scopeId, minRole: input.minRole },
+      ...parentChain,
+    ]);
+    requireAllowed(canChangeMinRole(actor, current, nextEffective));
 
     if (input.seoImageId !== page.seoImageId) await requirePublicImage(tx, input.seoImageId);
 

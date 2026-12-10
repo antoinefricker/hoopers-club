@@ -170,7 +170,7 @@ export async function listBlockTypeRules(
       contentType: layoutBlockTypes.contentType,
       blockType: layoutBlockTypes.blockType,
       scopeId: layoutBlockTypes.scopeId,
-      scopeName: scopes.name,
+      scopeLabel: scopes.label,
       minRoleToAdd: layoutBlockTypes.minRoleToAdd,
     })
     .from(layoutBlockTypes)
@@ -178,7 +178,7 @@ export async function listBlockTypeRules(
     .orderBy(
       asc(layoutBlockTypes.contentType),
       asc(layoutBlockTypes.blockType),
-      sql`${scopes.name} asc nulls first`,
+      sql`${scopes.label} asc nulls first`,
       sql`${layoutBlockTypes.minRoleToAdd} asc nulls first`,
     );
 

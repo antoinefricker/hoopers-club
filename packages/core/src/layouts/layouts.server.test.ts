@@ -73,7 +73,7 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
   async function makeScope(name: string): Promise<string> {
     const [created] = await db
       .insert(scopes)
-      .values({ name: label(name) })
+      .values({ name: label(name), label: `Libellé ${label(name)}` })
       .returning({ id: scopes.id });
     scopeIds.push(created!.id);
     return created!.id;
@@ -1223,12 +1223,17 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
         {
           contentType: 'page',
           scopeId: null,
-          scopeName: null,
+          scopeLabel: null,
           minRoleToAdd: null,
           label: 'Citation',
           registered: true,
         },
-        { contentType: 'post', scopeId, scopeName: label('brule-list'), minRoleToAdd: 'manager' },
+        {
+          contentType: 'post',
+          scopeId,
+          scopeLabel: `Libellé ${label('brule-list')}`,
+          minRoleToAdd: 'manager',
+        },
       ]);
 
       await deleteBlockTypeRule(db, admin, scoped.id);
