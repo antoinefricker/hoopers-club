@@ -21,6 +21,8 @@ export const siteSettings = pgTable(
     title: text('title').notNull(),
     // `#rrggbb` in lower case.
     headerColor: text('header_color').notNull(),
+    // `#rrggbb` in lower case, or null: the text colour is then computed from `headerColor`.
+    headerTextColor: text('header_text_color'),
     // The banner behind the header.
     headerImageId: uuid('header_image_id').references(() => images.id, { onDelete: 'restrict' }),
     // The logo next to the title.
@@ -32,5 +34,9 @@ export const siteSettings = pgTable(
     check('site_settings_singleton', sql`${table.id} = 1`),
     check('site_settings_title_length', sql`char_length(${table.title}) BETWEEN 1 AND 80`),
     check('site_settings_header_color_hex', sql`${table.headerColor} ~ '^#[0-9a-f]{6}$'`),
+    check(
+      'site_settings_header_text_color_hex',
+      sql`${table.headerTextColor} IS NULL OR ${table.headerTextColor} ~ '^#[0-9a-f]{6}$'`,
+    ),
   ],
 );

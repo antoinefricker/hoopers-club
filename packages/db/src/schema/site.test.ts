@@ -41,14 +41,17 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings schema', () => {
   let migration: string[];
 
   beforeAll(async () => {
-    const files = readdirSync(MIGRATIONS_DIR).filter((file) =>
-      /^\d{4}_site_settings\.sql$/.test(file),
+    // The table is made by one migration and changed by the next ones, in order.
+    const files = readdirSync(MIGRATIONS_DIR)
+      .filter((file) => /^\d{4}_site_(settings|text_color)\.sql$/.test(file))
+      .sort();
+    expect(files).toEqual(['0009_site_settings.sql', '0010_site_text_color.sql']);
+    migration = files.flatMap((file) =>
+      readFileSync(join(MIGRATIONS_DIR, file), 'utf8')
+        .split('--> statement-breakpoint')
+        .map((statement) => statement.trim())
+        .filter(Boolean),
     );
-    expect(files).toHaveLength(1);
-    migration = readFileSync(join(MIGRATIONS_DIR, files[0]!), 'utf8')
-      .split('--> statement-breakpoint')
-      .map((statement) => statement.trim())
-      .filter(Boolean);
 
     client = await pool.connect();
     await client.query(`create schema "${schema}"`);
@@ -59,7 +62,8 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings schema', () => {
   const defaults = async () =>
     client.query(
       `update site_settings
-          set title = 'HoopersClub', header_color = '#18181b', header_image_id = null,
+          set title = 'HoopersClub', header_color = '#18181b', header_text_color = null,
+              header_image_id = null,
               header_logo_id = null, updated_by = null`,
     );
   afterEach(defaults);
@@ -87,7 +91,8 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings schema', () => {
     it('leaves one row with the default values, and the application table has one too', async () => {
       // The copy has just been made by the migration, and nothing has changed it yet.
       const { rows } = await client.query(
-        `select id, title, header_color, header_image_id, header_logo_id, updated_by
+        `select id, title, header_color, header_text_color, header_image_id, header_logo_id,
+              updated_by
            from "${schema}".site_settings`,
       );
       expect(rows).toEqual([
@@ -95,6 +100,7 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings schema', () => {
           id: 1,
           title: 'HoopersClub',
           header_color: '#18181b',
+          header_text_color: null,
           header_image_id: null,
           header_logo_id: null,
           updated_by: null,
@@ -146,6 +152,20 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings schema', () => {
           await constraintOf(client.query('update site_settings set header_color = $1', [colour])),
           colour,
         ).toBe('site_settings_header_color_hex');
+      }
+    });
+
+    it('takes a text colour written as #rrggbb in lower case, or none', async () => {
+      await client.query("update site_settings set header_text_color = '#ffeedd'");
+      await client.query('update site_settings set header_text_color = null');
+
+      for (const colour of ['white', '#fff', '#AABBCC', '#12345g', '#aabbccdd', 'aabbcc', '']) {
+        expect(
+          await constraintOf(
+            client.query('update site_settings set header_text_color = $1', [colour]),
+          ),
+          colour,
+        ).toBe('site_settings_header_text_color_hex');
       }
     });
 
