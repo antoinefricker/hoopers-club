@@ -320,17 +320,17 @@ Posts live under `/blog`: the feed at `/blog` and a post at `/blog/:slug`. Visib
 
 ## 5. Menus module
 
-The site has two fixed menus, `main` and `footer`, created by the seed. Creating additional menus is not planned for the first release. They are configured through the administration area by `manager` and `admin` users who hold a global role. Changes apply immediately.
+The site has two fixed menus, `main` and `footer`, created by the migration (not the seed: a fresh install must work). Creating additional menus is not planned for the first release. They are configured through the administration area by `manager` and `admin` users who hold a global role. Changes apply immediately.
 
 A menu is a tree of items with at most two levels, in both menus. Each item has a French `label`, a `position` among its siblings, an optional parent, and at most one target:
 
-- `page` or `post`: stored by id, so renaming or moving content never breaks the link
+- `page` or `post` (posts come with their plan): stored by id, so renaming or moving content never breaks the link
 - `url`: an external URL, opened in a new tab with `rel="noopener noreferrer"`
-- `route`: a built-in route such as the blog feed or the login page
+- `route`: a built-in route: the login page and the account page for now, each with its audience; the blog feed comes with the posts
 
 A parent item may have no target and then only acts as a heading. It is shown only if at least one of its children is visible.
 
-Items are shown only to users who can view their target (publication status and dates, and `minRole`). The admin flags items whose target is unpublished, expired or deleted. The server caches the menu tree and filters it for each request.
+Items are shown only to users who can view their target (publication status and dates, and `minRole`). The admin flags items whose target is unpublished, expired or deleted. The menu tree is read and filtered for each request; a cache is left for the deployment plan. See [menus.md](menus.md).
 
 The admin edits menus with a drag-and-drop tree editor. Footer links such as legal notices and the privacy policy are regular pages linked from the footer.
 

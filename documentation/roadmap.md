@@ -22,7 +22,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 006 | Media                          | 003        | yes         |
 | 007 | Layouts                        | 006        | yes         |
 | 008 | Pages                          | 007        | yes         |
-| 010 | Menus                          | 008        |             |
+| 010 | Menus                          | 008        | yes         |
 | 015 | Site header                    | 003, 006   | yes         |
 | 011 | Infrastructure and deployment  | 010, 015   |             |
 | 009 | Posts                          | 007        |             |
@@ -95,20 +95,20 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 - Posts, categories and tags, the `/blog` feed, RSS and the sitemap.
 - Reuses `isPubliclyVisible` and the `publication_status` values from the pages, and the block types screen (`/admin/types-de-blocs`), which already lists the `post` content type.
 - The same layout embedding as pages: `LayoutEditor` in the post form, the layout saved in the post's transaction, `LayoutView` on the public post, and an end-to-end test (see `documentation/layouts.md`).
-- Adds the post as a target of the menu items (plan 010).
+- Adds the post as a target of the menu items (plan 010 built the menus without it): the `post_id` column of `menu_items`, the choice in the editor, the visibility rule, and the blog feed as a built-in route (`BUILT_IN_ROUTES` in `packages/core/src/menus/rules.ts`).
 - Schema: `posts`, `categories` and `tags`.
 
 ### 010 Menus
 
 - The two fixed menus (`main` and `footer`), two levels deep.
 - Items pointing to a page, a URL or a built-in route, and the drag-and-drop tree editor. Items pointing to a post are added by plan 009.
-- Visibility filtering by role. Seed of the two menus.
-- The public layout route (`_public.tsx`) and the header already exist (plan 015): the main menu goes in the slot that `SiteHeader` leaves after the title, and the layout is extended rather than created.
+- Visibility filtering by role. The migration creates the two menus.
+- The public layout route (`_public.tsx`) and the header already exist (plan 015): the main menu goes in the slot that `SiteHeader` leaves after the title, and the layout is extended rather than created, and a footer is added under the page.
 - Schema: `menus` and `menu_items`.
 
 ### 011 Infrastructure and deployment
 
-Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Email, Secret Manager), continuous deployment and the infrastructure targets of the Makefile. A staging environment comes first, production later. It comes after the menus rather than right after authentication, so until then everything is verified locally and in CI. This plan is also where the first real-environment checks happen: Google OAuth redirect URLs, email deliverability and secure cookies. It also settles what plan 006 left to it: how the CDN of the public image bucket is purged (or its cache lifetime shortened) when an image stops being public, and the request body limit of the proxy in front of the app, which must allow 10 MB uploads. It chooses the trusted proxy headers that give the client address, and the cache lifetime of public pages (the app sends no cache headers on them; restricted and unpublished pages are `private, no-store`). No schema.
+Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Email, Secret Manager), continuous deployment and the infrastructure targets of the Makefile. A staging environment comes first, production later. It comes after the menus rather than right after authentication, so until then everything is verified locally and in CI. This plan is also where the first real-environment checks happen: Google OAuth redirect URLs, email deliverability and secure cookies. It also settles what plan 006 left to it: how the CDN of the public image bucket is purged (or its cache lifetime shortened) when an image stops being public, and the request body limit of the proxy in front of the app, which must allow 10 MB uploads. It chooses the trusted proxy headers that give the client address, and the cache lifetime of public pages (the app sends no cache headers on them; restricted and unpublished pages are `private, no-store`). It also decides whether the menu tree is cached, which has to stay keyed by who looks (see the backlog). No schema.
 
 ### 012 Push notifications
 

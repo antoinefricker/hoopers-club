@@ -81,6 +81,14 @@ From plan 015 (`feat/015-site-header`). Paths are relative to the repository roo
 | **The site title is not used by the web manifest and the emails.** The installed app name, the sender name and the texts of the emails still say `HoopersClub` when an admin gives the site another title. Read the title from the settings (the manifest needs a route instead of a static file). | Low    | `apps/pwa/public/manifest.webmanifest`, `apps/pwa/app/emails/*`, `apps/pwa/app/lib/mail.server.ts`             |
 | **The tab titles of the sign-in, account and admin pages hard-code `HoopersClub`.** Only the public pages read the site title, so a renamed site shows its new name on the public site and the old one on the pages around it.                                                                     | Low    | `apps/pwa/app/routes/auth.*.tsx`, `apps/pwa/app/routes/compte.tsx`, `apps/pwa/app/routes/admin.*.tsx` (`meta`) |
 
+## Menus
+
+From plan 010 (`feat/010-menus`). Paths are relative to the repository root.
+
+| Item                                                                                                                                                                                                                                                                                                                                                          | Impact | Where                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------ |
+| **The menu tree is read on every request.** Both menus are read for each public page (the items and the page index), and they depend on who looks, so a cache must be keyed by role or hold the unfiltered tree and filter it per request, never serve a signed-in person's menu to a visitor. Decide it with the cache lifetime of public pages in plan 011. | Low    | `packages/core/src/menus/queries.server.ts`, `apps/pwa/app/routes/_public.tsx` |
+
 ## Tooling and local environment
 
 | Item                                                                                                                                                                                                                                                                                  | Impact | Where                                    |
