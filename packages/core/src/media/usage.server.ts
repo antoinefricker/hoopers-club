@@ -1,7 +1,7 @@
 // What the layouts do with the images of the library, read for the media module.
 //
-// It only reads `layout_block_images`, `layout_blocks` and `pages`, so media never imports the
-// layouts or pages modules: the tables are the contract between them.
+// It only reads `layout_block_images`, `layout_blocks`, `pages` and `site_settings`, so media never
+// imports the layouts, pages or site modules: the tables are the contract between them.
 import { schema } from '@hoopers-club/db';
 import { count, eq, inArray } from 'drizzle-orm';
 
@@ -9,7 +9,7 @@ import type { Executor } from '../access/queries.server';
 import { roleRank } from '../access/rules';
 import type { Role } from '../access/types';
 
-const { layoutBlockImages, layoutBlocks, pages } = schema;
+const { layoutBlockImages, layoutBlocks, pages, siteSettings } = schema;
 
 export type ImageUsage = {
   /** How many blocks use the image. */
@@ -74,5 +74,33 @@ export async function seoImageUsage(
     .where(inArray(pages.seoImageId, [...imageIds]))
     .groupBy(pages.seoImageId);
   for (const row of rows) usage.set(row.imageId!, row.pages);
+  return usage;
+}
+
+/** How the header of the site uses an image: as its banner, as its logo, or as both. */
+export type SiteImageUsage = { banner: boolean; logo: boolean };
+
+/**
+ * Which of the images the header of the site uses, in one query. An image that the header does
+ * not use is not in the map. The header is shown to everyone, so its images must be public and
+ * may not be deleted while it uses them.
+ */
+export async function siteImageUsage(
+  db: Executor,
+  imageIds: readonly string[],
+): Promise<Map<string, SiteImageUsage>> {
+  const usage = new Map<string, SiteImageUsage>();
+  if (imageIds.length === 0) return usage;
+
+  const [row] = await db
+    .select({ banner: siteSettings.headerImageId, logo: siteSettings.headerLogoId })
+    .from(siteSettings);
+  if (!row) return usage;
+
+  for (const id of imageIds) {
+    const banner = row.banner === id;
+    const logo = row.logo === id;
+    if (banner || logo) usage.set(id, { banner, logo });
+  }
   return usage;
 }

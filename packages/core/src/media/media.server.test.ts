@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import type { Actor, Assignment, Role } from '../access/types';
 import { cleanUpAfterTests } from '../test-cleanup';
+import { lockSiteSettings } from '../test-site-settings-lock';
 import { MAX_UPLOAD_BYTES, VARIANTS } from './constants';
 import { MediaError, type MediaErrorCode } from './errors';
 import { createMemoryStorage, type MemoryStorage } from './memory-storage.server';
@@ -14,18 +15,33 @@ import { deleteImage, updateImage, uploadImage } from './mutations.server';
 import { getImage, listImages } from './queries.server';
 import type { Bucket } from './storage.server';
 import type { Image } from './types';
-import { imageUsage, seoImageUsage } from './usage.server';
+import { imageUsage, seoImageUsage, siteImageUsage } from './usage.server';
 
-const { user, scopes, images, layouts, layoutBlocks, layoutBlockImages, pages } = schema;
+const { user, scopes, images, layouts, layoutBlocks, layoutBlockImages, pages, siteSettings } =
+  schema;
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
   // Created in a hook: the body of a skipped `describe` still runs, and `createDb` needs the URL.
   let db: Database;
   let close: () => Promise<void>;
-  beforeAll(() => {
+  // The header images of the site are one row shared with other files: this file holds it while
+  // it uses it, and puts the images back as it found them.
+  let unlock: () => Promise<void>;
+  let headerBefore: { headerImageId: string | null; headerLogoId: string | null };
+  beforeAll(async () => {
     ({ db, close } = createDb());
-  });
+    unlock = await lockSiteSettings(db);
+    const [row] = await db.select().from(siteSettings);
+    headerBefore = { headerImageId: row!.headerImageId, headerLogoId: row!.headerLogoId };
+  }, 120_000);
+
+  async function setHeaderImages(headerImageId: string | null, headerLogoId: string | null) {
+    await db
+      .update(siteSettings)
+      .set({ headerImageId, headerLogoId })
+      .where(eq(siteSettings.id, 1));
+  }
 
   const suffix = randomUUID().slice(0, 8);
   const label = (name: string) => `${name}-${suffix}`;
@@ -38,6 +54,8 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
     try {
       // Run again from the start if Postgres stops it to break a deadlock with another file.
       await cleanUpAfterTests(async () => {
+        // The header keeps its images alive too.
+        await setHeaderImages(headerBefore.headerImageId, headerBefore.headerLogoId);
         // Pages and blocks keep their images alive, so they go first.
         if (pageIds.length > 0) await db.delete(pages).where(inArray(pages.id, pageIds));
         if (pageLayoutIds.length > 0) {
@@ -49,12 +67,14 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
         await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
       });
     } finally {
+      await unlock();
       await close();
     }
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
+    await setHeaderImages(headerBefore.headerImageId, headerBefore.headerLogoId);
   });
 
   const on = (role: Assignment['role'], scopeId: string | null = null): Assignment => ({
@@ -884,6 +904,98 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       const updated = await updateImage(db, storage, editor, image.id, { altText: 'Nouveau' });
 
       expect(updated.altText).toBe('Nouveau');
+    });
+  });
+
+  describe('images that the header of the site uses', () => {
+    it('tells which images are the banner, the logo or both', async () => {
+      const storage = createMemoryStorage();
+      const manager = await person('site-usage-manager', on('manager'));
+      const banner = await upload(storage, manager, { name: 'site-banner', minRole: 'public' });
+      const logo = await upload(storage, manager, { name: 'site-logo', minRole: 'public' });
+      const both = await upload(storage, manager, { name: 'site-both', minRole: 'public' });
+      const unused = await upload(storage, manager, { name: 'site-none', minRole: 'public' });
+
+      await setHeaderImages(banner.id, logo.id);
+      const usage = await siteImageUsage(db, [banner.id, logo.id, unused.id]);
+      expect(usage.get(banner.id)).toEqual({ banner: true, logo: false });
+      expect(usage.get(logo.id)).toEqual({ banner: false, logo: true });
+      expect(usage.has(unused.id)).toBe(false);
+
+      await setHeaderImages(both.id, both.id);
+      expect((await siteImageUsage(db, [both.id])).get(both.id)).toEqual({
+        banner: true,
+        logo: true,
+      });
+      expect((await siteImageUsage(db, [])).size).toBe(0);
+    });
+
+    it.each([
+      ['banner', (id: string) => [id, null] as const],
+      ['logo', (id: string) => [null, id] as const],
+      ['banner and logo', (id: string) => [id, id] as const],
+    ])(
+      'refuses to restrict or delete an image used as %s, and frees it once the header lets go',
+      async (name, header) => {
+        const storage = createMemoryStorage();
+        const manager = await person(`site-guard-${name.replaceAll(' ', '-')}`, on('manager'));
+        const image = await upload(storage, manager, {
+          name: `site-guard-${name.replaceAll(' ', '-')}`,
+          minRole: 'public',
+        });
+        const [banner, logo] = header(image.id);
+        await setHeaderImages(banner, logo);
+
+        expect(
+          await mediaErrorOf(updateImage(db, storage, manager, image.id, { minRole: 'viewer' })),
+        ).toMatchObject({ code: 'used_by_site' });
+        expect((await getImage(db, image.id))?.minRole).toBe('public');
+        expect(whereAre(storage, image)).toEqual(['public', 'public', 'public', 'public']);
+
+        expect(await mediaErrorOf(deleteImage(db, storage, manager, image.id))).toMatchObject({
+          code: 'in_use',
+          blocks: 0,
+          pages: 0,
+          site: true,
+        });
+        expect(await getImage(db, image.id)).not.toBeNull();
+
+        await setHeaderImages(null, null);
+        await updateImage(db, storage, manager, image.id, { minRole: 'viewer' });
+        await deleteImage(db, storage, manager, image.id);
+        expect(await getImage(db, image.id)).toBeNull();
+      },
+    );
+
+    it('lets the alternative text change, and leaves the other images alone', async () => {
+      const storage = createMemoryStorage();
+      const manager = await person('site-other-manager', on('manager'));
+      const used = await upload(storage, manager, { name: 'site-used', minRole: 'public' });
+      const other = await upload(storage, manager, { name: 'site-other', minRole: 'public' });
+      await setHeaderImages(used.id, null);
+
+      expect(
+        (await updateImage(db, storage, manager, used.id, { altText: 'Nouveau' })).altText,
+      ).toBe('Nouveau');
+      await updateImage(db, storage, manager, other.id, { minRole: 'viewer' });
+      await deleteImage(db, storage, manager, other.id);
+      expect(await getImage(db, other.id)).toBeNull();
+    });
+
+    it('reports the header together with the blocks and the pages that use the image', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('site-all-editor', on('editor'));
+      const image = await upload(storage, editor, { name: 'site-all', minRole: 'public' });
+      await useAsSeoImage(image.id);
+      await useImages([image.id]);
+      await setHeaderImages(image.id, null);
+
+      expect(await mediaErrorOf(deleteImage(db, storage, editor, image.id))).toMatchObject({
+        code: 'in_use',
+        blocks: 1,
+        pages: 1,
+        site: true,
+      });
     });
   });
 

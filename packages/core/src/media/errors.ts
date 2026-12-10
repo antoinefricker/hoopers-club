@@ -21,12 +21,14 @@ export type MediaErrorCode =
   | 'not_found'
   /** The scope chosen for the image does not exist. */
   | 'scope_not_found'
-  /** Blocks of the layouts or the SEO image of a page use the image, so it cannot be deleted. */
+  /** Blocks, the SEO image of a page or the header of the site use the image: it cannot be deleted. */
   | 'in_use'
   /** A block that uses the image is visible to a lower role than the one asked for. */
   | 'used_by_lower_block'
   /** A page uses the image as its SEO image, which must stay public. */
   | 'used_by_page'
+  /** The header of the site uses the image as its banner or its logo, which must stay public. */
+  | 'used_by_site'
   /** A rule refused the action; `reason` says which one. */
   | 'forbidden'
   /** The object storage failed. Nothing was changed. */
@@ -41,6 +43,8 @@ export class MediaError extends Error {
     readonly blocks?: number,
     /** For `in_use` and `used_by_page`: how many pages use it as their SEO image. */
     readonly pages?: number,
+    /** For `in_use`: whether the header of the site uses it as its banner or its logo. */
+    readonly site?: boolean,
   ) {
     super(`Media operation refused: ${code}${reason ? ` (${reason})` : ''}`);
     this.name = 'MediaError';

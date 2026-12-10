@@ -9,7 +9,10 @@ const blocksOf = (blocks: number | undefined, one: string, many: string) =>
 const pagesOf = (pages: number) => `${pages} ${pages > 1 ? 'pages' : 'page'}`;
 
 const messages: Record<
-  Exclude<MediaErrorCode, 'forbidden' | 'in_use' | 'used_by_lower_block' | 'used_by_page'>,
+  Exclude<
+    MediaErrorCode,
+    'forbidden' | 'in_use' | 'used_by_lower_block' | 'used_by_page' | 'used_by_site'
+  >,
   string
 > = {
   empty: 'Le fichier est vide.',
@@ -35,6 +38,18 @@ export function mediaErrorMessage(error: MediaError): string {
   if (error.code === 'forbidden') return forbidden[error.reason ?? 'insufficient_role'];
   if (error.code === 'in_use') {
     const pages = error.pages ?? 0;
+    if (error.site) {
+      if (!error.blocks && pages === 0) {
+        return 'Cette image est utilisée dans l’en-tête du site : retirez-la de l’en-tête avant de la supprimer.';
+      }
+      const uses = [
+        ...(error.blocks ? [`dans ${blocksOf(error.blocks, 'bloc', 'blocs')}`] : []),
+        ...(pages > 0 ? [`comme image de partage de ${pagesOf(pages)}`] : []),
+        'dans l’en-tête du site',
+      ];
+      const last = uses.pop();
+      return `Cette image est utilisée ${uses.length > 0 ? `${uses.join(', ')} et ` : ''}${last} : retirez-la avant de la supprimer.`;
+    }
     if (pages === 0) {
       return `Cette image est utilisée dans ${blocksOf(error.blocks, 'bloc', 'blocs')} : retirez-la des mises en page avant de la supprimer.`;
     }
@@ -45,6 +60,9 @@ export function mediaErrorMessage(error: MediaError): string {
   }
   if (error.code === 'used_by_page') {
     return `Cette image est l'image de partage de ${pagesOf(error.pages ?? 1)} : elle doit rester publique.`;
+  }
+  if (error.code === 'used_by_site') {
+    return 'Cette image est utilisée dans l’en-tête du site : elle doit rester publique.';
   }
   if (error.code === 'used_by_lower_block') {
     return `Cette image est utilisée dans ${blocksOf(error.blocks, 'bloc visible', 'blocs visibles')} par un rôle plus bas : elle ne peut pas être restreinte davantage.`;
@@ -60,6 +78,7 @@ export function mediaErrorStatus(error: MediaError): number {
     case 'in_use':
     case 'used_by_lower_block':
     case 'used_by_page':
+    case 'used_by_site':
       return 409;
     case 'not_found':
       return 404;

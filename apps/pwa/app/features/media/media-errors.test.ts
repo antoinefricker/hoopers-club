@@ -17,6 +17,7 @@ const CODES: MediaErrorCode[] = [
   'in_use',
   'used_by_lower_block',
   'used_by_page',
+  'used_by_site',
   'forbidden',
   'storage_failed',
 ];
@@ -42,6 +43,25 @@ describe('mediaErrorMessage', () => {
       "Cette image est l'image de partage de 1 page : elle doit rester publique.",
     );
     expect(mediaErrorStatus(new MediaError('used_by_page'))).toBe(409);
+  });
+
+  it('says when the header of the site uses the image', () => {
+    expect(mediaErrorMessage(new MediaError('used_by_site'))).toBe(
+      'Cette image est utilisée dans l’en-tête du site : elle doit rester publique.',
+    );
+    expect(mediaErrorStatus(new MediaError('used_by_site'))).toBe(409);
+    expect(mediaErrorMessage(new MediaError('in_use', undefined, 0, 0, true))).toBe(
+      'Cette image est utilisée dans l’en-tête du site : retirez-la de l’en-tête avant de la supprimer.',
+    );
+    expect(mediaErrorMessage(new MediaError('in_use', undefined, 2, 0, true))).toBe(
+      'Cette image est utilisée dans 2 blocs et dans l’en-tête du site : retirez-la avant de la supprimer.',
+    );
+    expect(mediaErrorMessage(new MediaError('in_use', undefined, 0, 1, true))).toBe(
+      'Cette image est utilisée comme image de partage de 1 page et dans l’en-tête du site : retirez-la avant de la supprimer.',
+    );
+    expect(mediaErrorMessage(new MediaError('in_use', undefined, 3, 2, true))).toBe(
+      'Cette image est utilisée dans 3 blocs, comme image de partage de 2 pages et dans l’en-tête du site : retirez-la avant de la supprimer.',
+    );
   });
 
   it('says what is wrong with a file in words an editor understands', () => {

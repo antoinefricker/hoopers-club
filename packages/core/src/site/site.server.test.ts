@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Assignment, Role } from '../access/types';
 import { cleanUpAfterTests } from '../test-cleanup';
+import { lockSiteSettings } from '../test-site-settings-lock';
 import { SiteError, type SiteErrorCode } from './errors';
 import { updateSiteSettings } from './mutations.server';
 import { getSiteSettings } from './queries.server';
@@ -25,11 +26,14 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings (database)', () => {
   let close: () => Promise<void>;
   // The row is shared with the application and the other test files, so it is put back as found.
   let saved: typeof siteSettings.$inferSelect;
+  let unlock: () => Promise<void>;
+  // Waiting for the other files that use the row can take a while.
   beforeAll(async () => {
     ({ db, close } = createDb());
+    unlock = await lockSiteSettings(db);
     const [row] = await db.select().from(siteSettings);
     saved = row!;
-  });
+  }, 120_000);
 
   const suffix = randomUUID().slice(0, 8);
   const label = (name: string) => `${name}-${suffix}`;
@@ -53,6 +57,7 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings (database)', () => {
         await db.delete(user).where(like(user.id, `%-${suffix}`));
       });
     } finally {
+      await unlock();
       await close();
     }
   });
