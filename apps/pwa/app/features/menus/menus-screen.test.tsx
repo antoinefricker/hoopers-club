@@ -143,6 +143,22 @@ describe('MenusScreen', () => {
       expect(await screen.findByText('Autre écran affiché')).toBeInTheDocument();
     });
 
+    it('leaves freely once the changes are saved', async () => {
+      const person = userEvent.setup();
+      renderScreen({
+        menus,
+        answer: () => ({ ok: true, message: 'Le menu a été enregistré.' }),
+      });
+
+      await person.click(await screen.findByRole('button', { name: 'Ajouter un élément' }));
+      await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      expect(await screen.findByText('Le menu a été enregistré.')).toBeInTheDocument();
+      await person.click(screen.getByRole('link', { name: 'Pied de page' }));
+
+      expect(screen.queryByText('Quitter sans enregistrer ?')).not.toBeInTheDocument();
+      await waitFor(() => expect(labels()).toEqual(['Mentions légales']));
+    });
+
     it('asks first, and stays when the person says so', async () => {
       const person = userEvent.setup();
       renderScreen({ menus, answer: () => undefined });

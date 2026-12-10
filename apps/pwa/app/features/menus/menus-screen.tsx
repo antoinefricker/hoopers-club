@@ -37,7 +37,12 @@ export function MenusScreen({ menu, result }: MenusScreenProps): ReactElement {
   const [epoch, setEpoch] = useState(0);
   if (result !== lastResult) {
     setLastResult(result);
-    if (result?.ok) setEpoch((current) => current + 1);
+    if (result?.ok) {
+      setEpoch((current) => current + 1);
+      // The new editor starts clean and only reports a change, so it would never tell us that the
+      // unsaved changes are gone.
+      setDirty(false);
+    }
   }
 
   // Leaving with unsaved changes asks first. Saving goes to the same address, so it passes; the
