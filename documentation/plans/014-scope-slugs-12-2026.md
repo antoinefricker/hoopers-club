@@ -1,6 +1,6 @@
 # Plan 014 — Scope slugs and display labels
 
-Status: draft, to review
+Status: done
 
 Source: `documentation/kickoff.md` (Access module: scopes are named and unique) and a request from the product owner: scope names are slugified, and a scope has a separate display label.
 
