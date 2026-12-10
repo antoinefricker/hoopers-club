@@ -161,6 +161,23 @@ describe('ScopesScreen', () => {
     expect(within(headers.at(-1) as HTMLElement).getByText('Actions')).toHaveClass('sr-only');
   });
 
+  it('gives the counter columns a fixed width of 90px', () => {
+    renderScreen();
+
+    const headers = screen.getAllByRole('columnheader');
+    const counters = headers.slice(2, 7);
+
+    expect(counters.map((header) => header.textContent)).toEqual([
+      'Rôles',
+      'Invitations',
+      'Images',
+      'Blocs',
+      'Pages',
+    ]);
+    for (const header of counters) expect(header).toHaveClass('w-[90px]');
+    for (const header of [headers[0], headers[1]]) expect(header).not.toHaveClass('w-[90px]');
+  });
+
   it('keeps the creation dialog closed until the button is used', async () => {
     const person = userEvent.setup();
     renderScreen();

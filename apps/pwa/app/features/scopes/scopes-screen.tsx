@@ -57,6 +57,10 @@ type ScopesScreenProps = {
   result: ScopesActionData;
 };
 
+// The columns of counters have the same fixed width, so that the label and the identifier get the
+// rest of the table.
+const COUNTER_COLUMN = 'w-[90px] min-w-[90px] max-w-[90px]';
+
 export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
   // The form closes once a scope is created, and its fields are made again the next time it opens.
   // After a failure it stays open with what was typed. Each answer is a new object, so this runs
@@ -134,11 +138,11 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
             <TableRow>
               <TableHead>Libellé</TableHead>
               <TableHead>Identifiant</TableHead>
-              <TableHead>Rôles</TableHead>
-              <TableHead>Invitations</TableHead>
-              <TableHead>Images</TableHead>
-              <TableHead>Blocs</TableHead>
-              <TableHead>Pages</TableHead>
+              <TableHead className={COUNTER_COLUMN}>Rôles</TableHead>
+              <TableHead className={COUNTER_COLUMN}>Invitations</TableHead>
+              <TableHead className={COUNTER_COLUMN}>Images</TableHead>
+              <TableHead className={COUNTER_COLUMN}>Blocs</TableHead>
+              <TableHead className={COUNTER_COLUMN}>Pages</TableHead>
               <TableHead>
                 <span className="sr-only">Actions</span>
               </TableHead>
