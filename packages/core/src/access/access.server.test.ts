@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { createDb, type Database, schema } from '@hoopers-club/db';
-import { eq, like } from 'drizzle-orm';
+import { eq, inArray, like } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 
@@ -311,14 +311,18 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
 
     it('refuses a text with nothing to keep, and stores nothing', async () => {
       const admin = await createUser('sym-admin', [global('admin')]);
-      const before = (await db.select().from(scopes)).length;
 
       await expect(createScope(db, admin, { label: '🏀' })).rejects.toBeInstanceOf(ZodError);
       await expect(
         createScope(db, admin, { label: label('Symbols'), name: '!!!' }),
       ).rejects.toBeInstanceOf(ZodError);
 
-      expect((await db.select().from(scopes)).length).toBe(before);
+      // Only the rows of this test are looked at: other test files add scopes to the same database.
+      const stored = await db
+        .select()
+        .from(scopes)
+        .where(inArray(scopes.label, ['🏀', label('Symbols')]));
+      expect(stored).toEqual([]);
     });
 
     it('refuses everyone who is not an admin', async () => {
