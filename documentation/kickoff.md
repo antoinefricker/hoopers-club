@@ -221,7 +221,7 @@ Managers and admins reach the users screen. It lists every user (name, email, ro
 
 ### Site settings
 
-The title, the header colour and the two header images (a banner and a logo) of the public site are settings of the whole site, kept in one row. Everyone reads them; only a global `admin` changes them, in `/admin/entete`. The images must be public, and the library refuses to restrict or delete one that the header uses. The reference is [site.md](site.md).
+The title, the header colour, the text colour (computed unless an admin chooses one) and the two header images (a banner and a logo) of the public site are settings of the whole site, kept in one row. Everyone reads them; only a global `admin` changes them, in `/admin/entete`. The images must be public, and the library refuses to restrict or delete one that the header uses. The reference is [site.md](site.md).
 
 ### Authentication
 

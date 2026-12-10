@@ -80,7 +80,7 @@ The administration lives at `/admin` (for `editor` and above; the navigation sho
 - **Utilisateurs** (`/admin/utilisateurs`): search, give or take back roles, and (admin only) delete an account.
 - **Invitations** (`/admin/invitations`): invite an address with an optional role. The link is valid 7 days and works once.
 - **Périmètres** (`/admin/perimetres`, admin only): create, rename and delete scopes, with their label and their identifier.
-- **En-tête du site** (`/admin/entete`, admin only): the title, the colour and the banner and logo of the header of the public site, with a live preview.
+- **En-tête du site** (`/admin/entete`, admin only): the title, the colours and the banner and logo of the header of the public site, with a live preview.
 
 To invite someone locally, sign in as the first account, open **Invitations**, enter an address and a role, then open the email in Mailpit and follow its link. The invitee chooses a name and a password and is signed in.
 
@@ -139,7 +139,7 @@ The site is a tree of pages up to three levels deep (`/club/equipes/u13`), edite
 
 ## Site header
 
-The public pages share a header: a title, a colour (the text turns white or black by itself to stay readable) and two optional public images from the library, a banner and a logo. An admin sets them in `/admin/entete`; the site title also appears in the tab title of the public pages. The reference is [documentation/site.md](documentation/site.md).
+The public pages share a header: a title, a colour (the text turns white or black by itself to stay readable, unless an admin picks its colour) and two optional public images from the library, a banner and a logo. An admin sets them in `/admin/entete`; the site title also appears in the tab title of the public pages. The reference is [documentation/site.md](documentation/site.md).
 
 ## Documentation
 
