@@ -133,6 +133,40 @@ describe('MenusScreen', () => {
     await waitFor(() => expect(labels()).toEqual(['Enregistré v2']));
   });
 
+  it('sends the version that the first save made when it is saved again', async () => {
+    const person = userEvent.setup();
+    let version = 1;
+    const sent: number[] = [];
+    const Stub = createRoutesStub([
+      {
+        path: '/admin/menus',
+        loader: () => ({ menu: stored('main', version, [`Enregistré v${version}`]) }),
+        action: async ({ request }) => {
+          const tree = JSON.parse(String((await request.formData()).get('tree'))) as {
+            version: number;
+          };
+          sent.push(tree.version);
+          version += 1;
+          return { ok: true, message: 'Le menu a été enregistré.' } satisfies MenuActionData;
+        },
+        Component: () => {
+          const { menu } = useLoaderData() as { menu: MenuForEditing };
+          return <MenusScreen menu={menu} result={useActionData() as MenuActionData} />;
+        },
+      },
+    ]);
+    render(<Stub initialEntries={['/admin/menus']} />);
+
+    for (const typed of ['Un', 'Deux']) {
+      await person.clear(await screen.findByLabelText('Libellé de l’élément 1'));
+      await person.type(screen.getByLabelText('Libellé de l’élément 1'), typed);
+      await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      await waitFor(() => expect(labels()).toEqual([`Enregistré v${version}`]));
+    }
+
+    expect(sent).toEqual([1, 2]);
+  });
+
   describe('leaving with unsaved changes', () => {
     it('leaves freely when nothing changed', async () => {
       const person = userEvent.setup();
@@ -145,9 +179,13 @@ describe('MenusScreen', () => {
 
     it('leaves freely once the changes are saved', async () => {
       const person = userEvent.setup();
+      let version = 1;
       renderScreen({
-        menus,
-        answer: () => ({ ok: true, message: 'Le menu a été enregistré.' }),
+        menus: () => ({ ...menus(), main: stored('main', version, ['Accueil']) }),
+        answer: () => {
+          version = 2;
+          return { ok: true, message: 'Le menu a été enregistré.' };
+        },
       });
 
       await person.click(await screen.findByRole('button', { name: 'Ajouter un élément' }));

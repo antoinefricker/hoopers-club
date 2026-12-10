@@ -78,6 +78,12 @@ test.describe('menus', () => {
     await saveMenu(page);
     await expect(page.getByText(SAVED)).toBeVisible();
 
+    // A second save, with no reload in between, starts from the version the first one made.
+    await page.getByLabel('Libellé de l’élément 1').fill('Informations légales');
+    await saveMenu(page);
+    await expect(page.getByRole('status').filter({ hasText: SAVED })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
     // What was saved is what comes back.
     await page.goto('/admin/menus');
     expect(await editorItems(page)).toHaveLength(4);
@@ -100,7 +106,7 @@ test.describe('menus', () => {
     await expect(shop).toHaveAttribute('rel', 'noopener noreferrer');
     await site.keyboard.press('Escape');
     await expect(club).toHaveAttribute('aria-expanded', 'false');
-    await expect(footerNav(site).getByRole('link', { name: 'Mentions légales' })).toBeVisible();
+    await expect(footerNav(site).getByRole('link', { name: 'Informations légales' })).toBeVisible();
 
     await mainNav(site).getByRole('link', { name: 'Nos équipes' }).click();
     await expect(site).toHaveURL(`/${teams.path}`);
@@ -108,12 +114,11 @@ test.describe('menus', () => {
       'aria-current',
       'page',
     );
-    await footerNav(site).getByRole('link', { name: 'Mentions légales' }).click();
+    await footerNav(site).getByRole('link', { name: 'Informations légales' }).click();
     await expect(site).toHaveURL(`/${legal.path}`);
-    await expect(footerNav(site).getByRole('link', { name: 'Mentions légales' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(
+      footerNav(site).getByRole('link', { name: 'Informations légales' }),
+    ).toHaveAttribute('aria-current', 'page');
     await visitor.close();
   });
 

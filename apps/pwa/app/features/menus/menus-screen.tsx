@@ -33,16 +33,27 @@ export function MenusScreen({ menu, result }: MenusScreenProps): ReactElement {
 
   // The editor starts over from the stored menu after a save that worked, and not after a refusal:
   // the person keeps what they typed. `epoch` changes the editor's key to make it start over.
+  // It waits for the stored menu to arrive (a new version): the answer of the save can come before
+  // the menu is read again, and an editor started from the old menu would send the old version.
+  const stored = `${menu.key}:${menu.version}`;
   const [lastResult, setLastResult] = useState(result);
   const [epoch, setEpoch] = useState(0);
+  const [started, setStarted] = useState(stored);
+  const [saved, setSaved] = useState(false);
   if (result !== lastResult) {
     setLastResult(result);
-    if (result?.ok) {
-      setEpoch((current) => current + 1);
-      // The new editor starts clean and only reports a change, so it would never tell us that the
-      // unsaved changes are gone.
-      setDirty(false);
-    }
+    if (result?.ok) setSaved(true);
+  }
+  if (saved && stored !== started) {
+    setStarted(stored);
+    setSaved(false);
+    setEpoch((current) => current + 1);
+    // The new editor starts clean and only reports a change, so it would never tell us that the
+    // unsaved changes are gone.
+    setDirty(false);
+  } else if (!saved && menu.key !== started.split(':')[0]) {
+    // Another menu was chosen: its editor has its own key.
+    setStarted(stored);
   }
 
   // Leaving with unsaved changes asks first. Saving goes to the same address, so it passes; the
