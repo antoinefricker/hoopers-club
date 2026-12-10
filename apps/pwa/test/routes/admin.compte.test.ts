@@ -15,7 +15,9 @@ const args = (path = '/admin/compte') =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(listScopes).mockResolvedValue([{ id: S1, name: 'Partenaires' }] as never);
+  vi.mocked(listScopes).mockResolvedValue([
+    { id: S1, name: 'partenaires', label: 'Partenaires' },
+  ] as never);
 });
 
 describe('admin account loader', () => {

@@ -44,7 +44,7 @@ import {
 export type MediaItem = Image & {
   /** The address of the 320 px variant. */
   src: string;
-  scopeName: string | null;
+  scopeLabel: string | null;
   canEdit: boolean;
   canChangeVisibility: boolean;
   canDelete: boolean;
@@ -53,7 +53,7 @@ export type MediaItem = Image & {
 };
 
 /** The scopes a form offers, and whether "no scope" is among them. */
-export type ScopeChoices = { global: boolean; scopes: { id: string; name: string }[] };
+export type ScopeChoices = { global: boolean; scopes: { id: string; label: string }[] };
 
 /** What an action answers: a message to show, as a success or as an error. */
 export type MediaActionData =
@@ -71,7 +71,7 @@ type MediaScreenProps = {
   /** The level whose view is shown: only the images it can view. Empty: every image. */
   visibleBy: Role | '';
   /** The scopes the list may be filtered by. */
-  scopeFilters: { id: string; name: string }[];
+  scopeFilters: { id: string; label: string }[];
   total: number;
   page: number;
   pageSize: number;
@@ -147,7 +147,7 @@ export function MediaScreen({
             <NativeSelectOption value="global">Aucun périmètre</NativeSelectOption>
             {scopeFilters.map((scope) => (
               <NativeSelectOption key={scope.id} value={scope.id}>
-                {scope.name}
+                {scope.label}
               </NativeSelectOption>
             ))}
           </NativeSelect>
@@ -222,7 +222,7 @@ export function MediaScreen({
                   <Badge variant={image.minRole === 'public' ? 'default' : 'secondary'}>
                     {visibilityLabel(image.minRole)}
                   </Badge>
-                  <Badge variant="outline">{image.scopeName ?? 'Aucun périmètre'}</Badge>
+                  <Badge variant="outline">{image.scopeLabel ?? 'Aucun périmètre'}</Badge>
                   {image.usage.blocks > 0 && (
                     <Badge variant="outline">
                       Utilisée dans {image.usage.blocks} {image.usage.blocks > 1 ? 'blocs' : 'bloc'}
@@ -277,7 +277,7 @@ function ScopeSelect({
       {choices.global && <NativeSelectOption value="global">Aucun périmètre</NativeSelectOption>}
       {choices.scopes.map((scope) => (
         <NativeSelectOption key={scope.id} value={scope.id}>
-          {scope.name}
+          {scope.label}
         </NativeSelectOption>
       ))}
     </NativeSelect>
@@ -446,7 +446,10 @@ function EditDialog({
     global: visibilityOptions.global || image.scopeId === null,
     scopes:
       image.scopeId && !visibilityOptions.scopes.some((scope) => scope.id === image.scopeId)
-        ? [{ id: image.scopeId, name: image.scopeName ?? 'Périmètre' }, ...visibilityOptions.scopes]
+        ? [
+            { id: image.scopeId, label: image.scopeLabel ?? 'Périmètre' },
+            ...visibilityOptions.scopes,
+          ]
         : visibilityOptions.scopes,
   };
 

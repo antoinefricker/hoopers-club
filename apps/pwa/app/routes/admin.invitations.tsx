@@ -29,9 +29,9 @@ export function meta(_args: Route.MetaArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const { actor } = await requireRole(request, 'manager');
   const scopes = await listScopes(database.db);
-  const scopeName = new Map(scopes.map((scope) => [scope.id, scope.name]));
+  const scopeLabel = new Map(scopes.map((scope) => [scope.id, scope.label]));
   const label = (role: AssignableRole, scopeId: string | null) =>
-    assignmentLabel({ role, scopeId }, scopeId ? (scopeName.get(scopeId) ?? null) : null);
+    assignmentLabel({ role, scopeId }, scopeId ? (scopeLabel.get(scopeId) ?? null) : null);
 
   const requested = Number.parseInt(new URL(request.url).searchParams.get('page') ?? '1', 10);
   const page = Number.isFinite(requested) && requested > 0 ? requested : 1;
@@ -141,8 +141,8 @@ export async function action({ request }: Route.ActionArgs) {
 async function roleLabelOf(invitation: CreatedInvitation): Promise<string | null> {
   if (!invitation.role) return null;
   const scopes = await listScopes(database.db);
-  const name = scopes.find((scope) => scope.id === invitation.scopeId)?.name ?? null;
-  return assignmentLabel({ role: invitation.role, scopeId: invitation.scopeId }, name);
+  const scopeLabel = scopes.find((scope) => scope.id === invitation.scopeId)?.label ?? null;
+  return assignmentLabel({ role: invitation.role, scopeId: invitation.scopeId }, scopeLabel);
 }
 
 export default function Invitations({ loaderData, actionData }: Route.ComponentProps) {

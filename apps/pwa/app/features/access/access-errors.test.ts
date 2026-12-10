@@ -1,5 +1,5 @@
 import { AccessError } from '@hoopers-club/core/access/errors';
-import { scopeNameSchema } from '@hoopers-club/core/access/schemas';
+import { scopeLabelSchema } from '@hoopers-club/core/access/schemas';
 import { describe, expect, it } from 'vitest';
 import { type ZodError } from 'zod';
 
@@ -12,7 +12,8 @@ describe('accessErrorMessage', () => {
     ['self', 'Cette action est impossible sur votre propre compte.'],
     ['outranked', 'Cet utilisateur a un rôle supérieur au vôtre.'],
     ['invalid_assignment', 'Le rôle administrateur est toujours global.'],
-    ['scope_name_taken', 'Un périmètre porte déjà ce nom.'],
+    ['scope_name_taken', 'Un périmètre porte déjà cet identifiant.'],
+    ['scope_label_taken', 'Un périmètre porte déjà ce libellé.'],
     ['last_admin', 'Impossible de retirer le dernier administrateur.'],
     ['email_in_use', 'Cette adresse email appartient déjà à un compte.'],
   ] as const)('says %s in French', (code, message) => {
@@ -142,6 +143,7 @@ describe('accessErrorMessage', () => {
       'user_not_found',
       'scope_not_found',
       'scope_name_taken',
+      'scope_label_taken',
       'scope_in_use',
       'assignment_not_found',
       'last_admin',
@@ -160,15 +162,15 @@ describe('accessErrorMessage', () => {
 describe('actionErrorMessage', () => {
   it('translates an access error', () => {
     expect(actionErrorMessage(new AccessError('scope_name_taken'))).toBe(
-      'Un périmètre porte déjà ce nom.',
+      'Un périmètre porte déjà cet identifiant.',
     );
   });
 
   it('uses the first validation message', () => {
-    const result = scopeNameSchema.safeParse('   ');
+    const result = scopeLabelSchema.safeParse('   ');
     expect(result.success).toBe(false);
 
-    expect(actionErrorMessage((result as { error: ZodError }).error)).toBe('Saisissez un nom.');
+    expect(actionErrorMessage((result as { error: ZodError }).error)).toBe('Saisissez un libellé.');
   });
 
   it('throws anything unexpected again', () => {

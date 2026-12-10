@@ -92,7 +92,7 @@ export function UsersList({ page, query, deleted }: UsersListProps) {
                     ) : (
                       user.assignments.map((assignment) => (
                         <Badge key={assignment.id} variant="secondary">
-                          {assignmentLabel(assignment, assignment.scopeName)}
+                          {assignmentLabel(assignment, assignment.scopeLabel)}
                         </Badge>
                       ))
                     )}

@@ -82,8 +82,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   signedInAs('editor-1', { role: 'editor', scopeId: null });
   vi.mocked(listScopes).mockResolvedValue([
-    { id: S1, name: 'Partenaires' },
-    { id: S2, name: 'Jeunes' },
+    { id: S1, name: 'partenaires', label: 'Partenaires' },
+    { id: S2, name: 'jeunes', label: 'Jeunes' },
   ] as never);
   vi.mocked(listImages).mockResolvedValue({ images: [], total: 0, page: 1, pageSize: 24 });
   vi.mocked(imageUsage).mockResolvedValue(new Map());
@@ -133,14 +133,14 @@ describe('media loader', () => {
 
     expect(data.images[0]).toMatchObject({
       src: `https://memory.invalid/public/images/${ID}/320.webp`,
-      scopeName: 'Partenaires',
+      scopeLabel: 'Partenaires',
       canEdit: true,
       canChangeVisibility: true,
       canDelete: true,
     });
     expect(data.images[1]).toMatchObject({
       src: expect.stringMatching(/^\/medias\/.+\/320$/),
-      scopeName: null,
+      scopeLabel: null,
       canEdit: false,
       canChangeVisibility: false,
       canDelete: false,
@@ -194,8 +194,8 @@ describe('media loader', () => {
     expect(data.uploadOptions).toEqual({
       global: true,
       scopes: [
-        { id: S1, name: 'Partenaires' },
-        { id: S2, name: 'Jeunes' },
+        { id: S1, label: 'Partenaires' },
+        { id: S2, label: 'Jeunes' },
       ],
     });
     expect(data.visibilityOptions).toEqual({ global: false, scopes: [] });
@@ -206,8 +206,11 @@ describe('media loader', () => {
 
     const data = await loader(get());
 
-    expect(data.uploadOptions).toEqual({ global: false, scopes: [{ id: S2, name: 'Jeunes' }] });
-    expect(data.visibilityOptions).toEqual({ global: false, scopes: [{ id: S2, name: 'Jeunes' }] });
+    expect(data.uploadOptions).toEqual({ global: false, scopes: [{ id: S2, label: 'Jeunes' }] });
+    expect(data.visibilityOptions).toEqual({
+      global: false,
+      scopes: [{ id: S2, label: 'Jeunes' }],
+    });
   });
 
   it('sends a page past the end to the last page, keeping the search', async () => {

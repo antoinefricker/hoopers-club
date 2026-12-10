@@ -42,7 +42,9 @@ beforeEach(() => {
 describe('block types loader', () => {
   it('requires an admin and lists the rules, the registered types and the scopes', async () => {
     vi.mocked(listBlockTypeRules).mockResolvedValue([{ id: 'r1' }] as never);
-    vi.mocked(listScopes).mockResolvedValue([{ id: S1, name: 'Jeunes', pageCount: 0 }] as never);
+    vi.mocked(listScopes).mockResolvedValue([
+      { id: S1, name: 'jeunes', label: 'Jeunes', pageCount: 0 },
+    ] as never);
     const request = new Request('http://localhost:5173/admin/types-de-blocs');
 
     const result = await loader({ request } as never);
@@ -50,7 +52,7 @@ describe('block types loader', () => {
     expect(requireRole).toHaveBeenCalledWith(request, 'admin');
     expect(listBlockTypeRules).toHaveBeenCalledWith(db, admin);
     expect(result.rules).toEqual([{ id: 'r1' }]);
-    expect(result.scopes).toEqual([{ id: S1, name: 'Jeunes' }]);
+    expect(result.scopes).toEqual([{ id: S1, label: 'Jeunes' }]);
     expect(result.blockTypes).toEqual(
       expect.arrayContaining([
         { type: 'markdown', label: 'Texte' },

@@ -85,7 +85,7 @@ type PageFormProps = {
   canBeRoot: boolean;
   /** What the page gets from its parent: shown beside the "inherit" choices. */
   inherited: EffectivePage;
-  scopes: { id: string; name: string }[];
+  scopes: { id: string; label: string }[];
   /** The roles the person may restrict the page to. */
   roles: Role[];
   /** The scope choices the person may make, or null when only "inherit" is open to them. */
@@ -161,7 +161,7 @@ export function PageForm({
       dirty && currentLocation.pathname !== nextLocation.pathname,
   );
 
-  const scopeNames = new Map(scopes.map((item) => [item.id, item.name]));
+  const scopeLabels = new Map(scopes.map((item) => [item.id, item.label]));
   const parent = parentOptions.find((option) => option.id === parentId);
   const inheritedScope = parent ? parent.scopeId : mode === 'edit' ? inherited.scopeId : null;
   const inheritedRole = parent ? parent.minRole : inherited.minRole;
@@ -394,7 +394,7 @@ export function PageForm({
               {scopeChoices.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.value === 'inherit'
-                    ? `Hériter du parent (${scopeLabel(inheritedScope, scopeNames)})`
+                    ? `Hériter du parent (${scopeLabel(inheritedScope, scopeLabels)})`
                     : option.label}
                 </option>
               ))}
@@ -404,10 +404,10 @@ export function PageForm({
               <NativeSelect id="page-scope" disabled className="w-full max-w-md">
                 <option>
                   {scope === 'inherit'
-                    ? `Hérité : ${scopeLabel(inheritedScope, scopeNames)}`
+                    ? `Hérité : ${scopeLabel(inheritedScope, scopeLabels)}`
                     : scope === 'none'
                       ? 'Aucun périmètre'
-                      : scopeLabel(scope, scopeNames)}
+                      : scopeLabel(scope, scopeLabels)}
                 </option>
               </NativeSelect>
               <input type="hidden" name="scope" value={scope} />

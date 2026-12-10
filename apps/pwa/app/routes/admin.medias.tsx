@@ -77,19 +77,19 @@ export async function loader({ request }: Route.LoaderArgs) {
     database.db,
     library.images.map((image) => image.id),
   );
-  const scopeName = new Map(scopes.map((scope) => [scope.id, scope.name]));
+  const scopeLabel = new Map(scopes.map((scope) => [scope.id, scope.label]));
   const choices = (offered: { global: boolean; scopeIds: string[] }) => ({
     global: offered.global,
     scopes: scopes
       .filter((scope) => offered.scopeIds.includes(scope.id))
-      .map((scope) => ({ id: scope.id, name: scope.name })),
+      .map((scope) => ({ id: scope.id, label: scope.label })),
   });
 
   return {
     images: library.images.map((image) => ({
       ...image,
       src: imageUrl(storage, image, '320'),
-      scopeName: image.scopeId ? (scopeName.get(image.scopeId) ?? null) : null,
+      scopeLabel: image.scopeId ? (scopeLabel.get(image.scopeId) ?? null) : null,
       canEdit: canEditImage(actor, image).allowed,
       canChangeVisibility: canChangeImageVisibility(actor, image, {
         minRole: image.minRole,
@@ -106,7 +106,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     roleFilters,
     scopeFilter,
     visibleBy,
-    scopeFilters: scopes.map((scope) => ({ id: scope.id, name: scope.name })),
+    scopeFilters: scopes.map((scope) => ({ id: scope.id, label: scope.label })),
     total: library.total,
     page: library.page,
     pageSize: library.pageSize,

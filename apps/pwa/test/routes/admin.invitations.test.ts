@@ -59,7 +59,9 @@ function post(fields: Record<string, string>) {
 beforeEach(() => {
   vi.clearAllMocks();
   signedInAs(global('admin'));
-  vi.mocked(listScopes).mockResolvedValue([{ id: S1, name: 'Partenaires' }] as never);
+  vi.mocked(listScopes).mockResolvedValue([
+    { id: S1, name: 'partenaires', label: 'Partenaires' },
+  ] as never);
   vi.mocked(sendMail).mockResolvedValue(undefined);
 });
 
@@ -76,7 +78,7 @@ describe('invitations loader', () => {
           email: 'coach@club.example',
           role: 'editor',
           scopeId: S1,
-          scopeName: 'Partenaires',
+          scopeLabel: 'Partenaires',
           invitedBy: 'x',
           inviterName: 'Camille',
           expiresAt: new Date('2026-12-08T10:00:00Z'),

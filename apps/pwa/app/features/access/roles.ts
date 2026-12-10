@@ -11,8 +11,8 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 /** An assignment as a person reads it: "Éditeur · Partenaires", or "Gestionnaire · global". */
-export function assignmentLabel(assignment: Assignment, scopeName: string | null): string {
-  return `${ROLE_LABELS[assignment.role]} · ${assignment.scopeId === null ? 'global' : (scopeName ?? 'périmètre supprimé')}`;
+export function assignmentLabel(assignment: Assignment, scopeLabel: string | null): string {
+  return `${ROLE_LABELS[assignment.role]} · ${assignment.scopeId === null ? 'global' : (scopeLabel ?? 'périmètre supprimé')}`;
 }
 
 /**

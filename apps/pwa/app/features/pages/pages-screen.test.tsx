@@ -41,7 +41,7 @@ function renderScreen({ items = [item()], canCreate = true, result }: Overrides 
       Component: () => (
         <PagesScreen
           items={items}
-          scopeNames={{ s1: 'Jeunes' }}
+          scopeLabels={{ s1: 'Jeunes' }}
           canCreate={canCreate}
           now={NOW}
           result={result}

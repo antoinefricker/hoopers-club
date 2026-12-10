@@ -40,7 +40,7 @@ function viewedUser(id: string, assignments: Assignment[] = []) {
     assignments: assignments.map((assignment, index) => ({
       id: `a${index}`,
       ...assignment,
-      scopeName:
+      scopeLabel:
         assignment.scopeId === S1 ? 'Partenaires' : assignment.scopeId === S2 ? 'Jeunes' : null,
     })),
   } as never);
@@ -65,8 +65,8 @@ function post(fields: Record<string, string>, id = 'target') {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listScopes).mockResolvedValue([
-    { id: S1, name: 'Partenaires' },
-    { id: S2, name: 'Jeunes' },
+    { id: S1, name: 'partenaires', label: 'Partenaires' },
+    { id: S2, name: 'jeunes', label: 'Jeunes' },
   ] as never);
 });
 

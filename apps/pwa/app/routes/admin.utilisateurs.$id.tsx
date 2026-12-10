@@ -28,7 +28,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!user) throw new Response('Not Found', { status: 404, statusText: 'Not Found' });
 
   const scopes = await listScopes(database.db);
-  const scopeName = new Map(scopes.map((scope) => [scope.id, scope.name]));
+  const scopeLabel = new Map(scopes.map((scope) => [scope.id, scope.label]));
   const target = {
     userId: user.id,
     assignments: user.assignments.map(({ role, scopeId }) => ({ role, scopeId })),
@@ -47,7 +47,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       value: assignmentValue(option),
       label: assignmentLabel(
         option,
-        option.scopeId ? (scopeName.get(option.scopeId) ?? null) : null,
+        option.scopeId ? (scopeLabel.get(option.scopeId) ?? null) : null,
       ),
     }));
 
@@ -56,7 +56,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     assignments: user.assignments.map((assignment) => ({
       id: assignment.id,
       value: assignmentValue(assignment),
-      label: assignmentLabel(assignment, assignment.scopeName),
+      label: assignmentLabel(assignment, assignment.scopeLabel),
       canRevoke: canRevoke(actor, target, assignment).allowed,
     })),
     options,
