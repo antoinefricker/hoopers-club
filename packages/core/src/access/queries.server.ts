@@ -31,7 +31,7 @@ export type AssignmentDetails = {
   id: string;
   role: Assignment['role'];
   scopeId: string | null;
-  scopeName: string | null;
+  scopeLabel: string | null;
 };
 
 export type UserSummary = {
@@ -51,12 +51,12 @@ async function assignmentsOf(db: Executor, userIds: string[]) {
       userId: roleAssignments.userId,
       role: roleAssignments.role,
       scopeId: roleAssignments.scopeId,
-      scopeName: scopes.name,
+      scopeLabel: scopes.label,
     })
     .from(roleAssignments)
     .leftJoin(scopes, eq(scopes.id, roleAssignments.scopeId))
     .where(inArray(roleAssignments.userId, userIds))
-    .orderBy(asc(roleAssignments.role), asc(scopes.name));
+    .orderBy(asc(roleAssignments.role), asc(scopes.label));
 
   const byUser = new Map<string, AssignmentDetails[]>();
   for (const { userId, ...assignment } of rows) {
@@ -129,7 +129,10 @@ export async function listUsers(db: Executor, options: ListUsersOptions = {}): P
 
 export type ScopeSummary = {
   id: string;
+  /** The identifier, a slug. */
   name: string;
+  /** The text shown to people. */
+  label: string;
   createdAt: Date;
   /** What blocks the deletion of the scope. Posts will be added by a later plan. */
   assignmentCount: number;
@@ -140,7 +143,7 @@ export type ScopeSummary = {
 };
 
 /**
- * Scopes ordered by name, with how many assignments, pending invitations, images, block type rules
+ * Scopes ordered by label, with how many assignments, pending invitations, images, block type rules
  * and pages use each.
  */
 export async function listScopes(db: Executor): Promise<ScopeSummary[]> {
@@ -149,6 +152,7 @@ export async function listScopes(db: Executor): Promise<ScopeSummary[]> {
     .select({
       id: scopes.id,
       name: scopes.name,
+      label: scopes.label,
       createdAt: scopes.createdAt,
       assignmentCount: sql<number>`count(distinct ${roleAssignments.id})::int`,
       invitationCount: sql<number>`(count(distinct ${invitations.id}) filter (where ${invitations.acceptedAt} is null))::int`,
@@ -163,7 +167,7 @@ export async function listScopes(db: Executor): Promise<ScopeSummary[]> {
     .leftJoin(layoutBlockTypes, eq(layoutBlockTypes.scopeId, scopes.id))
     .leftJoin(pages, eq(pages.scopeId, scopes.id))
     .groupBy(scopes.id)
-    .orderBy(sql`lower(${scopes.name})`);
+    .orderBy(sql`lower(${scopes.label})`);
 }
 
 /** How many global admins exist. */
@@ -180,7 +184,7 @@ export type InvitationSummary = {
   email: string;
   role: Assignment['role'] | null;
   scopeId: string | null;
-  scopeName: string | null;
+  scopeLabel: string | null;
   invitedBy: string | null;
   inviterName: string | null;
   expiresAt: Date;
@@ -194,7 +198,7 @@ const invitationColumns = {
   email: invitations.email,
   role: invitations.role,
   scopeId: invitations.scopeId,
-  scopeName: scopes.name,
+  scopeLabel: scopes.label,
   invitedBy: invitations.invitedBy,
   inviterName: user.name,
   expiresAt: invitations.expiresAt,

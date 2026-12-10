@@ -1,6 +1,7 @@
 // Zod schemas shared by the client and the server. Messages are shown to users, so they are French.
 import { z } from 'zod';
 
+import { SCOPE_NAME_MAX_LENGTH, slugifyScopeName } from './slug';
 import { ASSIGNABLE_ROLES } from './types';
 
 export const MIN_PASSWORD_LENGTH = 12;
@@ -19,12 +20,47 @@ export const assignmentSchema = z
     error: ADMIN_IS_GLOBAL,
   });
 
-/** The name of a scope: trimmed, between 1 and 60 characters. */
+/**
+ * The label of a scope, the text shown to people: trimmed, inner spaces collapsed to one, between
+ * 1 and 60 characters. Capitals, accents and punctuation are kept as typed.
+ */
+export const scopeLabelSchema = z
+  .string({ error: 'Saisissez un libellé.' })
+  .transform((value) => value.trim().replace(/\s+/g, ' '))
+  .pipe(
+    z
+      .string()
+      .min(1, { error: 'Saisissez un libellé.' })
+      .max(SCOPE_NAME_MAX_LENGTH, { error: 'Le libellé ne doit pas dépasser 60 caractères.' }),
+  );
+
+/**
+ * The name of a scope, its identifier: whatever is typed becomes a slug (see `slugifyScopeName`),
+ * and a text with nothing to keep is refused.
+ */
 export const scopeNameSchema = z
-  .string({ error: 'Saisissez un nom.' })
-  .trim()
-  .min(1, { error: 'Saisissez un nom.' })
-  .max(60, { error: 'Le nom ne doit pas dépasser 60 caractères.' });
+  .string({ error: 'Saisissez un identifiant.' })
+  .transform(slugifyScopeName)
+  .pipe(
+    z.string().min(1, {
+      error: 'Saisissez un identifiant avec au moins une lettre ou un chiffre.',
+    }),
+  );
+
+/**
+ * What an admin gives to create or rename a scope: a label and, optionally, a name. A missing or
+ * empty name takes the slug of the label; a name that is typed must keep something.
+ */
+export const scopeInputSchema = z
+  .object({
+    label: scopeLabelSchema,
+    name: z.string({ error: 'Saisissez un identifiant.' }).optional(),
+  })
+  .transform((value) => {
+    const typed = value.name?.trim() ?? '';
+    return { label: value.label, name: typed === '' ? value.label : typed };
+  })
+  .pipe(z.object({ label: z.string(), name: scopeNameSchema }));
 
 /** The email address of a person: trimmed and in lower case, as it is stored. */
 export const emailSchema = z

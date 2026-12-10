@@ -24,7 +24,7 @@ import {
   canManageScopes,
   canRevoke,
 } from './rules';
-import { acceptInvitationSchema, invitationSchema, scopeNameSchema } from './schemas';
+import { acceptInvitationSchema, invitationSchema, scopeInputSchema } from './schemas';
 import { generateToken, hashToken } from './tokens';
 import type { Actor, Assignment } from './types';
 
@@ -63,30 +63,48 @@ function sameAssignment(a: Assignment, b: Assignment) {
 
 // --- Scopes ---------------------------------------------------------------------------------
 
-/** Creates a scope. Only an admin may. The name is unique whatever its case. */
-export async function createScope(db: Database, actorId: string, name: string) {
-  const parsed = scopeNameSchema.parse(name);
+/** What an admin gives to create or rename a scope; a missing or empty name is the slug of the label. */
+export type ScopeInput = { label: string; name?: string };
+
+/** The refusal for a text that another scope already has, told apart by the index that caught it. */
+function taken(error: unknown): AccessError | null {
+  if (isConstraintViolation(error, UNIQUE_VIOLATION, 'scopes_name_lower_unique')) {
+    return new AccessError('scope_name_taken');
+  }
+  if (isConstraintViolation(error, UNIQUE_VIOLATION, 'scopes_label_lower_unique')) {
+    return new AccessError('scope_label_taken');
+  }
+  return null;
+}
+
+/**
+ * Creates a scope. Only an admin may. The label is kept as typed and the name is stored as a
+ * slug; both are unique whatever their case.
+ */
+export async function createScope(db: Database, actorId: string, input: ScopeInput) {
+  const parsed = scopeInputSchema.parse(input);
 
   return db.transaction(async (tx) => {
     const actor = await requireActor(tx, actorId);
     if (!canManageScopes(actor)) throw new AccessError('insufficient_role');
 
     try {
-      // Until the label has its own input (see plan 014), it repeats the name.
-      const [created] = await tx.insert(scopes).values({ name: parsed, label: parsed }).returning();
+      const [created] = await tx.insert(scopes).values(parsed).returning();
       return created!;
     } catch (error) {
-      if (isConstraintViolation(error, UNIQUE_VIOLATION, 'scopes_name_lower_unique')) {
-        throw new AccessError('scope_name_taken');
-      }
-      throw error;
+      throw taken(error) ?? error;
     }
   });
 }
 
-/** Renames a scope. Only an admin may. */
-export async function renameScope(db: Database, actorId: string, scopeId: string, name: string) {
-  const parsed = scopeNameSchema.parse(name);
+/** Renames a scope: its label and its name, stored as a slug. Only an admin may. */
+export async function renameScope(
+  db: Database,
+  actorId: string,
+  scopeId: string,
+  input: ScopeInput,
+) {
+  const parsed = scopeInputSchema.parse(input);
 
   return db.transaction(async (tx) => {
     const actor = await requireActor(tx, actorId);
@@ -95,16 +113,13 @@ export async function renameScope(db: Database, actorId: string, scopeId: string
     try {
       const [renamed] = await tx
         .update(scopes)
-        .set({ name: parsed })
+        .set(parsed)
         .where(eq(scopes.id, scopeId))
         .returning();
       if (!renamed) throw new AccessError('scope_not_found');
       return renamed;
     } catch (error) {
-      if (isConstraintViolation(error, UNIQUE_VIOLATION, 'scopes_name_lower_unique')) {
-        throw new AccessError('scope_name_taken');
-      }
-      throw error;
+      throw taken(error) ?? error;
     }
   });
 }

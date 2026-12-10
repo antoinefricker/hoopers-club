@@ -74,7 +74,7 @@ export type BlockTypeRuleSummary = {
   label: string;
   registered: boolean;
   scopeId: string | null;
-  scopeName: string | null;
+  scopeLabel: string | null;
   /** The role needed to add the block; null means every editor. */
   minRoleToAdd: Role | null;
 };

@@ -5,6 +5,8 @@ import {
   assignmentSchema,
   emailSchema,
   invitationSchema,
+  scopeInputSchema,
+  scopeLabelSchema,
   scopeNameSchema,
 } from './schemas';
 import { ASSIGNABLE_ROLES } from './types';
@@ -55,20 +57,89 @@ describe('assignmentSchema', () => {
   });
 });
 
-describe('scopeNameSchema', () => {
-  it('trims the name', () => {
-    expect(scopeNameSchema.parse('  Partenaires  ')).toBe('Partenaires');
+describe('scopeLabelSchema', () => {
+  it('trims the label and collapses the spaces inside it, and keeps the rest as typed', () => {
+    expect(scopeLabelSchema.parse('  Équipe   Jeunes  ')).toBe('Équipe Jeunes');
+    expect(scopeLabelSchema.parse("L'été de Cœur !")).toBe("L'été de Cœur !");
   });
 
-  it.each(['', '   '])('refuses the empty name %j, in French', (value) => {
-    expect(firstMessage(scopeNameSchema.safeParse(value))).toBe('Saisissez un nom.');
+  it.each(['', '   '])('refuses the empty label %j, in French', (value) => {
+    expect(firstMessage(scopeLabelSchema.safeParse(value))).toBe('Saisissez un libellé.');
   });
 
   it('accepts 60 characters and refuses 61', () => {
-    expect(scopeNameSchema.safeParse('a'.repeat(60)).success).toBe(true);
-    expect(firstMessage(scopeNameSchema.safeParse('a'.repeat(61)))).toBe(
-      'Le nom ne doit pas dépasser 60 caractères.',
+    expect(scopeLabelSchema.safeParse('a'.repeat(60)).success).toBe(true);
+    expect(firstMessage(scopeLabelSchema.safeParse('a'.repeat(61)))).toBe(
+      'Le libellé ne doit pas dépasser 60 caractères.',
     );
+  });
+});
+
+describe('scopeNameSchema', () => {
+  it('turns the text into a slug', () => {
+    expect(scopeNameSchema.parse('  Équipe Jeunes  ')).toBe('equipe-jeunes');
+    expect(scopeNameSchema.parse('equipe-jeunes')).toBe('equipe-jeunes');
+  });
+
+  it.each(['', '   ', '!?&', '🏀'])('refuses %j, which leaves nothing, in French', (value) => {
+    expect(firstMessage(scopeNameSchema.safeParse(value))).toBe(
+      'Saisissez un identifiant avec au moins une lettre ou un chiffre.',
+    );
+  });
+
+  it('cuts a long text at 60 characters', () => {
+    expect(scopeNameSchema.parse('a'.repeat(100))).toBe('a'.repeat(60));
+  });
+});
+
+describe('scopeInputSchema', () => {
+  it('keeps the label as typed and slugifies the name', () => {
+    expect(scopeInputSchema.parse({ label: ' Équipe Jeunes ', name: 'Mon Identifiant' })).toEqual({
+      label: 'Équipe Jeunes',
+      name: 'mon-identifiant',
+    });
+  });
+
+  it.each([
+    { label: 'Équipe Jeunes' },
+    { label: 'Équipe Jeunes', name: '' },
+    { label: 'Équipe Jeunes', name: '  ' },
+  ])('takes the slug of the label when the name is missing or empty: %j', (input) => {
+    expect(scopeInputSchema.parse(input)).toEqual({
+      label: 'Équipe Jeunes',
+      name: 'equipe-jeunes',
+    });
+  });
+
+  it('refuses a name typed with nothing to keep, instead of falling back to the label', () => {
+    const result = scopeInputSchema.safeParse({ label: 'Équipe Jeunes', name: '!!!' });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['name']);
+    expect(firstMessage(result)).toBe(
+      'Saisissez un identifiant avec au moins une lettre ou un chiffre.',
+    );
+  });
+
+  it('refuses a label that gives no slug when no name is typed', () => {
+    const result = scopeInputSchema.safeParse({ label: '🏀' });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['name']);
+  });
+
+  it('refuses a missing or invalid label, with the issue on the label', () => {
+    const result = scopeInputSchema.safeParse({ label: '   ', name: 'u13' });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['label']);
+    expect(firstMessage(result)).toBe('Saisissez un libellé.');
+  });
+
+  it('accepts a label and a name of 60 characters', () => {
+    expect(
+      scopeInputSchema.safeParse({ label: 'é'.repeat(60), name: 'a'.repeat(60) }).success,
+    ).toBe(true);
   });
 });
 
