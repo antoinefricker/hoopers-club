@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SiteError } from './errors';
 import {
   headerColorSchema,
+  headerTextColorSchema,
   parseSiteSettingsInput,
   SITE_TITLE_MAX_LENGTH,
   siteTitleSchema,
@@ -14,6 +15,7 @@ const OTHER_IMAGE = '7b0a4f5e-1c2d-4e3f-8a9b-1c2d3e4f5a6b';
 const valid = {
   title: 'Les Hoopers',
   headerColor: '#18181b',
+  headerTextColor: null,
   headerImageId: null,
   headerLogoId: null,
 };
@@ -67,18 +69,45 @@ describe('headerColorSchema', () => {
   );
 });
 
+describe('headerTextColorSchema', () => {
+  it.each([
+    ['#FFFFFF', '#ffffff'],
+    ['#abc', '#aabbcc'],
+    ['  #0A0A0A  ', '#0a0a0a'],
+  ])('stores %j as %s', (input, stored) => {
+    expect(headerTextColorSchema.parse(input)).toBe(stored);
+  });
+
+  it('takes null, which is the computed colour', () => {
+    expect(headerTextColorSchema.parse(null)).toBeNull();
+  });
+
+  it.each(['', '   ', 'white', '#12345', '#12345g', 'rgb(1,2,3)', 5, undefined])(
+    'refuses %j, in French',
+    (input) => {
+      const result = headerTextColorSchema.safeParse(input);
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.message).toBe(
+        'Choisissez une couleur de texte au format #rrggbb, par exemple #ffffff.',
+      );
+    },
+  );
+});
+
 describe('parseSiteSettingsInput', () => {
-  it('returns the four values, cleaned', () => {
+  it('returns the five values, cleaned', () => {
     expect(
       parseSiteSettingsInput({
         title: '  Les  Hoopers ',
         headerColor: '#ABC',
+        headerTextColor: '#FFF',
         headerImageId: IMAGE,
         headerLogoId: OTHER_IMAGE,
       }),
     ).toEqual({
       title: 'Les Hoopers',
       headerColor: '#aabbcc',
+      headerTextColor: '#ffffff',
       headerImageId: IMAGE,
       headerLogoId: OTHER_IMAGE,
     });
@@ -97,15 +126,25 @@ describe('parseSiteSettingsInput', () => {
     ['an empty title', { ...valid, title: '  ' }],
     ['a title that is too long', { ...valid, title: 'x'.repeat(81) }],
     ['a bad colour', { ...valid, headerColor: 'red' }],
+    ['a bad text colour', { ...valid, headerTextColor: 'white' }],
+    ['an empty text colour', { ...valid, headerTextColor: '' }],
+    ['a text colour that is undefined', { ...valid, headerTextColor: undefined }],
     ['an image that is not an id', { ...valid, headerImageId: 'banner.png' }],
     ['a logo that is not an id', { ...valid, headerLogoId: 'logo.png' }],
     ['an empty image id', { ...valid, headerImageId: '' }],
     ['an image that is undefined', { ...valid, headerImageId: undefined }],
-    ['no title', { headerColor: '#18181b', headerImageId: null, headerLogoId: null }],
-    ['no colour', { title: 'x', headerImageId: null, headerLogoId: null }],
+    [
+      'no title',
+      { headerColor: '#18181b', headerTextColor: null, headerImageId: null, headerLogoId: null },
+    ],
+    ['no colour', { title: 'x', headerTextColor: null, headerImageId: null, headerLogoId: null }],
     [
       'no image field, so a form cannot clear it by leaving it out',
-      { title: 'x', headerColor: '#000' },
+      { title: 'x', headerColor: '#000', headerTextColor: null },
+    ],
+    [
+      'no text colour field, so a form cannot clear it by leaving it out',
+      { title: 'x', headerColor: '#000', headerImageId: null, headerLogoId: null },
     ],
     ['an unknown key', { ...valid, updatedBy: 'someone' }],
     ['nothing', undefined],

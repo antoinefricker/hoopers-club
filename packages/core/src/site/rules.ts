@@ -60,3 +60,19 @@ export function readableTextColor(background: string): '#ffffff' | '#000000' {
   const color = requireColor(background);
   return contrastRatio(color, '#ffffff') >= contrastRatio(color, '#000000') ? '#ffffff' : '#000000';
 }
+
+/** The contrast ratio that WCAG asks of normal text. */
+export const MIN_TEXT_CONTRAST = 4.5;
+
+/** Whether this text colour is readable on this background (WCAG level AA for normal text). */
+export function isReadableOn(text: string, background: string): boolean {
+  return contrastRatio(text, background) >= MIN_TEXT_CONTRAST;
+}
+
+/**
+ * The text colour of the header: the one an admin chose, else white or black from the background.
+ * A chosen colour is used as it is, even when it is hard to read (the screen warns about it).
+ */
+export function headerTextColorOf(background: string, chosen: string | null): string {
+  return chosen ?? readableTextColor(background);
+}

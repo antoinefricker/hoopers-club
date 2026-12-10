@@ -10,8 +10,10 @@ export type SiteSettings = {
   title: string;
   /** `#rrggbb`, lower case. */
   headerColor: string;
-  /** White or black, whichever is readable on `headerColor`. */
-  headerTextColor: '#ffffff' | '#000000';
+  /** The text colour that the header uses: the chosen one, else white or black from `headerColor`. */
+  headerTextColor: string;
+  /** The text colour that an admin chose, or null when it is computed. The form starts from it. */
+  headerTextColorChoice: string | null;
   /** The banner behind the header, or null. */
   headerImage: SiteImage | null;
   /** The logo next to the title, or null. */

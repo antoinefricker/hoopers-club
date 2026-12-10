@@ -47,6 +47,7 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings (database)', () => {
           .set({
             title: saved.title,
             headerColor: saved.headerColor,
+            headerTextColor: saved.headerTextColor,
             headerImageId: saved.headerImageId,
             headerLogoId: saved.headerLogoId,
             updatedAt: saved.updatedAt,
@@ -94,6 +95,7 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings (database)', () => {
   const input = (overrides: Record<string, unknown> = {}) => ({
     title: `Titre ${suffix}`,
     headerColor: '#112233',
+    headerTextColor: null,
     headerImageId: null,
     headerLogoId: null,
     ...overrides,
@@ -160,6 +162,36 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings (database)', () => {
       expect(
         (await updateSiteSettings(db, admin, input({ headerColor: '#ffee88' }))).headerTextColor,
       ).toBe('#000000');
+    });
+
+    it('uses the text colour that an admin chose, even on a colour that asks for the other', async () => {
+      const admin = await createUser('chosen-admin', global('admin'));
+
+      const saved = await updateSiteSettings(
+        db,
+        admin,
+        input({ headerColor: '#112233', headerTextColor: '#FFEE00' }),
+      );
+
+      expect(saved.headerTextColor).toBe('#ffee00');
+      expect(saved.headerTextColorChoice).toBe('#ffee00');
+      expect((await row()).headerTextColor).toBe('#ffee00');
+      expect(await getSiteSettings(db)).toEqual(saved);
+    });
+
+    it('goes back to the computed text colour with null', async () => {
+      const admin = await createUser('auto-admin', global('admin'));
+      await updateSiteSettings(db, admin, input({ headerTextColor: '#ff0000' }));
+
+      const saved = await updateSiteSettings(
+        db,
+        admin,
+        input({ headerColor: '#ffee88', headerTextColor: null }),
+      );
+
+      expect(saved.headerTextColor).toBe('#000000');
+      expect(saved.headerTextColorChoice).toBeNull();
+      expect((await row()).headerTextColor).toBeNull();
     });
 
     it('stores the title and the colour in their clean form', async () => {
@@ -263,6 +295,8 @@ describe.skipIf(!process.env.DATABASE_URL)('site settings (database)', () => {
       ['a title of 81 characters', { title: 'é'.repeat(81) }],
       ['a colour that is a name', { headerColor: 'red' }],
       ['a colour with the wrong length', { headerColor: '#12345' }],
+      ['a text colour that is a name', { headerTextColor: 'white' }],
+      ['an empty text colour', { headerTextColor: '' }],
       ['an image that is not an id', { headerImageId: 'banner.png' }],
       ['a logo that is not an id', { headerLogoId: 'logo.png' }],
     ])('refuses %s as invalid input, and nothing changes', async (_name, overrides) => {

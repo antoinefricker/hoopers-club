@@ -17,6 +17,9 @@ export const siteTitleSchema = z
       .max(SITE_TITLE_MAX_LENGTH, { error: 'Le titre ne doit pas dépasser 80 caractères.' }),
   );
 
+const TEXT_COLOR_MESSAGE =
+  'Choisissez une couleur de texte au format #rrggbb, par exemple #ffffff.';
+
 /** The colour of the header: `#rgb` or `#rrggbb` in any case, stored as `#rrggbb` in lower case. */
 export const headerColorSchema = z
   .string({ error: 'Choisissez une couleur au format #rrggbb, par exemple #18181b.' })
@@ -26,12 +29,24 @@ export const headerColorSchema = z
   );
 
 /**
+ * The text colour of the header: a colour like `headerColorSchema` takes, or `null` for the colour
+ * that is computed from the background. An empty text is not `null`: the form sends `null` itself.
+ */
+export const headerTextColorSchema = z
+  .string({ error: TEXT_COLOR_MESSAGE })
+  .transform((value) => normalizeHexColor(value.trim()) ?? '')
+  .pipe(z.string().min(1, { error: TEXT_COLOR_MESSAGE }))
+  .nullable();
+
+/**
  * What an admin gives to change the settings. The two image fields are required, `null` meaning
- * no image, so that a request that leaves one out cannot clear it by accident.
+ * no image, and the same for the text colour (`null` is the computed one), so that a request that
+ * leaves one out cannot clear it by accident.
  */
 export const siteSettingsInputSchema = z.strictObject({
   title: siteTitleSchema,
   headerColor: headerColorSchema,
+  headerTextColor: headerTextColorSchema,
   headerImageId: z.uuid({ error: 'Image invalide.' }).nullable(),
   headerLogoId: z.uuid({ error: 'Image invalide.' }).nullable(),
 });

@@ -3,7 +3,7 @@ import { schema } from '@hoopers-club/db';
 
 import type { Executor } from '../access/queries.server';
 import { getImagesByIds } from '../media/queries.server';
-import { readableTextColor } from './rules';
+import { headerTextColorOf } from './rules';
 import type { SiteImage, SiteSettings } from './types';
 
 const { siteSettings } = schema;
@@ -26,7 +26,8 @@ export async function getSiteSettings(db: Executor): Promise<SiteSettings> {
   return {
     title: row.title,
     headerColor: row.headerColor,
-    headerTextColor: readableTextColor(row.headerColor),
+    headerTextColor: headerTextColorOf(row.headerColor, row.headerTextColor),
+    headerTextColorChoice: row.headerTextColor,
     headerImage: imageOf(row.headerImageId),
     headerLogo: imageOf(row.headerLogoId),
     updatedAt: row.updatedAt,

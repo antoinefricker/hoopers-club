@@ -21,7 +21,7 @@ async function requirePublicImage(db: Executor, imageId: string | null) {
 }
 
 /**
- * Saves the title, the colour and the two images of the header, and returns the saved settings.
+ * Saves the title, the colour, the text colour and the two images of the header, and returns the saved settings.
  * Only a global admin may, and the actor is loaded again here: whatever the caller checked, the
  * rule is applied to the account as it is now. The check comes before the input is read, so
  * someone who may not change the settings learns nothing about what is wrong with their input.
@@ -46,6 +46,7 @@ export async function updateSiteSettings(
         .set({
           title: input.title,
           headerColor: input.headerColor,
+          headerTextColor: input.headerTextColor,
           headerImageId: input.headerImageId,
           headerLogoId: input.headerLogoId,
           updatedAt: new Date(),

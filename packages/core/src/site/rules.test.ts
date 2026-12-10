@@ -5,6 +5,9 @@ import {
   canManageSiteSettings,
   contrastRatio,
   DEFAULT_HEADER_COLOR,
+  headerTextColorOf,
+  isReadableOn,
+  MIN_TEXT_CONTRAST,
   normalizeHexColor,
   readableTextColor,
 } from './rules';
@@ -142,5 +145,45 @@ describe('canManageSiteSettings', () => {
 
   it('lets an admin who also holds other roles change the settings', () => {
     expect(canManageSiteSettings(actor(on('editor', 'scope-1'), on('admin')))).toBe(true);
+  });
+});
+
+describe('isReadableOn', () => {
+  it('asks for the ratio of WCAG level AA for normal text', () => {
+    expect(MIN_TEXT_CONTRAST).toBe(4.5);
+  });
+
+  it.each([
+    ['#ffffff', '#18181b', true],
+    ['#000000', '#ffee88', true],
+    ['#ffffff', '#ffee88', false],
+    ['#18181b', '#112233', false],
+    ['#767676', '#ffffff', true],
+    ['#777777', '#ffffff', false],
+    ['#abc', '#112233', true],
+  ])('says whether %s is readable on %s: %s', (text, background, readable) => {
+    expect(isReadableOn(text, background)).toBe(readable);
+  });
+
+  it('is the same from either side, and a colour on itself is not readable', () => {
+    expect(isReadableOn('#ffffff', '#000000')).toBe(isReadableOn('#000000', '#ffffff'));
+    expect(isReadableOn('#336699', '#336699')).toBe(false);
+  });
+
+  it('throws on a colour that is not hexadecimal, like the rest of the rules', () => {
+    expect(() => isReadableOn('white', '#000000')).toThrow(RangeError);
+  });
+});
+
+describe('headerTextColorOf', () => {
+  it('uses the chosen colour as it is', () => {
+    expect(headerTextColorOf('#112233', '#ffee00')).toBe('#ffee00');
+    // Even when it is hard to read: the screen warns, the rule does not refuse.
+    expect(headerTextColorOf('#112233', '#112244')).toBe('#112244');
+  });
+
+  it('computes white or black when nothing is chosen', () => {
+    expect(headerTextColorOf('#112233', null)).toBe('#ffffff');
+    expect(headerTextColorOf('#ffee88', null)).toBe('#000000');
   });
 });
