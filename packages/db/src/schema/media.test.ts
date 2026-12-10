@@ -37,9 +37,10 @@ describe.skipIf(!process.env.DATABASE_URL)('media schema', () => {
   }
 
   async function createScope(label: string) {
-    const result = await pool.query('insert into scopes (name) values ($1) returning id', [
-      name(label),
-    ]);
+    const result = await pool.query(
+      'insert into scopes (name, label) values ($1, $1) returning id',
+      [name(label)],
+    );
     return result.rows[0].id as string;
   }
 

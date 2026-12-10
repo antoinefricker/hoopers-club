@@ -56,7 +56,7 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
   async function createTestScope(name: string) {
     const [created] = await db
       .insert(scopes)
-      .values({ name: label(name) })
+      .values({ name: label(name), label: label(name) })
       .returning();
     return created!.id;
   }

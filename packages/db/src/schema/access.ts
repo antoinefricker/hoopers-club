@@ -36,16 +36,23 @@ export const minRole = pgEnum('min_role', [
   'public',
 ]);
 
-/** Named groups of content, created by an administrator. */
+/**
+ * Named groups of content, created by an administrator. `name` is the identifier, a slug
+ * (`equipe-jeunes`); `label` is the text shown to people (`Équipe Jeunes`).
+ */
 export const scopes = pgTable(
   'scopes',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     name: text('name').notNull(),
+    label: text('label').notNull(),
     createdAt: timestamptz('created_at').defaultNow().notNull(),
   },
-  // Names are unique whatever their case.
-  (table) => [uniqueIndex('scopes_name_lower_unique').on(sql`lower(${table.name})`)],
+  // Both texts are unique whatever their case, so that two scopes never look the same.
+  (table) => [
+    uniqueIndex('scopes_name_lower_unique').on(sql`lower(${table.name})`),
+    uniqueIndex('scopes_label_lower_unique').on(sql`lower(${table.label})`),
+  ],
 );
 
 /**

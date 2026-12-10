@@ -50,9 +50,10 @@ describe.skipIf(!process.env.DATABASE_URL)('pages schema', () => {
   }
 
   async function addScope() {
-    const { rows } = await pool.query('insert into scopes (name) values ($1) returning id', [
-      `scope-${suffix}-${counter++}`,
-    ]);
+    const { rows } = await pool.query(
+      'insert into scopes (name, label) values ($1, $1) returning id',
+      [`scope-${suffix}-${counter++}`],
+    );
     return rows[0].id as string;
   }
 

@@ -72,7 +72,8 @@ export async function createScope(db: Database, actorId: string, name: string) {
     if (!canManageScopes(actor)) throw new AccessError('insufficient_role');
 
     try {
-      const [created] = await tx.insert(scopes).values({ name: parsed }).returning();
+      // Until the label has its own input (see plan 014), it repeats the name.
+      const [created] = await tx.insert(scopes).values({ name: parsed, label: parsed }).returning();
       return created!;
     } catch (error) {
       if (isConstraintViolation(error, UNIQUE_VIOLATION, 'scopes_name_lower_unique')) {
