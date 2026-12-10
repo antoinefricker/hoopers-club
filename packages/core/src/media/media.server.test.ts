@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { Actor, Assignment, Role } from '../access/types';
+import { cleanUpAfterTests } from '../test-cleanup';
 import { MAX_UPLOAD_BYTES, VARIANTS } from './constants';
 import { MediaError, type MediaErrorCode } from './errors';
 import { createMemoryStorage, type MemoryStorage } from './memory-storage.server';
@@ -34,16 +35,22 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
   const pageLayoutIds: string[] = [];
 
   afterAll(async () => {
-    // Pages and blocks keep their images alive, so they go first.
-    if (pageIds.length > 0) await db.delete(pages).where(inArray(pages.id, pageIds));
-    if (pageLayoutIds.length > 0) {
-      await db.delete(layouts).where(inArray(layouts.id, pageLayoutIds));
+    try {
+      // Run again from the start if Postgres stops it to break a deadlock with another file.
+      await cleanUpAfterTests(async () => {
+        // Pages and blocks keep their images alive, so they go first.
+        if (pageIds.length > 0) await db.delete(pages).where(inArray(pages.id, pageIds));
+        if (pageLayoutIds.length > 0) {
+          await db.delete(layouts).where(inArray(layouts.id, pageLayoutIds));
+        }
+        if (layoutIds.length > 0) await db.delete(layouts).where(inArray(layouts.id, layoutIds));
+        await db.delete(images).where(like(images.filename, `%-${suffix}.png`));
+        await db.delete(user).where(like(user.id, `%-${suffix}`));
+        await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
+      });
+    } finally {
+      await close();
     }
-    if (layoutIds.length > 0) await db.delete(layouts).where(inArray(layouts.id, layoutIds));
-    await db.delete(images).where(like(images.filename, `%-${suffix}.png`));
-    await db.delete(user).where(like(user.id, `%-${suffix}`));
-    await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
-    await close();
   });
 
   afterEach(() => {

@@ -9,6 +9,7 @@ import { LayoutError } from '../layouts/errors';
 import type { SaveLayoutInput } from '../layouts/types';
 import { createMemoryStorage } from '../media/memory-storage.server';
 import { variantKey } from '../media/process.server';
+import { cleanUpAfterTests } from '../test-cleanup';
 import { PageError } from './errors';
 import { createPage, deletePage, movePage, updatePage } from './mutations.server';
 import {
@@ -39,20 +40,26 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
   const layoutIds: string[] = [];
 
   afterAll(async () => {
-    // Deepest pages first: the parent link is `restrict`.
-    const rows = await db.select().from(pages).where(inArray(pages.id, pageIds));
-    const depth = (id: string): number => {
-      const parent = rows.find((row) => row.id === id)?.parentId;
-      return parent ? 1 + depth(parent) : 0;
-    };
-    for (const id of [...pageIds].sort((a, b) => depth(b) - depth(a))) {
-      await db.delete(pages).where(inArray(pages.id, [id]));
+    try {
+      // Run again from the start if Postgres stops it to break a deadlock with another file.
+      await cleanUpAfterTests(async () => {
+        // Deepest pages first: the parent link is `restrict`.
+        const rows = await db.select().from(pages).where(inArray(pages.id, pageIds));
+        const depth = (id: string): number => {
+          const parent = rows.find((row) => row.id === id)?.parentId;
+          return parent ? 1 + depth(parent) : 0;
+        };
+        for (const id of [...pageIds].sort((a, b) => depth(b) - depth(a))) {
+          await db.delete(pages).where(inArray(pages.id, [id]));
+        }
+        await db.delete(layouts).where(inArray(layouts.id, layoutIds));
+        await db.delete(images).where(like(images.filename, `%-${suffix}.png`));
+        await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
+        await db.delete(user).where(like(user.id, `%-${suffix}`));
+      });
+    } finally {
+      await close();
     }
-    await db.delete(layouts).where(inArray(layouts.id, layoutIds));
-    await db.delete(images).where(like(images.filename, `%-${suffix}.png`));
-    await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
-    await db.delete(user).where(like(user.id, `%-${suffix}`));
-    await close();
   });
 
   const on = (role: Assignment['role'], scopeId: string | null = null): Assignment => ({
