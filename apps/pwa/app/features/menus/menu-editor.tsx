@@ -238,6 +238,16 @@ function ItemRow({
           )}
           {/* The children folded away while the item is moved are counted. */}
           {folded > 0 && <span className="text-sm text-muted-foreground">(+ {folded})</span>}
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            className="ml-auto"
+            aria-label={`Supprimer l’élément ${path}`}
+            onClick={() => dispatch({ type: 'remove', id: item.id })}
+          >
+            <Trash2Icon aria-hidden="true" />
+          </Button>
         </div>
 
         {problems?.label && <p className="text-sm text-destructive">{problems.label}</p>}
@@ -249,18 +259,6 @@ function ItemRow({
               : 'Cet élément n’est pas affiché sur le site tant que la page n’est pas publiée.'}
           </p>
         )}
-
-        <div className="flex flex-wrap gap-1">
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="outline"
-            aria-label={`Supprimer l’élément ${path}`}
-            onClick={() => dispatch({ type: 'remove', id: item.id })}
-          >
-            <Trash2Icon aria-hidden="true" />
-          </Button>
-        </div>
       </div>
     </li>
   );
