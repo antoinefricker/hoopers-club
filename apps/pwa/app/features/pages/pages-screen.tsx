@@ -393,6 +393,15 @@ function PageRow({
             aria-label={`Déplacer la page ${item.title} par glisser-déposer`}
             {...attributes}
             {...listeners}
+            onClick={(event) => {
+              // A click that is not a drag (and not the click a key press makes, which has no
+              // `detail`) takes the page for a keyboard drag, or drops it if it is already taken.
+              if (event.detail === 0) return;
+              event.currentTarget.focus();
+              event.currentTarget.dispatchEvent(
+                new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true }),
+              );
+            }}
           >
             <GripVertical aria-hidden="true" />
           </Button>

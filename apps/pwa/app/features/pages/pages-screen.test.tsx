@@ -305,6 +305,38 @@ describe('PagesScreen', () => {
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     });
 
+    it('starts a keyboard drag when the handle is clicked, and drops the page with the space bar', async () => {
+      const { submissions } = renderScreen({
+        items: [flat('a', 'Alpha'), flat('b', 'Bravo'), flat('c', 'Charlie')],
+      });
+
+      const person = userEvent.setup();
+      await person.click(handle('Alpha'));
+      await person.keyboard('{ArrowDown}');
+      await person.keyboard(' ');
+
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([
+          { intent: 'reposition', id: 'a', parentId: '', afterId: 'b' },
+        ]),
+      );
+    });
+
+    it('drops the page where it is when the handle is clicked again', async () => {
+      const { submissions } = renderScreen({ items: [flat('a', 'Alpha'), flat('b', 'Bravo')] });
+
+      const person = userEvent.setup();
+      await person.click(handle('Alpha'));
+      await person.keyboard('{ArrowDown}');
+      await person.click(handle('Alpha'));
+
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([
+          { intent: 'reposition', id: 'a', parentId: '', afterId: 'b' },
+        ]),
+      );
+    });
+
     it('sends a drop at the top as "first"', async () => {
       const { submissions } = renderScreen({
         items: [flat('a', 'Alpha'), flat('b', 'Bravo'), flat('c', 'Charlie')],
