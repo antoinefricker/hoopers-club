@@ -1,19 +1,3 @@
-import {
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import { BUILT_IN_ROUTES, MAX_ITEMS_PER_MENU } from '@hoopers-club/core/menus/rules';
 import {
   type MenuForEditing,
@@ -23,18 +7,21 @@ import {
   ROUTE_KEYS,
   type RouteKey,
 } from '@hoopers-club/core/menus/types';
+import { PlusIcon, Trash2Icon } from 'lucide-react';
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  GripVerticalIcon,
-  PlusIcon,
-  Trash2Icon,
-} from 'lucide-react';
-import { type FormEvent, type ReactElement, useEffect, useReducer, useRef, useState } from 'react';
+  type FormEvent,
+  type ReactElement,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { Form, useNavigation } from 'react-router';
 
+import { SortableTree, type SortableTreeLabels } from '~/components/sortable-tree/sortable-tree';
+import { TreeDragHandle, useTreeRow } from '~/components/sortable-tree/tree-row';
+import { INDENT_PX, useTreeDrag } from '~/components/sortable-tree/use-tree-drag';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
@@ -43,16 +30,14 @@ import { NativeSelect } from '~/components/ui/native-select';
 
 import {
   canAddItem,
-  canIndent,
-  canMove,
-  canOutdent,
   type DraftItem,
   initialTreeState,
   type ItemProblems,
+  MENU_TREE,
   problemsOf,
   toSaveInput,
   treeReducer,
-  type TreeState,
+  withDepth,
 } from './tree-state';
 
 /** What an action answers: a message to show, as a success or as an error. */
@@ -99,36 +84,40 @@ function emptyTarget(type: MenuTarget['type']): MenuTarget {
 const pageLabel = (page: PageChoice) =>
   `${'— '.repeat(Math.max(0, page.depth - 1))}${page.title} (/${page.path})`;
 
+/** What is said to a screen reader while an item is dragged. */
+const DRAG_LABELS: SortableTreeLabels = {
+  instructions:
+    'Pour déplacer un élément, appuyez sur la barre d’espace, puis sur les flèches haut et bas pour changer sa place et sur les flèches gauche et droite pour changer son niveau, et de nouveau sur la barre d’espace pour le déposer. Échap annule.',
+  picked: (title) => `Élément « ${title} » pris.`,
+  over: (title, overTitle) => `Élément « ${title} » au-dessus de « ${overTitle} ».`,
+  dropped: (title) => `Élément « ${title} » déposé.`,
+  cancelled: (title) => `Déplacement de « ${title} » annulé.`,
+};
+
 type ItemRowProps = {
   item: DraftItem;
   /** `2` for the second root item, `2.1` for its first child. */
   path: string;
-  state: TreeState;
+  /** The level shown: the projected one while the item is dragged. */
+  depth: number;
+  /** How many children are folded under the item while it is moved. */
+  folded: number;
   pages: PageChoice[];
   problems: ItemProblems | undefined;
   dispatch(action: Parameters<typeof treeReducer>[1]): void;
-  children?: React.ReactNode;
 };
 
-/** One item: a handle, its label and target, its state and the buttons to move or remove it. */
+/** One item: a handle, its label and target, its state and the button to remove it. */
 function ItemRow({
   item,
   path,
-  state,
+  depth,
+  folded,
   pages,
   problems,
   dispatch,
-  children,
 }: ItemRowProps): ReactElement {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: item.id });
+  const row = useTreeRow(item.id);
   const { target } = item;
   const page = target.type === 'page' ? pages.find((choice) => choice.id === target.pageId) : null;
   const pageState: PageState | null =
@@ -137,24 +126,20 @@ function ItemRow({
 
   return (
     <li
-      ref={setNodeRef}
+      {...row.rowProps}
       aria-label={`Élément ${path} : ${name}`}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`grid gap-2 ${isDragging ? 'z-10 opacity-80' : ''}`}
+      // The level is a padding, not a margin: a margin would move the box of the item while it is
+      // dragged, and the drag and drop library would make up for it by moving the item back.
+      style={{ ...row.rowProps.style, paddingLeft: `${(depth - 1) * (INDENT_PX / 16)}rem` }}
+      className={
+        row.isDragging
+          ? 'relative z-10 [&>div]:bg-muted [&>div]:shadow-[inset_0_-2px_0_0_var(--color-brand)]'
+          : undefined
+      }
     >
       <div className="grid gap-2 rounded-lg border bg-card p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            ref={setActivatorNodeRef}
-            aria-label={`Déplacer l’élément ${path}`}
-            {...attributes}
-            {...listeners}
-          >
-            <GripVerticalIcon aria-hidden="true" />
-          </Button>
+          <TreeDragHandle row={row} label={`Déplacer l’élément ${path}`} />
           <Input
             aria-label={`Libellé de l’élément ${path}`}
             aria-invalid={problems?.label !== undefined}
@@ -251,6 +236,8 @@ function ItemRow({
               {STATE_LABELS[pageState]}
             </Badge>
           )}
+          {/* The children folded away while the item is moved are counted. */}
+          {folded > 0 && <span className="text-sm text-muted-foreground">(+ {folded})</span>}
         </div>
 
         {problems?.label && <p className="text-sm text-destructive">{problems.label}</p>}
@@ -268,46 +255,6 @@ function ItemRow({
             type="button"
             size="icon-sm"
             variant="outline"
-            aria-label={`Monter l’élément ${path}`}
-            disabled={!canMove(state, item.id, -1)}
-            onClick={() => dispatch({ type: 'move', id: item.id, by: -1 })}
-          >
-            <ArrowUpIcon aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="outline"
-            aria-label={`Descendre l’élément ${path}`}
-            disabled={!canMove(state, item.id, 1)}
-            onClick={() => dispatch({ type: 'move', id: item.id, by: 1 })}
-          >
-            <ArrowDownIcon aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="outline"
-            aria-label={`Mettre l’élément ${path} en sous-élément`}
-            disabled={!canIndent(state, item.id)}
-            onClick={() => dispatch({ type: 'indent', id: item.id })}
-          >
-            <ChevronRightIcon aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="outline"
-            aria-label={`Remonter l’élément ${path} d’un niveau`}
-            disabled={!canOutdent(state, item.id)}
-            onClick={() => dispatch({ type: 'outdent', id: item.id })}
-          >
-            <ChevronLeftIcon aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="outline"
             aria-label={`Supprimer l’élément ${path}`}
             onClick={() => dispatch({ type: 'remove', id: item.id })}
           >
@@ -315,15 +262,15 @@ function ItemRow({
           </Button>
         </div>
       </div>
-      {children}
     </li>
   );
 }
 
 /**
  * The editor of one menu: a form with the tree of its items, edited on a local copy that a save
- * sends whole. Items are reordered by dragging within their group or with the buttons, which also
- * change the level. A bad item is flagged and the form is not sent until it is fixed.
+ * sends whole. Items are moved by dragging their handle, like the pages: up and down to place them,
+ * sideways (or with the arrows left and right) to change their level. A bad item is flagged and the
+ * form is not sent until it is fixed.
  */
 export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): ReactElement {
   const [state, dispatch] = useReducer(treeReducer, menu, initialTreeState);
@@ -338,18 +285,32 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
     onDirtyChange?.(state.dirty);
   }, [state.dirty, onDirtyChange]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
   const problems = problemsOf(state.items);
-  const roots = state.items.filter((item) => item.parentId === null);
-
-  function onDragEnd({ active, over }: DragEndEvent) {
-    if (!over || active.id === over.id) return;
-    dispatch({ type: 'moveOver', id: String(active.id), overId: String(over.id) });
-  }
+  const rows = useMemo(() => withDepth(state.items), [state.items]);
+  const tree = useTreeDrag({
+    items: rows,
+    tree: MENU_TREE,
+    onDrop: (id, placement) => dispatch({ type: 'reposition', id, ...placement }),
+  });
+  // `2` for the second root item, `2.1` for its first child: from the items, not from the drag.
+  const paths = useMemo(() => {
+    const found = new Map<string, string>();
+    let root = 0;
+    let child = 0;
+    for (const row of rows) {
+      if (row.depth === 1) {
+        root += 1;
+        child = 0;
+        found.set(row.id, String(root));
+      } else {
+        child += 1;
+        found.set(row.id, `${root}.${child}`);
+      }
+    }
+    return found;
+  }, [rows]);
+  const titleOf = (id: string | number) =>
+    rows.find((row) => row.id === id)?.label.trim() || `élément ${paths.get(String(id)) ?? ''}`;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     if (problems.size > 0) {
@@ -382,53 +343,22 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
       {state.items.length === 0 ? (
         <p className="text-muted-foreground">Ce menu est vide.</p>
       ) : (
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <SortableContext
-            items={roots.map((item) => item.id)}
-            strategy={verticalListSortingStrategy}
-          >
-            <ol aria-label="Éléments du menu" className="grid gap-3">
-              {roots.map((root, rootIndex) => {
-                const children = state.items.filter((item) => item.parentId === root.id);
-                return (
-                  <ItemRow
-                    key={root.id}
-                    item={root}
-                    path={String(rootIndex + 1)}
-                    state={state}
-                    pages={menu.pages}
-                    problems={problems.get(root.id)}
-                    dispatch={dispatch}
-                  >
-                    {children.length > 0 && (
-                      <SortableContext
-                        items={children.map((item) => item.id)}
-                        strategy={verticalListSortingStrategy}
-                      >
-                        <ol
-                          aria-label={`Sous-éléments de l’élément ${rootIndex + 1}`}
-                          className="ml-8 grid gap-3"
-                        >
-                          {children.map((child, childIndex) => (
-                            <ItemRow
-                              key={child.id}
-                              item={child}
-                              path={`${rootIndex + 1}.${childIndex + 1}`}
-                              state={state}
-                              pages={menu.pages}
-                              problems={problems.get(child.id)}
-                              dispatch={dispatch}
-                            />
-                          ))}
-                        </ol>
-                      </SortableContext>
-                    )}
-                  </ItemRow>
-                );
-              })}
-            </ol>
-          </SortableContext>
-        </DndContext>
+        <SortableTree tree={tree} titleOf={titleOf} labels={DRAG_LABELS}>
+          <ol aria-label="Éléments du menu" className="grid gap-3">
+            {tree.rows.map((row) => (
+              <ItemRow
+                key={row.id}
+                item={row}
+                path={paths.get(row.id)!}
+                depth={tree.depthOf(row)}
+                folded={tree.foldedUnder(row.id)}
+                pages={menu.pages}
+                problems={problems.get(row.id)}
+                dispatch={dispatch}
+              />
+            ))}
+          </ol>
+        </SortableTree>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
