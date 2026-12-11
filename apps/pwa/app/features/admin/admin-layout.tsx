@@ -154,7 +154,9 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
             <SidebarTrigger aria-label="Ouvrir ou fermer le menu" />
             <span className="font-semibold">Administration</span>
           </header>
-          <main className="p-4 md:p-8">{children}</main>
+          <main className="p-4 md:p-8">
+            <div className="max-w-[1200px]">{children}</div>
+          </main>
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>
