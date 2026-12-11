@@ -136,9 +136,9 @@ export async function dragPage(
   const startY = handleBox.y + handleBox.height / 2;
   await page.mouse.move(startX, startY);
   await page.mouse.down();
-  // The drag starts after a few pixels: the row of the page is then marked.
+  // The drag starts after a few pixels: the row of the page is then marked with its accent edge.
   await page.mouse.move(startX + 6, startY, { steps: 3 });
-  await expect(pageRow(page, title)).toHaveClass(/opacity-80/);
+  await expect(pageRow(page, title)).toHaveClass(/--color-brand/);
 
   const targetY =
     onto === title ? startY : below ? targetBox.y + targetBox.height - 4 : targetBox.y + 4;
