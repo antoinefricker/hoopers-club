@@ -11,7 +11,7 @@ import { createMemoryStorage } from '../media/memory-storage.server';
 import { variantKey } from '../media/process.server';
 import { cleanUpAfterTests } from '../test-cleanup';
 import { PageError } from './errors';
-import { createPage, deletePage, movePage, repositionPage, updatePage } from './mutations.server';
+import { createPage, deletePage, repositionPage, updatePage } from './mutations.server';
 import {
   findPageByPath,
   getPageForEditing,
@@ -205,10 +205,6 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
         canDelete: true,
         effective: { scopeId: scopeA, minRole: 'public' },
       });
-      // Only the children of `club` are ours alone: other tests add root pages at the same time,
-      // so whether a root page can move depends on them.
-      expect(byId[history.id]).toMatchObject({ canMoveUp: false, canMoveDown: true });
-      expect(byId[teams.id]).toMatchObject({ canMoveUp: true, canMoveDown: false });
       expect(byId[u13.id]).toMatchObject({ hasChildren: false, effective: { scopeId: scopeA } });
     });
 
@@ -1090,44 +1086,6 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       expect(await findPageByPath(db, oldPath)).toMatchObject({ kind: 'page' });
     });
 
-    it('reorders siblings, renumbers them and does nothing at the edges', async () => {
-      const admin = await makeActor('p-admin', on('admin'));
-      const parent = await create(admin, 'p-parent');
-      const one = await create(admin, 'p-one', { parentId: parent.page.id });
-      const two = await create(admin, 'p-two', { parentId: parent.page.id });
-      const three = await create(admin, 'p-three', { parentId: parent.page.id });
-      const order = async () =>
-        (await db.select().from(pages).where(eq(pages.parentId, parent.page.id)))
-          .sort((a, b) => a.position - b.position)
-          .map((row) => row.id);
-
-      expect(await movePage(db, admin, one.page.id, 'up')).toBe(false);
-      expect(await movePage(db, admin, three.page.id, 'down')).toBe(false);
-      expect(await movePage(db, admin, three.page.id, 'up')).toBe(true);
-      expect(await order()).toEqual([one.page.id, three.page.id, two.page.id]);
-      expect(await movePage(db, admin, one.page.id, 'down')).toBe(true);
-      expect(await order()).toEqual([three.page.id, one.page.id, two.page.id]);
-      expect((await pageRow(two.page.id))!.position).toBe(2);
-    });
-
-    it('keeps positions distinct when two moves arrive at once', async () => {
-      const admin = await makeActor('z-admin', on('admin'));
-      const parent = await create(admin, 'z-parent');
-      const one = await create(admin, 'z-one', { parentId: parent.page.id });
-      await create(admin, 'z-two', { parentId: parent.page.id });
-      const three = await create(admin, 'z-three', { parentId: parent.page.id });
-
-      await Promise.all([
-        movePage(db, admin, one.page.id, 'down'),
-        movePage(db, admin, three.page.id, 'up'),
-      ]);
-
-      const positions = (await db.select().from(pages).where(eq(pages.parentId, parent.page.id)))
-        .map((row) => row.position)
-        .sort();
-      expect(positions).toEqual([0, 1, 2]);
-    });
-
     describe('repositionPage', () => {
       const reposition = (
         actor: Actor,
@@ -1391,14 +1349,6 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
         expect(await orderOf(other.page.id)).toHaveLength(2);
         expect(await orderOf(parent.page.id)).toHaveLength(2);
       });
-    });
-
-    it('needs the edit right to move a page', async () => {
-      const admin = await makeActor('g-admin', on('admin'));
-      const viewerOnly = await makeActor('g-viewer');
-      const page = await create(admin, 'g-page');
-      expect(await codeOf(movePage(db, viewerOnly, page.page.id, 'up'))).toBe('forbidden');
-      expect(await codeOf(movePage(db, admin, randomUUID(), 'up'))).toBe('not_found');
     });
 
     it('deletes a leaf with its layout, blocks and redirects, and refuses a page with children', async () => {

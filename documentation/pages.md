@@ -26,7 +26,7 @@ Tables `pages` and `redirects` (`packages/db/src/schema/pages.ts`, migration `00
 - A slug is 1 to 60 lowercase letters, digits and single hyphens, unique among siblings (`validateSlug`).
 - The top-level slugs `blog`, `admin`, `auth`, `api`, `sitemap.xml`, `rss.xml`, `healthz`, `compte` and `medias` are reserved (`RESERVED_SLUGS`). `compte` and `medias` are existing routes that the first kickoff list missed. A test (`test/routes/reserved-slugs.test.ts`) checks that every top-level route file is reserved and that every reserved name is a route or a known future one.
 - The **home page** is the page whose path is empty. There is at most one, it has no parent and no children, its slug is empty, and only a global `manager` or `admin` creates it. While none exists, `/` shows the placeholder, so a fresh install works with no seed.
-- Siblings are ordered by `position`. `movePage(db, actor, id, 'up' | 'down')` swaps with the neighbour, and `repositionPage` drops a page at a place chosen on the list (see below). A new page goes last.
+- Siblings are ordered by `position`. `repositionPage` drops a page at a place chosen on the list (see below). A new page goes last.
 - A **move or a rename** rewrites the page and all its descendants in one transaction. One advisory transaction lock serialises every write to the tree.
 
 ## Effective scope and role
@@ -72,7 +72,7 @@ Every function takes the database (or a transaction) first and the actor second.
 
 Queries (`queries.server.ts`):
 
-- `listPageTree(db, actor)`: the pages the actor can edit, in tree order, with `depth`, the effective values and the flags the list needs (`canPublish`, `canDelete`, `canMoveUp`, `canMoveDown`, `hasChildren`).
+- `listPageTree(db, actor)`: the pages the actor can edit, in tree order, with `depth`, the effective values and the flags the list needs (`canPublish`, `canDelete`, `hasChildren`).
 - `getPageForEditing(db, actor, pageId)`: the page, its effective and inherited values, `version`, and `parentOptions` (pages the actor may choose as a parent, never the page or its descendants, deep enough to keep the subtree within 3 levels). Null for an unknown id; `PageError('forbidden')` when the actor cannot edit it.
 - `listParentOptions(db, actor, editingId?)`: the same options for a new page.
 - `findPageByPath(db, path)`: the page with its ancestors, or `{ kind: 'redirect', to }`, or null. It takes no access decision.
@@ -82,7 +82,6 @@ Mutations (`mutations.server.ts`):
 
 - `createPage(db, actor, input, layoutInput?)` creates the page and its layout, last among its siblings, in one transaction, and saves the blocks of `layoutInput` in it.
 - `updatePage(db, actor, pageId, input, layoutInput?)` saves the page and its layout in one transaction. `expectedVersion` (page) and the layout's `expectedVersion` must be the ones that were loaded: otherwise `conflict` and nothing changes. The layout is checked against the scope the page had when it was loaded.
-- `movePage(db, actor, id, direction)` moves a page one place up or down among its siblings.
 - `repositionPage(db, actor, pageId, { parentId, afterId })` drops a page under `parentId` (none for a root page), right after the sibling `afterId` (none to put it first), and renumbers the siblings. The anchor is a sibling and not an index, because the list only shows the pages a person can edit: the pages they cannot see keep their order. Under the same parent it is a reorder, which needs the edit right on the page. Under a new parent it is a move, with the rules of the page form: the edit right on the new parent, the depth limit counting the moved subtree, a slug free under the new parent and an audience the person may set. It rewrites the paths of the page and its descendants, leaves redirects from the old ones, and bumps the version of the page, so a form opened before the move gets a `conflict`. It returns `{ moved, pathChanged }`, and `moved` is false when the page is already there. The home page is refused (`home_page`).
 - `deletePage`: see above.
 
@@ -135,18 +134,18 @@ The SEO image must be a public image. The media module protects it: `updateImage
 
 ## Administration
 
-| Route                   | Screen                                                                                        |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| `/admin/pages`          | The tree with state, scope, audience, drag and drop, move up and down, edit, view and delete. |
-| `/admin/pages/nouvelle` | The form for a new page.                                                                      |
-| `/admin/pages/:id`      | The form of a page that exists.                                                               |
-| `/admin/types-de-blocs` | The block type rules, for `admin` (see [layouts.md](layouts.md)).                             |
+| Route                   | Screen                                                                      |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `/admin/pages`          | The tree with state, scope, audience, drag and drop, edit, view and delete. |
+| `/admin/pages/nouvelle` | The form for a new page.                                                    |
+| `/admin/pages/:id`      | The form of a page that exists.                                             |
+| `/admin/types-de-blocs` | The block type rules, for `admin` (see [layouts.md](layouts.md)).           |
 
 ### Drag and drop in the list
 
 Each row has a handle (off for the home page). A page is dragged up and down to change its place, and sideways to change its level: one level for each 24px, within what fits (not deeper than one under the row above, not shallower than the row below, at most 3 levels once what is under the page is counted, never above the home page). The pages under the dragged one follow it. The drop becomes `{ parentId, afterId }` (`projectDrop` in `features/pages/page-drop.ts`) and goes to the `reposition` intent of the route, which calls `repositionPage`.
 
-A drop under the same parent is sent at once. A drop under another parent asks first: the dialog gives the old and the new address, says that the old ones redirect (unless the page is a draft) and, for a page that inherits them, that the scope or the audience changes. While the move is saved the list already shows it; a refusal brings back the order of the server with the message. The up and down buttons stay for a keyboard and the drag has a keyboard mode (vertical only); the parent can also be changed in the page form.
+A drop under the same parent is sent at once. A drop under another parent asks first: the dialog gives the old and the new address, says that the old ones redirect (unless the page is a draft) and, for a page that inherits them, that the scope or the audience changes. While the move is saved the list already shows it; a refusal brings back the order of the server with the message. The drag has a keyboard mode (space, arrows, space), vertical only; the parent can also be changed in the page form.
 
 The page form owns the layout editor: one **Enregistrer** button posts the page fields and the `layout` field together, so a conflict or a refusal on either leaves everything unchanged. Leaving the form with unsaved changes asks first. The form is rendered with `key={version}`: a new version starts it over from what was saved.
 

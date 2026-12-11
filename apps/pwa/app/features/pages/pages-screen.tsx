@@ -19,8 +19,6 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import type { PageTreeItem } from '@hoopers-club/core/pages/types';
 import {
-  ArrowDown,
-  ArrowUp,
   CalendarArrowLeft,
   CalendarArrowRight,
   Check,
@@ -364,8 +362,6 @@ function PageRow({
           >
             <GripVertical aria-hidden="true" />
           </Button>
-          <MoveButton item={item} direction="up" />
-          <MoveButton item={item} direction="down" />
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -435,44 +431,6 @@ function Inheritable({ inherited, children }: { inherited: boolean; children: Re
       {children}
       <span className="text-xs"> (hérité)</span>
     </span>
-  );
-}
-
-function MoveButton({ item, direction }: { item: PageTreeItem; direction: 'up' | 'down' }) {
-  const enabled = item.path !== '' && (direction === 'up' ? item.canMoveUp : item.canMoveDown);
-  const label = direction === 'up' ? 'Monter' : 'Descendre';
-  const icon =
-    direction === 'up' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />;
-  // A move that is not possible stays visible but disabled, so the rows stay aligned.
-  if (!enabled) {
-    return (
-      <Button
-        type="button"
-        variant="outline"
-        size="icon-sm"
-        className="disabled:opacity-15"
-        disabled
-        aria-label={`${label} la page ${item.title}`}
-      >
-        {icon}
-      </Button>
-    );
-  }
-  return (
-    <Form method="post">
-      <input type="hidden" name="intent" value="move" />
-      <input type="hidden" name="id" value={item.id} />
-      <input type="hidden" name="direction" value={direction} />
-      <Button
-        type="submit"
-        variant="outline"
-        size="icon-sm"
-        title={label}
-        aria-label={`${label} la page ${item.title}`}
-      >
-        {icon}
-      </Button>
-    </Form>
   );
 }
 

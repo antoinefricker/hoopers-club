@@ -31,8 +31,6 @@ const node = (
   hasChildren: false,
   canPublish: true,
   canDelete: true,
-  canMoveUp: true,
-  canMoveDown: true,
   ...overrides,
 });
 

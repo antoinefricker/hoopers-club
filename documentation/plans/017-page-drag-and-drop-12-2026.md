@@ -133,5 +133,6 @@ Commit: `docs: document the page tree drag and drop`
 ## Changes from the plan
 
 - The French message of `invalid_position` was added with `repositionPage` (section 2), not with the route (section 4): the table of messages is typed on the error codes, so the app would not compile without it.
-- Section 4 has no route test: the app has no test of its routes, which stay thin and are covered by the end-to-end spec of section 7. The new message is covered in `page-errors.test.ts`.
+- Section 4 had no route test in the first version: the route tests of the app live in `apps/pwa/test/routes`, and were only found afterwards. The `reposition` intent is covered there (a drop, blank fields, refusals and the reload message).
 - The mouse drag is covered end to end, and the keyboard drag by the screen tests with boxes given to the rows (jsdom has no layout). A sideways drag is only covered through `projectDrop`.
+- The up and down buttons, kept by the decisions above, were removed afterwards at the request of the team: the drag has a keyboard mode and the parent stays editable in the page form. `movePage`, its `move` intent and the `canMoveUp` and `canMoveDown` flags of the list went with them.

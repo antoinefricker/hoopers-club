@@ -394,43 +394,6 @@ async function saveLayoutOf(
   return (await getLayoutForEditing(tx, actor, page.layoutId, subject))!;
 }
 
-/**
- * Moves a page one place up or down among its siblings (the home page is not one of them), and
- * renumbers them so positions stay distinct. Returns whether anything moved: at an edge it does
- * nothing. Needs the edit right on the page.
- */
-export async function movePage(
-  db: Transactional,
-  actor: Actor,
-  pageId: string,
-  direction: 'up' | 'down',
-): Promise<boolean> {
-  if (!z.uuid().safeParse(pageId).success) throw new PageError('not_found');
-
-  return db.transaction(async (tx) => {
-    await lockPageTree(tx);
-    const index = await loadPageIndex(tx);
-    const page = index.byId.get(pageId);
-    if (!page) throw new PageError('not_found');
-    requireAllowed(canEditPage(actor, { scopeId: index.effectiveOf(page.id).scopeId }));
-    if (page.path === '') throw new PageError('home_page');
-
-    const siblings = reorderable(index.childrenOf.get(page.parentId) ?? []);
-    const from = siblings.findIndex((sibling) => sibling.id === page.id);
-    const to = direction === 'up' ? from - 1 : from + 1;
-    if (to < 0 || to >= siblings.length) return false;
-
-    const reordered = [...siblings];
-    [reordered[from], reordered[to]] = [reordered[to]!, reordered[from]!];
-    for (const [position, sibling] of reordered.entries()) {
-      if (sibling.position !== position) {
-        await tx.update(pages).set({ position }).where(eq(pages.id, sibling.id));
-      }
-    }
-    return true;
-  });
-}
-
 /** What `repositionPage` did: whether the order or the parent changed, and whether paths did. */
 export type RepositionResult = { moved: boolean; pathChanged: boolean };
 

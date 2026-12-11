@@ -23,8 +23,6 @@ const item = (overrides: Partial<PageTreeItem> = {}): PageTreeItem => ({
   hasChildren: false,
   canPublish: true,
   canDelete: true,
-  canMoveUp: true,
-  canMoveDown: true,
   ...overrides,
 });
 
@@ -148,14 +146,12 @@ describe('PagesScreen', () => {
     expect((await screen.findAllByText(/^Du .* au /)).length).toBeGreaterThan(0);
   });
 
-  it('shows the home page as "/" in the tooltip and disables its moves', async () => {
+  it('shows the home page as "/" in the tooltip', async () => {
     renderScreen({ items: [item({ title: 'Accueil', path: '' })] });
 
     const home = row('Accueil');
     await userEvent.hover(within(home).getByText('Accueil'));
     expect((await screen.findAllByText('/')).length).toBeGreaterThan(0);
-    expect(within(home).getByRole('button', { name: /Monter/ })).toBeDisabled();
-    expect(within(home).getByRole('button', { name: /Descendre/ })).toBeDisabled();
     expect(within(home).getByRole('link', { name: 'Voir la page Accueil' })).toHaveAttribute(
       'href',
       '/',
@@ -175,31 +171,12 @@ describe('PagesScreen', () => {
     );
   });
 
-  it('disables the move the page cannot make and hides the delete it cannot use', () => {
-    renderScreen({
-      items: [
-        item({ id: '1', title: 'Première', canMoveUp: false, canDelete: false }),
-        item({ id: '2', title: 'Dernière', canMoveDown: false }),
-      ],
-    });
+  it('hides the delete a person cannot use', () => {
+    renderScreen({ items: [item({ id: '1', title: 'Première', canDelete: false })] });
 
-    const first = row('Première');
-    expect(within(first).getByRole('button', { name: /Monter/ })).toBeDisabled();
-    expect(within(first).getByRole('button', { name: /Descendre/ })).toBeEnabled();
-    expect(within(first).queryByRole('button', { name: /Supprimer/ })).not.toBeInTheDocument();
-    const last = row('Dernière');
-    expect(within(last).getByRole('button', { name: /Monter/ })).toBeEnabled();
-    expect(within(last).getByRole('button', { name: /Descendre/ })).toBeDisabled();
-    expect(within(last).getByRole('button', { name: /Supprimer/ })).toBeInTheDocument();
-  });
-
-  it('posts a move with the page and the direction', async () => {
-    const user = userEvent.setup();
-    const { submissions } = renderScreen();
-
-    await user.click(screen.getByRole('button', { name: 'Descendre la page Le club' }));
-
-    await expect.poll(() => submissions).toEqual([{ intent: 'move', id: 'p1', direction: 'down' }]);
+    expect(
+      within(row('Première')).queryByRole('button', { name: /Supprimer/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('asks before deleting, naming the page', async () => {

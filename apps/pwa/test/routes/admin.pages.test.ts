@@ -11,7 +11,7 @@ import { PageError } from '@hoopers-club/core/pages/errors';
 import {
   createPage,
   deletePage,
-  movePage,
+  repositionPage,
   updatePage,
 } from '@hoopers-club/core/pages/mutations.server';
 import {
@@ -49,7 +49,7 @@ vi.mock('@hoopers-club/core/pages/queries.server', () => ({
 vi.mock('@hoopers-club/core/pages/mutations.server', () => ({
   createPage: vi.fn(),
   updatePage: vi.fn(),
-  movePage: vi.fn(),
+  repositionPage: vi.fn(),
   deletePage: vi.fn(),
 }));
 
@@ -137,33 +137,50 @@ describe('pages list route', () => {
     expect(deletePage).not.toHaveBeenCalled();
   });
 
-  it('moves a page', async () => {
-    vi.mocked(movePage).mockResolvedValue(true);
+  it('drops a page under a parent, after a sibling', async () => {
+    vi.mocked(repositionPage).mockResolvedValue({ moved: true, pathChanged: true });
+    const PARENT_ID = '5a7d3c2f-1b4e-4d6a-8c9b-2e0f1a3b4c5d';
+    const SIBLING_ID = '7b8e4d3a-2c5f-4e7b-9dac-3f1a2b4c5d6e';
 
     const result = await listAction(
       post('http://localhost:5173/admin/pages', {
-        intent: 'move',
+        intent: 'reposition',
         id: PAGE_ID,
-        direction: 'up',
+        parentId: PARENT_ID,
+        afterId: SIBLING_ID,
       }) as never,
     );
 
-    expect(movePage).toHaveBeenCalledWith(db, admin, PAGE_ID, 'up');
+    expect(repositionPage).toHaveBeenCalledWith(db, admin, PAGE_ID, {
+      parentId: PARENT_ID,
+      afterId: SIBLING_ID,
+    });
     expect(result).toEqual({ ok: true, message: 'La page a été déplacée.' });
   });
 
-  it('treats anything but "up" as a move down', async () => {
-    vi.mocked(movePage).mockResolvedValue(true);
+  it('reads a blank parent or sibling as none: a root page, or the first place', async () => {
+    vi.mocked(repositionPage).mockResolvedValue({ moved: true, pathChanged: false });
 
     await listAction(
       post('http://localhost:5173/admin/pages', {
-        intent: 'move',
+        intent: 'reposition',
         id: PAGE_ID,
-        direction: 'sideways',
+        parentId: '',
+        afterId: '',
       }) as never,
     );
+    await listAction(
+      post('http://localhost:5173/admin/pages', { intent: 'reposition', id: PAGE_ID }) as never,
+    );
 
-    expect(movePage).toHaveBeenCalledWith(db, admin, PAGE_ID, 'down');
+    expect(repositionPage).toHaveBeenNthCalledWith(1, db, admin, PAGE_ID, {
+      parentId: null,
+      afterId: null,
+    });
+    expect(repositionPage).toHaveBeenNthCalledWith(2, db, admin, PAGE_ID, {
+      parentId: null,
+      afterId: null,
+    });
   });
 
   it('deletes a page', async () => {
@@ -195,19 +212,38 @@ describe('pages list route', () => {
   });
 
   it('answers 403 when the rules refuse, and 404 for a page that is gone', async () => {
-    vi.mocked(movePage).mockRejectedValueOnce(new PageError('forbidden', 'out_of_scope'));
-    vi.mocked(movePage).mockRejectedValueOnce(new PageError('not_found'));
+    vi.mocked(repositionPage).mockRejectedValueOnce(new PageError('forbidden', 'out_of_scope'));
+    vi.mocked(repositionPage).mockRejectedValueOnce(new PageError('not_found'));
     const move = () =>
       listAction(
         post('http://localhost:5173/admin/pages', {
-          intent: 'move',
+          intent: 'reposition',
           id: PAGE_ID,
-          direction: 'up',
+          parentId: '',
+          afterId: '',
         }) as never,
       );
 
     expect(await move()).toMatchObject({ init: { status: 403 } });
     expect(await move()).toMatchObject({ init: { status: 404 } });
+  });
+
+  it('tells a person whose list is out of date to reload it', async () => {
+    vi.mocked(repositionPage).mockRejectedValue(new PageError('invalid_position'));
+
+    const result = await listAction(
+      post('http://localhost:5173/admin/pages', {
+        intent: 'reposition',
+        id: PAGE_ID,
+        parentId: '',
+        afterId: PAGE_ID,
+      }) as never,
+    );
+
+    expect(result).toMatchObject({
+      data: { ok: false, message: 'La liste a changé : rechargez la page et recommencez.' },
+      init: { status: 422 },
+    });
   });
 
   it('refuses an unknown action, and throws what it does not know', async () => {

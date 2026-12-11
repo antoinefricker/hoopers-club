@@ -70,8 +70,6 @@ export type PageTreeItem = {
   hasChildren: boolean;
   canPublish: boolean;
   canDelete: boolean;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
 };
 
 /** A page the actor may choose as the parent of another. */
