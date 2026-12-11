@@ -294,6 +294,7 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
                     names={names}
                     now={now}
                     depth={drag?.activeId === item.id && projection ? projection.depth : item.depth}
+                    folded={drag?.activeId === item.id ? hidden.size : 0}
                   />
                 ))}
               </SortableContext>
@@ -347,12 +348,15 @@ function PageRow({
   names,
   now,
   depth,
+  folded,
 }: {
   item: PageTreeItem;
   names: ReadonlyMap<string, string>;
   now: Date;
   /** The level shown: the projected one while the page is dragged. */
   depth: number;
+  /** How many sub-pages are folded under the page while it is moved. */
+  folded: number;
 }) {
   // The home page stays where it is: its handle is there but off.
   const {
@@ -376,7 +380,11 @@ function PageRow({
         transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
         transition,
       }}
-      className={isDragging ? 'relative z-10 bg-muted opacity-80' : undefined}
+      className={
+        isDragging
+          ? 'relative z-10 bg-muted opacity-80 [&>td]:shadow-[inset_0_-2px_0_0_var(--color-brand)]'
+          : undefined
+      }
     >
       <TableCell>
         <div
@@ -413,6 +421,8 @@ function PageRow({
               <TooltipContent>{publicPath(item.path)}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
+          {/* The sub-pages folded away while the page is moved are counted. */}
+          {folded > 0 && <span className="text-sm text-muted-foreground">(+ {folded})</span>}
         </div>
       </TableCell>
       <TableCell>

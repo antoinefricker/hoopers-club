@@ -337,6 +337,25 @@ describe('PagesScreen', () => {
       );
     });
 
+    it('counts the sub-pages folded under a page while it is moved', async () => {
+      renderScreen({
+        items: [
+          flat('a', 'Alpha', { hasChildren: true }),
+          flat('a1', 'Premier enfant', { depth: 2, parentId: 'a' }),
+          flat('a2', 'Second enfant', { depth: 2, parentId: 'a' }),
+          flat('b', 'Bravo'),
+        ],
+      });
+
+      expect(screen.queryByText('(+ 2)')).not.toBeInTheDocument();
+      const person = userEvent.setup();
+      await person.click(handle('Alpha'));
+
+      expect(within(row('Alpha')).getByText('(+ 2)')).toBeInTheDocument();
+      await person.keyboard('{Escape}');
+      expect(screen.queryByText('(+ 2)')).not.toBeInTheDocument();
+    });
+
     it('sends a drop at the top as "first"', async () => {
       const { submissions } = renderScreen({
         items: [flat('a', 'Alpha'), flat('b', 'Bravo'), flat('c', 'Charlie')],
