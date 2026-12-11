@@ -25,6 +25,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 010 | Menus                          | 008        | yes         |
 | 015 | Site header                    | 003, 006   | yes         |
 | 016 | Demo seed                      | 010, 015   |             |
+| 017 | Page tree drag and drop        | 008        |             |
 | 011 | Infrastructure and deployment  | 010, 015   |             |
 | 009 | Posts                          | 007        |             |
 | 012 | Push notifications             | 009        |             |
@@ -146,3 +147,9 @@ Sentry (EU region), `pino` logging, security headers and CSP, and a review of ra
 - `make db-export-seed` writes those files from the local database, so the demo is edited in the administration and exported again.
 - A new package, `packages/seed`. Posts, push and FFBB are not covered: plans 009 and 012 add their own content.
 - No schema. Reference: [016-demo-seed-12-2026.md](plans/016-demo-seed-12-2026.md).
+
+### 017 Page tree drag and drop
+
+- On the page list, a drag handle lets a person who can edit a page reorder it among its siblings and change its parent in one gesture. The up and down buttons stay as the keyboard alternative.
+- One new domain mutation, `repositionPage`, places a page under a parent after a given sibling, with the rules, the path rewrite and the redirects of a move through the page form. A change of parent asks for confirmation, since it changes public addresses.
+- No schema. Reference: [017-page-drag-and-drop-12-2026.md](plans/017-page-drag-and-drop-12-2026.md).
