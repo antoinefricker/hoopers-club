@@ -1,16 +1,4 @@
-import {
-  Blocks,
-  FileText,
-  Images,
-  LayoutDashboard,
-  ListTree,
-  LogOut,
-  Mail,
-  PanelTop,
-  Shapes,
-  User,
-  Users,
-} from 'lucide-react';
+import { LogOut, User } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Form, Link, NavLink } from 'react-router';
 
@@ -32,19 +20,8 @@ import {
 } from '~/components/ui/sidebar';
 import { TooltipProvider } from '~/components/ui/tooltip';
 
+import { adminIcons } from './icons';
 import type { AdminNavItem } from './navigation';
-
-const icons = {
-  dashboard: LayoutDashboard,
-  pages: FileText,
-  media: Images,
-  users: Users,
-  invitations: Mail,
-  scopes: Shapes,
-  blockTypes: Blocks,
-  siteHeader: PanelTop,
-  menus: ListTree,
-} satisfies Record<AdminNavItem['key'], unknown>;
 
 type NavGroup = { section: string | undefined; items: AdminNavItem[] };
 
@@ -63,7 +40,7 @@ function groupItems(items: AdminNavItem[]): NavGroup[] {
 }
 
 function NavItem({ item }: { item: AdminNavItem }) {
-  const Icon = icons[item.key];
+  const Icon = adminIcons[item.key];
   return (
     <SidebarMenuItem>
       <NavLink to={item.to} end={item.to === '/admin'}>
