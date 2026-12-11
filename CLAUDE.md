@@ -76,6 +76,7 @@ The source of truth for the stack, architecture, access model and module specifi
   - Use the shared `SearchInput` component (`apps/pwa/app/components/search-input.tsx`). It sends its form by itself once the typing stops: after 500ms from 3 letters, after 1000ms before that. Enter still sends it at once.
 - Pagination of a list:
   - Use the shared `Pagination` component (`apps/pwa/app/components/pagination.tsx`), not a custom one.
+  - In a dialog the page is not in the address: give `Pagination` an `onPageChange` instead of `hrefFor`, and keep the page in the state of the dialog.
   - The page is the `page` search parameter, counted from 1 and left out for the first page. Anything that is not a positive integer means the first page. Keep the search and the filters in the address of each page.
   - The page size is set by the query in `packages/core` (20 by default, 24 for images), never in the screen. The loader passes `page` and returns `page`, `pageSize` and `total` to the screen.
 
