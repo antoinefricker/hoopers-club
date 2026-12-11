@@ -286,24 +286,10 @@ export async function updatePage(
 
     // New paths for the page and its descendants.
     const newPath = pathOf(parent, input.slug);
-    const oldPath = page.path;
-    const renames =
-      newPath === oldPath
-        ? []
-        : [...subtree].map((id) => {
-            const node = index.byId.get(id)!;
-            return { node, from: node.path, to: newPath + node.path.slice(oldPath.length) };
-          });
-    const taken = new Set(
-      [...index.byId.values()].filter((node) => !subtree.has(node.id)).map((node) => node.path),
-    );
-    if (renames.some((rename) => taken.has(rename.to))) throw new PageError('slug_taken');
+    const renames = planRenames(index, page, newPath);
 
     try {
-      for (const rename of renames) {
-        if (rename.node.id === page.id) continue;
-        await tx.update(pages).set({ path: rename.to }).where(eq(pages.id, rename.node.id));
-      }
+      await renameDescendants(tx, page, renames);
       const [row] = await tx
         .update(pages)
         .set({
@@ -327,28 +313,7 @@ export async function updatePage(
         .where(eq(pages.id, page.id))
         .returning();
 
-      if (renames.length > 0) {
-        // The pages now own these paths, so no redirect may keep them; the old paths of pages
-        // that were public point to the page.
-        await tx.delete(redirects).where(
-          inArray(
-            redirects.fromPath,
-            renames.map((rename) => rename.to),
-          ),
-        );
-        const leaving = renames.filter(
-          (rename) => rename.from !== '' && rename.node.publicationStatus !== 'draft',
-        );
-        if (leaving.length > 0) {
-          await tx
-            .insert(redirects)
-            .values(leaving.map((rename) => ({ fromPath: rename.from, pageId: rename.node.id })))
-            .onConflictDoUpdate({
-              target: redirects.fromPath,
-              set: { pageId: sql`excluded.page_id` },
-            });
-        }
-      }
+      await recordRedirects(tx, renames);
 
       const layout = await saveLayoutOf(tx, actor, page, currentSubject, layoutInput);
       return { page: toPageRecord(row!), layout };
@@ -357,6 +322,63 @@ export async function updatePage(
       return mapInputFailure(error);
     }
   });
+}
+
+/** A page whose path changes, with the path it leaves and the one it takes. */
+type PathRename = { node: PageRecord; from: string; to: string };
+
+/**
+ * The renames when `page` takes `newPath`: the page itself and every descendant, each keeping its
+ * path under the new one. Nothing is renamed when the path does not change. Refuses with
+ * `slug_taken` when a page outside the subtree already holds one of the new paths.
+ */
+function planRenames(index: PageIndex, page: PageRecord, newPath: string): PathRename[] {
+  if (newPath === page.path) return [];
+  const subtree = index.subtreeIds(page.id);
+  const renames = [...subtree].map((id) => {
+    const node = index.byId.get(id)!;
+    return { node, from: node.path, to: newPath + node.path.slice(page.path.length) };
+  });
+  const taken = new Set(
+    [...index.byId.values()].filter((node) => !subtree.has(node.id)).map((node) => node.path),
+  );
+  if (renames.some((rename) => taken.has(rename.to))) throw new PageError('slug_taken');
+  return renames;
+}
+
+/** Writes the new path of every renamed descendant; the caller writes the page's own row. */
+async function renameDescendants(tx: Executor, page: PageRecord, renames: PathRename[]) {
+  for (const rename of renames) {
+    if (rename.node.id === page.id) continue;
+    await tx.update(pages).set({ path: rename.to }).where(eq(pages.id, rename.node.id));
+  }
+}
+
+/**
+ * Settles the redirects of a set of renames, once the pages hold their new paths. The pages now
+ * own these paths, so no redirect may keep them; the old path of a page that was public points to
+ * the page. A draft was never public, and the home page has no path to leave.
+ */
+async function recordRedirects(tx: Executor, renames: PathRename[]) {
+  if (renames.length === 0) return;
+  await tx.delete(redirects).where(
+    inArray(
+      redirects.fromPath,
+      renames.map((rename) => rename.to),
+    ),
+  );
+  const leaving = renames.filter(
+    (rename) => rename.from !== '' && rename.node.publicationStatus !== 'draft',
+  );
+  if (leaving.length > 0) {
+    await tx
+      .insert(redirects)
+      .values(leaving.map((rename) => ({ fromPath: rename.from, pageId: rename.node.id })))
+      .onConflictDoUpdate({
+        target: redirects.fromPath,
+        set: { pageId: sql`excluded.page_id` },
+      });
+  }
 }
 
 /** Saves the layout of a page when the form carried one; the layout is checked as it was loaded. */
