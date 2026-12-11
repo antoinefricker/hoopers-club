@@ -65,7 +65,7 @@ function renderScreen({ items = [item()], canCreate = true, result, hold }: Over
 const row = (title: string) => screen.getByRole('row', { name: new RegExp(title) });
 
 describe('PagesScreen', () => {
-  it('shows the status of a page: published, draft, withdrawn, scheduled and expired', () => {
+  it('shows the status of a page that is not published: draft, withdrawn, scheduled and expired, and no badge for a published one', () => {
     renderScreen({
       items: [
         item({ id: '1', title: 'Publiée A' }),
@@ -80,7 +80,7 @@ describe('PagesScreen', () => {
       ],
     });
 
-    expect(within(row('Publiée A')).getByText('Publiée')).toBeInTheDocument();
+    expect(within(row('Publiée A')).queryByText('Publiée')).not.toBeInTheDocument();
     expect(within(row('Brouillon B')).getByText('Brouillon')).toBeInTheDocument();
     expect(within(row('Retirée C')).getByText('Retirée')).toBeInTheDocument();
     expect(within(row('Programmée D')).getByText('Programmée')).toBeInTheDocument();
@@ -118,6 +118,9 @@ describe('PagesScreen', () => {
     expect(within(equipes).getByText('Jeunes')).toBeInTheDocument();
     expect(within(equipes).getByText('Membre et plus')).toBeInTheDocument();
     expect(within(equipes).getAllByText('(hérité)')).toHaveLength(2);
+    expect(within(equipes).getByText('Jeunes')).toHaveClass('italic', 'opacity-70');
+    expect(within(equipes).getByText('Membre et plus')).toHaveClass('italic', 'opacity-70');
+    expect(within(row('U13')).getByText(/et plus/)).not.toHaveClass('italic');
     expect(within(row('U13')).queryByText('(hérité)')).not.toBeInTheDocument();
   });
 

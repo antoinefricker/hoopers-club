@@ -32,7 +32,7 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
-import { type ComponentProps, useMemo, useState } from 'react';
+import { type ComponentProps, type ReactNode, useMemo, useState } from 'react';
 import { Form, Link, useNavigation, useSubmit } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -377,32 +377,31 @@ function PageRow({
         </div>
       </TableCell>
       <TableCell>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Badge variant={BADGE_VARIANT[state]}>
-                <StateIcon aria-hidden="true" />
-                {PUBLICATION_STATE_LABELS[state]}
-              </Badge>
-            </TooltipTrigger>
-            {window && <TooltipContent>{window}</TooltipContent>}
-          </Tooltip>
-        </TooltipProvider>
-      </TableCell>
-      <TableCell>
-        {audienceLabel(item.effective.minRole)}
-        {item.minRole === null && item.depth > 1 && (
-          <span className="text-xs text-muted-foreground"> (hérité)</span>
+        {/* A published page is the normal case: only the other states get a badge. */}
+        {state !== 'published' && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge variant={BADGE_VARIANT[state]}>
+                  <StateIcon aria-hidden="true" />
+                  {PUBLICATION_STATE_LABELS[state]}
+                </Badge>
+              </TooltipTrigger>
+              {window && <TooltipContent>{window}</TooltipContent>}
+            </Tooltip>
+          </TooltipProvider>
         )}
       </TableCell>
       <TableCell>
+        <Inheritable inherited={item.minRole === null && item.depth > 1}>
+          {audienceLabel(item.effective.minRole)}
+        </Inheritable>
+      </TableCell>
+      <TableCell>
         {item.effective.scopeId !== null && (
-          <>
+          <Inheritable inherited={item.scopeMode === 'inherit' && item.depth > 1}>
             {scopeLabel(item.effective.scopeId, names)}
-            {item.scopeMode === 'inherit' && item.depth > 1 && (
-              <span className="text-xs text-muted-foreground"> (hérité)</span>
-            )}
-          </>
+          </Inheritable>
         )}
       </TableCell>
       <TableCell>
@@ -425,6 +424,17 @@ function PageRow({
         </div>
       </TableCell>
     </TableRow>
+  );
+}
+
+/** A value the page takes from its parent is shown in italic and dimmed, with an "(hérité)" mark. */
+function Inheritable({ inherited, children }: { inherited: boolean; children: ReactNode }) {
+  if (!inherited) return <>{children}</>;
+  return (
+    <span className="italic opacity-70">
+      {children}
+      <span className="text-xs"> (hérité)</span>
+    </span>
   );
 }
 

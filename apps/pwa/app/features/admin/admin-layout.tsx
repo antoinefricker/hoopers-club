@@ -1,20 +1,7 @@
-import {
-  Blocks,
-  FileText,
-  Images,
-  LayoutDashboard,
-  ListTree,
-  LogOut,
-  Mail,
-  PanelTop,
-  Shapes,
-  User,
-  Users,
-} from 'lucide-react';
-import type { ReactNode } from 'react';
+import { LogOut, User } from 'lucide-react';
+import { Fragment, type ReactNode } from 'react';
 import { Form, Link, NavLink } from 'react-router';
 
-import { Button } from '~/components/ui/button';
 import {
   Sidebar,
   SidebarContent,
@@ -32,19 +19,12 @@ import {
 } from '~/components/ui/sidebar';
 import { TooltipProvider } from '~/components/ui/tooltip';
 
+import { adminIcons, siteIcon } from './icons';
 import type { AdminNavItem } from './navigation';
 
-const icons = {
-  dashboard: LayoutDashboard,
-  pages: FileText,
-  media: Images,
-  users: Users,
-  invitations: Mail,
-  scopes: Shapes,
-  blockTypes: Blocks,
-  siteHeader: PanelTop,
-  menus: ListTree,
-} satisfies Record<AdminNavItem['key'], unknown>;
+/** A section title: bold, followed by a horizontal line that never gets narrower than 15px. */
+const SECTION_TITLE_CLASS =
+  "h-9 text-base font-semibold after:ml-3 after:h-px after:min-w-[25px] after:flex-1 after:bg-sidebar-border after:content-['']";
 
 type NavGroup = { section: string | undefined; items: AdminNavItem[] };
 
@@ -63,14 +43,14 @@ function groupItems(items: AdminNavItem[]): NavGroup[] {
 }
 
 function NavItem({ item }: { item: AdminNavItem }) {
-  const Icon = icons[item.key];
+  const Icon = adminIcons[item.key];
   return (
     <SidebarMenuItem>
       <NavLink to={item.to} end={item.to === '/admin'}>
         {({ isActive }) => (
           <SidebarMenuButton asChild isActive={isActive}>
             <span>
-              <Icon aria-hidden="true" />
+              <Icon aria-hidden="true" className={isActive ? 'text-brand' : undefined} />
               {item.label}
             </span>
           </SidebarMenuButton>
@@ -80,8 +60,23 @@ function NavItem({ item }: { item: AdminNavItem }) {
   );
 }
 
+/** The way back to the public site, listed right under the dashboard. */
+function SiteItem() {
+  const Icon = siteIcon;
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild>
+        <Link to="/">
+          <Icon aria-hidden="true" />
+          Accéder au site
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
 type AdminLayoutProps = {
-  user: { name: string; email: string };
+  user: { name: string };
   items: AdminNavItem[];
   children: ReactNode;
 };
@@ -103,10 +98,15 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
                 <SidebarMenu aria-label="Administration">
                   {groupItems(items).map((group) =>
                     group.section === undefined ? (
-                      group.items.map((item) => <NavItem key={item.key} item={item} />)
+                      group.items.map((item) => (
+                        <Fragment key={item.key}>
+                          <NavItem item={item} />
+                          {item.key === 'dashboard' ? <SiteItem /> : null}
+                        </Fragment>
+                      ))
                     ) : (
                       <SidebarMenuItem key={group.section} className="mt-4">
-                        <SidebarGroupLabel className="h-9 text-base font-semibold after:ml-3 after:h-px after:flex-1 after:bg-sidebar-border after:content-['']">
+                        <SidebarGroupLabel className={SECTION_TITLE_CLASS}>
                           {group.section}
                         </SidebarGroupLabel>
                         <SidebarMenu aria-label={group.section}>
@@ -122,22 +122,31 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
             </SidebarGroup>
           </SidebarContent>
           <SidebarFooter>
-            <div className="px-2 text-sm">
-              <p className="truncate font-medium">{user.name}</p>
-              <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-            </div>
-            <Button asChild variant="ghost" className="w-full justify-start">
-              <NavLink to="/admin/compte">
-                <User aria-hidden="true" />
-                Mon compte
-              </NavLink>
-            </Button>
-            <Form method="post" action="/auth/deconnexion">
-              <Button type="submit" variant="outline" className="w-full">
-                <LogOut aria-hidden="true" />
-                Se déconnecter
-              </Button>
-            </Form>
+            <SidebarGroupLabel className={SECTION_TITLE_CLASS}>
+              <span className="min-w-0 truncate">{user.name}</span>
+            </SidebarGroupLabel>
+            <SidebarMenu aria-label="Compte">
+              <SidebarMenuItem>
+                <NavLink to="/admin/compte">
+                  {({ isActive }) => (
+                    <SidebarMenuButton asChild isActive={isActive}>
+                      <span>
+                        <User aria-hidden="true" className={isActive ? 'text-brand' : undefined} />
+                        Mon compte
+                      </span>
+                    </SidebarMenuButton>
+                  )}
+                </NavLink>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <Form method="post" action="/auth/deconnexion">
+                  <SidebarMenuButton type="submit">
+                    <LogOut aria-hidden="true" />
+                    Se déconnecter
+                  </SidebarMenuButton>
+                </Form>
+              </SidebarMenuItem>
+            </SidebarMenu>
           </SidebarFooter>
         </Sidebar>
         <SidebarInset>

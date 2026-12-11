@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { AdminLayout } from './admin-layout';
 import { adminNavigation } from './navigation';
 
-const user = { name: 'Camille Martin', email: 'camille@club.example' };
+const user = { name: 'Camille Martin' };
 
 function renderAdmin(permissions: Parameters<typeof adminNavigation>[0], path = '/admin') {
   const Stub = createRoutesStub([
@@ -43,11 +43,10 @@ const none = {
 };
 
 describe('AdminLayout', () => {
-  it('shows the signed-in user, the content and a sign-out button', () => {
+  it('shows the signed-in user name, the content and a sign-out button', () => {
     renderAdmin(none);
 
     expect(screen.getByText('Camille Martin')).toBeInTheDocument();
-    expect(screen.getByText('camille@club.example')).toBeInTheDocument();
     expect(screen.getByText('Contenu')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeInTheDocument();
   });
@@ -72,6 +71,16 @@ describe('AdminLayout', () => {
     expect(within(navigation).queryByText('Mon compte')).not.toBeInTheDocument();
   });
 
+  it('links to the public site right under the dashboard', () => {
+    renderAdmin(none);
+
+    const navigation = screen.getByRole('list', { name: 'Administration' });
+    expect(within(navigation).getByRole('link', { name: 'Accéder au site' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+  });
+
   it('shows only the items it is given, in a labelled navigation', () => {
     renderAdmin({
       pages: false,
@@ -88,6 +97,7 @@ describe('AdminLayout', () => {
     const links = within(navigation).getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([
       'Tableau de bord',
+      'Accéder au site',
       'Utilisateurs',
       'Invitations',
     ]);
@@ -173,6 +183,8 @@ describe('AdminLayout', () => {
     expect(screen.getByRole('link', { name: 'HoopersClub' })).toHaveFocus();
     await person.tab();
     expect(screen.getByRole('link', { name: 'Tableau de bord' })).toHaveFocus();
+    await person.tab();
+    expect(screen.getByRole('link', { name: 'Accéder au site' })).toHaveFocus();
     await person.tab();
     expect(screen.getByRole('link', { name: 'Utilisateurs' })).toHaveFocus();
   });
