@@ -14,3 +14,4 @@
 | 015   | [Site header](015-site-header-12-2026.md)                         | Done   |
 | 010   | [Menus](010-menus-12-2026.md)                                     | Done   |
 | 016   | [Demo seed](016-demo-seed-12-2026.md)                             | Draft  |
+| 017   | [Page tree drag and drop](017-page-drag-and-drop-12-2026.md)      | Done   |

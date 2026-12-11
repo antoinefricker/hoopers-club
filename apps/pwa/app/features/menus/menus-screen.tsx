@@ -66,7 +66,7 @@ export function MenusScreen({ menu, result }: MenusScreenProps): ReactElement {
   );
 
   return (
-    <div className="grid max-w-4xl gap-6">
+    <div className="grid gap-6">
       <h1 className="text-3xl font-bold">Menus</h1>
       <p className="text-muted-foreground">
         Les liens affichés dans l’en-tête et en bas de toutes les pages publiques. Un lien

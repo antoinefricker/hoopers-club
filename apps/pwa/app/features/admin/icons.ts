@@ -1,0 +1,30 @@
+import {
+  Blocks,
+  FileText,
+  Globe,
+  Images,
+  LayoutDashboard,
+  ListTree,
+  Mail,
+  PanelTop,
+  Shapes,
+  Users,
+} from 'lucide-react';
+
+import type { AdminNavItem } from './navigation';
+
+/** The icon of each administration section, shared by the menu and the dashboard. */
+export const adminIcons = {
+  dashboard: LayoutDashboard,
+  pages: FileText,
+  media: Images,
+  users: Users,
+  invitations: Mail,
+  scopes: Shapes,
+  blockTypes: Blocks,
+  siteHeader: PanelTop,
+  menus: ListTree,
+} satisfies Record<AdminNavItem['key'], unknown>;
+
+/** The icon of the link to the public site. */
+export const siteIcon = Globe;

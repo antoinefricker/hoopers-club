@@ -1,19 +1,38 @@
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  type DragMoveEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  type KeyboardCoordinateGetter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import type { PageTreeItem } from '@hoopers-club/core/pages/types';
 import {
-  ArrowDown,
-  ArrowUp,
   CalendarArrowLeft,
   CalendarArrowRight,
   Check,
   Eye,
   FileX,
+  GripVertical,
   type LucideIcon,
   NotebookPen,
   Pencil,
   Trash2,
 } from 'lucide-react';
-import type { ComponentProps } from 'react';
-import { Form, Link } from 'react-router';
+import { type ComponentProps, type ReactNode, useMemo, useRef, useState } from 'react';
+import { Form, Link, useNavigation, useSubmit } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
@@ -39,6 +58,14 @@ import {
 } from '~/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 
+import {
+  applyPlacement,
+  currentPlacement,
+  descendantIds,
+  moveEffects,
+  type Placement,
+  projectDrop,
+} from './page-drop';
 import {
   audienceLabel,
   PUBLICATION_STATE_LABELS,
@@ -83,11 +110,121 @@ export const STATE_ICON: Record<PublicationState, LucideIcon> = {
 /** The public address of a page: the home page is `/`. */
 const publicPath = (path: string) => `/${path}`;
 
+/** The width of one level of the tree in the list: it is also how far a sideways drag counts as one level. */
+const INDENT_PX = 24;
+
+/** A drag in progress: the page, the row it is over and how far it went sideways. */
+type Drag = {
+  activeId: string;
+  overId: string;
+  offsetX: number;
+  /** How far the arrows left and right moved the page sideways in a keyboard drag. */
+  shift: number;
+};
+
+/** The arrows go at most two levels either way: a page has 3 levels to choose from. */
+const MAX_SHIFT_PX = 2 * INDENT_PX;
+
 export function PagesScreen({ items, scopeLabels, canCreate, now, result }: PagesScreenProps) {
   const names = new Map(Object.entries(scopeLabels));
+  const submit = useSubmit();
+  const navigation = useNavigation();
+  const [drag, setDrag] = useState<Drag | null>(null);
+  // A move that changes the parent waits for a confirmation.
+  const [pending, setPending] = useState<{ id: string; placement: Placement } | null>(null);
+
+  // With the keyboard the arrows up and down pick the row (the sortable list does it), and the
+  // arrows left and right pick the level: each press is one indent, which the screen adds to the
+  // sideways drag of a pointer.
+  const shiftRef = useRef(0);
+  const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+    if (event.code !== 'ArrowRight' && event.code !== 'ArrowLeft') {
+      return sortableKeyboardCoordinates(event, args);
+    }
+    event.preventDefault();
+    const step = event.code === 'ArrowRight' ? INDENT_PX : -INDENT_PX;
+    const shift = Math.min(Math.max(shiftRef.current + step, -MAX_SHIFT_PX), MAX_SHIFT_PX);
+    shiftRef.current = shift;
+    setDrag((current) => (current ? { ...current, shift } : current));
+    return args.currentCoordinates;
+  };
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
+  );
+
+  // While a move is saved the list already shows it; if the server refuses, the loader's order
+  // comes back with the alert.
+  const saving = navigation.formData?.get('intent') === 'reposition' ? navigation.formData : null;
+  const shown = useMemo(
+    () =>
+      saving
+        ? applyPlacement(items, String(saving.get('id')), {
+            parentId: String(saving.get('parentId') ?? '') || null,
+            afterId: String(saving.get('afterId') ?? '') || null,
+          })
+        : items,
+    [items, saving],
+  );
+
+  // The rows under the dragged page follow it and are not shown while it moves.
+  const hidden = useMemo(
+    () => (drag ? descendantIds(shown, drag.activeId) : new Set<string>()),
+    [drag, shown],
+  );
+  const rows = shown.filter((item) => !hidden.has(item.id));
+  const projection = drag
+    ? projectDrop(shown, drag.activeId, drag.overId, drag.offsetX + drag.shift, INDENT_PX)
+    : null;
+  const titleOf = (id: string | number) => shown.find((item) => item.id === id)?.title ?? '';
+
+  function send(id: string, placement: Placement) {
+    submit(
+      {
+        intent: 'reposition',
+        id,
+        parentId: placement.parentId ?? '',
+        afterId: placement.afterId ?? '',
+      },
+      { method: 'post' },
+    );
+  }
+
+  function onDragStart({ active }: DragStartEvent) {
+    shiftRef.current = 0;
+    setDrag({ activeId: String(active.id), overId: String(active.id), offsetX: 0, shift: 0 });
+  }
+  function onDragMove({ delta }: DragMoveEvent) {
+    setDrag((current) => (current ? { ...current, offsetX: delta.x } : current));
+  }
+  function onDragOver({ over }: DragOverEvent) {
+    if (over) setDrag((current) => (current ? { ...current, overId: String(over.id) } : current));
+  }
+  function onDragEnd({ active, over, delta }: DragEndEvent) {
+    setDrag(null);
+    if (!over) return;
+    const id = String(active.id);
+    const target = projectDrop(shown, id, String(over.id), delta.x + shiftRef.current, INDENT_PX);
+    if (!target) return;
+    const now = currentPlacement(shown, id);
+    if (target.parentId === now.parentId && target.afterId === now.afterId) return;
+    const placement = { parentId: target.parentId, afterId: target.afterId };
+    if (target.parentId === now.parentId) send(id, placement);
+    else setPending({ id, placement });
+  }
+
+  const effects = pending ? moveEffects(shown, pending.id, pending.placement) : null;
 
   return (
     <div className="grid gap-6">
+      {/* Tells a keyboard drag which level the page would take. */}
+      <p className="sr-only" aria-live="polite">
+        {drag && projection
+          ? `Niveau ${projection.depth}${
+              projection.parentId ? `, sous « ${titleOf(projection.parentId)} »` : ', à la racine'
+            }.`
+          : ''}
+      </p>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-3xl font-bold">Pages</h1>
         {canCreate && (
@@ -109,25 +246,98 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
       {items.length === 0 ? (
         <p>Aucune page pour le moment.</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Titre</TableHead>
-              <TableHead>État</TableHead>
-              <TableHead>Visible par</TableHead>
-              <TableHead>Périmètre</TableHead>
-              <TableHead className="text-right">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((item) => (
-              <PageRow key={item.id} item={item} names={names} now={now} />
-            ))}
-          </TableBody>
-        </Table>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={onDragStart}
+          onDragMove={onDragMove}
+          onDragOver={onDragOver}
+          onDragEnd={onDragEnd}
+          onDragCancel={() => setDrag(null)}
+          accessibility={{
+            screenReaderInstructions: {
+              draggable:
+                'Pour déplacer une page, appuyez sur la barre d’espace, puis sur les flèches haut et bas pour changer sa place et sur les flèches gauche et droite pour changer son niveau, et de nouveau sur la barre d’espace pour la déposer. Échap annule.',
+            },
+            announcements: {
+              onDragStart: ({ active }) => `Page « ${titleOf(active.id)} » prise.`,
+              onDragOver: ({ active, over }) =>
+                over
+                  ? `Page « ${titleOf(active.id)} » au-dessus de « ${titleOf(over.id)} ».`
+                  : undefined,
+              onDragEnd: ({ active }) => `Page « ${titleOf(active.id)} » déposée.`,
+              onDragCancel: ({ active }) => `Déplacement de « ${titleOf(active.id)} » annulé.`,
+            },
+          }}
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Titre</TableHead>
+                <TableHead>État</TableHead>
+                <TableHead>Visible par</TableHead>
+                <TableHead>Périmètre</TableHead>
+                <TableHead className="text-right">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <SortableContext
+                items={rows.map((item) => item.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {rows.map((item) => (
+                  <PageRow
+                    key={item.id}
+                    item={item}
+                    names={names}
+                    now={now}
+                    depth={drag?.activeId === item.id && projection ? projection.depth : item.depth}
+                  />
+                ))}
+              </SortableContext>
+            </TableBody>
+          </Table>
+        </DndContext>
       )}
+
+      <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
+        <AlertDialogContent>
+          {pending && effects && (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Déplacer la page « {titleOf(pending.id)} » ?</AlertDialogTitle>
+                <AlertDialogDescription asChild>
+                  <div className="grid gap-2">
+                    <p>
+                      Son adresse passe de <code>{publicPath(effects.from)}</code> à{' '}
+                      <code>{publicPath(effects.to)}</code>, comme celle de ses sous-pages.
+                    </p>
+                    {effects.redirects && (
+                      <p>Les anciennes adresses redirigent vers les nouvelles.</p>
+                    )}
+                    {effects.scopeChanges && <p>Le périmètre hérité de cette page va changer.</p>}
+                    {effects.audienceChanges && <p>L’audience héritée de cette page va changer.</p>}
+                  </div>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
+                <AlertDialogAction
+                  type="button"
+                  onClick={() => {
+                    send(pending.id, pending.placement);
+                    setPending(null);
+                  }}
+                >
+                  Déplacer la page
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </>
+          )}
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -136,24 +346,56 @@ function PageRow({
   item,
   names,
   now,
+  depth,
 }: {
   item: PageTreeItem;
   names: ReadonlyMap<string, string>;
   now: Date;
+  /** The level shown: the projected one while the page is dragged. */
+  depth: number;
 }) {
+  // The home page stays where it is: its handle is there but off.
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: item.id, disabled: item.path === '' });
   const state = publicationState(item, now);
   const StateIcon = STATE_ICON[state];
   const window = publicationWindow(item);
 
   return (
-    <TableRow>
+    <TableRow
+      ref={setNodeRef}
+      // The page follows the pointer up and down only: sideways, the level changes instead.
+      style={{
+        transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
+        transition,
+      }}
+      className={isDragging ? 'relative z-10 bg-muted opacity-80' : undefined}
+    >
       <TableCell>
         <div
           className="flex items-center gap-2"
-          style={{ paddingLeft: `${(item.depth - 1) * 1.5}rem` }}
+          style={{ paddingLeft: `${(depth - 1) * (INDENT_PX / 16)}rem` }}
         >
-          <MoveButton item={item} direction="up" />
-          <MoveButton item={item} direction="down" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            ref={setActivatorNodeRef}
+            className="cursor-grab touch-none disabled:opacity-15"
+            disabled={item.path === ''}
+            aria-label={`Déplacer la page ${item.title} par glisser-déposer`}
+            {...attributes}
+            {...listeners}
+          >
+            <GripVertical aria-hidden="true" />
+          </Button>
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -165,32 +407,31 @@ function PageRow({
         </div>
       </TableCell>
       <TableCell>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Badge variant={BADGE_VARIANT[state]}>
-                <StateIcon aria-hidden="true" />
-                {PUBLICATION_STATE_LABELS[state]}
-              </Badge>
-            </TooltipTrigger>
-            {window && <TooltipContent>{window}</TooltipContent>}
-          </Tooltip>
-        </TooltipProvider>
-      </TableCell>
-      <TableCell>
-        {audienceLabel(item.effective.minRole)}
-        {item.minRole === null && item.depth > 1 && (
-          <span className="text-xs text-muted-foreground"> (hérité)</span>
+        {/* A published page is the normal case: only the other states get a badge. */}
+        {state !== 'published' && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge variant={BADGE_VARIANT[state]}>
+                  <StateIcon aria-hidden="true" />
+                  {PUBLICATION_STATE_LABELS[state]}
+                </Badge>
+              </TooltipTrigger>
+              {window && <TooltipContent>{window}</TooltipContent>}
+            </Tooltip>
+          </TooltipProvider>
         )}
       </TableCell>
       <TableCell>
+        <Inheritable inherited={item.minRole === null && item.depth > 1}>
+          {audienceLabel(item.effective.minRole)}
+        </Inheritable>
+      </TableCell>
+      <TableCell>
         {item.effective.scopeId !== null && (
-          <>
+          <Inheritable inherited={item.scopeMode === 'inherit' && item.depth > 1}>
             {scopeLabel(item.effective.scopeId, names)}
-            {item.scopeMode === 'inherit' && item.depth > 1 && (
-              <span className="text-xs text-muted-foreground"> (hérité)</span>
-            )}
-          </>
+          </Inheritable>
         )}
       </TableCell>
       <TableCell>
@@ -216,41 +457,14 @@ function PageRow({
   );
 }
 
-function MoveButton({ item, direction }: { item: PageTreeItem; direction: 'up' | 'down' }) {
-  const enabled = item.path !== '' && (direction === 'up' ? item.canMoveUp : item.canMoveDown);
-  const label = direction === 'up' ? 'Monter' : 'Descendre';
-  const icon =
-    direction === 'up' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />;
-  // A move that is not possible stays visible but disabled, so the rows stay aligned.
-  if (!enabled) {
-    return (
-      <Button
-        type="button"
-        variant="outline"
-        size="icon-sm"
-        className="disabled:opacity-15"
-        disabled
-        aria-label={`${label} la page ${item.title}`}
-      >
-        {icon}
-      </Button>
-    );
-  }
+/** A value the page takes from its parent is shown in italic and dimmed, with an "(hérité)" mark. */
+function Inheritable({ inherited, children }: { inherited: boolean; children: ReactNode }) {
+  if (!inherited) return <>{children}</>;
   return (
-    <Form method="post">
-      <input type="hidden" name="intent" value="move" />
-      <input type="hidden" name="id" value={item.id} />
-      <input type="hidden" name="direction" value={direction} />
-      <Button
-        type="submit"
-        variant="outline"
-        size="icon-sm"
-        title={label}
-        aria-label={`${label} la page ${item.title}`}
-      >
-        {icon}
-      </Button>
-    </Form>
+    <span className="italic opacity-70">
+      {children}
+      <span className="text-xs"> (hérité)</span>
+    </span>
   );
 }
 

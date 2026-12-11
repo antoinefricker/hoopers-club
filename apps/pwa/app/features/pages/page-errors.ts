@@ -19,6 +19,7 @@ const messages: Record<Exclude<PageErrorCode, 'forbidden'>, string> = {
   invalid_publication_dates: 'La date de fin doit être après la date de début.',
   seo_image_not_public: "L'image de partage doit être une image visible par tout le monde.",
   invalid_parent: "Cette page parente n'est pas valide.",
+  invalid_position: 'La liste a changé : rechargez la page et recommencez.',
   invalid_input: 'Les informations saisies ne sont pas valides.',
 };
 

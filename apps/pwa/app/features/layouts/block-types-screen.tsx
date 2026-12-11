@@ -51,7 +51,7 @@ type BlockTypesScreenProps = {
 
 export function BlockTypesScreen({ rules, blockTypes, scopes, result }: BlockTypesScreenProps) {
   return (
-    <div className="grid max-w-4xl gap-8">
+    <div className="grid gap-8">
       <div>
         <h1 className="text-3xl font-bold">Types de blocs</h1>
         <p className="mt-2 text-muted-foreground">

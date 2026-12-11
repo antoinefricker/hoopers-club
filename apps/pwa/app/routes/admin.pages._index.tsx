@@ -1,5 +1,5 @@
 import { listScopes } from '@hoopers-club/core/access/queries.server';
-import { deletePage, movePage } from '@hoopers-club/core/pages/mutations.server';
+import { deletePage, repositionPage } from '@hoopers-club/core/pages/mutations.server';
 import { listPageTree } from '@hoopers-club/core/pages/queries.server';
 import { canCreatePage } from '@hoopers-club/core/pages/rules';
 import { data } from 'react-router';
@@ -39,9 +39,11 @@ export async function action({ request }: Route.ActionArgs) {
 
   try {
     switch (form.get('intent')) {
-      case 'move': {
-        const direction = form.get('direction') === 'up' ? 'up' : 'down';
-        await movePage(database.db, actor, id, direction);
+      case 'reposition': {
+        // A blank field is none: a root page, or the first place.
+        const parentId = String(form.get('parentId') ?? '') || null;
+        const afterId = String(form.get('afterId') ?? '') || null;
+        await repositionPage(database.db, actor, id, { parentId, afterId });
         return { ok: true, message: 'La page a été déplacée.' };
       }
       case 'delete': {

@@ -63,8 +63,13 @@ test.describe('who can enter the administration', () => {
     await page.goto('/admin');
 
     const navigation = page.getByRole('list', { name: 'Administration' });
-    await expect(navigation.getByRole('link')).toHaveText(['Tableau de bord', 'Pages', 'Médias']);
-    await page.getByRole('link', { name: 'Accéder au site' }).click();
+    await expect(navigation.getByRole('link')).toHaveText([
+      'Tableau de bord',
+      'Accéder au site',
+      'Pages',
+      'Médias',
+    ]);
+    await navigation.getByRole('link', { name: 'Accéder au site' }).click();
     await expect(page).toHaveURL('/');
     await expect(
       page.getByRole('heading', { level: 1, name: DEMO.pages.home.title }),
@@ -89,6 +94,7 @@ test.describe('who can enter the administration', () => {
 
     await expect(page.getByRole('list', { name: 'Administration' }).getByRole('link')).toHaveText([
       'Tableau de bord',
+      'Accéder au site',
       'Pages',
       'Médias',
       'Menus',
@@ -108,6 +114,7 @@ test.describe('who can enter the administration', () => {
 
     await expect(page.getByRole('list', { name: 'Administration' }).getByRole('link')).toHaveText([
       'Tableau de bord',
+      'Accéder au site',
       'Pages',
       'Médias',
       'Types de blocs',

@@ -42,11 +42,7 @@ function Section({
 export function AccountPage({ user, roles, emailConfirmed, embedded = false }: AccountPageProps) {
   const Frame = embedded ? 'div' : 'main';
   return (
-    <Frame
-      className={
-        embedded ? 'grid max-w-2xl gap-6' : 'container mx-auto grid max-w-2xl gap-6 p-4 pt-12'
-      }
-    >
+    <Frame className={embedded ? 'grid gap-6' : 'container mx-auto grid max-w-2xl gap-6 p-4 pt-12'}>
       <div>
         <h1 className="text-3xl font-bold">Mon compte</h1>
         <p className="mt-2">

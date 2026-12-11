@@ -1,7 +1,9 @@
+import type { LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
-import { Card, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
-import { adminNavigation, adminPermissions } from '~/features/admin/navigation';
+import { Card, CardDescription, CardTitle } from '~/components/ui/card';
+import { adminIcons, siteIcon } from '~/features/admin/icons';
+import { adminNavigation, type AdminNavItem, adminPermissions } from '~/features/admin/navigation';
 import { requireRole } from '~/lib/session.server';
 
 import type { Route } from './+types/admin._index';
@@ -21,37 +23,71 @@ const siteCard = {
   key: 'site',
   label: 'Accéder au site',
   to: '/',
+  icon: siteIcon,
   description: 'Voir le site tel que le voient les visiteurs.',
 };
 
-export default function Dashboard({ loaderData }: Route.ComponentProps) {
-  const sections = adminNavigation(loaderData.permissions).filter(
-    (item) => item.key !== 'dashboard',
+// Sections left out of the dashboard: they stay in the menu.
+const HIDDEN_KEYS = new Set<AdminNavItem['key']>([
+  'dashboard',
+  'blockTypes',
+  'siteHeader',
+  'menus',
+  'scopes',
+]);
+
+type DashboardCard = Pick<AdminNavItem, 'label' | 'to' | 'description'> & {
+  key: string;
+  icon: LucideIcon;
+};
+
+function DashboardLink({ item }: { item: DashboardCard }) {
+  return (
+    <Link
+      to={item.to}
+      className="block h-full rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 outline-none"
+    >
+      <Card className="h-full flex-row items-center gap-0 py-0 transition-colors hover:bg-muted">
+        <div className="flex w-24 shrink-0 items-center justify-center text-brand">
+          <item.icon aria-hidden="true" className="size-12" />
+        </div>
+        <div className="grid min-w-0 flex-1 gap-1 py-4 pr-4">
+          <CardTitle role="heading" aria-level={3}>
+            {item.label}
+          </CardTitle>
+          <CardDescription>{item.description}</CardDescription>
+        </div>
+      </Card>
+    </Link>
   );
-  const cards = [siteCard, ...sections];
+}
+
+export default function Dashboard({ loaderData }: Route.ComponentProps) {
+  const sections = adminNavigation(loaderData.permissions)
+    .filter((item) => !HIDDEN_KEYS.has(item.key))
+    .map((item) => ({ ...item, icon: adminIcons[item.key] }));
+  // Same hierarchy as the menu: items grouped under the title of their section.
+  const groups = [...new Set(sections.map((item) => item.section))].map((section) => ({
+    section,
+    items: sections.filter((item) => item.section === section),
+  }));
 
   return (
-    <div className="grid max-w-3xl gap-6">
+    <div className="grid gap-6">
       <h1 className="text-3xl font-bold">Tableau de bord</h1>
-      <ul className="grid gap-4 sm:grid-cols-2">
-        {cards.map((item) => (
-          <li key={item.key} className={item.key === 'site' ? 'sm:col-span-2' : undefined}>
-            <Link
-              to={item.to}
-              className="block rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 outline-none"
-            >
-              <Card className="h-full transition-colors hover:bg-muted">
-                <CardHeader>
-                  <CardTitle role="heading" aria-level={2}>
-                    {item.label}
-                  </CardTitle>
-                  <CardDescription>{item.description}</CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <DashboardLink item={siteCard} />
+      {groups.map((group) => (
+        <section key={group.section ?? 'other'} className="grid gap-4">
+          {group.section ? <h2 className="text-lg font-semibold">{group.section}</h2> : null}
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {group.items.map((item) => (
+              <li key={item.key}>
+                <DashboardLink item={item} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

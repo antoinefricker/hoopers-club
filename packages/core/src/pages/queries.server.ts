@@ -24,7 +24,7 @@ import {
   normalizePagePath,
   resolveEffective,
 } from './rules';
-import { indexPages, type PageIndex, reorderable } from './tree';
+import { indexPages, type PageIndex } from './tree';
 import type {
   EditablePage,
   EffectivePage,
@@ -108,12 +108,11 @@ export async function listPageTree(db: Executor, actor: Actor): Promise<PageTree
     const subject = { scopeId: effective.scopeId };
     if (!canEditPage(actor, subject).allowed) continue;
 
-    const siblings = reorderable(index.childrenOf.get(page.parentId) ?? []);
-    const position = siblings.findIndex((sibling) => sibling.id === page.id);
     items.push({
       id: page.id,
       title: page.title,
       path: page.path,
+      parentId: page.parentId,
       depth: chain.length,
       publicationStatus: page.publicationStatus,
       publicationStartDate: page.publicationStartDate,
@@ -124,8 +123,6 @@ export async function listPageTree(db: Executor, actor: Actor): Promise<PageTree
       hasChildren: (index.childrenOf.get(page.id) ?? []).length > 0,
       canPublish: canPublish(actor, subject).allowed,
       canDelete: mayDelete(actor, subject, page),
-      canMoveUp: position > 0,
-      canMoveDown: position >= 0 && position < siblings.length - 1,
     });
   }
   return items;

@@ -35,7 +35,7 @@ export type UserPageProps = {
 
 export function UserPage({ user, assignments, options, canDelete, isSelf, result }: UserPageProps) {
   return (
-    <div className="grid max-w-3xl gap-8">
+    <div className="grid gap-8">
       <div>
         <p>
           <Link to="/admin/utilisateurs" className="text-sm underline underline-offset-4">

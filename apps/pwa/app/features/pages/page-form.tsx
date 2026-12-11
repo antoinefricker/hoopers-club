@@ -191,7 +191,7 @@ export function PageForm({
     role !== '' && !roles.includes(role as Role) ? [...roles, role as Role] : roles;
 
   return (
-    <Form method="post" onChange={track} className="grid max-w-4xl gap-6">
+    <Form method="post" onChange={track} className="grid gap-6">
       <input type="hidden" name="intent" value="save" />
       <input type="hidden" name="expectedVersion" value={values.version} />
 

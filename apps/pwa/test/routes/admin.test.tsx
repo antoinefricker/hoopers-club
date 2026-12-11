@@ -38,7 +38,7 @@ describe('admin layout loader', () => {
 
     expect(requireRole).toHaveBeenCalledWith(request, 'editor');
     expect(data).toEqual({
-      user: { name: 'Camille', email: 'camille@club.example' },
+      user: { name: 'Camille' },
       permissions: {
         pages: true,
         media: true,
@@ -108,14 +108,16 @@ describe('dashboard', () => {
       '/',
       '/admin/pages',
       '/admin/medias',
-      '/admin/menus',
       '/admin/utilisateurs',
       '/admin/invitations',
     ]);
-    expect(within(links[4]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
+    expect(within(links[3]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
+    // The cards are grouped under the titles of the menu.
+    expect(screen.getByRole('heading', { level: 2, name: 'Contenus' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Accès' })).toBeInTheDocument();
   });
 
-  it('lists scopes for an admin too', async () => {
+  it('leaves the other sections of an admin to the menu', async () => {
     signedInAs([{ role: 'admin', scopeId: null }]);
 
     await renderDashboard();
@@ -124,12 +126,8 @@ describe('dashboard', () => {
       '/',
       '/admin/pages',
       '/admin/medias',
-      '/admin/types-de-blocs',
-      '/admin/entete',
-      '/admin/menus',
       '/admin/utilisateurs',
       '/admin/invitations',
-      '/admin/perimetres',
     ]);
   });
 });

@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** The pool of the test database, as the `database` fixture gives it. */
 type Pool = {
@@ -95,4 +95,53 @@ export async function dragBlock(page: Page, from: number, to: number) {
 /** Saves the page form and waits for the answer. */
 export async function savePage(page: Page) {
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+}
+
+/** The row of a page in the list of pages, found by its title. */
+export function pageRow(page: Page, title: string): Locator {
+  return page.getByRole('row').filter({ has: page.getByText(title, { exact: true }) });
+}
+
+/** The titles of the pages of a run, in the order of the list. */
+export async function pageTitles(page: Page, runId: string): Promise<string[]> {
+  return page
+    .locator('tbody tr')
+    .filter({ hasText: runId })
+    .evaluateAll((rows) =>
+      rows.map((row) => row.querySelector('span.font-medium')?.textContent?.trim() ?? ''),
+    );
+}
+
+/**
+ * Drags the handle of a page in the list with the mouse, in small steps: onto the row of another
+ * page (below its middle when `below`, above it otherwise), and `sideways` pixels to the right
+ * (one level is 24px). It waits until the page is really being dragged before it moves and lets go
+ * once the move is done, so that no fixed delay is needed. Dragging a page onto itself only moves
+ * it sideways.
+ */
+export async function dragPage(
+  page: Page,
+  title: string,
+  options: { onto?: string; below?: boolean; sideways?: number } = {},
+) {
+  const { onto = title, below = true, sideways = 0 } = options;
+  const handle = page.getByRole('button', {
+    name: `Déplacer la page ${title} par glisser-déposer`,
+  });
+  await handle.scrollIntoViewIfNeeded();
+  const handleBox = (await handle.boundingBox())!;
+  const targetBox = (await pageRow(page, onto).boundingBox())!;
+
+  const startX = handleBox.x + handleBox.width / 2;
+  const startY = handleBox.y + handleBox.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  // The drag starts after a few pixels: the row of the page is then marked.
+  await page.mouse.move(startX + 6, startY, { steps: 3 });
+  await expect(pageRow(page, title)).toHaveClass(/opacity-80/);
+
+  const targetY =
+    onto === title ? startY : below ? targetBox.y + targetBox.height - 4 : targetBox.y + 4;
+  await page.mouse.move(startX + sideways, targetY, { steps: 20 });
+  await page.mouse.up();
 }

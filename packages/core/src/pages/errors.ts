@@ -27,6 +27,8 @@ export type PageErrorCode =
   | 'seo_image_not_public'
   /** The parent does not exist, is the page itself or one of its descendants. */
   | 'invalid_parent'
+  /** The page after which a page is dropped is not a child of the chosen parent. */
+  | 'invalid_position'
   /** A field does not match its schema (empty or too long title, unknown scope…). */
   | 'invalid_input';
 

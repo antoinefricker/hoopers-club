@@ -3,7 +3,9 @@ import {
   blockCards,
   blockOrder,
   dragBlock,
+  dragPage,
   insertPage,
+  pageTitles,
   savePage,
 } from './support/cms-pages';
 import { expect, test } from './support/fixtures';
@@ -87,6 +89,71 @@ test.describe('building and publishing a page', () => {
 
     await visitorContext.close();
     await managerContext.close();
+  });
+});
+
+test.describe('moving pages in the list', () => {
+  test('a manager drags a page above its sibling, then under another page', async ({
+    page,
+    request,
+    database,
+    makeAccount,
+    runId,
+  }) => {
+    const manager = await makeAccount({ label: 'manager', roles: [{ role: 'manager' }] });
+    const [alpha, bravo, charlie] = ['Alpha', 'Bravo', 'Charlie'].map((name) => ({
+      title: `${name} ${runId}`,
+      path: `${name.toLowerCase()}-${runId}`,
+    }));
+    for (const entry of [alpha, bravo, charlie]) await insertPage(database, entry!);
+    await signIn(page, manager);
+    await page.goto('/admin/pages');
+    expect(await pageTitles(page, runId)).toEqual([alpha!.title, bravo!.title, charlie!.title]);
+
+    // Dropped on another row of the same level: the move is saved at once.
+    await dragPage(page, alpha!.title, { onto: bravo!.title });
+    await expect(page.getByText('La page a été déplacée.')).toBeVisible();
+    await page.reload();
+    expect(await pageTitles(page, runId)).toEqual([bravo!.title, alpha!.title, charlie!.title]);
+
+    // Dragged to the right, a page goes one level in, under the page above it: it asks first.
+    await dragPage(page, charlie!.title, { sideways: 30 });
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog.getByText(`/${charlie!.path}`, { exact: true })).toBeVisible();
+    await expect(
+      dialog.getByText(`/${alpha!.path}/${charlie!.path}`, { exact: true }),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Déplacer la page' }).click();
+    await expect(page.getByText('La page a été déplacée.')).toBeVisible();
+
+    // The order and the new address survive a reload, and the old address redirects.
+    await page.reload();
+    expect(await pageTitles(page, runId)).toEqual([bravo!.title, alpha!.title, charlie!.title]);
+    const old = await request.get(`/${charlie!.path}`, { maxRedirects: 0 });
+    expect(old.status()).toBe(301);
+    expect(old.headers().location).toBe(`/${alpha!.path}/${charlie!.path}`);
+    expect((await request.get(`/${alpha!.path}/${charlie!.path}`)).status()).toBe(200);
+  });
+
+  test('a cancelled move changes nothing', async ({ page, database, makeAccount, runId }) => {
+    const manager = await makeAccount({ label: 'manager', roles: [{ role: 'manager' }] });
+    const alpha = { title: `Alpha ${runId}`, path: `alpha-${runId}` };
+    const bravo = { title: `Bravo ${runId}`, path: `bravo-${runId}` };
+    for (const entry of [alpha, bravo]) await insertPage(database, entry);
+    await signIn(page, manager);
+    await page.goto('/admin/pages');
+
+    await dragPage(page, bravo.title, { sideways: 30 });
+    const dialog = page.getByRole('alertdialog');
+    await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+    await expect(dialog).toBeHidden();
+    await page.reload();
+    expect(await pageTitles(page, runId)).toEqual([alpha.title, bravo.title]);
+    const { rows } = await database.pool.query('select parent_id from pages where title = $1', [
+      bravo.title,
+    ]);
+    expect(rows[0]!.parent_id).toBeNull();
   });
 });
 

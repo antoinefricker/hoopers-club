@@ -15,7 +15,7 @@ export function meta(_args: Route.MetaArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const { user, actor } = await requireRole(request, 'editor');
   return {
-    user: { name: user.name, email: user.email },
+    user: { name: user.name },
     permissions: adminPermissions(actor),
   };
 }
