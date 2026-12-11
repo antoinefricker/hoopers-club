@@ -5,9 +5,17 @@ import {
   isUrlTargetAllowed,
   MAX_ITEMS_PER_MENU,
   MAX_LABEL_LENGTH,
+  MAX_MENU_DEPTH,
 } from '@hoopers-club/core/menus/rules';
 import { menuLabelSchema } from '@hoopers-club/core/menus/schemas';
 import type { MenuForEditing, MenuTarget } from '@hoopers-club/core/menus/types';
+
+import {
+  applyPlacement,
+  currentPlacement,
+  type Placement,
+  type TreeOptions,
+} from '~/lib/tree-drop';
 
 export type DraftItem = {
   id: string;
@@ -28,25 +36,18 @@ export type TreeAction =
   | { type: 'add'; id: string; label: string }
   | { type: 'update'; id: string; label?: string; target?: MenuTarget }
   | { type: 'remove'; id: string }
-  | { type: 'move'; id: string; by: -1 | 1 }
-  | { type: 'moveOver'; id: string; overId: string }
-  | { type: 'indent'; id: string }
-  | { type: 'outdent'; id: string }
+  | ({ type: 'reposition'; id: string } & Placement)
   | { type: 'reset'; menu: Pick<MenuForEditing, 'version' | 'items'> };
 
-type Group = { item: DraftItem; children: DraftItem[] };
+/** A draft item as a row of the flat list that is dragged: its level is 1 for a root item, else 2. */
+export type MenuRow = DraftItem & { depth: number };
 
-function toGroups(items: readonly DraftItem[]): Group[] {
-  const groups: Group[] = [];
-  for (const item of items.filter((candidate) => candidate.parentId === null)) {
-    groups.push({ item, children: items.filter((child) => child.parentId === item.id) });
-  }
-  return groups;
-}
+/** The tree of a menu has two levels and no pinned row. */
+export const MENU_TREE: TreeOptions<MenuRow> = { maxDepth: MAX_MENU_DEPTH };
 
-function flatten(groups: readonly Group[]): DraftItem[] {
-  return groups.flatMap(({ item, children }) => [item, ...children]);
-}
+/** The items as the rows of the drag and drop, in the same order. */
+export const withDepth = (items: readonly DraftItem[]): MenuRow[] =>
+  items.map((item) => ({ ...item, depth: item.parentId === null ? 1 : 2 }));
 
 /** The items of an editor menu as drafts, in the order they come. */
 function draftsOf(items: MenuForEditing['items']): DraftItem[] {
@@ -58,60 +59,30 @@ export function initialTreeState(menu: Pick<MenuForEditing, 'version' | 'items'>
 }
 
 const find = (state: TreeState, id: string) => state.items.find((item) => item.id === id);
-const siblingsOf = (state: TreeState, item: DraftItem) =>
-  state.items.filter((other) => other.parentId === item.parentId);
 const hasChildren = (state: TreeState, id: string) =>
   state.items.some((item) => item.parentId === id);
 
-/** The item before this root item, which would become its parent when it is indented. */
-function previousRoot(state: TreeState, id: string): DraftItem | undefined {
-  const roots = state.items.filter((item) => item.parentId === null);
-  const at = roots.findIndex((item) => item.id === id);
-  return at > 0 ? roots[at - 1] : undefined;
-}
-
 export const canAddItem = (state: TreeState): boolean => state.items.length < MAX_ITEMS_PER_MENU;
 
-export function canMove(state: TreeState, id: string, by: -1 | 1): boolean {
+/**
+ * Whether the item `id` can go under `parentId`, after the sibling `afterId`: the rules of a menu
+ * (two levels) and of a position, which the server checks again when the menu is saved.
+ */
+export function canReposition(state: TreeState, id: string, placement: Placement): boolean {
   const item = find(state, id);
   if (!item) return false;
-  const siblings = siblingsOf(state, item);
-  const at = siblings.indexOf(item) + by;
-  return at >= 0 && at < siblings.length;
-}
-
-/** A root item with no child, that has an item before it, can go under that item. */
-export function canIndent(state: TreeState, id: string): boolean {
-  const item = find(state, id);
-  return !!item && item.parentId === null && !hasChildren(state, id) && !!previousRoot(state, id);
-}
-
-export function canOutdent(state: TreeState, id: string): boolean {
-  return find(state, id)?.parentId != null;
-}
-
-/** Moves an item within its siblings (the children move with their parent). */
-function placeAmongSiblings(state: TreeState, id: string, toIndex: number): TreeState {
-  const item = find(state, id);
-  if (!item) return state;
-  const siblings = siblingsOf(state, item);
-  const from = siblings.indexOf(item);
-  if (toIndex < 0 || toIndex >= siblings.length || toIndex === from) return state;
-
-  if (item.parentId === null) {
-    const groups = toGroups(state.items);
-    const [moved] = groups.splice(from, 1);
-    groups.splice(toIndex, 0, moved!);
-    return { ...state, items: flatten(groups), dirty: true };
+  if (placement.parentId !== null) {
+    const parent = find(state, placement.parentId);
+    // Only a root item takes children, and an item that has some cannot become one.
+    if (!parent || parent.parentId !== null || parent.id === id || hasChildren(state, id)) {
+      return false;
+    }
   }
-  const groups = toGroups(state.items).map((group) => {
-    if (group.item.id !== item.parentId) return group;
-    const children = [...group.children];
-    const [moved] = children.splice(from, 1);
-    children.splice(toIndex, 0, moved!);
-    return { ...group, children };
-  });
-  return { ...state, items: flatten(groups), dirty: true };
+  if (placement.afterId !== null) {
+    const anchor = find(state, placement.afterId);
+    if (!anchor || anchor.id === id || anchor.parentId !== placement.parentId) return false;
+  }
+  return true;
 }
 
 export function treeReducer(state: TreeState, action: TreeAction): TreeState {
@@ -151,47 +122,18 @@ export function treeReducer(state: TreeState, action: TreeAction): TreeState {
         items: state.items.filter((item) => item.id !== action.id && item.parentId !== action.id),
       };
     }
-    case 'move': {
-      const item = find(state, action.id);
-      if (!item || !canMove(state, action.id, action.by)) return state;
-      return placeAmongSiblings(
-        state,
-        action.id,
-        siblingsOf(state, item).indexOf(item) + action.by,
-      );
-    }
-    case 'moveOver': {
-      const item = find(state, action.id);
-      const over = find(state, action.overId);
-      // A drag only reorders siblings: the level changes with the buttons.
-      if (!item || !over || item.parentId !== over.parentId) return state;
-      return placeAmongSiblings(state, action.id, siblingsOf(state, item).indexOf(over));
-    }
-    case 'indent': {
-      if (!canIndent(state, action.id)) return state;
-      const parent = previousRoot(state, action.id)!;
-      const groups = toGroups(state.items)
-        .filter((group) => group.item.id !== action.id)
-        .map((group) => {
-          if (group.item.id !== parent.id) return group;
-          const moved = find(state, action.id)!;
-          return { ...group, children: [...group.children, { ...moved, parentId: parent.id }] };
-        });
-      return { ...state, items: flatten(groups), dirty: true };
-    }
-    case 'outdent': {
-      const item = find(state, action.id);
-      if (!item || item.parentId === null) return state;
-      const groups: Group[] = [];
-      for (const group of toGroups(state.items)) {
-        if (group.item.id !== item.parentId) {
-          groups.push(group);
-          continue;
-        }
-        groups.push({ ...group, children: group.children.filter((child) => child.id !== item.id) });
-        groups.push({ item: { ...item, parentId: null }, children: [] });
-      }
-      return { ...state, items: flatten(groups), dirty: true };
+    case 'reposition': {
+      const { id, parentId, afterId } = action;
+      if (!canReposition(state, id, { parentId, afterId })) return state;
+      const rows = withDepth(state.items);
+      const now = currentPlacement(rows, id);
+      if (now.parentId === parentId && now.afterId === afterId) return state;
+      const moved = applyPlacement(rows, id, { parentId, afterId });
+      return {
+        ...state,
+        dirty: true,
+        items: moved.map(({ depth: _depth, ...item }) => item),
+      };
     }
     case 'reset':
       return initialTreeState(action.menu);
