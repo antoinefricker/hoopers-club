@@ -26,7 +26,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 015 | Site header                    | 003, 006   | yes         |
 | 016 | Demo seed                      | 010, 015   |             |
 | 017 | Page tree drag and drop        | 008        | yes         |
-| 018 | Menu item drag and drop        | 010, 017   |             |
+| 018 | Menu item drag and drop        | 010, 017   | yes         |
 | 011 | Infrastructure and deployment  | 010, 015   |             |
 | 009 | Posts                          | 007        |             |
 | 012 | Push notifications             | 009        |             |

@@ -1,6 +1,6 @@
 # Plan 018 — Menu item drag and drop
 
-Status: draft
+Status: done
 
 Source: the request to give the items of a menu the drag and drop of the page list, and to share the code between the two. Plan 017 ([017-page-drag-and-drop-12-2026.md](017-page-drag-and-drop-12-2026.md)) gave `/admin/pages` a handle that moves a page between rows and, with a sideways drag, between levels. Plan 010 ([010-menus-12-2026.md](010-menus-12-2026.md)) gave `/admin/menus` a different gesture: the handle only reorders among siblings, and four buttons per item (up, down, indent, outdent) change the level.
 
@@ -112,3 +112,11 @@ Commit: `docs: document the menu item drag and drop`
 - `documentation/roadmap.md`: add 018 to the table and a scope entry. `documentation/plans/index.md`: the list. Set this plan to `Status: done` when everything is merged.
 - Backlog: read it first and name the items touched. At the time of writing, the only open item of the menus section is the cache of the menu tree on public requests, which this plan does not touch, and none of the others concerns the page tree or the menu editor.
 - No schema change, so `documentation/database-diagram.mermaid` stays as it is.
+
+## Changes from the plan
+
+- The shared files are `lib/tree-drop.ts`, `components/sortable-tree/use-tree-drag.ts`, `sortable-tree.tsx` and `tree-row.tsx` (the handle and `useTreeRow`). `INDENT_PX` lives in `use-tree-drag.ts`, and `PAGE_TREE` and `MENU_TREE` (the depth and the pinned row of each tree) in `page-drop.ts` and `tree-state.ts`.
+- The tests of the projection were moved to `lib/tree-drop.test.ts`, run for both depth limits; `page-drop.test.ts` only keeps what the page tree adds (3 levels, the home page) and `moveEffects`.
+- The level of a menu item is drawn with a padding on its row, not a margin: a margin moves the box of the item while it is dragged, and the drag and drop library compensates by moving the pointer offset back, which made a sideways drag oscillate and drop at the wrong level.
+- The library swallows the first click for a few milliseconds after a drop. The end to end helper `dragByHandle` (`e2e/support/drag.ts`, which `dragPage` and `dragItem` now use) waits 100ms after letting go, so that a test that clicks right after a drag is not ignored. The 100ms is the only fixed delay of the helper.
+- The first end to end test of the menus, which built a child with the indent button, now builds it with a sideways drag.
