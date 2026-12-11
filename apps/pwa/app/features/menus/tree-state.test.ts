@@ -3,9 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   canAddItem,
-  canIndent,
-  canMove,
-  canOutdent,
+  canReposition,
   type DraftItem,
   initialTreeState,
   problemsOf,
@@ -119,158 +117,106 @@ describe('remove', () => {
   });
 });
 
-describe('move', () => {
-  it('moves a root item with its children', () => {
-    expect(order(run(sample(), { type: 'move', id: 'b', by: -1 }))).toEqual([
-      'b',
-      'a',
-      'a1',
-      'a2',
-      'c',
-      'c1',
-    ]);
-    expect(order(run(sample(), { type: 'move', id: 'a', by: 1 }))).toEqual([
-      'b',
-      'a',
-      'a1',
-      'a2',
-      'c',
-      'c1',
-    ]);
+describe('reposition', () => {
+  const place = (
+    state: TreeState,
+    id: string,
+    parentId: string | null,
+    afterId: string | null,
+  ): TreeState => treeReducer(state, { type: 'reposition', id, parentId, afterId });
+
+  it('moves a root item with its children after another root item', () => {
+    const state = place(sample(), 'a', null, 'b');
+
+    expect(order(state)).toEqual(['b', 'a', 'a1', 'a2', 'c', 'c1']);
+    expect(parents(state)).toEqual([null, null, 'a', 'a', null, 'c']);
+    expect(state.dirty).toBe(true);
   });
 
-  it('moves a child among its own siblings only', () => {
-    expect(order(run(sample(), { type: 'move', id: 'a2', by: -1 }))).toEqual([
-      'a',
-      'a2',
-      'a1',
-      'b',
-      'c',
-      'c1',
-    ]);
+  it('moves a root item first', () => {
+    expect(order(place(sample(), 'c', null, null))).toEqual(['c', 'c1', 'a', 'a1', 'a2', 'b']);
   });
 
-  it('does nothing at the ends', () => {
-    const before = sample();
-    expect(canMove(before, 'a', -1)).toBe(false);
-    expect(canMove(before, 'c', 1)).toBe(false);
-    expect(canMove(before, 'a1', -1)).toBe(false);
-    expect(canMove(before, 'a2', 1)).toBe(false);
-    expect(canMove(before, 'c1', 1)).toBe(false);
-    expect(canMove(before, 'b', 1)).toBe(true);
-    expect(run(before, { type: 'move', id: 'a', by: -1 })).toBe(before);
-    expect(run(before, { type: 'move', id: 'zzz', by: 1 })).toBe(before);
-  });
-});
-
-describe('moveOver (a drag)', () => {
-  it('puts an item where the one it is dropped on was, among siblings', () => {
-    expect(order(run(sample(), { type: 'moveOver', id: 'a', overId: 'c' }))).toEqual([
-      'b',
-      'c',
-      'c1',
-      'a',
-      'a1',
-      'a2',
-    ]);
-    expect(order(run(sample(), { type: 'moveOver', id: 'c', overId: 'a' }))).toEqual([
-      'c',
-      'c1',
-      'a',
-      'a1',
-      'a2',
-      'b',
-    ]);
-    expect(order(run(sample(), { type: 'moveOver', id: 'a1', overId: 'a2' }))).toEqual([
-      'a',
-      'a2',
-      'a1',
-      'b',
-      'c',
-      'c1',
-    ]);
+  it('moves a child among its own siblings', () => {
+    expect(order(place(sample(), 'a2', 'a', null))).toEqual(['a', 'a2', 'a1', 'b', 'c', 'c1']);
   });
 
-  it('does not change the level: a drop on an item of another group does nothing', () => {
-    const before = sample();
-    expect(run(before, { type: 'moveOver', id: 'a1', overId: 'b' })).toBe(before);
-    expect(run(before, { type: 'moveOver', id: 'b', overId: 'a1' })).toBe(before);
-    expect(run(before, { type: 'moveOver', id: 'a1', overId: 'c1' })).toBe(before);
-  });
-});
+  it('moves a child under another root item, first or after one of its children', () => {
+    const first = place(sample(), 'a1', 'c', null);
+    expect(order(first)).toEqual(['a', 'a2', 'b', 'c', 'a1', 'c1']);
+    expect(first.items.find((entry) => entry.id === 'a1')?.parentId).toBe('c');
 
-describe('indent', () => {
-  it('makes a root item the last child of the root item before it', () => {
-    const state = run(sample(), { type: 'indent', id: 'b' });
+    const last = place(sample(), 'a1', 'c', 'c1');
+    expect(order(last)).toEqual(['a', 'a2', 'b', 'c', 'c1', 'a1']);
+  });
+
+  it('makes a root item a child of the root item above it', () => {
+    const state = place(sample(), 'b', 'a', 'a2');
 
     expect(order(state)).toEqual(['a', 'a1', 'a2', 'b', 'c', 'c1']);
     expect(parents(state)).toEqual([null, 'a', 'a', 'a', null, 'c']);
   });
 
-  it('is not possible for the first item, or for an item that has children', () => {
-    const before = sample();
-    expect(canIndent(before, 'a')).toBe(false);
-    expect(canIndent(before, 'c')).toBe(false);
-    expect(canIndent(before, 'a1')).toBe(false);
-    expect(canIndent(before, 'b')).toBe(true);
-    expect(run(before, { type: 'indent', id: 'a' })).toBe(before);
-    expect(run(before, { type: 'indent', id: 'c' })).toBe(before);
-    expect(run(before, { type: 'indent', id: 'a1' })).toBe(before);
-  });
-});
-
-describe('outdent', () => {
-  it('puts a child right after its parent and the siblings that follow it', () => {
-    const state = run(sample(), { type: 'outdent', id: 'a1' });
+  it('brings a child back to the root, after its former parent and the children left under it', () => {
+    const state = place(sample(), 'a1', null, 'a');
 
     expect(order(state)).toEqual(['a', 'a2', 'a1', 'b', 'c', 'c1']);
     expect(parents(state)).toEqual([null, 'a', null, null, null, 'c']);
   });
 
-  it('works for the last child too, and is not possible for a root item', () => {
+  it('does nothing, and keeps the menu clean, when the item is already there', () => {
     const before = sample();
-    expect(order(run(before, { type: 'outdent', id: 'c1' }))).toEqual([
-      'a',
-      'a1',
-      'a2',
-      'b',
-      'c',
-      'c1',
-    ]);
-    expect(parents(run(before, { type: 'outdent', id: 'c1' }))).toEqual([
-      null,
-      'a',
-      'a',
-      null,
-      null,
-      null,
-    ]);
-    expect(canOutdent(before, 'a')).toBe(false);
-    expect(canOutdent(before, 'a1')).toBe(true);
-    expect(run(before, { type: 'outdent', id: 'a' })).toBe(before);
+
+    expect(place(before, 'a1', 'a', null)).toBe(before);
+    expect(place(before, 'b', null, 'a')).toBe(before);
+    expect(place(before, 'a', null, null)).toBe(before);
+  });
+
+  it('refuses what the rules of a menu refuse', () => {
+    const before = sample();
+
+    // An item that has children cannot become a child (a third level).
+    expect(place(before, 'a', 'c', null)).toBe(before);
+    // A child cannot get children.
+    expect(place(before, 'b', 'a1', null)).toBe(before);
+    // An item is not its own parent.
+    expect(place(before, 'b', 'b', null)).toBe(before);
+    // The anchor has to be a child of the parent, and not the item itself.
+    expect(place(before, 'b', 'c', 'a1')).toBe(before);
+    expect(place(before, 'b', null, 'a1')).toBe(before);
+    expect(place(before, 'b', null, 'b')).toBe(before);
+    // Unknown items.
+    expect(place(before, 'x', null, null)).toBe(before);
+    expect(place(before, 'b', 'x', null)).toBe(before);
+    expect(place(before, 'b', null, 'x')).toBe(before);
+  });
+
+  it('tells what can be done with canReposition', () => {
+    const before = sample();
+
+    expect(canReposition(before, 'a1', { parentId: 'c', afterId: 'c1' })).toBe(true);
+    expect(canReposition(before, 'a', { parentId: 'c', afterId: null })).toBe(false);
   });
 
   it('never leaves more than two levels, whatever the order of the changes', () => {
     let state = sample();
     const actions: TreeAction[] = [
-      { type: 'indent', id: 'b' },
-      { type: 'outdent', id: 'a1' },
-      { type: 'indent', id: 'a1' },
-      { type: 'indent', id: 'c' },
-      { type: 'outdent', id: 'a' },
-      { type: 'move', id: 'b', by: -1 },
+      { type: 'reposition', id: 'b', parentId: 'a', afterId: 'a2' },
+      { type: 'reposition', id: 'a1', parentId: null, afterId: 'a' },
+      { type: 'reposition', id: 'a1', parentId: 'c', afterId: null },
+      { type: 'reposition', id: 'c', parentId: 'a', afterId: null },
+      { type: 'reposition', id: 'a', parentId: null, afterId: 'c' },
+      { type: 'reposition', id: 'b', parentId: null, afterId: null },
     ];
     for (const action of actions) {
       state = treeReducer(state, action);
-      const ids = new Set(state.items.map((entry) => entry.id));
       for (const entry of state.items) {
         if (entry.parentId === null) continue;
         expect(state.items.find((other) => other.id === entry.parentId)?.parentId).toBeNull();
-        expect(ids.has(entry.parentId)).toBe(true);
       }
-      // A child always follows its parent or a sibling.
-      const firstChild = state.items.findIndex((entry) => entry.parentId !== null);
-      if (firstChild !== -1) expect(state.items[0]!.parentId).toBeNull();
+      // A child always comes after its parent, and the list keeps every item.
+      expect(state.items).toHaveLength(6);
+      expect(state.items[0]!.parentId).toBeNull();
     }
   });
 });
@@ -314,7 +260,11 @@ describe('toSaveInput', () => {
 
   it('follows the changes', () => {
     const input = toSaveInput(
-      run(sample(), { type: 'move', id: 'c', by: -1 }, { type: 'remove', id: 'a1' }),
+      run(
+        sample(),
+        { type: 'reposition', id: 'c', parentId: null, afterId: 'a' },
+        { type: 'remove', id: 'a1' },
+      ),
     );
 
     expect(input.items.map((entry) => [entry.id, entry.position])).toEqual([
