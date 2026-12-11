@@ -1,8 +1,8 @@
-import { Globe, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { Card, CardDescription, CardTitle } from '~/components/ui/card';
-import { adminIcons } from '~/features/admin/icons';
+import { adminIcons, siteIcon } from '~/features/admin/icons';
 import { adminNavigation, type AdminNavItem, adminPermissions } from '~/features/admin/navigation';
 import { requireRole } from '~/lib/session.server';
 
@@ -23,7 +23,7 @@ const siteCard = {
   key: 'site',
   label: 'Accéder au site',
   to: '/',
-  icon: Globe,
+  icon: siteIcon,
   description: 'Voir le site tel que le voient les visiteurs.',
 };
 

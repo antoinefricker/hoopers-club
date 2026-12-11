@@ -72,6 +72,16 @@ describe('AdminLayout', () => {
     expect(within(navigation).queryByText('Mon compte')).not.toBeInTheDocument();
   });
 
+  it('links to the public site right under the dashboard', () => {
+    renderAdmin(none);
+
+    const navigation = screen.getByRole('list', { name: 'Administration' });
+    expect(within(navigation).getByRole('link', { name: 'Accéder au site' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+  });
+
   it('shows only the items it is given, in a labelled navigation', () => {
     renderAdmin({
       pages: false,
@@ -88,6 +98,7 @@ describe('AdminLayout', () => {
     const links = within(navigation).getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([
       'Tableau de bord',
+      'Accéder au site',
       'Utilisateurs',
       'Invitations',
     ]);
@@ -173,6 +184,8 @@ describe('AdminLayout', () => {
     expect(screen.getByRole('link', { name: 'HoopersClub' })).toHaveFocus();
     await person.tab();
     expect(screen.getByRole('link', { name: 'Tableau de bord' })).toHaveFocus();
+    await person.tab();
+    expect(screen.getByRole('link', { name: 'Accéder au site' })).toHaveFocus();
     await person.tab();
     expect(screen.getByRole('link', { name: 'Utilisateurs' })).toHaveFocus();
   });

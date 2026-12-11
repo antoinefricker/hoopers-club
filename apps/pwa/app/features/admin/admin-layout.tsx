@@ -1,8 +1,7 @@
 import { LogOut, User } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Form, Link, NavLink } from 'react-router';
 
-import { Button } from '~/components/ui/button';
 import {
   Sidebar,
   SidebarContent,
@@ -20,7 +19,7 @@ import {
 } from '~/components/ui/sidebar';
 import { TooltipProvider } from '~/components/ui/tooltip';
 
-import { adminIcons } from './icons';
+import { adminIcons, siteIcon } from './icons';
 import type { AdminNavItem } from './navigation';
 
 type NavGroup = { section: string | undefined; items: AdminNavItem[] };
@@ -57,6 +56,21 @@ function NavItem({ item }: { item: AdminNavItem }) {
   );
 }
 
+/** The way back to the public site, listed right under the dashboard. */
+function SiteItem() {
+  const Icon = siteIcon;
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild>
+        <Link to="/">
+          <Icon aria-hidden="true" />
+          Accéder au site
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
 type AdminLayoutProps = {
   user: { name: string; email: string };
   items: AdminNavItem[];
@@ -80,7 +94,12 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
                 <SidebarMenu aria-label="Administration">
                   {groupItems(items).map((group) =>
                     group.section === undefined ? (
-                      group.items.map((item) => <NavItem key={item.key} item={item} />)
+                      group.items.map((item) => (
+                        <Fragment key={item.key}>
+                          <NavItem item={item} />
+                          {item.key === 'dashboard' ? <SiteItem /> : null}
+                        </Fragment>
+                      ))
                     ) : (
                       <SidebarMenuItem key={group.section} className="mt-4">
                         <SidebarGroupLabel className="h-9 text-base font-semibold after:ml-3 after:h-px after:flex-1 after:bg-sidebar-border after:content-['']">
@@ -103,18 +122,28 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
               <p className="truncate font-medium">{user.name}</p>
               <p className="truncate text-xs text-muted-foreground">{user.email}</p>
             </div>
-            <Button asChild variant="ghost" className="w-full justify-start">
-              <NavLink to="/admin/compte">
-                <User aria-hidden="true" />
-                Mon compte
-              </NavLink>
-            </Button>
-            <Form method="post" action="/auth/deconnexion">
-              <Button type="submit" variant="outline" className="w-full">
-                <LogOut aria-hidden="true" />
-                Se déconnecter
-              </Button>
-            </Form>
+            <SidebarMenu aria-label="Compte">
+              <SidebarMenuItem>
+                <NavLink to="/admin/compte">
+                  {({ isActive }) => (
+                    <SidebarMenuButton asChild isActive={isActive}>
+                      <span>
+                        <User aria-hidden="true" />
+                        Mon compte
+                      </span>
+                    </SidebarMenuButton>
+                  )}
+                </NavLink>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <Form method="post" action="/auth/deconnexion">
+                  <SidebarMenuButton type="submit">
+                    <LogOut aria-hidden="true" />
+                    Se déconnecter
+                  </SidebarMenuButton>
+                </Form>
+              </SidebarMenuItem>
+            </SidebarMenu>
           </SidebarFooter>
         </Sidebar>
         <SidebarInset>

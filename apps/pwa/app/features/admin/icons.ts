@@ -1,6 +1,7 @@
 import {
   Blocks,
   FileText,
+  Globe,
   Images,
   LayoutDashboard,
   ListTree,
@@ -24,3 +25,6 @@ export const adminIcons = {
   siteHeader: PanelTop,
   menus: ListTree,
 } satisfies Record<AdminNavItem['key'], unknown>;
+
+/** The icon of the link to the public site. */
+export const siteIcon = Globe;
