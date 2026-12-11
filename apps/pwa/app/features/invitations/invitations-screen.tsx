@@ -112,7 +112,7 @@ export function InvitationsScreen({
               <TableHead>Invitée par</TableHead>
               <TableHead>Expire le</TableHead>
               <TableHead>État</TableHead>
-              <TableHead className="text-right">
+              <TableHead className="w-px text-right">
                 <span className="sr-only">Actions</span>
               </TableHead>
             </TableRow>
@@ -129,7 +129,7 @@ export function InvitationsScreen({
                     {invitation.status === 'expired' ? 'Expirée' : 'En attente'}
                   </Badge>
                 </TableCell>
-                <TableCell>
+                <TableCell className="w-px">
                   <div className="flex justify-end gap-2">
                     <Form method="post">
                       <input type="hidden" name="intent" value="resend" />

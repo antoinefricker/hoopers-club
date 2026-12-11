@@ -143,7 +143,7 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
               <TableHead className={COUNTER_COLUMN}>Images</TableHead>
               <TableHead className={COUNTER_COLUMN}>Blocs</TableHead>
               <TableHead className={COUNTER_COLUMN}>Pages</TableHead>
-              <TableHead>
+              <TableHead className="w-px text-right">
                 <span className="sr-only">Actions</span>
               </TableHead>
             </TableRow>
@@ -177,9 +177,11 @@ function ScopeRow({ scope }: { scope: ScopesScreenProps['scopes'][number] }) {
       <TableCell>{scope.imageCount}</TableCell>
       <TableCell>{scope.blockTypeRuleCount}</TableCell>
       <TableCell>{scope.pageCount}</TableCell>
-      <TableCell className="flex justify-end gap-2">
-        <RenameDialog scope={scope} />
-        <DeleteDialog scope={scope} inUse={inUse} />
+      <TableCell className="w-px">
+        <div className="flex justify-end gap-2">
+          <RenameDialog scope={scope} />
+          <DeleteDialog scope={scope} inUse={inUse} />
+        </div>
       </TableCell>
     </TableRow>
   );
