@@ -50,7 +50,24 @@ Outside production the seed also creates one demo account per other level, to tr
 | `member@hoopers-club.local`  | Member (global)        |
 | `viewer@hoopers-club.local`  | Viewer (no extra role) |
 
+The demo content adds three accounts with a role on one scope (a team), and one pending invitation:
+
+| Account                            | Role                                      |
+| ---------------------------------- | ----------------------------------------- |
+| `coach-sm1@hoopers-club.local`     | Editor on the scope `2026-sm1`            |
+| `coach-sf1@hoopers-club.local`     | Editor on the scope `2026-sf1`            |
+| `resp-jeunes@hoopers-club.local`   | Manager on the scope `2026-u13-m`         |
+| `nouveau-coach@hoopers-club.local` | Pending invitation (editor, `2026-u13-m`) |
+
 An existing local database keeps the passwords it already has: run `make db-reset` to get these ones.
+
+### Demo content
+
+Outside production, `make db-seed` also imports a demo club (plan 016) from `packages/seed/data`: four scopes, a media library, 17 pages that cover every publication status, scope mode and restricted role, the header, the two menus, a redirect and the invitation above. It is meant to present the site, and it is the reference data of the end-to-end tests, which only read it (`apps/pwa/e2e/support/demo.ts` names it).
+
+- The import goes through the domain modules of `packages/core`, as the first admin, and checks every file before it writes anything. It never overwrites: when the site already has a page, it stops and says so. Run `make db-reset` to start over. It refuses to run when `NODE_ENV` is `production`.
+- To change the demo, edit it in the administration, then run `make db-export-seed` and review `git diff packages/seed/data`. The export rewrites the whole folder: JSON for the structure, one Markdown file per text block, and the original images. References are by name (a scope by its name, an image by its file, a page by its path), never by id, and the base accounts are left out.
+- The invitation expires 7 days after the import: reset the database shortly before a presentation.
 
 ### Signing in locally
 
