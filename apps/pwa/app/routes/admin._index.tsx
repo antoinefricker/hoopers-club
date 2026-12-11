@@ -73,7 +73,7 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
   }));
 
   return (
-    <div className="grid max-w-3xl gap-6">
+    <div className="grid gap-6">
       <h1 className="text-3xl font-bold">Tableau de bord</h1>
       <DashboardLink item={siteCard} />
       {groups.map((group) => (
