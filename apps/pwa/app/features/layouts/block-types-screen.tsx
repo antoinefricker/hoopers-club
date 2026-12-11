@@ -111,9 +111,11 @@ function ContentTypeSection({
           <TableHeader>
             <TableRow>
               <TableHead>Type de bloc</TableHead>
-              <TableHead>Périmètre</TableHead>
-              <TableHead>Pour l’ajouter</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="w-[180px]">Périmètre</TableHead>
+              <TableHead className="w-[180px]">Pour l’ajouter</TableHead>
+              <TableHead className="w-px text-right">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -185,7 +187,7 @@ function RuleRow({ rule }: { rule: BlockTypeRuleSummary }) {
       </TableCell>
       <TableCell>{scope}</TableCell>
       <TableCell>{role}</TableCell>
-      <TableCell className="text-right">
+      <TableCell className="w-px text-right">
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button

@@ -31,7 +31,7 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Form, Link, useNavigation, useSubmit } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -152,6 +152,22 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
   );
+
+  // A click anywhere but on the handle of the page taken drops it where it is, like the space bar,
+  // and lets go of it. A pointer drag is not concerned: its press began before it started.
+  const dragging = drag !== null;
+  useEffect(() => {
+    if (!dragging) return;
+    function dropOnClickOutside(event: PointerEvent) {
+      if (event.target instanceof Element && event.target.closest('[aria-pressed="true"]')) return;
+      const handle = document.activeElement as HTMLElement | null;
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ' }));
+      // The library gives the focus back to the handle once the page is dropped, a frame later.
+      requestAnimationFrame(() => requestAnimationFrame(() => handle?.blur()));
+    }
+    document.addEventListener('pointerdown', dropOnClickOutside, true);
+    return () => document.removeEventListener('pointerdown', dropOnClickOutside, true);
+  }, [dragging]);
 
   // While a move is saved the list already shows it; if the server refuses, the loader's order
   // comes back with the alert.
@@ -275,9 +291,9 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
               <TableRow>
                 <TableHead>Titre</TableHead>
                 <TableHead>État</TableHead>
-                <TableHead>Visible par</TableHead>
-                <TableHead>Périmètre</TableHead>
-                <TableHead className="text-right">
+                <TableHead className="w-[180px]">Visible par</TableHead>
+                <TableHead className="w-[180px]">Périmètre</TableHead>
+                <TableHead className="w-px text-right">
                   <span className="sr-only">Actions</span>
                 </TableHead>
               </TableRow>
@@ -294,6 +310,7 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
                     names={names}
                     now={now}
                     depth={drag?.activeId === item.id && projection ? projection.depth : item.depth}
+                    folded={drag?.activeId === item.id ? hidden.size : 0}
                   />
                 ))}
               </SortableContext>
@@ -347,12 +364,15 @@ function PageRow({
   names,
   now,
   depth,
+  folded,
 }: {
   item: PageTreeItem;
   names: ReadonlyMap<string, string>;
   now: Date;
   /** The level shown: the projected one while the page is dragged. */
   depth: number;
+  /** How many sub-pages are folded under the page while it is moved. */
+  folded: number;
 }) {
   // The home page stays where it is: its handle is there but off.
   const {
@@ -376,7 +396,11 @@ function PageRow({
         transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
         transition,
       }}
-      className={isDragging ? 'relative z-10 bg-muted opacity-80' : undefined}
+      className={
+        isDragging
+          ? 'relative z-10 [&>td]:bg-muted [&>td]:shadow-[inset_0_-2px_0_0_var(--color-brand)]'
+          : undefined
+      }
     >
       <TableCell>
         <div
@@ -393,6 +417,15 @@ function PageRow({
             aria-label={`Déplacer la page ${item.title} par glisser-déposer`}
             {...attributes}
             {...listeners}
+            onClick={(event) => {
+              // A click that is not a drag (and not the click a key press makes, which has no
+              // `detail`) takes the page for a keyboard drag, or drops it if it is already taken.
+              if (event.detail === 0) return;
+              event.currentTarget.focus();
+              event.currentTarget.dispatchEvent(
+                new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true }),
+              );
+            }}
           >
             <GripVertical aria-hidden="true" />
           </Button>
@@ -404,6 +437,8 @@ function PageRow({
               <TooltipContent>{publicPath(item.path)}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
+          {/* The sub-pages folded away while the page is moved are counted. */}
+          {folded > 0 && <span className="text-sm text-muted-foreground">(+ {folded})</span>}
         </div>
       </TableCell>
       <TableCell>
@@ -434,8 +469,8 @@ function PageRow({
           </Inheritable>
         )}
       </TableCell>
-      <TableCell>
-        <div className="flex flex-wrap justify-end gap-2">
+      <TableCell className="w-px">
+        <div className="flex justify-end gap-2">
           <Button asChild variant="outline" size="icon-sm">
             <Link
               to={`/admin/pages/${item.id}`}

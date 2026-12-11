@@ -12,11 +12,20 @@ type PaginationProps = {
   /** What is counted, capitalized: "Images" gives "Images 1 à 24 sur 53". */
   itemsLabel: string;
   /** The address of a page, keeping the search and the filters. */
-  hrefFor: (page: number) => string;
+  hrefFor?: (page: number) => string;
+  /** Where the page is not in the address (a dialog): the page numbers are buttons that call it. */
+  onPageChange?: (page: number) => void;
 };
 
 /** The count of what is shown and the numbered links to the pages of a list. */
-export function Pagination({ page, pageSize, total, itemsLabel, hrefFor }: PaginationProps) {
+export function Pagination({
+  page,
+  pageSize,
+  total,
+  itemsLabel,
+  hrefFor,
+  onPageChange,
+}: PaginationProps) {
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const firstShown = (page - 1) * pageSize + 1;
   const lastShown = Math.min(page * pageSize, total);
@@ -34,10 +43,21 @@ export function Pagination({ page, pageSize, total, itemsLabel, hrefFor }: Pagin
                 <span aria-hidden="true" className="px-2 text-muted-foreground">
                   …
                 </span>
+              ) : onPageChange ? (
+                <Button
+                  type="button"
+                  variant={item === page ? 'default' : 'ghost'}
+                  size="sm"
+                  aria-label={`Page ${item}`}
+                  aria-current={item === page ? 'page' : undefined}
+                  onClick={() => onPageChange(item)}
+                >
+                  {item}
+                </Button>
               ) : (
                 <Button asChild variant={item === page ? 'default' : 'ghost'} size="sm">
                   <Link
-                    to={hrefFor(item)}
+                    to={hrefFor?.(item) ?? '#'}
                     aria-label={`Page ${item}`}
                     aria-current={item === page ? 'page' : undefined}
                   >

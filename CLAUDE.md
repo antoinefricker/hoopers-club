@@ -66,6 +66,20 @@ The source of truth for the stack, architecture, access model and module specifi
 - Set `<html lang="fr">` and use `Intl` with the `fr-FR` locale for dates and numbers.
 - Use a global date format defined as `DD/MM/YYYY`.
 
+## UI (PWA)
+
+- List screens (tables of the administration):
+  - The "Visible par" (audience) and "Périmètre" (scope) columns are 180px wide.
+  - The actions column has no visible header label and takes the minimum width: its header and cells are `w-px` and the buttons stay on one line. Keep an `sr-only` "Actions" label in the header for screen readers.
+  - A numeric column (a counter) is 90px wide, set on its header (`w-[90px] min-w-[90px] max-w-[90px]`), so that the text columns get the rest of the table.
+  - The search field of a list has no validation: no search button. Its label is visible only when the field is shown next to other fields that have a label (filters, for example), so that the row is aligned; alone, it has no visible label. It always keeps an `aria-label` for screen readers.
+  - Use the shared `SearchInput` component (`apps/pwa/app/components/search-input.tsx`). It sends its form by itself once the typing stops: after 500ms from 3 letters, after 1000ms before that. Enter still sends it at once.
+- Pagination of a list:
+  - Use the shared `Pagination` component (`apps/pwa/app/components/pagination.tsx`), not a custom one.
+  - In a dialog the page is not in the address: give `Pagination` an `onPageChange` instead of `hrefFor`, and keep the page in the state of the dialog.
+  - The page is the `page` search parameter, counted from 1 and left out for the first page. Anything that is not a positive integer means the first page. Keep the search and the filters in the address of each page.
+  - The page size is set by the query in `packages/core` (20 by default, 24 for images), never in the screen. The loader passes `page` and returns `page`, `pageSize` and `total` to the screen.
+
 ## Architecture rules
 
 - There is no separate API. Route loaders and actions in `apps/pwa` stay thin: they parse input, check access, call the domain modules in `packages/core` and return the result.

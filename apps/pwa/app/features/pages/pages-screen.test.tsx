@@ -305,6 +305,76 @@ describe('PagesScreen', () => {
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     });
 
+    it('starts a keyboard drag when the handle is clicked, and drops the page with the space bar', async () => {
+      const { submissions } = renderScreen({
+        items: [flat('a', 'Alpha'), flat('b', 'Bravo'), flat('c', 'Charlie')],
+      });
+
+      const person = userEvent.setup();
+      await person.click(handle('Alpha'));
+      await person.keyboard('{ArrowDown}');
+      await person.keyboard(' ');
+
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([
+          { intent: 'reposition', id: 'a', parentId: '', afterId: 'b' },
+        ]),
+      );
+    });
+
+    it('drops the page where it is when the handle is clicked again', async () => {
+      const { submissions } = renderScreen({ items: [flat('a', 'Alpha'), flat('b', 'Bravo')] });
+
+      const person = userEvent.setup();
+      await person.click(handle('Alpha'));
+      await person.keyboard('{ArrowDown}');
+      await person.click(handle('Alpha'));
+
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([
+          { intent: 'reposition', id: 'a', parentId: '', afterId: 'b' },
+        ]),
+      );
+    });
+
+    it('counts the sub-pages folded under a page while it is moved', async () => {
+      renderScreen({
+        items: [
+          flat('a', 'Alpha', { hasChildren: true }),
+          flat('a1', 'Premier enfant', { depth: 2, parentId: 'a' }),
+          flat('a2', 'Second enfant', { depth: 2, parentId: 'a' }),
+          flat('b', 'Bravo'),
+        ],
+      });
+
+      expect(screen.queryByText('(+ 2)')).not.toBeInTheDocument();
+      const person = userEvent.setup();
+      await person.click(handle('Alpha'));
+
+      expect(within(row('Alpha')).getByText('(+ 2)')).toBeInTheDocument();
+      await person.keyboard('{Escape}');
+      expect(screen.queryByText('(+ 2)')).not.toBeInTheDocument();
+    });
+
+    it('drops the page where it was moved, and lets go of it, when something else is clicked', async () => {
+      const { submissions } = renderScreen({
+        items: [flat('a', 'Alpha'), flat('b', 'Bravo'), flat('c', 'Charlie')],
+      });
+
+      const person = userEvent.setup();
+      await person.click(handle('Alpha'));
+      await person.keyboard('{ArrowDown}');
+      await person.click(screen.getByRole('heading', { name: 'Pages' }));
+
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([
+          { intent: 'reposition', id: 'a', parentId: '', afterId: 'b' },
+        ]),
+      );
+      await vi.waitFor(() => expect(handle('Alpha')).not.toHaveFocus());
+      expect(handle('Alpha')).not.toHaveAttribute('aria-pressed', 'true');
+    });
+
     it('sends a drop at the top as "first"', async () => {
       const { submissions } = renderScreen({
         items: [flat('a', 'Alpha'), flat('b', 'Bravo'), flat('c', 'Charlie')],
