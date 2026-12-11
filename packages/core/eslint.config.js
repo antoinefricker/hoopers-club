@@ -39,6 +39,10 @@ export default defineConfig([
               message: 'packages/core must not import from apps/*.',
             },
             {
+              group: ['@hoopers-club/seed', '@hoopers-club/seed/*'],
+              message: 'packages/seed is built on top of packages/core, not the other way round.',
+            },
+            {
               group: frameworks,
               message: 'packages/core is framework-agnostic: do not import a web framework.',
             },

@@ -99,30 +99,31 @@ Google only signs in an account that already exists: it is linked to the account
 
 The Makefile is the go-to entry point for everyday tasks. Running `make` with no argument prints the list below. Targets only call `pnpm`, `turbo` or `docker compose`, except `dev-stop`, which uses `pkill`.
 
-| Target          | What it does                                                                                               |
-| --------------- | ---------------------------------------------------------------------------------------------------------- |
-| `help`          | List all targets (default)                                                                                 |
-| `install`       | Install the dependencies only                                                                              |
-| `setup`         | First-time setup: dependencies, `.env`, services, migrations and seed                                      |
-| `dev`           | Start the services if needed, then run the app and the worker in watch mode                                |
-| `dev-stop`      | Stop the app and the worker started by `make dev` (the services keep running)                              |
-| `services-up`   | Start local Postgres, Mailpit and object storage and wait until they are ready                             |
-| `services-down` | Stop local Postgres, Mailpit and object storage (data is kept)                                             |
-| `build`         | Build all apps and packages                                                                                |
-| `start`         | Build, then run the production build of the app and the worker locally                                     |
-| `lint`          | Run ESLint on every package                                                                                |
-| `format`        | Format all files with Prettier                                                                             |
-| `typecheck`     | Run the TypeScript check on every package                                                                  |
-| `test`          | Run unit and component tests (Vitest)                                                                      |
-| `storybook`     | Run Storybook (the block views and editors) on http://localhost:6006                                       |
-| `test-e2e`      | Run end-to-end tests (Playwright, uses the installed Chrome); starts the services                          |
-| `check`         | Run `lint`, `typecheck` and `test`: run before committing                                                  |
-| `db-generate`   | Generate a migration from schema changes; update `documentation/database-diagram.mermaid` at the same time |
-| `db-migrate`    | Apply migrations to the local database                                                                     |
-| `db-seed`       | Create the first account in the local database (see First account)                                         |
-| `db-reset`      | Delete the local database and its data, then migrate and seed again                                        |
-| `db-studio`     | Open Drizzle Studio on the local database                                                                  |
-| `clean`         | Remove build output, test reports and caches (keeps dependencies and `.env`)                               |
+| Target           | What it does                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| `help`           | List all targets (default)                                                                                 |
+| `install`        | Install the dependencies only                                                                              |
+| `setup`          | First-time setup: dependencies, `.env`, services, migrations and seed                                      |
+| `dev`            | Start the services if needed, then run the app and the worker in watch mode                                |
+| `dev-stop`       | Stop the app and the worker started by `make dev` (the services keep running)                              |
+| `services-up`    | Start local Postgres, Mailpit and object storage and wait until they are ready                             |
+| `services-down`  | Stop local Postgres, Mailpit and object storage (data is kept)                                             |
+| `build`          | Build all apps and packages                                                                                |
+| `start`          | Build, then run the production build of the app and the worker locally                                     |
+| `lint`           | Run ESLint on every package                                                                                |
+| `format`         | Format all files with Prettier                                                                             |
+| `typecheck`      | Run the TypeScript check on every package                                                                  |
+| `test`           | Run unit and component tests (Vitest)                                                                      |
+| `storybook`      | Run Storybook (the block views and editors) on http://localhost:6006                                       |
+| `test-e2e`       | Run end-to-end tests (Playwright, uses the installed Chrome); starts the services                          |
+| `check`          | Run `lint`, `typecheck` and `test`: run before committing                                                  |
+| `db-generate`    | Generate a migration from schema changes; update `documentation/database-diagram.mermaid` at the same time |
+| `db-migrate`     | Apply migrations to the local database                                                                     |
+| `db-seed`        | Create the first account in the local database (see First account)                                         |
+| `db-export-seed` | Export the local database to the demo files in `packages/seed/data`                                        |
+| `db-reset`       | Delete the local database and its data, then migrate and seed again                                        |
+| `db-studio`      | Open Drizzle Studio on the local database                                                                  |
+| `clean`          | Remove build output, test reports and caches (keeps dependencies and `.env`)                               |
 
 Pass extra arguments to a script with `ARGS`, for example `make db-generate ARGS="--custom --name=seed"`.
 
