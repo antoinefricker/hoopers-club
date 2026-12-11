@@ -43,11 +43,11 @@ const none = {
 };
 
 describe('AdminLayout', () => {
-  it('shows the signed-in user, the content and a sign-out button', () => {
+  it('shows the signed-in user name but not the email, the content and a sign-out button', () => {
     renderAdmin(none);
 
     expect(screen.getByText('Camille Martin')).toBeInTheDocument();
-    expect(screen.getByText('camille@club.example')).toBeInTheDocument();
+    expect(screen.queryByText('camille@club.example')).not.toBeInTheDocument();
     expect(screen.getByText('Contenu')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeInTheDocument();
   });

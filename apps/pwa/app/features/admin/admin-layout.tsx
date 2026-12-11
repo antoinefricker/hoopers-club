@@ -22,6 +22,10 @@ import { TooltipProvider } from '~/components/ui/tooltip';
 import { adminIcons, siteIcon } from './icons';
 import type { AdminNavItem } from './navigation';
 
+/** A section title: bold, followed by a horizontal line that never gets narrower than 15px. */
+const SECTION_TITLE_CLASS =
+  "h-9 text-base font-semibold after:ml-3 after:h-px after:min-w-[25px] after:flex-1 after:bg-sidebar-border after:content-['']";
+
 type NavGroup = { section: string | undefined; items: AdminNavItem[] };
 
 /** Consecutive items of the same section go under one title; an item without section stands alone. */
@@ -46,7 +50,7 @@ function NavItem({ item }: { item: AdminNavItem }) {
         {({ isActive }) => (
           <SidebarMenuButton asChild isActive={isActive}>
             <span>
-              <Icon aria-hidden="true" />
+              <Icon aria-hidden="true" className={isActive ? 'text-brand' : undefined} />
               {item.label}
             </span>
           </SidebarMenuButton>
@@ -102,7 +106,7 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
                       ))
                     ) : (
                       <SidebarMenuItem key={group.section} className="mt-4">
-                        <SidebarGroupLabel className="h-9 text-base font-semibold after:ml-3 after:h-px after:flex-1 after:bg-sidebar-border after:content-['']">
+                        <SidebarGroupLabel className={SECTION_TITLE_CLASS}>
                           {group.section}
                         </SidebarGroupLabel>
                         <SidebarMenu aria-label={group.section}>
@@ -118,17 +122,16 @@ export function AdminLayout({ user, items, children }: AdminLayoutProps) {
             </SidebarGroup>
           </SidebarContent>
           <SidebarFooter>
-            <div className="px-2 text-sm">
-              <p className="truncate font-medium">{user.name}</p>
-              <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-            </div>
+            <SidebarGroupLabel className={SECTION_TITLE_CLASS}>
+              <span className="min-w-0 truncate">{user.name}</span>
+            </SidebarGroupLabel>
             <SidebarMenu aria-label="Compte">
               <SidebarMenuItem>
                 <NavLink to="/admin/compte">
                   {({ isActive }) => (
                     <SidebarMenuButton asChild isActive={isActive}>
                       <span>
-                        <User aria-hidden="true" />
+                        <User aria-hidden="true" className={isActive ? 'text-brand' : undefined} />
                         Mon compte
                       </span>
                     </SidebarMenuButton>
