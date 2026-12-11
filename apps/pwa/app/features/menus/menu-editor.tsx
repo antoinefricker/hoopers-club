@@ -7,7 +7,16 @@ import {
   ROUTE_KEYS,
   type RouteKey,
 } from '@hoopers-club/core/menus/types';
-import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import {
+  AppWindowIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  FolderIcon,
+  type LucideIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import {
   type FormEvent,
   type ReactElement,
@@ -57,6 +66,14 @@ const TARGET_TYPES = [
   { value: 'url', label: 'Adresse externe' },
   { value: 'route', label: 'Page intégrée' },
 ] as const;
+
+/** The icon of each type of link, shown on the item so that the types can be told apart at a glance. */
+const TARGET_ICONS: Record<MenuTarget['type'], LucideIcon> = {
+  none: FolderIcon,
+  page: FileTextIcon,
+  url: ExternalLinkIcon,
+  route: AppWindowIcon,
+};
 
 /** The badge of a page that is not public: why the item is not shown on the site. */
 const STATE_LABELS: Record<Exclude<PageState, 'ok'>, string> = {
@@ -131,6 +148,7 @@ function ItemRow({
   const pageState: PageState | null =
     target.type === 'page' ? (page ? page.state : 'deleted') : null;
   const name = item.label.trim() || `élément ${path}`;
+  const TargetIcon = TARGET_ICONS[target.type];
 
   return (
     <li
@@ -148,6 +166,11 @@ function ItemRow({
       <div className="grid gap-2 rounded-lg border bg-card p-3">
         <div className="flex flex-wrap items-center gap-2">
           <TreeDragHandle row={row} label={`Déplacer l’élément ${path}`} />
+          <TargetIcon
+            className="size-4 shrink-0 text-muted-foreground"
+            role="img"
+            aria-label={TARGET_TYPES.find((option) => option.value === target.type)?.label}
+          />
           <span className="font-medium">{name}</span>
           {pageState && pageState !== 'ok' && (
             <Badge variant={pageState === 'deleted' ? 'destructive' : 'secondary'}>

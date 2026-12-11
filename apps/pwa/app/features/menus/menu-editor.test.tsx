@@ -159,6 +159,19 @@ describe('MenuEditor', () => {
     expect(screen.queryByLabelText('Page de l’élément 2')).not.toBeInTheDocument();
   });
 
+  it('tells the type of link of each item with an icon', () => {
+    renderEditor();
+
+    const typeOf = (path: string) =>
+      within(screen.getByRole('listitem', { name: new RegExp(`^Élément ${path} :`) }))
+        .getByRole('img')
+        .getAttribute('aria-label');
+    expect(typeOf('1')).toBe('Page du site');
+    expect(typeOf('2')).toBe('Titre sans lien');
+    expect(typeOf('2.2')).toBe('Adresse externe');
+    expect(typeOf('3')).toBe('Page intégrée');
+  });
+
   it('shows an empty menu as empty', () => {
     renderEditor(menu({ items: [] }));
 
