@@ -120,7 +120,12 @@ export function ImagePicker({
         </DialogHeader>
 
         <form onSubmit={search} role="search">
-          <SearchInput name="q" defaultValue={query} aria-label="Rechercher une image" />
+          <SearchInput
+            name="q"
+            defaultValue={query}
+            placeholder="Nom du fichier ou texte alternatif"
+            aria-label="Rechercher une image"
+          />
         </form>
 
         {!library ? (
