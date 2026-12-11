@@ -1,3 +1,22 @@
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  type DragMoveEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import type { PageTreeItem } from '@hoopers-club/core/pages/types';
 import {
   ArrowDown,
@@ -7,13 +26,14 @@ import {
   Check,
   Eye,
   FileX,
+  GripVertical,
   type LucideIcon,
   NotebookPen,
   Pencil,
   Trash2,
 } from 'lucide-react';
-import type { ComponentProps } from 'react';
-import { Form, Link } from 'react-router';
+import { type ComponentProps, useMemo, useState } from 'react';
+import { Form, Link, useNavigation, useSubmit } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
@@ -39,6 +59,14 @@ import {
 } from '~/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 
+import {
+  applyPlacement,
+  currentPlacement,
+  descendantIds,
+  moveEffects,
+  type Placement,
+  projectDrop,
+} from './page-drop';
 import {
   audienceLabel,
   PUBLICATION_STATE_LABELS,
@@ -83,8 +111,85 @@ export const STATE_ICON: Record<PublicationState, LucideIcon> = {
 /** The public address of a page: the home page is `/`. */
 const publicPath = (path: string) => `/${path}`;
 
+/** The width of one level of the tree in the list: it is also how far a sideways drag counts as one level. */
+const INDENT_PX = 24;
+
+/** A drag in progress: the page, the row it is over and how far it went sideways. */
+type Drag = { activeId: string; overId: string; offsetX: number };
+
 export function PagesScreen({ items, scopeLabels, canCreate, now, result }: PagesScreenProps) {
   const names = new Map(Object.entries(scopeLabels));
+  const submit = useSubmit();
+  const navigation = useNavigation();
+  const [drag, setDrag] = useState<Drag | null>(null);
+  // A move that changes the parent waits for a confirmation.
+  const [pending, setPending] = useState<{ id: string; placement: Placement } | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  // While a move is saved the list already shows it; if the server refuses, the loader's order
+  // comes back with the alert.
+  const saving = navigation.formData?.get('intent') === 'reposition' ? navigation.formData : null;
+  const shown = useMemo(
+    () =>
+      saving
+        ? applyPlacement(items, String(saving.get('id')), {
+            parentId: String(saving.get('parentId') ?? '') || null,
+            afterId: String(saving.get('afterId') ?? '') || null,
+          })
+        : items,
+    [items, saving],
+  );
+
+  // The rows under the dragged page follow it and are not shown while it moves.
+  const hidden = useMemo(
+    () => (drag ? descendantIds(shown, drag.activeId) : new Set<string>()),
+    [drag, shown],
+  );
+  const rows = shown.filter((item) => !hidden.has(item.id));
+  const projection = drag
+    ? projectDrop(shown, drag.activeId, drag.overId, drag.offsetX, INDENT_PX)
+    : null;
+  const titleOf = (id: string | number) => shown.find((item) => item.id === id)?.title ?? '';
+
+  function send(id: string, placement: Placement) {
+    submit(
+      {
+        intent: 'reposition',
+        id,
+        parentId: placement.parentId ?? '',
+        afterId: placement.afterId ?? '',
+      },
+      { method: 'post' },
+    );
+  }
+
+  function onDragStart({ active }: DragStartEvent) {
+    setDrag({ activeId: String(active.id), overId: String(active.id), offsetX: 0 });
+  }
+  function onDragMove({ delta }: DragMoveEvent) {
+    setDrag((current) => (current ? { ...current, offsetX: delta.x } : current));
+  }
+  function onDragOver({ over }: DragOverEvent) {
+    if (over) setDrag((current) => (current ? { ...current, overId: String(over.id) } : current));
+  }
+  function onDragEnd({ active, over, delta }: DragEndEvent) {
+    setDrag(null);
+    if (!over) return;
+    const id = String(active.id);
+    const target = projectDrop(shown, id, String(over.id), delta.x, INDENT_PX);
+    if (!target) return;
+    const now = currentPlacement(shown, id);
+    if (target.parentId === now.parentId && target.afterId === now.afterId) return;
+    const placement = { parentId: target.parentId, afterId: target.afterId };
+    if (target.parentId === now.parentId) send(id, placement);
+    else setPending({ id, placement });
+  }
+
+  const effects = pending ? moveEffects(shown, pending.id, pending.placement) : null;
 
   return (
     <div className="grid gap-6">
@@ -109,25 +214,98 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
       {items.length === 0 ? (
         <p>Aucune page pour le moment.</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Titre</TableHead>
-              <TableHead>État</TableHead>
-              <TableHead>Visible par</TableHead>
-              <TableHead>Périmètre</TableHead>
-              <TableHead className="text-right">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((item) => (
-              <PageRow key={item.id} item={item} names={names} now={now} />
-            ))}
-          </TableBody>
-        </Table>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={onDragStart}
+          onDragMove={onDragMove}
+          onDragOver={onDragOver}
+          onDragEnd={onDragEnd}
+          onDragCancel={() => setDrag(null)}
+          accessibility={{
+            screenReaderInstructions: {
+              draggable:
+                'Pour déplacer une page, appuyez sur la barre d’espace, puis sur les flèches haut et bas, et de nouveau sur la barre d’espace pour la déposer. Échap annule.',
+            },
+            announcements: {
+              onDragStart: ({ active }) => `Page « ${titleOf(active.id)} » prise.`,
+              onDragOver: ({ active, over }) =>
+                over
+                  ? `Page « ${titleOf(active.id)} » au-dessus de « ${titleOf(over.id)} ».`
+                  : undefined,
+              onDragEnd: ({ active }) => `Page « ${titleOf(active.id)} » déposée.`,
+              onDragCancel: ({ active }) => `Déplacement de « ${titleOf(active.id)} » annulé.`,
+            },
+          }}
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Titre</TableHead>
+                <TableHead>État</TableHead>
+                <TableHead>Visible par</TableHead>
+                <TableHead>Périmètre</TableHead>
+                <TableHead className="text-right">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <SortableContext
+                items={rows.map((item) => item.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {rows.map((item) => (
+                  <PageRow
+                    key={item.id}
+                    item={item}
+                    names={names}
+                    now={now}
+                    depth={drag?.activeId === item.id && projection ? projection.depth : item.depth}
+                  />
+                ))}
+              </SortableContext>
+            </TableBody>
+          </Table>
+        </DndContext>
       )}
+
+      <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
+        <AlertDialogContent>
+          {pending && effects && (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Déplacer la page « {titleOf(pending.id)} » ?</AlertDialogTitle>
+                <AlertDialogDescription asChild>
+                  <div className="grid gap-2">
+                    <p>
+                      Son adresse passe de <code>{publicPath(effects.from)}</code> à{' '}
+                      <code>{publicPath(effects.to)}</code>, comme celle de ses sous-pages.
+                    </p>
+                    {effects.redirects && (
+                      <p>Les anciennes adresses redirigent vers les nouvelles.</p>
+                    )}
+                    {effects.scopeChanges && <p>Le périmètre hérité de cette page va changer.</p>}
+                    {effects.audienceChanges && <p>L’audience héritée de cette page va changer.</p>}
+                  </div>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
+                <AlertDialogAction
+                  type="button"
+                  onClick={() => {
+                    send(pending.id, pending.placement);
+                    setPending(null);
+                  }}
+                >
+                  Déplacer la page
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </>
+          )}
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -136,22 +314,56 @@ function PageRow({
   item,
   names,
   now,
+  depth,
 }: {
   item: PageTreeItem;
   names: ReadonlyMap<string, string>;
   now: Date;
+  /** The level shown: the projected one while the page is dragged. */
+  depth: number;
 }) {
+  // The home page stays where it is: its handle is there but off.
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: item.id, disabled: item.path === '' });
   const state = publicationState(item, now);
   const StateIcon = STATE_ICON[state];
   const window = publicationWindow(item);
 
   return (
-    <TableRow>
+    <TableRow
+      ref={setNodeRef}
+      // The page follows the pointer up and down only: sideways, the level changes instead.
+      style={{
+        transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
+        transition,
+      }}
+      className={isDragging ? 'relative z-10 bg-muted opacity-80' : undefined}
+    >
       <TableCell>
         <div
           className="flex items-center gap-2"
-          style={{ paddingLeft: `${(item.depth - 1) * 1.5}rem` }}
+          style={{ paddingLeft: `${(depth - 1) * (INDENT_PX / 16)}rem` }}
         >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            ref={setActivatorNodeRef}
+            className="cursor-grab touch-none disabled:opacity-15"
+            disabled={item.path === ''}
+            aria-label={`Déplacer la page ${item.title} par glisser-déposer`}
+            {...attributes}
+            {...listeners}
+          >
+            <GripVertical aria-hidden="true" />
+          </Button>
           <MoveButton item={item} direction="up" />
           <MoveButton item={item} direction="down" />
           <TooltipProvider>

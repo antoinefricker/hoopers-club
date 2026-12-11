@@ -243,7 +243,8 @@ describe('PagesScreen', () => {
   it('shows a success as a status', () => {
     renderScreen({ result: { ok: true, message: 'La page a été supprimée.' } });
 
-    expect(screen.getByRole('status')).toHaveTextContent('La page a été supprimée.');
+    // The drag and drop library has its own `status` region: the alert is found by its text.
+    expect(screen.getByText('La page a été supprimée.').closest('[role="status"]')).not.toBeNull();
   });
 
   it('explains in a tooltip why a page with sub-pages cannot be deleted', async () => {
