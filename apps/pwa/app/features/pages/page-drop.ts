@@ -13,7 +13,7 @@ export { descendantIds, type Placement, type Projection } from '~/lib/tree-drop'
 const isHome = (item: PageTreeItem) => item.path === '';
 
 /** The page tree has 3 levels, and the home page stays first and fixed. */
-const PAGE_TREE: TreeOptions<PageTreeItem> = { maxDepth: 3, isPinned: isHome };
+export const PAGE_TREE: TreeOptions<PageTreeItem> = { maxDepth: 3, isPinned: isHome };
 
 /** Where a page is now. */
 export const currentPlacement = (items: readonly PageTreeItem[], id: string) =>

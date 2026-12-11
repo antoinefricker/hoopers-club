@@ -1,23 +1,3 @@
-import {
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  type DragMoveEvent,
-  type DragOverEvent,
-  type DragStartEvent,
-  type KeyboardCoordinateGetter,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import type { PageTreeItem } from '@hoopers-club/core/pages/types';
 import {
   CalendarArrowLeft,
@@ -25,15 +5,17 @@ import {
   Check,
   Eye,
   FileX,
-  GripVertical,
   type LucideIcon,
   NotebookPen,
   Pencil,
   Trash2,
 } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, useMemo, useState } from 'react';
 import { Form, Link, useNavigation, useSubmit } from 'react-router';
 
+import { SortableTree, type SortableTreeLabels } from '~/components/sortable-tree/sortable-tree';
+import { TreeDragHandle, useTreeRow } from '~/components/sortable-tree/tree-row';
+import { INDENT_PX, useTreeDrag } from '~/components/sortable-tree/use-tree-drag';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   AlertDialog,
@@ -58,14 +40,7 @@ import {
 } from '~/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 
-import {
-  applyPlacement,
-  currentPlacement,
-  descendantIds,
-  moveEffects,
-  type Placement,
-  projectDrop,
-} from './page-drop';
+import { applyPlacement, moveEffects, PAGE_TREE, type Placement } from './page-drop';
 import {
   audienceLabel,
   PUBLICATION_STATE_LABELS,
@@ -110,64 +85,22 @@ export const STATE_ICON: Record<PublicationState, LucideIcon> = {
 /** The public address of a page: the home page is `/`. */
 const publicPath = (path: string) => `/${path}`;
 
-/** The width of one level of the tree in the list: it is also how far a sideways drag counts as one level. */
-const INDENT_PX = 24;
-
-/** A drag in progress: the page, the row it is over and how far it went sideways. */
-type Drag = {
-  activeId: string;
-  overId: string;
-  offsetX: number;
-  /** How far the arrows left and right moved the page sideways in a keyboard drag. */
-  shift: number;
+/** What is said to a screen reader while a page is dragged. */
+const DRAG_LABELS: SortableTreeLabels = {
+  instructions:
+    'Pour déplacer une page, appuyez sur la barre d’espace, puis sur les flèches haut et bas pour changer sa place et sur les flèches gauche et droite pour changer son niveau, et de nouveau sur la barre d’espace pour la déposer. Échap annule.',
+  picked: (title) => `Page « ${title} » prise.`,
+  over: (title, overTitle) => `Page « ${title} » au-dessus de « ${overTitle} ».`,
+  dropped: (title) => `Page « ${title} » déposée.`,
+  cancelled: (title) => `Déplacement de « ${title} » annulé.`,
 };
-
-/** The arrows go at most two levels either way: a page has 3 levels to choose from. */
-const MAX_SHIFT_PX = 2 * INDENT_PX;
 
 export function PagesScreen({ items, scopeLabels, canCreate, now, result }: PagesScreenProps) {
   const names = new Map(Object.entries(scopeLabels));
   const submit = useSubmit();
   const navigation = useNavigation();
-  const [drag, setDrag] = useState<Drag | null>(null);
   // A move that changes the parent waits for a confirmation.
   const [pending, setPending] = useState<{ id: string; placement: Placement } | null>(null);
-
-  // With the keyboard the arrows up and down pick the row (the sortable list does it), and the
-  // arrows left and right pick the level: each press is one indent, which the screen adds to the
-  // sideways drag of a pointer.
-  const shiftRef = useRef(0);
-  const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
-    if (event.code !== 'ArrowRight' && event.code !== 'ArrowLeft') {
-      return sortableKeyboardCoordinates(event, args);
-    }
-    event.preventDefault();
-    const step = event.code === 'ArrowRight' ? INDENT_PX : -INDENT_PX;
-    const shift = Math.min(Math.max(shiftRef.current + step, -MAX_SHIFT_PX), MAX_SHIFT_PX);
-    shiftRef.current = shift;
-    setDrag((current) => (current ? { ...current, shift } : current));
-    return args.currentCoordinates;
-  };
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
-  );
-
-  // A click anywhere but on the handle of the page taken drops it where it is, like the space bar,
-  // and lets go of it. A pointer drag is not concerned: its press began before it started.
-  const dragging = drag !== null;
-  useEffect(() => {
-    if (!dragging) return;
-    function dropOnClickOutside(event: PointerEvent) {
-      if (event.target instanceof Element && event.target.closest('[aria-pressed="true"]')) return;
-      const handle = document.activeElement as HTMLElement | null;
-      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ' }));
-      // The library gives the focus back to the handle once the page is dropped, a frame later.
-      requestAnimationFrame(() => requestAnimationFrame(() => handle?.blur()));
-    }
-    document.addEventListener('pointerdown', dropOnClickOutside, true);
-    return () => document.removeEventListener('pointerdown', dropOnClickOutside, true);
-  }, [dragging]);
 
   // While a move is saved the list already shows it; if the server refuses, the loader's order
   // comes back with the alert.
@@ -183,15 +116,14 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
     [items, saving],
   );
 
-  // The rows under the dragged page follow it and are not shown while it moves.
-  const hidden = useMemo(
-    () => (drag ? descendantIds(shown, drag.activeId) : new Set<string>()),
-    [drag, shown],
-  );
-  const rows = shown.filter((item) => !hidden.has(item.id));
-  const projection = drag
-    ? projectDrop(shown, drag.activeId, drag.overId, drag.offsetX + drag.shift, INDENT_PX)
-    : null;
+  const tree = useTreeDrag({
+    items: shown,
+    tree: PAGE_TREE,
+    onDrop: (id, placement, current) => {
+      if (placement.parentId === current.parentId) send(id, placement);
+      else setPending({ id, placement });
+    },
+  });
   const titleOf = (id: string | number) => shown.find((item) => item.id === id)?.title ?? '';
 
   function send(id: string, placement: Placement) {
@@ -206,41 +138,10 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
     );
   }
 
-  function onDragStart({ active }: DragStartEvent) {
-    shiftRef.current = 0;
-    setDrag({ activeId: String(active.id), overId: String(active.id), offsetX: 0, shift: 0 });
-  }
-  function onDragMove({ delta }: DragMoveEvent) {
-    setDrag((current) => (current ? { ...current, offsetX: delta.x } : current));
-  }
-  function onDragOver({ over }: DragOverEvent) {
-    if (over) setDrag((current) => (current ? { ...current, overId: String(over.id) } : current));
-  }
-  function onDragEnd({ active, over, delta }: DragEndEvent) {
-    setDrag(null);
-    if (!over) return;
-    const id = String(active.id);
-    const target = projectDrop(shown, id, String(over.id), delta.x + shiftRef.current, INDENT_PX);
-    if (!target) return;
-    const now = currentPlacement(shown, id);
-    if (target.parentId === now.parentId && target.afterId === now.afterId) return;
-    const placement = { parentId: target.parentId, afterId: target.afterId };
-    if (target.parentId === now.parentId) send(id, placement);
-    else setPending({ id, placement });
-  }
-
   const effects = pending ? moveEffects(shown, pending.id, pending.placement) : null;
 
   return (
     <div className="grid gap-6">
-      {/* Tells a keyboard drag which level the page would take. */}
-      <p className="sr-only" aria-live="polite">
-        {drag && projection
-          ? `Niveau ${projection.depth}${
-              projection.parentId ? `, sous « ${titleOf(projection.parentId)} »` : ', à la racine'
-            }.`
-          : ''}
-      </p>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-3xl font-bold">Pages</h1>
         {canCreate && (
@@ -262,30 +163,7 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
       {items.length === 0 ? (
         <p>Aucune page pour le moment.</p>
       ) : (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragStart={onDragStart}
-          onDragMove={onDragMove}
-          onDragOver={onDragOver}
-          onDragEnd={onDragEnd}
-          onDragCancel={() => setDrag(null)}
-          accessibility={{
-            screenReaderInstructions: {
-              draggable:
-                'Pour déplacer une page, appuyez sur la barre d’espace, puis sur les flèches haut et bas pour changer sa place et sur les flèches gauche et droite pour changer son niveau, et de nouveau sur la barre d’espace pour la déposer. Échap annule.',
-            },
-            announcements: {
-              onDragStart: ({ active }) => `Page « ${titleOf(active.id)} » prise.`,
-              onDragOver: ({ active, over }) =>
-                over
-                  ? `Page « ${titleOf(active.id)} » au-dessus de « ${titleOf(over.id)} ».`
-                  : undefined,
-              onDragEnd: ({ active }) => `Page « ${titleOf(active.id)} » déposée.`,
-              onDragCancel: ({ active }) => `Déplacement de « ${titleOf(active.id)} » annulé.`,
-            },
-          }}
-        >
+        <SortableTree tree={tree} titleOf={titleOf} labels={DRAG_LABELS}>
           <Table>
             <TableHeader>
               <TableRow>
@@ -299,24 +177,19 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
               </TableRow>
             </TableHeader>
             <TableBody>
-              <SortableContext
-                items={rows.map((item) => item.id)}
-                strategy={verticalListSortingStrategy}
-              >
-                {rows.map((item) => (
-                  <PageRow
-                    key={item.id}
-                    item={item}
-                    names={names}
-                    now={now}
-                    depth={drag?.activeId === item.id && projection ? projection.depth : item.depth}
-                    folded={drag?.activeId === item.id ? hidden.size : 0}
-                  />
-                ))}
-              </SortableContext>
+              {tree.rows.map((item) => (
+                <PageRow
+                  key={item.id}
+                  item={item}
+                  names={names}
+                  now={now}
+                  depth={tree.depthOf(item)}
+                  folded={tree.foldedUnder(item.id)}
+                />
+              ))}
             </TableBody>
           </Table>
-        </DndContext>
+        </SortableTree>
       )}
 
       <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
@@ -375,29 +248,16 @@ function PageRow({
   folded: number;
 }) {
   // The home page stays where it is: its handle is there but off.
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: item.id, disabled: item.path === '' });
+  const row = useTreeRow(item.id, { disabled: item.path === '' });
   const state = publicationState(item, now);
   const StateIcon = STATE_ICON[state];
   const window = publicationWindow(item);
 
   return (
     <TableRow
-      ref={setNodeRef}
-      // The page follows the pointer up and down only: sideways, the level changes instead.
-      style={{
-        transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
-        transition,
-      }}
+      {...row.rowProps}
       className={
-        isDragging
+        row.isDragging
           ? 'relative z-10 [&>td]:bg-muted [&>td]:shadow-[inset_0_-2px_0_0_var(--color-brand)]'
           : undefined
       }
@@ -407,28 +267,11 @@ function PageRow({
           className="flex items-center gap-2"
           style={{ paddingLeft: `${(depth - 1) * (INDENT_PX / 16)}rem` }}
         >
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            ref={setActivatorNodeRef}
-            className="cursor-grab touch-none disabled:opacity-15"
+          <TreeDragHandle
+            row={row}
             disabled={item.path === ''}
-            aria-label={`Déplacer la page ${item.title} par glisser-déposer`}
-            {...attributes}
-            {...listeners}
-            onClick={(event) => {
-              // A click that is not a drag (and not the click a key press makes, which has no
-              // `detail`) takes the page for a keyboard drag, or drops it if it is already taken.
-              if (event.detail === 0) return;
-              event.currentTarget.focus();
-              event.currentTarget.dispatchEvent(
-                new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true }),
-              );
-            }}
-          >
-            <GripVertical aria-hidden="true" />
-          </Button>
+            label={`Déplacer la page ${item.title} par glisser-déposer`}
+          />
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
