@@ -293,7 +293,7 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
                 <TableHead>État</TableHead>
                 <TableHead className="w-[180px]">Visible par</TableHead>
                 <TableHead className="w-[180px]">Périmètre</TableHead>
-                <TableHead className="text-right">
+                <TableHead className="w-px text-right">
                   <span className="sr-only">Actions</span>
                 </TableHead>
               </TableRow>
@@ -469,8 +469,8 @@ function PageRow({
           </Inheritable>
         )}
       </TableCell>
-      <TableCell>
-        <div className="flex flex-wrap justify-end gap-2">
+      <TableCell className="w-px">
+        <div className="flex justify-end gap-2">
           <Button asChild variant="outline" size="icon-sm">
             <Link
               to={`/admin/pages/${item.id}`}
