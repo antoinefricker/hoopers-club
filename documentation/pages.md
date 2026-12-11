@@ -26,7 +26,7 @@ Tables `pages` and `redirects` (`packages/db/src/schema/pages.ts`, migration `00
 - A slug is 1 to 60 lowercase letters, digits and single hyphens, unique among siblings (`validateSlug`).
 - The top-level slugs `blog`, `admin`, `auth`, `api`, `sitemap.xml`, `rss.xml`, `healthz`, `compte` and `medias` are reserved (`RESERVED_SLUGS`). `compte` and `medias` are existing routes that the first kickoff list missed. A test (`test/routes/reserved-slugs.test.ts`) checks that every top-level route file is reserved and that every reserved name is a route or a known future one.
 - The **home page** is the page whose path is empty. There is at most one, it has no parent and no children, its slug is empty, and only a global `manager` or `admin` creates it. While none exists, `/` shows the placeholder, so a fresh install works with no seed.
-- Siblings are ordered by `position`. `movePage(db, actor, id, 'up' | 'down')` swaps with the neighbour. A new page goes last.
+- Siblings are ordered by `position`. `movePage(db, actor, id, 'up' | 'down')` swaps with the neighbour, and `repositionPage` drops a page at a place chosen on the list (see below). A new page goes last.
 - A **move or a rename** rewrites the page and all its descendants in one transaction. One advisory transaction lock serialises every write to the tree.
 
 ## Effective scope and role
@@ -61,7 +61,7 @@ Dates are typed in Europe/Paris time in `datetime-local` fields and stored in UT
 | Delete a page                   | `manager` on the page, or an `editor` for their own draft. A page with children is refused.                                                                                                                                                               |
 | Change the scope                | `manager` on the page, to a scope they hold as a manager. `inherit` and `none` need a global `manager`, since they can widen the audience.                                                                                                                |
 | Set `minRole`                   | Up to the person's own role on the page, so nobody locks themselves out. The restriction in force must not be above that role either: nobody opens up a page restricted above their rank. A move changes the inherited role, so it follows the same rule. |
-| Move a page                     | The edit right on the page and on the new parent. The form warns when the inherited scope changes.                                                                                                                                                        |
+| Move a page                     | The edit right on the page and on the new parent, by the form or by dragging it in the list. The form and the list warn when the inherited scope changes.                                                                                                 |
 | Create or delete the home page  | Create: a global `manager`. Delete: a global `admin`.                                                                                                                                                                                                     |
 
 The rules are pure functions in `rules.ts` (`canCreatePage`, `canEditPage`, `canPublish`, `canDeletePage`, `canDeleteDraft`, `canChangeScope`, `canSetMinRole`, `canChangeMinRole`, `canMovePage`, `scopeChangesOnMove`, `canHaveChild`); mutations enforce them again, and screens only offer what they allow. A refusal is `PageError('forbidden', reason)` with the reason `insufficient_role`, `out_of_scope`, `above_own_rank`, `max_depth`, `home_page` or `not_own_draft`.
@@ -82,7 +82,9 @@ Mutations (`mutations.server.ts`):
 
 - `createPage(db, actor, input, layoutInput?)` creates the page and its layout, last among its siblings, in one transaction, and saves the blocks of `layoutInput` in it.
 - `updatePage(db, actor, pageId, input, layoutInput?)` saves the page and its layout in one transaction. `expectedVersion` (page) and the layout's `expectedVersion` must be the ones that were loaded: otherwise `conflict` and nothing changes. The layout is checked against the scope the page had when it was loaded.
-- `movePage`, `deletePage`: see above.
+- `movePage(db, actor, id, direction)` moves a page one place up or down among its siblings.
+- `repositionPage(db, actor, pageId, { parentId, afterId })` drops a page under `parentId` (none for a root page), right after the sibling `afterId` (none to put it first), and renumbers the siblings. The anchor is a sibling and not an index, because the list only shows the pages a person can edit: the pages they cannot see keep their order. Under the same parent it is a reorder, which needs the edit right on the page. Under a new parent it is a move, with the rules of the page form: the edit right on the new parent, the depth limit counting the moved subtree, a slug free under the new parent and an audience the person may set. It rewrites the paths of the page and its descendants, leaves redirects from the old ones, and bumps the version of the page, so a form opened before the move gets a `conflict`. It returns `{ moved, pathChanged }`, and `moved` is false when the page is already there. The home page is refused (`home_page`).
+- `deletePage`: see above.
 
 Input is read by `parsePageForm(formData)` (`schemas.ts`): it returns `{ input, layout }`, where `layout` comes from the `layout` field of the editor. Anything that does not match is `PageError('invalid_input')`.
 
@@ -104,6 +106,7 @@ Input is read by `parsePageForm(formData)` (`schemas.ts`): it returns `{ input, 
 | `invalid_publication_dates` | `422`  | The end date is not after the start date.                                 |
 | `seo_image_not_public`      | `422`  | The SEO image does not exist or is not public.                            |
 | `invalid_parent`            | `422`  | The parent does not exist, is the page or one of its descendants.         |
+| `invalid_position`          | `422`  | The page a page is dropped after is not a child of the chosen parent.     |
 | `invalid_input`             | `422`  | A field does not match its schema.                                        |
 
 A `LayoutError` raised while saving the layout is answered with the same statuses, and the `layoutError` of the answer reaches the editor, which shows it above the blocks.
@@ -132,12 +135,18 @@ The SEO image must be a public image. The media module protects it: `updateImage
 
 ## Administration
 
-| Route                   | Screen                                                                         |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| `/admin/pages`          | The tree with state, scope, audience, move up and down, edit, view and delete. |
-| `/admin/pages/nouvelle` | The form for a new page.                                                       |
-| `/admin/pages/:id`      | The form of a page that exists.                                                |
-| `/admin/types-de-blocs` | The block type rules, for `admin` (see [layouts.md](layouts.md)).              |
+| Route                   | Screen                                                                                        |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| `/admin/pages`          | The tree with state, scope, audience, drag and drop, move up and down, edit, view and delete. |
+| `/admin/pages/nouvelle` | The form for a new page.                                                                      |
+| `/admin/pages/:id`      | The form of a page that exists.                                                               |
+| `/admin/types-de-blocs` | The block type rules, for `admin` (see [layouts.md](layouts.md)).                             |
+
+### Drag and drop in the list
+
+Each row has a handle (off for the home page). A page is dragged up and down to change its place, and sideways to change its level: one level for each 24px, within what fits (not deeper than one under the row above, not shallower than the row below, at most 3 levels once what is under the page is counted, never above the home page). The pages under the dragged one follow it. The drop becomes `{ parentId, afterId }` (`projectDrop` in `features/pages/page-drop.ts`) and goes to the `reposition` intent of the route, which calls `repositionPage`.
+
+A drop under the same parent is sent at once. A drop under another parent asks first: the dialog gives the old and the new address, says that the old ones redirect (unless the page is a draft) and, for a page that inherits them, that the scope or the audience changes. While the move is saved the list already shows it; a refusal brings back the order of the server with the message. The up and down buttons stay for a keyboard and the drag has a keyboard mode (vertical only); the parent can also be changed in the page form.
 
 The page form owns the layout editor: one **Enregistrer** button posts the page fields and the `layout` field together, so a conflict or a refusal on either leaves everything unchanged. Leaving the form with unsaved changes asks first. The form is rendered with `key={version}`: a new version starts it over from what was saved.
 

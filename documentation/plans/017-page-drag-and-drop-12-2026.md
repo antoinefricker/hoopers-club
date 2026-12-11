@@ -1,6 +1,6 @@
 # Plan 017 — Page tree drag and drop
 
-Status: draft
+Status: done
 
 Source: the request to manage the hierarchy and the position of the pages by drag and drop in the administration. Plan 008 ([008-pages-12-2026.md](008-pages-12-2026.md)) gave the page list two ways to change the tree: the up and down buttons (`movePage`, among siblings only) and the parent field of the page form (`updatePage`, which appends the page last under its new parent). This plan adds a third way, on the list itself, that does both in one gesture.
 
@@ -129,3 +129,9 @@ Commit: `docs: document the page tree drag and drop`
 - `documentation/roadmap.md`: add 017 to the table and a scope entry. `documentation/plans/index.md`: the list. Set this plan to `Status: done` when everything is merged.
 - Backlog: read it first and name the items touched. At the time of writing none of the open items concerns the page tree, so none is expected to be.
 - No schema change, so `documentation/database-diagram.mermaid` stays as it is.
+
+## Changes from the plan
+
+- The French message of `invalid_position` was added with `repositionPage` (section 2), not with the route (section 4): the table of messages is typed on the error codes, so the app would not compile without it.
+- Section 4 has no route test: the app has no test of its routes, which stay thin and are covered by the end-to-end spec of section 7. The new message is covered in `page-errors.test.ts`.
+- The mouse drag is covered end to end, and the keyboard drag by the screen tests with boxes given to the rows (jsdom has no layout). A sideways drag is only covered through `projectDrop`.
