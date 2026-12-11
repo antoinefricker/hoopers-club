@@ -49,6 +49,12 @@ type Fixtures = {
    * automatic.
    */
   menus: void;
+  /**
+   * Shows the placeholder that a fresh install has instead of the home page of the demo, and puts
+   * the home page back at its path when the test ends. A test about the placeholder asks for it;
+   * the others see the home page of the demo.
+   */
+  freshHome: void;
 };
 
 type WorkerFixtures = { database: Database };
@@ -255,6 +261,16 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     // Every test: the footer and the main menu are on every public page.
     { auto: true },
   ],
+
+  // The home page is the page with an empty path (and slug): renaming it leaves nothing at the root.
+  freshHome: async ({ database, runId }, provide) => {
+    const away = `e2e-home-${runId}`;
+    await database.pool.query(`update pages set slug = $1, path = $1 where path = ''`, [away]);
+
+    await provide();
+
+    await database.pool.query(`update pages set slug = '', path = '' where path = $1`, [away]);
+  },
 
   makeScope: async ({ database, runId }, provide) => {
     await provide(async (label = 'perimetre') => {

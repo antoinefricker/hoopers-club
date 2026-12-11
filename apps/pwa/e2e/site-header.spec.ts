@@ -57,6 +57,7 @@ test.describe('site header', () => {
     makeAccount,
     runId,
     siteSettings: _siteSettings,
+    freshHome: _freshHome,
   }) => {
     const admin = await makeAccount({ label: 'admin', roles: [{ role: 'admin' }] });
     const banner = { file: `banniere-${runId}.png`, alt: `Bannière ${runId}` };
