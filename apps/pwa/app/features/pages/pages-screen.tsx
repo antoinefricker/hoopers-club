@@ -291,8 +291,8 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
               <TableRow>
                 <TableHead>Titre</TableHead>
                 <TableHead>État</TableHead>
-                <TableHead>Visible par</TableHead>
-                <TableHead>Périmètre</TableHead>
+                <TableHead className="w-[180px]">Visible par</TableHead>
+                <TableHead className="w-[180px]">Périmètre</TableHead>
                 <TableHead className="text-right">
                   <span className="sr-only">Actions</span>
                 </TableHead>
