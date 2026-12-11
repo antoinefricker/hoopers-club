@@ -1,0 +1,23 @@
+[
+  { "file": "header.png", "altText": "Header", "minRole": "public", "scope": null },
+  { "file": "hoopers-club.png", "altText": "Hoopers Club", "minRole": "public", "scope": null },
+  {
+    "file": "senior-feminines-1.png",
+    "altText": "Senior Féminines 1",
+    "minRole": "public",
+    "scope": null
+  },
+  {
+    "file": "senior-masculins-1.png",
+    "altText": "Senior Masculins 1",
+    "minRole": "public",
+    "scope": null
+  },
+  {
+    "file": "soiree-conviviale.png",
+    "altText": "Soirée conviviale",
+    "minRole": "public",
+    "scope": null
+  },
+  { "file": "u13-masculins.png", "altText": "U13 Masculins", "minRole": "public", "scope": null }
+]

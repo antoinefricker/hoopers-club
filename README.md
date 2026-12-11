@@ -119,7 +119,7 @@ The Makefile is the go-to entry point for everyday tasks. Running `make` with no
 | `check`          | Run `lint`, `typecheck` and `test`: run before committing                                                  |
 | `db-generate`    | Generate a migration from schema changes; update `documentation/database-diagram.mermaid` at the same time |
 | `db-migrate`     | Apply migrations to the local database                                                                     |
-| `db-seed`        | Create the first account in the local database (see First account)                                         |
+| `db-seed`        | Create the first accounts, then the demo content, in the local database (see First account)                |
 | `db-export-seed` | Export the local database to the demo files in `packages/seed/data`                                        |
 | `db-reset`       | Delete the local database and its data, then migrate and seed again                                        |
 | `db-studio`      | Open Drizzle Studio on the local database                                                                  |

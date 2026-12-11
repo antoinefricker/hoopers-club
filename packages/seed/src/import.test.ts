@@ -1,0 +1,126 @@
+import {
+  createMemoryStorage,
+  type MemoryStorage,
+} from '@hoopers-club/core/media/memory-storage.server';
+import { schema } from '@hoopers-club/db';
+import { seedDemoAccounts } from '@hoopers-club/db/seed-admin';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { buildExport, type OriginalReader } from './export';
+import type { SeedFiles } from './files';
+import { runImport } from './import';
+import { DATA_DIRECTORY } from './paths';
+import { parseSeed, readFiles, SeedDataError } from './read';
+import { createTestDatabase, hasDatabase, type TestDatabase } from './test-database';
+
+const readFromMemory =
+  (storage: MemoryStorage): OriginalReader =>
+  async (bucket, key) => {
+    const object = storage.objects.get(`${bucket}/${key}`);
+    if (!object) throw new Error(`No object ${bucket}/${key}`);
+    return object.body;
+  };
+
+const dataFiles = await readFiles(DATA_DIRECTORY);
+
+describe('files of the data folder', () => {
+  it('are valid and consistent', () => {
+    expect(() => parseSeed(dataFiles)).not.toThrow();
+  });
+});
+
+describe.skipIf(!hasDatabase)('import and export on a database', () => {
+  let database: TestDatabase;
+  let storage: MemoryStorage;
+  let exported: SeedFiles;
+
+  beforeAll(async () => {
+    database = await createTestDatabase();
+    storage = createMemoryStorage();
+    const seed = parseSeed(await readFiles(DATA_DIRECTORY));
+    const result = await runImport(database.db, storage, seed, database.adminEmail);
+    expect(result.status).toBe('imported');
+    // The accounts of the base seed exist too, and must not show in the export.
+    await seedDemoAccounts(database.db);
+    exported = await buildExport(database.db, {
+      readOriginal: readFromMemory(storage),
+      baseEmails: [
+        database.adminEmail,
+        'manager@hoopers-club.local',
+        'editor@hoopers-club.local',
+        'member@hoopers-club.local',
+        'viewer@hoopers-club.local',
+      ],
+    });
+  }, 240_000);
+
+  afterAll(async () => {
+    await database?.drop();
+  });
+
+  it('exports to the files that were imported (round trip)', async () => {
+    const original = await readFiles(DATA_DIRECTORY);
+    expect([...exported.keys()].sort()).toEqual([...original.keys()].sort());
+    for (const [name, content] of original) {
+      if (typeof content === 'string') expect(exported.get(name), name).toBe(content);
+      else expect(exported.get(name)?.length, name).toBeGreaterThan(0);
+    }
+  });
+
+  it('exports the same bytes twice', async () => {
+    const again = await buildExport(database.db, {
+      readOriginal: readFromMemory(storage),
+      baseEmails: [
+        database.adminEmail,
+        'manager@hoopers-club.local',
+        'editor@hoopers-club.local',
+        'member@hoopers-club.local',
+        'viewer@hoopers-club.local',
+      ],
+    });
+    expect([...again.keys()]).toEqual([...exported.keys()]);
+    for (const [name, content] of exported) expect(again.get(name), name).toEqual(content);
+  });
+
+  it('writes a gallery with file names and no id', () => {
+    const pages = exported.get('pages.json') as string;
+    expect(pages).toContain('"images"');
+    expect(pages).not.toContain('imageIds');
+    expect(pages).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
+  });
+
+  it('leaves out the accounts of the base seed', () => {
+    const accounts = exported.get('accounts.json') as string;
+    for (const email of ['admin@', 'manager@', 'editor@', 'member@', 'viewer@']) {
+      expect(accounts).not.toContain(email);
+    }
+  });
+
+  it('stops on a second import and says why, without changing anything', async () => {
+    const before = (await database.db.select().from(schema.images)).length;
+    const seed = parseSeed(await readFiles(DATA_DIRECTORY));
+    const result = await runImport(database.db, storage, seed, database.adminEmail);
+    expect(result).toMatchObject({ status: 'skipped' });
+    expect((result as { reason: string }).reason).toContain('make db-reset');
+    const after = await database.db.select().from(schema.images);
+    expect(after).toHaveLength(before);
+    expect(storage.objects.size).toBe(after.length * 4);
+  });
+});
+
+describe('a file with a wrong reference', () => {
+  it('is refused before anything is written', async () => {
+    const files = await readFiles(DATA_DIRECTORY);
+    const pages = JSON.parse(files.get('pages.json') as string);
+    pages[0].scope = { mode: 'scope', name: 'no-such-scope' };
+    files.set('pages.json', JSON.stringify(pages));
+    expect(() => parseSeed(files)).toThrow(SeedDataError);
+    expect(() => parseSeed(files)).toThrow(/no-such-scope/);
+
+    const menus = JSON.parse(files.get('menus.json') as string);
+    menus.main[0].target = { type: 'page', page: 'no/such/page' };
+    files.set('pages.json', dataFiles.get('pages.json')!);
+    files.set('menus.json', JSON.stringify(menus));
+    expect(() => parseSeed(files)).toThrow(/no\/such\/page/);
+  });
+});

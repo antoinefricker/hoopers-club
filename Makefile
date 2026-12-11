@@ -73,8 +73,9 @@ db-generate: ## Generate a migration from schema changes (pass ARGS="--custom --
 db-migrate: services-up ## Apply migrations to the local database
 	$(DB) db:migrate
 
-db-seed: services-up ## Create the first account in the local database
+db-seed: services-up ## Create the first accounts, then the demo content, in the local database
 	$(DB) db:seed
+	$(SEED) db:import
 
 db-export-seed: services-up ## Export the local database to the demo files in packages/seed/data
 	$(SEED) db:export
