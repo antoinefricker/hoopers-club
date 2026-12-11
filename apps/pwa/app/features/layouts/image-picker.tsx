@@ -3,6 +3,8 @@ import { imageFitsBlock } from '@hoopers-club/core/layouts/rules';
 import { type FormEvent, type ReactElement, useEffect, useState } from 'react';
 import { useFetcher } from 'react-router';
 
+import { Pagination } from '~/components/pagination';
+import { SearchInput } from '~/components/search-input';
 import { Button } from '~/components/ui/button';
 import {
   Dialog,
@@ -13,7 +15,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '~/components/ui/dialog';
-import { Input } from '~/components/ui/input';
 
 /** An image of the library, as a gallery editor keeps it. */
 export type PickedImage = { id: string; altText: string; src: string };
@@ -71,7 +72,6 @@ export function ImagePicker({
 
   const library = fetcher.data;
   const requiredRole: Role = publicOnly ? 'public' : blockMinRole;
-  const lastPage = library ? Math.max(1, Math.ceil(library.total / library.pageSize)) : 1;
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -119,11 +119,8 @@ export function ImagePicker({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={search} className="flex gap-2" role="search">
-          <Input name="q" type="search" defaultValue={query} aria-label="Rechercher une image" />
-          <Button type="submit" variant="outline">
-            Rechercher
-          </Button>
+        <form onSubmit={search} role="search">
+          <SearchInput name="q" defaultValue={query} aria-label="Rechercher une image" />
         </form>
 
         {!library ? (
@@ -170,30 +167,14 @@ export function ImagePicker({
           </ul>
         )}
 
-        {library && lastPage > 1 && (
-          <div className="flex items-center justify-between gap-2 text-sm">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
-            >
-              Précédent
-            </Button>
-            <span>
-              Page {page} sur {lastPage}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page >= lastPage}
-              onClick={() => setPage(page + 1)}
-            >
-              Suivant
-            </Button>
-          </div>
+        {library && library.total > 0 && (
+          <Pagination
+            page={page}
+            pageSize={library.pageSize}
+            total={library.total}
+            itemsLabel="Images"
+            onPageChange={setPage}
+          />
         )}
 
         <DialogFooter>

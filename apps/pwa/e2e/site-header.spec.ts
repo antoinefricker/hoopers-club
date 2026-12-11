@@ -37,7 +37,6 @@ async function chooseImage(page: Page, slot: 'Image de fond' | 'Logo', alt: stri
   await group.getByRole('button', { name: /Choisir une image|Changer l’image/ }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Rechercher une image').fill(alt);
-  await dialog.getByRole('button', { name: 'Rechercher' }).click();
   await dialog.getByRole('button', { name: alt }).click();
   await dialog.getByRole('button', { name: 'Ajouter la sélection (1)' }).click();
   await expect(group.getByText(alt)).toBeVisible();
@@ -86,7 +85,6 @@ test.describe('site header', () => {
       .click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Rechercher une image').fill(closed.alt);
-    await dialog.getByRole('button', { name: 'Rechercher' }).click();
     await expect(dialog.getByRole('button', { name: closed.alt })).toBeDisabled();
     await expect(
       dialog
