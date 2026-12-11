@@ -76,7 +76,7 @@ function SiteItem() {
 }
 
 type AdminLayoutProps = {
-  user: { name: string; email: string };
+  user: { name: string };
   items: AdminNavItem[];
   children: ReactNode;
 };

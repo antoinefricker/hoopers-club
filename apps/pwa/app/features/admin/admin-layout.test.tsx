@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { AdminLayout } from './admin-layout';
 import { adminNavigation } from './navigation';
 
-const user = { name: 'Camille Martin', email: 'camille@club.example' };
+const user = { name: 'Camille Martin' };
 
 function renderAdmin(permissions: Parameters<typeof adminNavigation>[0], path = '/admin') {
   const Stub = createRoutesStub([
@@ -43,11 +43,10 @@ const none = {
 };
 
 describe('AdminLayout', () => {
-  it('shows the signed-in user name but not the email, the content and a sign-out button', () => {
+  it('shows the signed-in user name, the content and a sign-out button', () => {
     renderAdmin(none);
 
     expect(screen.getByText('Camille Martin')).toBeInTheDocument();
-    expect(screen.queryByText('camille@club.example')).not.toBeInTheDocument();
     expect(screen.getByText('Contenu')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeInTheDocument();
   });
