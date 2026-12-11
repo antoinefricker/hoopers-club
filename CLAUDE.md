@@ -66,6 +66,12 @@ The source of truth for the stack, architecture, access model and module specifi
 - Set `<html lang="fr">` and use `Intl` with the `fr-FR` locale for dates and numbers.
 - Use a global date format defined as `DD/MM/YYYY`.
 
+## UI (PWA)
+
+- List screens (tables of the administration):
+  - The "Visible par" (audience) and "Périmètre" (scope) columns are 180px wide.
+  - The actions column has no visible header label and takes the minimum width: its header and cells are `w-px` and the buttons stay on one line. Keep an `sr-only` "Actions" label in the header for screen readers.
+
 ## Architecture rules
 
 - There is no separate API. Route loaders and actions in `apps/pwa` stay thin: they parse input, check access, call the domain modules in `packages/core` and return the result.
