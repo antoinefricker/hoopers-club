@@ -34,6 +34,7 @@ import {
 import {
   type PageInput,
   parsePageInput,
+  parseRepositionPageInput,
   parseUpdatePageInput,
   type UpdatePageInput,
 } from './schemas';
@@ -427,6 +428,107 @@ export async function movePage(
       }
     }
     return true;
+  });
+}
+
+/** What `repositionPage` did: whether the order or the parent changed, and whether paths did. */
+export type RepositionResult = { moved: boolean; pathChanged: boolean };
+
+/**
+ * Drops a page under `parentId` (none for a root page), right after the sibling `afterId` (none to
+ * put it first), and renumbers the siblings. The anchor is a sibling, not an index, because a
+ * person only sees the pages they can edit: pages they cannot see keep their order. Staying under
+ * the same parent is a reorder and needs the edit right on the page. A new parent is a move, which
+ * goes through the same rules as the page form: the edit right on the new parent, the depth limit
+ * counting the moved subtree, a slug free under the new parent and an audience the person may set.
+ * It rewrites the paths of the page and its descendants, leaves redirects from the old ones and
+ * bumps the page version, so a form opened before the move gets a `conflict`. Returns
+ * `{ moved: false }` when the page is already there.
+ */
+export async function repositionPage(
+  db: Transactional,
+  actor: Actor,
+  pageId: string,
+  rawInput: unknown,
+): Promise<RepositionResult> {
+  const input = parseRepositionPageInput(rawInput);
+  if (!z.uuid().safeParse(pageId).success) throw new PageError('not_found');
+
+  return db.transaction(async (tx) => {
+    await lockPageTree(tx);
+    const index = await loadPageIndex(tx);
+    const page = index.byId.get(pageId);
+    if (!page) throw new PageError('not_found');
+
+    const current = index.effectiveOf(page.id);
+    const currentSubject = { scopeId: current.scopeId };
+    requireAllowed(canEditPage(actor, currentSubject));
+    if (page.path === '') throw new PageError('home_page');
+
+    const parent = input.parentId ? index.byId.get(input.parentId) : undefined;
+    if (input.parentId && !parent) throw new PageError('invalid_parent');
+    if (parent && index.subtreeIds(page.id).has(parent.id)) throw new PageError('invalid_parent');
+    const moved = (parent?.id ?? null) !== page.parentId;
+
+    // The place among the siblings that stay: the anchor must be one of them.
+    const others = reorderable(index.childrenOf.get(parent?.id ?? null) ?? []).filter(
+      (sibling) => sibling.id !== page.id,
+    );
+    let at = 0;
+    if (input.afterId !== null) {
+      const anchor = others.findIndex((sibling) => sibling.id === input.afterId);
+      if (anchor === -1) throw new PageError('invalid_position');
+      at = anchor + 1;
+    }
+    const order = [...others.slice(0, at), page, ...others.slice(at)];
+
+    let renames: ReturnType<typeof planRenames> = [];
+    if (moved) {
+      const parentChain = parent ? index.chainOf(parent.id) : [];
+      const parentSubject = parent ? { scopeId: resolveEffective(parentChain).scopeId } : null;
+      // The page and what is under it must still fit in 3 levels under the new parent.
+      checkPlacement(parent, parentChain.length + index.height(page.id) - 1, page.slug);
+      requireAllowed(canMovePage(actor, page, currentSubject, parentSubject));
+      // The role is inherited, so a move changes who may view the page: the same rule as in the form.
+      const next = resolveEffective([
+        { scopeMode: page.scopeMode, scopeId: page.scopeId, minRole: page.minRole },
+        ...parentChain,
+      ]);
+      requireAllowed(canChangeMinRole(actor, current, next));
+      renames = planRenames(index, page, pathOf(parent, page.slug));
+    }
+
+    try {
+      await renameDescendants(tx, page, renames);
+      let changed = moved;
+      for (const [position, sibling] of order.entries()) {
+        if (sibling.id === page.id) {
+          if (moved) {
+            await tx
+              .update(pages)
+              .set({
+                parentId: parent?.id ?? null,
+                path: pathOf(parent, page.slug),
+                position,
+                version: page.version + 1,
+                updatedAt: new Date(),
+              })
+              .where(eq(pages.id, page.id));
+          } else if (sibling.position !== position) {
+            await tx.update(pages).set({ position }).where(eq(pages.id, sibling.id));
+            changed = true;
+          }
+        } else if (sibling.position !== position) {
+          await tx.update(pages).set({ position }).where(eq(pages.id, sibling.id));
+          changed = true;
+        }
+      }
+      await recordRedirects(tx, renames);
+      return { moved: changed, pathChanged: renames.length > 0 };
+    } catch (error) {
+      if (error instanceof PageError) throw error;
+      return mapInputFailure(error);
+    }
   });
 }
 

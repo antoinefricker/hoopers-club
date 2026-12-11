@@ -78,6 +78,20 @@ export function parseUpdatePageInput(raw: unknown): UpdatePageInput {
   return parsed.data;
 }
 
+export const repositionPageInputSchema = z.strictObject({
+  /** The new parent; none for a root page. */
+  parentId: z.uuid().nullable(),
+  /** The sibling the page goes after; none to put it first. */
+  afterId: z.uuid().nullable(),
+});
+export type RepositionPageInput = z.infer<typeof repositionPageInputSchema>;
+
+export function parseRepositionPageInput(raw: unknown): RepositionPageInput {
+  const parsed = repositionPageInputSchema.safeParse(raw);
+  if (!parsed.success) throw new PageError('invalid_input');
+  return parsed.data;
+}
+
 /** Something that reads form values by name, like `FormData`. */
 export type FormValues = { get(name: string): unknown };
 
