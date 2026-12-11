@@ -11,7 +11,7 @@ import { createMemoryStorage } from '../media/memory-storage.server';
 import { variantKey } from '../media/process.server';
 import { cleanUpAfterTests } from '../test-cleanup';
 import { PageError } from './errors';
-import { createPage, deletePage, movePage, updatePage } from './mutations.server';
+import { createPage, deletePage, movePage, repositionPage, updatePage } from './mutations.server';
 import {
   findPageByPath,
   getPageForEditing,
@@ -1125,6 +1125,271 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
         .map((row) => row.position)
         .sort();
       expect(positions).toEqual([0, 1, 2]);
+    });
+
+    describe('repositionPage', () => {
+      const reposition = (
+        actor: Actor,
+        page: { id: string },
+        parentId: string | null,
+        afterId: string | null,
+      ) => repositionPage(db, actor, page.id, { parentId, afterId });
+      /** The ids under a parent, in sibling order. */
+      const orderOf = async (parentId: string) =>
+        (await db.select().from(pages).where(eq(pages.parentId, parentId)))
+          .sort((a, b) => a.position - b.position)
+          .map((row) => row.id);
+
+      it('reorders under the same parent: first, middle and last, and does nothing when already there', async () => {
+        const admin = await makeActor('rp-admin', on('admin'));
+        const parent = await create(admin, 'rp-parent');
+        const one = await create(admin, 'rp-one', { parentId: parent.page.id });
+        const two = await create(admin, 'rp-two', { parentId: parent.page.id });
+        const three = await create(admin, 'rp-three', { parentId: parent.page.id });
+        const id = (saved: { page: { id: string } }) => saved.page.id;
+
+        expect(await reposition(admin, three.page, parent.page.id, null)).toEqual({
+          moved: true,
+          pathChanged: false,
+        });
+        expect(await orderOf(parent.page.id)).toEqual([id(three), id(one), id(two)]);
+        await reposition(admin, three.page, parent.page.id, id(one));
+        expect(await orderOf(parent.page.id)).toEqual([id(one), id(three), id(two)]);
+        await reposition(admin, one.page, parent.page.id, id(two));
+        expect(await orderOf(parent.page.id)).toEqual([id(three), id(two), id(one)]);
+
+        // Already there: after its own predecessor, or first when it is first.
+        expect(await reposition(admin, two.page, parent.page.id, id(three))).toEqual({
+          moved: false,
+          pathChanged: false,
+        });
+        expect((await reposition(admin, three.page, parent.page.id, null)).moved).toBe(false);
+        // A reorder changes no path and leaves the version alone.
+        expect(await pageRow(one.page.id)).toMatchObject({
+          path: one.page.path,
+          version: one.page.version,
+        });
+        expect(
+          (await db.select().from(pages).where(eq(pages.parentId, parent.page.id)))
+            .map((row) => row.position)
+            .sort(),
+        ).toEqual([0, 1, 2]);
+      });
+
+      it('moves a page and its descendants under another parent, at the dropped place', async () => {
+        const admin = await makeActor('rm-admin', on('admin'));
+        const from = await create(admin, 'rm-from');
+        const to = await create(admin, 'rm-to');
+        const first = await create(admin, 'rm-first', { parentId: to.page.id });
+        const second = await create(admin, 'rm-second', { parentId: to.page.id });
+        const page = await create(admin, 'rm-page', {
+          parentId: from.page.id,
+          publicationStatus: 'published',
+        });
+        const leaf = await create(admin, 'rm-leaf', {
+          parentId: page.page.id,
+          publicationStatus: 'published',
+        });
+        const draft = await create(admin, 'rm-draft', { parentId: page.page.id });
+
+        const result = await reposition(admin, page.page, to.page.id, first.page.id);
+
+        expect(result).toEqual({ moved: true, pathChanged: true });
+        expect(await orderOf(to.page.id)).toEqual([first.page.id, page.page.id, second.page.id]);
+        const newPath = `${label('rm-to')}/${label('rm-page')}`;
+        expect(await pageRow(page.page.id)).toMatchObject({
+          parentId: to.page.id,
+          path: newPath,
+          version: page.page.version + 1,
+        });
+        expect((await pageRow(leaf.page.id))!.path).toBe(`${newPath}/${label('rm-leaf')}`);
+        expect((await pageRow(draft.page.id))!.path).toBe(`${newPath}/${label('rm-draft')}`);
+        // The old addresses of the public pages redirect; a draft was never public.
+        expect(await redirectsOf(page.page.id)).toEqual([page.page.path]);
+        expect(await redirectsOf(leaf.page.id)).toEqual([leaf.page.path]);
+        expect(await redirectsOf(draft.page.id)).toEqual([]);
+        // The version bump makes a form opened before the move conflict.
+        expect(await codeOf(update(admin, page.page, { title: 'Ancien formulaire' }))).toBe(
+          'conflict',
+        );
+      });
+
+      it('takes a root page under a parent and back to the root, first', async () => {
+        const admin = await makeActor('rr-admin', on('admin'));
+        const parent = await create(admin, 'rr-parent');
+        const page = await create(admin, 'rr-page');
+
+        await reposition(admin, page.page, parent.page.id, null);
+        expect((await pageRow(page.page.id))!.path).toBe(
+          `${label('rr-parent')}/${label('rr-page')}`,
+        );
+        await reposition(admin, page.page, null, null);
+        expect(await pageRow(page.page.id)).toMatchObject({
+          parentId: null,
+          path: label('rr-page'),
+        });
+      });
+
+      it('gives a path back to the page that takes it, as a move through the form does', async () => {
+        const admin = await makeActor('rd-admin', on('admin'));
+        const parent = await create(admin, 'rd-parent');
+        const old = await create(admin, 'rd-s', {
+          parentId: parent.page.id,
+          publicationStatus: 'published',
+        });
+        await update(admin, old.page, { slug: label('rd-t') });
+        expect(await redirectsOf(old.page.id)).toEqual([old.page.path]);
+
+        const taker = await create(admin, 'rd-s');
+        await reposition(admin, taker.page, parent.page.id, null);
+
+        expect((await pageRow(taker.page.id))!.path).toBe(old.page.path);
+        expect(await redirectsOf(old.page.id)).toEqual([]);
+      });
+
+      it('refuses the home page, a parent inside the subtree, a fourth level and a taken slug', async () => {
+        const admin = await makeActor('rf-admin', on('admin'));
+        const a = await create(admin, 'rf-a');
+        const b = await create(admin, 'rf-b', { parentId: a.page.id });
+        const x = await create(admin, 'rf-x');
+        const y = await create(admin, 'rf-y', { parentId: x.page.id });
+
+        expect(await codeOf(reposition(admin, a.page, a.page.id, null))).toBe('invalid_parent');
+        expect(await codeOf(reposition(admin, a.page, b.page.id, null))).toBe('invalid_parent');
+        expect(await codeOf(reposition(admin, a.page, randomUUID(), null))).toBe('invalid_parent');
+        // `a` and its child are 2 levels: under `y` (level 2) they would reach level 4.
+        expect(await codeOf(reposition(admin, a.page, y.page.id, null))).toBe('max_depth');
+        await reposition(admin, b.page, y.page.id, null);
+
+        const target = await create(admin, 'rf-target');
+        await create(admin, 'rf-same', { parentId: target.page.id, slug: label('rf-shared') });
+        const mine = await create(admin, 'rf-mine', { slug: label('rf-shared') });
+        expect(await codeOf(reposition(admin, mine.page, target.page.id, null))).toBe('slug_taken');
+        // Nothing changed.
+        expect(await pageRow(mine.page.id)).toMatchObject({ parentId: null, path: mine.page.path });
+
+        await setAsideHome();
+        const home = await create(admin, '');
+        expect(await codeOf(reposition(admin, home.page, a.page.id, null))).toBe('home_page');
+        expect(await codeOf(reposition(admin, home.page, null, null))).toBe('home_page');
+        await deleteHome();
+      });
+
+      it('refuses an anchor that is not a child of the parent, and malformed input', async () => {
+        const admin = await makeActor('ra-admin', on('admin'));
+        const parent = await create(admin, 'ra-parent');
+        const other = await create(admin, 'ra-other');
+        const stranger = await create(admin, 'ra-stranger', { parentId: other.page.id });
+        const page = await create(admin, 'ra-page', { parentId: parent.page.id });
+
+        expect(await codeOf(reposition(admin, page.page, parent.page.id, stranger.page.id))).toBe(
+          'invalid_position',
+        );
+        expect(await codeOf(reposition(admin, page.page, parent.page.id, page.page.id))).toBe(
+          'invalid_position',
+        );
+        expect(await codeOf(reposition(admin, page.page, parent.page.id, randomUUID()))).toBe(
+          'invalid_position',
+        );
+        expect(await codeOf(repositionPage(db, admin, page.page.id, { parentId: 'x' }))).toBe(
+          'invalid_input',
+        );
+        expect(
+          await codeOf(repositionPage(db, admin, 'not-an-id', { parentId: null, afterId: null })),
+        ).toBe('not_found');
+        expect(await codeOf(reposition(admin, { id: randomUUID() }, null, null))).toBe('not_found');
+        expect(await pageRow(page.page.id)).toMatchObject({ parentId: parent.page.id });
+      });
+
+      it('checks the rights like the page form: the edit right on the page and on the new parent', async () => {
+        const scopeA = await makeScope('rs-a');
+        const admin = await makeActor('rs-admin', on('admin'));
+        const editorA = await makeActor('rs-ea', on('editor', scopeA));
+        const viewerOnly = await makeActor('rs-viewer');
+        const inScope = { scope: { mode: 'scope', scopeId: scopeA } };
+        const mine = await create(admin, 'rs-mine', inScope);
+        const mineParent = await create(admin, 'rs-mine-parent', inScope);
+        const outside = await create(admin, 'rs-outside');
+
+        expect(await codeOf(reposition(viewerOnly, mine.page, null, null))).toBe('forbidden');
+        // The editor may edit the page, but not create under a parent outside their scope.
+        expect(await codeOf(reposition(editorA, mine.page, outside.page.id, null))).toBe(
+          'forbidden',
+        );
+        await reposition(editorA, mine.page, mineParent.page.id, null);
+        expect((await pageRow(mine.page.id))!.parentId).toBe(mineParent.page.id);
+      });
+
+      it('keeps an editor from moving a page into or out of a restricted parent', async () => {
+        const scopeA = await makeScope('rq-a');
+        const admin = await makeActor('rq-admin', on('admin'));
+        const editorA = await makeActor('rq-ea', on('editor', scopeA));
+        const managerA = await makeActor('rq-ma', on('manager', scopeA));
+        const inScope = { scope: { mode: 'scope', scopeId: scopeA } };
+        const restricted = await create(admin, 'rq-restricted', { ...inScope, minRole: 'manager' });
+        const open = await create(admin, 'rq-open', { ...inScope, minRole: 'public' });
+        const child = await create(admin, 'rq-child', { parentId: restricted.page.id });
+        const openChild = await create(admin, 'rq-open-child', { parentId: open.page.id });
+
+        // The role is inherited: out of a restricted parent opens the page up, into one restricts it.
+        expect(await codeOf(reposition(editorA, child.page, open.page.id, null))).toBe('forbidden');
+        expect(await codeOf(reposition(editorA, openChild.page, restricted.page.id, null))).toBe(
+          'forbidden',
+        );
+        expect((await pageRow(child.page.id))!.parentId).toBe(restricted.page.id);
+        await reposition(managerA, child.page, open.page.id, null);
+        expect((await pageRow(child.page.id))!.parentId).toBe(open.page.id);
+      });
+
+      it('keeps the order of the pages a person cannot see', async () => {
+        const scopeA = await makeScope('rh-a');
+        const scopeB = await makeScope('rh-b');
+        const admin = await makeActor('rh-admin', on('admin'));
+        const editorA = await makeActor('rh-ea', on('editor', scopeA));
+        const parent = await create(admin, 'rh-parent');
+        const inA = { parentId: parent.page.id, scope: { mode: 'scope', scopeId: scopeA } };
+        const mine = await create(admin, 'rh-mine', inA);
+        const hidden = await create(admin, 'rh-hidden', {
+          parentId: parent.page.id,
+          scope: { mode: 'scope', scopeId: scopeB },
+        });
+        const last = await create(admin, 'rh-last', inA);
+
+        // The editor sees `mine` then `last`: dropping `mine` after `last` puts it last of all.
+        await reposition(editorA, mine.page, parent.page.id, last.page.id);
+        expect(await orderOf(parent.page.id)).toEqual([hidden.page.id, last.page.id, mine.page.id]);
+        // Dropping it first puts it before the hidden page too, which keeps its place after it.
+        await reposition(editorA, mine.page, parent.page.id, null);
+        expect(await orderOf(parent.page.id)).toEqual([mine.page.id, hidden.page.id, last.page.id]);
+      });
+
+      it('ends in a consistent tree when several drops arrive at once', async () => {
+        const admin = await makeActor('rc-admin', on('admin'));
+        const parent = await create(admin, 'rc-parent');
+        const other = await create(admin, 'rc-other');
+        const kids = [];
+        for (const name of ['rc-1', 'rc-2', 'rc-3', 'rc-4']) {
+          kids.push(await create(admin, name, { parentId: parent.page.id }));
+        }
+
+        await Promise.all([
+          reposition(admin, kids[0]!.page, parent.page.id, kids[3]!.page.id),
+          reposition(admin, kids[3]!.page, parent.page.id, null),
+          reposition(admin, kids[1]!.page, other.page.id, null),
+          reposition(admin, kids[2]!.page, other.page.id, null),
+        ]);
+
+        for (const owner of [parent, other]) {
+          const children = await db.select().from(pages).where(eq(pages.parentId, owner.page.id));
+          const positions = children.map((row) => row.position).sort();
+          expect(new Set(positions).size).toBe(positions.length);
+          for (const child of children) {
+            expect(child.path).toBe(`${owner.page.path}/${child.slug}`);
+          }
+        }
+        expect(await orderOf(other.page.id)).toHaveLength(2);
+        expect(await orderOf(parent.page.id)).toHaveLength(2);
+      });
     });
 
     it('needs the edit right to move a page', async () => {
