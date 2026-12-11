@@ -71,6 +71,12 @@ The source of truth for the stack, architecture, access model and module specifi
 - List screens (tables of the administration):
   - The "Visible par" (audience) and "Périmètre" (scope) columns are 180px wide.
   - The actions column has no visible header label and takes the minimum width: its header and cells are `w-px` and the buttons stay on one line. Keep an `sr-only` "Actions" label in the header for screen readers.
+  - The search field of a list has no validation: no search button. Its label is visible only when the field is shown next to other fields that have a label (filters, for example), so that the row is aligned; alone, it has no visible label. It always keeps an `aria-label` for screen readers.
+  - Use the shared `SearchInput` component (`apps/pwa/app/components/search-input.tsx`). It sends its form by itself once the typing stops: after 500ms from 3 letters, after 1000ms before that. Enter still sends it at once.
+- Pagination of a list:
+  - Use the shared `Pagination` component (`apps/pwa/app/components/pagination.tsx`), not a custom one.
+  - The page is the `page` search parameter, counted from 1 and left out for the first page. Anything that is not a positive integer means the first page. Keep the search and the filters in the address of each page.
+  - The page size is set by the query in `packages/core` (20 by default, 24 for images), never in the screen. The loader passes `page` and returns `page`, `pageSize` and `total` to the screen.
 
 ## Architecture rules
 
