@@ -356,6 +356,25 @@ describe('PagesScreen', () => {
       expect(screen.queryByText('(+ 2)')).not.toBeInTheDocument();
     });
 
+    it('drops the page where it was moved, and lets go of it, when something else is clicked', async () => {
+      const { submissions } = renderScreen({
+        items: [flat('a', 'Alpha'), flat('b', 'Bravo'), flat('c', 'Charlie')],
+      });
+
+      const person = userEvent.setup();
+      await person.click(handle('Alpha'));
+      await person.keyboard('{ArrowDown}');
+      await person.click(screen.getByRole('heading', { name: 'Pages' }));
+
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([
+          { intent: 'reposition', id: 'a', parentId: '', afterId: 'b' },
+        ]),
+      );
+      await vi.waitFor(() => expect(handle('Alpha')).not.toHaveFocus());
+      expect(handle('Alpha')).not.toHaveAttribute('aria-pressed', 'true');
+    });
+
     it('sends a drop at the top as "first"', async () => {
       const { submissions } = renderScreen({
         items: [flat('a', 'Alpha'), flat('b', 'Bravo'), flat('c', 'Charlie')],

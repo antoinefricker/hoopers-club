@@ -31,7 +31,7 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Form, Link, useNavigation, useSubmit } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -152,6 +152,22 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
   );
+
+  // A click anywhere but on the handle of the page taken drops it where it is, like the space bar,
+  // and lets go of it. A pointer drag is not concerned: its press began before it started.
+  const dragging = drag !== null;
+  useEffect(() => {
+    if (!dragging) return;
+    function dropOnClickOutside(event: PointerEvent) {
+      if (event.target instanceof Element && event.target.closest('[aria-pressed="true"]')) return;
+      const handle = document.activeElement as HTMLElement | null;
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ' }));
+      // The library gives the focus back to the handle once the page is dropped, a frame later.
+      requestAnimationFrame(() => requestAnimationFrame(() => handle?.blur()));
+    }
+    document.addEventListener('pointerdown', dropOnClickOutside, true);
+    return () => document.removeEventListener('pointerdown', dropOnClickOutside, true);
+  }, [dragging]);
 
   // While a move is saved the list already shows it; if the server refuses, the loader's order
   // comes back with the alert.
