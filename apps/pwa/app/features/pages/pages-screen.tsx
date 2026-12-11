@@ -382,7 +382,7 @@ function PageRow({
       }}
       className={
         isDragging
-          ? 'relative z-10 bg-muted opacity-80 [&>td]:shadow-[inset_0_-2px_0_0_var(--color-brand)]'
+          ? 'relative z-10 [&>td]:bg-muted [&>td]:shadow-[inset_0_-2px_0_0_var(--color-brand)]'
           : undefined
       }
     >
