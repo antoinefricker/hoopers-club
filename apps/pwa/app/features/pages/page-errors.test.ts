@@ -17,6 +17,7 @@ const CODES: PageErrorCode[] = [
   'invalid_publication_dates',
   'seo_image_not_public',
   'invalid_parent',
+  'invalid_position',
   'invalid_input',
 ];
 
@@ -54,6 +55,7 @@ describe('pageErrorStatus', () => {
     expect(pageErrorStatus('forbidden')).toBe(403);
     expect(pageErrorStatus('not_found')).toBe(404);
     expect(pageErrorStatus('slug_taken')).toBe(422);
+    expect(pageErrorStatus('invalid_position')).toBe(422);
     expect(pageErrorStatus('invalid_input')).toBe(422);
     expect(pageErrorStatus('locked_block')).toBe(422);
   });
@@ -80,6 +82,13 @@ describe('pageActionError', () => {
     expect(pageActionError(new LayoutError('forbidden', 'above_own_rank')).layoutError).toEqual({
       code: 'forbidden',
       reason: 'above_own_rank',
+    });
+  });
+
+  it('tells a person whose list is out of date to reload it', () => {
+    expect(pageActionError(new PageError('invalid_position'))).toEqual({
+      status: 422,
+      message: 'La liste a changé : rechargez la page et recommencez.',
     });
   });
 

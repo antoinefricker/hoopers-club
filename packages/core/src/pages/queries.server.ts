@@ -114,6 +114,7 @@ export async function listPageTree(db: Executor, actor: Actor): Promise<PageTree
       id: page.id,
       title: page.title,
       path: page.path,
+      parentId: page.parentId,
       depth: chain.length,
       publicationStatus: page.publicationStatus,
       publicationStartDate: page.publicationStartDate,

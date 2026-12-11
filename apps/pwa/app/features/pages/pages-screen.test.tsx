@@ -12,6 +12,7 @@ const item = (overrides: Partial<PageTreeItem> = {}): PageTreeItem => ({
   id: 'p1',
   title: 'Le club',
   path: 'club',
+  parentId: null,
   depth: 1,
   publicationStatus: 'published',
   publicationStartDate: null,

@@ -56,6 +56,8 @@ export type PageTreeItem = {
   id: string;
   title: string;
   path: string;
+  /** The parent page, none for a root page: the list uses it to drop a page under another one. */
+  parentId: string | null;
   /** 1 for a root page. */
   depth: number;
   publicationStatus: PublicationStatus;

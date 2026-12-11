@@ -197,6 +197,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
         [teams.id, 2],
         [u13.id, 3],
       ]);
+      expect(mine.map((item) => item.parentId)).toEqual([null, null, club.id, club.id, teams.id]);
       const byId = Object.fromEntries(mine.map((item) => [item.id, item]));
       expect(byId[club.id]).toMatchObject({
         hasChildren: true,
