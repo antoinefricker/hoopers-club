@@ -354,6 +354,81 @@ describe('PagesScreen', () => {
       );
     });
 
+    it('changes the level with the arrows left and right, and asks to confirm the new parent', async () => {
+      const { submissions } = renderScreen({
+        items: [flat('club', 'Le club'), flat('news', 'Actualités')],
+      });
+
+      const person = userEvent.setup();
+      handle('Actualités').focus();
+      await person.keyboard(' ');
+      await person.keyboard('{ArrowRight}');
+      // The level the page would take is announced.
+      await vi.waitFor(() =>
+        expect(screen.getByText('Niveau 2, sous « Le club ».')).toBeInTheDocument(),
+      );
+      await person.keyboard(' ');
+
+      const dialog = await screen.findByRole('alertdialog');
+      expect(within(dialog).getByText('/club/news')).toBeInTheDocument();
+      await person.click(within(dialog).getByRole('button', { name: 'Déplacer la page' }));
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([
+          { intent: 'reposition', id: 'news', parentId: 'club', afterId: '' },
+        ]),
+      );
+    });
+
+    it('takes a page back to the root with the arrow left', async () => {
+      const { submissions } = renderScreen({
+        items: [
+          flat('club', 'Le club'),
+          flat('teams', 'Équipes', { path: 'club/teams', parentId: 'club', depth: 2 }),
+          flat('news', 'Actualités'),
+        ],
+      });
+
+      const person = userEvent.setup();
+      handle('Équipes').focus();
+      await person.keyboard(' ');
+      await person.keyboard('{ArrowLeft}');
+      await person.keyboard(' ');
+
+      await person.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Déplacer la page',
+        }),
+      );
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([
+          { intent: 'reposition', id: 'teams', parentId: '', afterId: 'club' },
+        ]),
+      );
+    });
+
+    it('does not go deeper than the row above allows, however many times the arrow is pressed', async () => {
+      const { submissions } = renderScreen({
+        items: [flat('club', 'Le club'), flat('news', 'Actualités')],
+      });
+
+      const person = userEvent.setup();
+      handle('Actualités').focus();
+      await person.keyboard(' ');
+      await person.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
+      await person.keyboard(' ');
+
+      await person.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Déplacer la page',
+        }),
+      );
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([
+          { intent: 'reposition', id: 'news', parentId: 'club', afterId: '' },
+        ]),
+      );
+    });
+
     it('drops nothing when the confirmation is cancelled', async () => {
       const { submissions } = renderScreen({
         items: [

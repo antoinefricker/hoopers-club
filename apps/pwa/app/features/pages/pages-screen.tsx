@@ -5,6 +5,7 @@ import {
   type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type KeyboardCoordinateGetter,
   KeyboardSensor,
   PointerSensor,
   useSensor,
@@ -30,7 +31,7 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useMemo, useState } from 'react';
+import { type ComponentProps, type ReactNode, useMemo, useRef, useState } from 'react';
 import { Form, Link, useNavigation, useSubmit } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -113,7 +114,16 @@ const publicPath = (path: string) => `/${path}`;
 const INDENT_PX = 24;
 
 /** A drag in progress: the page, the row it is over and how far it went sideways. */
-type Drag = { activeId: string; overId: string; offsetX: number };
+type Drag = {
+  activeId: string;
+  overId: string;
+  offsetX: number;
+  /** How far the arrows left and right moved the page sideways in a keyboard drag. */
+  shift: number;
+};
+
+/** The arrows go at most two levels either way: a page has 3 levels to choose from. */
+const MAX_SHIFT_PX = 2 * INDENT_PX;
 
 export function PagesScreen({ items, scopeLabels, canCreate, now, result }: PagesScreenProps) {
   const names = new Map(Object.entries(scopeLabels));
@@ -123,9 +133,24 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
   // A move that changes the parent waits for a confirmation.
   const [pending, setPending] = useState<{ id: string; placement: Placement } | null>(null);
 
+  // With the keyboard the arrows up and down pick the row (the sortable list does it), and the
+  // arrows left and right pick the level: each press is one indent, which the screen adds to the
+  // sideways drag of a pointer.
+  const shiftRef = useRef(0);
+  const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+    if (event.code !== 'ArrowRight' && event.code !== 'ArrowLeft') {
+      return sortableKeyboardCoordinates(event, args);
+    }
+    event.preventDefault();
+    const step = event.code === 'ArrowRight' ? INDENT_PX : -INDENT_PX;
+    const shift = Math.min(Math.max(shiftRef.current + step, -MAX_SHIFT_PX), MAX_SHIFT_PX);
+    shiftRef.current = shift;
+    setDrag((current) => (current ? { ...current, shift } : current));
+    return args.currentCoordinates;
+  };
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
   );
 
   // While a move is saved the list already shows it; if the server refuses, the loader's order
@@ -149,7 +174,7 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
   );
   const rows = shown.filter((item) => !hidden.has(item.id));
   const projection = drag
-    ? projectDrop(shown, drag.activeId, drag.overId, drag.offsetX, INDENT_PX)
+    ? projectDrop(shown, drag.activeId, drag.overId, drag.offsetX + drag.shift, INDENT_PX)
     : null;
   const titleOf = (id: string | number) => shown.find((item) => item.id === id)?.title ?? '';
 
@@ -166,7 +191,8 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
   }
 
   function onDragStart({ active }: DragStartEvent) {
-    setDrag({ activeId: String(active.id), overId: String(active.id), offsetX: 0 });
+    shiftRef.current = 0;
+    setDrag({ activeId: String(active.id), overId: String(active.id), offsetX: 0, shift: 0 });
   }
   function onDragMove({ delta }: DragMoveEvent) {
     setDrag((current) => (current ? { ...current, offsetX: delta.x } : current));
@@ -178,7 +204,7 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
     setDrag(null);
     if (!over) return;
     const id = String(active.id);
-    const target = projectDrop(shown, id, String(over.id), delta.x, INDENT_PX);
+    const target = projectDrop(shown, id, String(over.id), delta.x + shiftRef.current, INDENT_PX);
     if (!target) return;
     const now = currentPlacement(shown, id);
     if (target.parentId === now.parentId && target.afterId === now.afterId) return;
@@ -191,6 +217,14 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
 
   return (
     <div className="grid gap-6">
+      {/* Tells a keyboard drag which level the page would take. */}
+      <p className="sr-only" aria-live="polite">
+        {drag && projection
+          ? `Niveau ${projection.depth}${
+              projection.parentId ? `, sous « ${titleOf(projection.parentId)} »` : ', à la racine'
+            }.`
+          : ''}
+      </p>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-3xl font-bold">Pages</h1>
         {canCreate && (
@@ -223,7 +257,7 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
           accessibility={{
             screenReaderInstructions: {
               draggable:
-                'Pour déplacer une page, appuyez sur la barre d’espace, puis sur les flèches haut et bas, et de nouveau sur la barre d’espace pour la déposer. Échap annule.',
+                'Pour déplacer une page, appuyez sur la barre d’espace, puis sur les flèches haut et bas pour changer sa place et sur les flèches gauche et droite pour changer son niveau, et de nouveau sur la barre d’espace pour la déposer. Échap annule.',
             },
             announcements: {
               onDragStart: ({ active }) => `Page « ${titleOf(active.id)} » prise.`,
