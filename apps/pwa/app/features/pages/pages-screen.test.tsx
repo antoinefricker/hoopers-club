@@ -2,7 +2,7 @@ import type { PageTreeItem } from '@hoopers-club/core/pages/types';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type PagesActionData, PagesScreen } from './pages-screen';
 
@@ -32,9 +32,11 @@ type Overrides = {
   items?: PageTreeItem[];
   canCreate?: boolean;
   result?: PagesActionData;
+  /** Holds the action until it is called, to see the screen while a move is saved. */
+  hold?: { release: () => void };
 };
 
-function renderScreen({ items = [item()], canCreate = true, result }: Overrides = {}) {
+function renderScreen({ items = [item()], canCreate = true, result, hold }: Overrides = {}) {
   const submissions: Record<string, FormDataEntryValue>[] = [];
   const Stub = createRoutesStub([
     {
@@ -50,6 +52,7 @@ function renderScreen({ items = [item()], canCreate = true, result }: Overrides 
       ),
       action: async ({ request }) => {
         submissions.push(Object.fromEntries(await request.formData()));
+        if (hold) await new Promise<void>((resolve) => (hold.release = resolve));
         return null;
       },
     },
@@ -258,5 +261,149 @@ describe('PagesScreen', () => {
     expect(
       (await screen.findAllByText('Cette page a des sous-pages : supprimez-les d’abord.')).length,
     ).toBeGreaterThan(0);
+  });
+
+  describe('drag and drop', () => {
+    // jsdom has no layout: give each row a box of its own, one under the other, so that the
+    // keyboard sensor of the drag and drop library can tell which row is below.
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const rows = this.parentElement ? [...this.parentElement.children] : [];
+        const top = this.tagName === 'TR' ? rows.indexOf(this) * 50 : 0;
+        return new DOMRect(0, top, 800, this.tagName === 'TR' ? 50 : 0);
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const flat = (id: string, title: string, overrides: Partial<PageTreeItem> = {}) =>
+      item({ id, title, path: id, ...overrides });
+    const handle = (title: string) =>
+      within(row(title)).getByRole('button', {
+        name: `Déplacer la page ${title} par glisser-déposer`,
+      });
+    /** Picks a page with the space bar, moves it down (or up) `steps` rows and drops it. */
+    async function dragWithKeyboard(title: string, key: 'ArrowDown' | 'ArrowUp', steps = 1) {
+      const person = userEvent.setup();
+      handle(title).focus();
+      await person.keyboard(' ');
+      for (let i = 0; i < steps; i += 1) await person.keyboard(`{${key}}`);
+      await person.keyboard(' ');
+      return person;
+    }
+    const titles = () =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((tableRow) => within(tableRow).getAllByRole('button')[0]!)
+        .map((button) =>
+          button
+            .getAttribute('aria-label')
+            ?.replace(/^Déplacer la page | par glisser-déposer$/g, ''),
+        );
+
+    it('has a handle on every page, switched off for the home page', () => {
+      renderScreen({ items: [flat('home', 'Accueil', { path: '' }), flat('a', 'Alpha')] });
+
+      expect(handle('Alpha')).toBeEnabled();
+      expect(handle('Accueil')).toBeDisabled();
+    });
+
+    it('sends a drop among the same siblings at once, after the sibling it lands on', async () => {
+      const { submissions } = renderScreen({
+        items: [flat('a', 'Alpha'), flat('b', 'Bravo'), flat('c', 'Charlie')],
+      });
+
+      await dragWithKeyboard('Alpha', 'ArrowDown');
+
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([
+          { intent: 'reposition', id: 'a', parentId: '', afterId: 'b' },
+        ]),
+      );
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    it('sends a drop at the top as "first"', async () => {
+      const { submissions } = renderScreen({
+        items: [flat('a', 'Alpha'), flat('b', 'Bravo'), flat('c', 'Charlie')],
+      });
+
+      await dragWithKeyboard('Charlie', 'ArrowUp', 2);
+
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([{ intent: 'reposition', id: 'c', parentId: '', afterId: '' }]),
+      );
+    });
+
+    it('sends nothing when the page is dropped where it was', async () => {
+      const { submissions } = renderScreen({ items: [flat('a', 'Alpha'), flat('b', 'Bravo')] });
+
+      const person = userEvent.setup();
+      handle('Alpha').focus();
+      await person.keyboard(' ');
+      await person.keyboard(' ');
+
+      expect(submissions).toEqual([]);
+    });
+
+    it('asks to confirm a move under another parent, and sends it only on "Déplacer la page"', async () => {
+      const { submissions } = renderScreen({
+        items: [
+          flat('club', 'Le club'),
+          flat('teams', 'Équipes', { path: 'club/teams', parentId: 'club', depth: 2 }),
+          flat('news', 'Actualités'),
+        ],
+      });
+
+      const person = await dragWithKeyboard('Actualités', 'ArrowUp');
+
+      const dialog = await screen.findByRole('alertdialog');
+      expect(within(dialog).getByText('Déplacer la page « Actualités » ?')).toBeInTheDocument();
+      expect(within(dialog).getByText('/news')).toBeInTheDocument();
+      expect(within(dialog).getByText('/club/news')).toBeInTheDocument();
+      expect(within(dialog).getByText(/anciennes adresses redirigent/)).toBeInTheDocument();
+      expect(submissions).toEqual([]);
+
+      await person.click(within(dialog).getByRole('button', { name: 'Déplacer la page' }));
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([
+          { intent: 'reposition', id: 'news', parentId: 'club', afterId: '' },
+        ]),
+      );
+    });
+
+    it('drops nothing when the confirmation is cancelled', async () => {
+      const { submissions } = renderScreen({
+        items: [
+          flat('club', 'Le club'),
+          flat('teams', 'Équipes', { path: 'club/teams', parentId: 'club', depth: 2 }),
+          flat('news', 'Actualités'),
+        ],
+      });
+
+      const person = await dragWithKeyboard('Actualités', 'ArrowUp');
+      await person.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Annuler' }),
+      );
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(submissions).toEqual([]);
+      expect(titles()).toEqual(['Le club', 'Équipes', 'Actualités']);
+    });
+
+    it('shows the move while it is saved', async () => {
+      const hold = { release: () => {} };
+      renderScreen({
+        items: [flat('a', 'Alpha'), flat('b', 'Bravo'), flat('c', 'Charlie')],
+        hold,
+      });
+
+      await dragWithKeyboard('Alpha', 'ArrowDown');
+
+      await vi.waitFor(() => expect(titles()).toEqual(['Bravo', 'Alpha', 'Charlie']));
+      hold.release();
+    });
   });
 });
