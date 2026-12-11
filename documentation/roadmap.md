@@ -26,6 +26,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 015 | Site header                    | 003, 006   | yes         |
 | 016 | Demo seed                      | 010, 015   |             |
 | 017 | Page tree drag and drop        | 008        | yes         |
+| 018 | Menu item drag and drop        | 010, 017   |             |
 | 011 | Infrastructure and deployment  | 010, 015   |             |
 | 009 | Posts                          | 007        |             |
 | 012 | Push notifications             | 009        |             |
@@ -153,3 +154,9 @@ Sentry (EU region), `pino` logging, security headers and CSP, and a review of ra
 - On the page list, a drag handle lets a person who can edit a page reorder it among its siblings and change its parent in one gesture. The up and down buttons stay as the keyboard alternative.
 - One new domain mutation, `repositionPage`, places a page under a parent after a given sibling, with the rules, the path rewrite and the redirects of a move through the page form. A change of parent asks for confirmation, since it changes public addresses.
 - No schema. Reference: [017-page-drag-and-drop-12-2026.md](plans/017-page-drag-and-drop-12-2026.md).
+
+### 018 Menu item drag and drop
+
+- The items of a menu are moved with the drag and drop of the page list: between rows, and between levels with a sideways drag or the arrows. The up, down, indent and outdent buttons are removed.
+- The projection of a drop and the drag UI (sensors, handle, announcements) are extracted from the page list and shared by both screens.
+- No schema, no change in `packages/core`. Reference: [018-menu-drag-and-drop-12-2026.md](plans/018-menu-drag-and-drop-12-2026.md).
