@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 
+import { dragByHandle } from './drag';
+
 /** The pool of the test database, as the `database` fixture gives it. */
 type Pool = {
   query(text: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
@@ -67,20 +69,28 @@ export async function editorItems(page: Page): Promise<string[]> {
   return labels;
 }
 
-/** Drags the handle of an item onto another item of the same group, with the mouse, in small steps. */
-export async function dragItem(page: Page, from: string, to: string) {
-  const handle = page.getByRole('button', { name: `Déplacer l’élément ${from}` });
-  const target = page.locator(`li[aria-label^="Élément ${to} :"]`).first();
-  const handleBox = (await handle.boundingBox())!;
-  const targetBox = (await target.boundingBox())!;
+/** The row of an item in the editor, found by its number: `2` or `2.1`. */
+export const itemRow = (page: Page, path: string) =>
+  page.locator(`li[aria-label^="Élément ${path} :"]`).first();
 
-  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
-  await page.mouse.down();
-  // Past the target when going down, before it when going up, so that the drop lands on it.
-  const goingDown = handleBox.y < targetBox.y;
-  const targetY = goingDown ? targetBox.y + targetBox.height - 4 : targetBox.y + 4;
-  await page.mouse.move(targetBox.x + targetBox.width / 2, targetY, { steps: 20 });
-  await page.mouse.up();
+/**
+ * Drags the handle of an item with the mouse, in small steps: onto another item (below its middle
+ * when `below`, above it otherwise), and `sideways` pixels to the right (one level is 24px).
+ * Dragging an item onto itself only moves it sideways.
+ */
+export async function dragItem(
+  page: Page,
+  from: string,
+  options: { onto?: string; below?: boolean; sideways?: number } = {},
+) {
+  const { onto = from, below = true, sideways = 0 } = options;
+  await dragByHandle(page, {
+    handle: page.getByRole('button', { name: `Déplacer l’élément ${from}` }),
+    row: itemRow(page, from),
+    target: onto === from ? undefined : itemRow(page, onto),
+    below,
+    sideways,
+  });
 }
 
 /** Saves the menu form and waits for the answer. */

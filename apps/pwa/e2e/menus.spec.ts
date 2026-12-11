@@ -58,9 +58,9 @@ test.describe('menus', () => {
     await addItem(page, '1', 'Nos équipes', { page: pageOption(teams.title, teams.path) });
     await addItem(page, '2', 'Le club');
     await addItem(page, '3', 'Notre histoire', { page: pageOption(history.title, history.path) });
-    await page.getByRole('button', { name: 'Mettre l’élément 3 en sous-élément' }).click();
+    await dragItem(page, '3', { sideways: 30 });
     await addItem(page, '3', 'Boutique', { url: 'https://example.com/boutique' });
-    await page.getByRole('button', { name: 'Mettre l’élément 3 en sous-élément' }).click();
+    await dragItem(page, '3', { sideways: 30 });
     expect(await editorItems(page)).toEqual([
       'Élément 1 : Nos équipes',
       'Élément 2 : Le club',
@@ -188,7 +188,7 @@ test.describe('menus', () => {
     await expect(page.getByText(SAVED)).toBeVisible();
   });
 
-  test('dragging an item reorders the menu, and the order is kept', async ({
+  test('dragging an item reorders the menu and changes its level, and the result is kept', async ({
     page,
     database,
     makeAccount,
@@ -207,11 +207,20 @@ test.describe('menus', () => {
       'Élément 3 : Troisième',
     ]);
 
-    await dragItem(page, '3', '1');
+    // Above the first item.
+    await dragItem(page, '3', { onto: '1', below: false });
     expect(await editorItems(page)).toEqual([
       'Élément 1 : Troisième',
       'Élément 2 : Premier',
       'Élément 3 : Deuxième',
+    ]);
+
+    // One level in: the last item becomes a child of the one above it.
+    await dragItem(page, '3', { sideways: 30 });
+    expect(await editorItems(page)).toEqual([
+      'Élément 1 : Troisième',
+      'Élément 2 : Premier',
+      'Élément 2.1 : Deuxième',
     ]);
     await saveMenu(page);
     await expect(page.getByText(SAVED)).toBeVisible();
@@ -220,7 +229,7 @@ test.describe('menus', () => {
     expect(await editorItems(page)).toEqual([
       'Élément 1 : Troisième',
       'Élément 2 : Premier',
-      'Élément 3 : Deuxième',
+      'Élément 2.1 : Deuxième',
     ]);
   });
 

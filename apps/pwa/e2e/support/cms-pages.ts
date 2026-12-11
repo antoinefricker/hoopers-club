@@ -1,4 +1,6 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+
+import { dragByHandle } from './drag';
 
 /** The pool of the test database, as the `database` fixture gives it. */
 type Pool = {
@@ -125,23 +127,11 @@ export async function dragPage(
   options: { onto?: string; below?: boolean; sideways?: number } = {},
 ) {
   const { onto = title, below = true, sideways = 0 } = options;
-  const handle = page.getByRole('button', {
-    name: `Déplacer la page ${title} par glisser-déposer`,
+  await dragByHandle(page, {
+    handle: page.getByRole('button', { name: `Déplacer la page ${title} par glisser-déposer` }),
+    row: pageRow(page, title),
+    target: onto === title ? undefined : pageRow(page, onto),
+    below,
+    sideways,
   });
-  await handle.scrollIntoViewIfNeeded();
-  const handleBox = (await handle.boundingBox())!;
-  const targetBox = (await pageRow(page, onto).boundingBox())!;
-
-  const startX = handleBox.x + handleBox.width / 2;
-  const startY = handleBox.y + handleBox.height / 2;
-  await page.mouse.move(startX, startY);
-  await page.mouse.down();
-  // The drag starts after a few pixels: the row of the page is then marked with its accent edge.
-  await page.mouse.move(startX + 6, startY, { steps: 3 });
-  await expect(pageRow(page, title)).toHaveClass(/--color-brand/);
-
-  const targetY =
-    onto === title ? startY : below ? targetBox.y + targetBox.height - 4 : targetBox.y + 4;
-  await page.mouse.move(startX + sideways, targetY, { steps: 20 });
-  await page.mouse.up();
 }

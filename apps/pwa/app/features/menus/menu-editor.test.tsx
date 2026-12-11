@@ -2,7 +2,7 @@ import type { EditorMenuItem, MenuForEditing, PageChoice } from '@hoopers-club/c
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type MenuActionData, MenuEditor } from './menu-editor';
 
@@ -97,15 +97,38 @@ const labels = () =>
     .map((input) => (input as HTMLInputElement).value);
 const save = () => screen.getByRole('button', { name: 'Enregistrer' });
 
+const handle = (path: string) => button(`Déplacer l’élément ${path}`);
+/** Picks an item with the space bar, presses the keys and drops it. */
+async function dragWithKeyboard(path: string, ...keys: string[]) {
+  const person = userEvent.setup();
+  handle(path).focus();
+  await person.keyboard(' ');
+  for (const key of keys) await person.keyboard(`{${key}}`);
+  await person.keyboard(' ');
+  return person;
+}
+
 describe('MenuEditor', () => {
+  // jsdom has no layout: give each item a box of its own, one under the other, so that the
+  // keyboard sensor of the drag and drop library can tell which item is below.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const items = this.parentElement ? [...this.parentElement.children] : [];
+      const top = this.tagName === 'LI' ? items.indexOf(this) * 50 : 0;
+      return new DOMRect(0, top, 800, this.tagName === 'LI' ? 50 : 0);
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
   it('starts with the stored tree, each item numbered by its place', () => {
     renderEditor();
 
     expect(labels()).toEqual(['Accueil', 'Le club', 'Histoire', 'Externe', 'Contact']);
-    const children = screen.getByRole('list', { name: 'Sous-éléments de l’élément 2' });
-    expect(within(children).getAllByRole('listitem', { name: /^Élément 2\.\d : / })).toHaveLength(
-      2,
-    );
+    const list = screen.getByRole('list', { name: 'Éléments du menu' });
+    expect(within(list).getAllByRole('listitem', { name: /^Élément \d : / })).toHaveLength(3);
+    expect(within(list).getAllByRole('listitem', { name: /^Élément 2\.\d : / })).toHaveLength(2);
     expect(label('2.1')).toHaveValue('Histoire');
     expect(label('2.2')).toHaveValue('Externe');
   });
@@ -246,46 +269,90 @@ describe('MenuEditor', () => {
     });
   });
 
-  describe('moving without dragging', () => {
-    it('moves an item up and down among its siblings', async () => {
-      const person = userEvent.setup();
+  describe('drag and drop', () => {
+    it('has a handle on every item, and no button to move them', () => {
       renderEditor();
 
-      await person.click(button('Descendre l’élément 1'));
-      expect(labels()).toEqual(['Le club', 'Histoire', 'Externe', 'Accueil', 'Contact']);
-
-      await person.click(button('Monter l’élément 1.2'));
-      expect(labels()).toEqual(['Le club', 'Externe', 'Histoire', 'Accueil', 'Contact']);
-    });
-
-    it('disables the moves that are not possible', () => {
-      renderEditor();
-
-      expect(button('Monter l’élément 1')).toBeDisabled();
-      expect(button('Descendre l’élément 3')).toBeDisabled();
-      expect(button('Monter l’élément 2.1')).toBeDisabled();
-      expect(button('Descendre l’élément 2.2')).toBeDisabled();
-      expect(button('Descendre l’élément 1')).toBeEnabled();
-    });
-
-    it('changes the level, and does not let a parent or the first item go down a level', async () => {
-      const person = userEvent.setup();
-      renderEditor();
-
-      expect(button('Mettre l’élément 1 en sous-élément')).toBeDisabled();
-      expect(button('Mettre l’élément 2 en sous-élément')).toBeDisabled();
-      expect(button('Remonter l’élément 2 d’un niveau')).toBeDisabled();
-
-      await person.click(button('Mettre l’élément 3 en sous-élément'));
+      for (const path of ['1', '2', '2.1', '2.2', '3']) expect(handle(path)).toBeEnabled();
+      expect(screen.queryByRole('button', { name: /^Monter l’élément/ })).not.toBeInTheDocument();
       expect(
-        within(screen.getByRole('list', { name: 'Sous-éléments de l’élément 2' })).getAllByRole(
-          'listitem',
-          { name: /^Élément/ },
-        ),
-      ).toHaveLength(3);
+        screen.queryByRole('button', { name: /^Descendre l’élément/ }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /en sous-élément$/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /d’un niveau$/ })).not.toBeInTheDocument();
+    });
 
-      await person.click(button('Remonter l’élément 2.1 d’un niveau'));
-      expect(label('3')).toHaveValue('Histoire');
+    it('moves an item down past a group, with the keyboard', async () => {
+      renderEditor();
+
+      await dragWithKeyboard('1', 'ArrowDown', 'ArrowDown', 'ArrowDown');
+
+      expect(labels()).toEqual(['Le club', 'Histoire', 'Externe', 'Accueil', 'Contact']);
+      expect(label('2')).toHaveValue('Accueil');
+      expect(label('3')).toHaveValue('Contact');
+    });
+
+    it('puts an item first in a group when it is dropped on the parent of that group', async () => {
+      renderEditor();
+
+      await dragWithKeyboard('1', 'ArrowDown');
+
+      expect(labels()).toEqual(['Le club', 'Accueil', 'Histoire', 'Externe', 'Contact']);
+      expect(label('1.1')).toHaveValue('Accueil');
+    });
+
+    it('changes the level with the arrows left and right, and tells which one', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+
+      handle('3').focus();
+      await person.keyboard(' ');
+      await person.keyboard('{ArrowRight}');
+      await vi.waitFor(() =>
+        expect(screen.getByText('Niveau 2, sous « Le club ».')).toBeInTheDocument(),
+      );
+      await person.keyboard(' ');
+      expect(label('2.3')).toHaveValue('Contact');
+
+      // The arrow left brings it back to the root, after the group it was in.
+      await dragWithKeyboard('2.3', 'ArrowLeft');
+      expect(labels()).toEqual(['Accueil', 'Le club', 'Histoire', 'Externe', 'Contact']);
+      expect(label('2.2')).toHaveValue('Externe');
+      expect(label('3')).toHaveValue('Contact');
+    });
+
+    it('does not let an item that has children go down a level', async () => {
+      const onDirtyChange = vi.fn();
+      renderEditor(menu(), { onDirtyChange });
+
+      await dragWithKeyboard('2', 'ArrowRight', 'ArrowRight');
+
+      expect(label('2')).toHaveValue('Le club');
+      expect(label('2.1')).toHaveValue('Histoire');
+      expect(onDirtyChange).not.toHaveBeenCalled();
+    });
+
+    it('folds the children under an item that is taken, and unfolds them when it is dropped', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+
+      handle('2').focus();
+      await person.keyboard(' ');
+      expect(await screen.findByText('(+ 2)')).toBeInTheDocument();
+      expect(labels()).toEqual(['Accueil', 'Le club', 'Contact']);
+
+      await person.keyboard('{Escape}');
+      await vi.waitFor(() => expect(screen.queryByText('(+ 2)')).not.toBeInTheDocument());
+      expect(labels()).toEqual(['Accueil', 'Le club', 'Histoire', 'Externe', 'Contact']);
+    });
+
+    it('tells the guard against leaving that something changed', async () => {
+      const onDirtyChange = vi.fn();
+      renderEditor(menu(), { onDirtyChange });
+
+      await dragWithKeyboard('1', 'ArrowDown');
+
+      expect(onDirtyChange).toHaveBeenCalledWith(true);
     });
   });
 
@@ -318,7 +385,7 @@ describe('MenuEditor', () => {
       const person = userEvent.setup();
       const submissions = renderEditor();
 
-      await person.click(button('Descendre l’élément 1'));
+      await dragWithKeyboard('1', 'ArrowDown', 'ArrowDown', 'ArrowDown');
       await person.clear(label('2'));
       await person.type(label('2'), 'Bienvenue');
       await person.click(save());
