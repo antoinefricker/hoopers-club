@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { DEMO } from './support/demo';
 import { countUsers, expect, rolesOf, test } from './support/fixtures';
 import { clearEmails, extractInvitationLink, waitForEmail } from './support/mailpit';
 import { signIn, signInWithPassword } from './support/pages';
@@ -65,7 +66,9 @@ test.describe('who can enter the administration', () => {
     await expect(navigation.getByRole('link')).toHaveText(['Tableau de bord', 'Pages', 'Médias']);
     await page.getByRole('link', { name: 'Accéder au site' }).click();
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('heading', { name: 'HoopersClub' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: DEMO.pages.home.title }),
+    ).toBeVisible();
     await page.goto('/admin');
 
     for (const path of [

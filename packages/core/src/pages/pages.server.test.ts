@@ -39,6 +39,17 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
   const pageIds: string[] = [];
   const layoutIds: string[] = [];
 
+  // The home page is the page with an empty path, and there is one at most. The database may hold
+  // the one of the demo (plan 016): these tests move it out of the way instead of deleting it, and
+  // `afterAll` puts it back.
+  const homeAside = `home-aside-${suffix}`;
+  async function setAsideHome() {
+    await db.update(pages).set({ slug: homeAside, path: homeAside }).where(eq(pages.path, ''));
+  }
+  async function putHomeBack() {
+    await db.update(pages).set({ slug: '', path: '' }).where(eq(pages.path, homeAside));
+  }
+
   afterAll(async () => {
     try {
       // Run again from the start if Postgres stops it to break a deadlock with another file.
@@ -53,6 +64,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
           await db.delete(pages).where(inArray(pages.id, [id]));
         }
         await db.delete(layouts).where(inArray(layouts.id, layoutIds));
+        await putHomeBack();
         await db.delete(images).where(like(images.filename, `%-${suffix}.png`));
         await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
         await db.delete(user).where(like(user.id, `%-${suffix}`));
@@ -651,7 +663,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       const manager = await makeActor('h-manager', on('manager'));
       const scoped = await makeActor('h-scoped', on('manager', await makeScope('h-scope')));
       const editor = await makeActor('h-editor', on('editor'));
-      await db.delete(pages).where(eq(pages.path, ''));
+      await setAsideHome();
 
       expect(await codeOf(createPage(db, editor, base('')))).toBe('forbidden');
       expect(await codeOf(createPage(db, scoped, base('')))).toBe('forbidden');
@@ -1174,7 +1186,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
     it('lets only a global admin delete the home page', async () => {
       const admin = await makeActor('hd-admin', on('admin'));
       const manager = await makeActor('hd-manager', on('manager'));
-      await db.delete(pages).where(eq(pages.path, ''));
+      await setAsideHome();
       const home = await create(manager, '');
 
       expect(await codeOf(deletePage(db, manager, home.page.id))).toBe('home_page');

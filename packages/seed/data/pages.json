@@ -1,0 +1,273 @@
+[
+  {
+    "title": "Accueil",
+    "slug": "",
+    "status": "published",
+    "publicationStartDate": null,
+    "publicationEndDate": null,
+    "scope": { "mode": "inherit" },
+    "minRole": null,
+    "seo": {
+      "title": "Hoopers Club — Club de basket",
+      "description": "Le Hoopers Club, c'est du basket pour tous : équipes seniors et jeunes, entraînements, matchs et vie du club à Blainville.",
+      "image": "soiree-conviviale.png"
+    },
+    "blocks": [
+      { "type": "markdown", "minRole": "public", "file": "content/home/0.md" },
+      {
+        "type": "gallery",
+        "minRole": "public",
+        "images": [
+          "soiree-conviviale.png",
+          "senior-masculins-1.png",
+          "senior-feminines-1.png",
+          "u13-masculins.png"
+        ]
+      },
+      { "type": "separator", "minRole": "public" },
+      { "type": "markdown", "minRole": "public", "file": "content/home/3.md" }
+    ],
+    "children": []
+  },
+  {
+    "title": "Le club",
+    "slug": "le-club",
+    "status": "published",
+    "publicationStartDate": null,
+    "publicationEndDate": null,
+    "scope": { "mode": "inherit" },
+    "minRole": null,
+    "seo": {
+      "title": "Le club — Hoopers Club",
+      "description": "Histoire, valeurs et organisation du Hoopers Club, club de basket de Blainville.",
+      "image": "hoopers-club.png"
+    },
+    "blocks": [{ "type": "markdown", "minRole": "public", "file": "content/le-club/0.md" }],
+    "children": [
+      {
+        "title": "Histoire du club",
+        "slug": "histoire",
+        "status": "published",
+        "publicationStartDate": null,
+        "publicationEndDate": null,
+        "scope": { "mode": "inherit" },
+        "minRole": null,
+        "seo": { "title": null, "description": null, "image": null },
+        "blocks": [
+          { "type": "markdown", "minRole": "public", "file": "content/le-club/histoire/0.md" }
+        ],
+        "children": []
+      },
+      {
+        "title": "Le bureau",
+        "slug": "bureau",
+        "status": "published",
+        "publicationStartDate": null,
+        "publicationEndDate": null,
+        "scope": { "mode": "inherit" },
+        "minRole": null,
+        "seo": { "title": null, "description": null, "image": null },
+        "blocks": [
+          { "type": "markdown", "minRole": "public", "file": "content/le-club/bureau/0.md" }
+        ],
+        "children": []
+      }
+    ]
+  },
+  {
+    "title": "Nos équipes",
+    "slug": "nos-equipes",
+    "status": "published",
+    "publicationStartDate": null,
+    "publicationEndDate": null,
+    "scope": { "mode": "none" },
+    "minRole": null,
+    "seo": { "title": null, "description": null, "image": null },
+    "blocks": [{ "type": "markdown", "minRole": "public", "file": "content/nos-equipes/0.md" }],
+    "children": [
+      {
+        "title": "Senior masculins 1",
+        "slug": "senior-masculins-1",
+        "status": "published",
+        "publicationStartDate": null,
+        "publicationEndDate": null,
+        "scope": { "mode": "scope", "name": "2026-sm1" },
+        "minRole": null,
+        "seo": { "title": null, "description": null, "image": null },
+        "blocks": [
+          {
+            "type": "markdown",
+            "minRole": "public",
+            "file": "content/nos-equipes/senior-masculins-1/0.md"
+          },
+          { "type": "gallery", "minRole": "public", "images": ["senior-masculins-1.png"] }
+        ],
+        "children": []
+      },
+      {
+        "title": "Senior féminines",
+        "slug": "senior-feminines",
+        "status": "published",
+        "publicationStartDate": null,
+        "publicationEndDate": null,
+        "scope": { "mode": "scope", "name": "2026-sf1" },
+        "minRole": null,
+        "seo": { "title": null, "description": null, "image": null },
+        "blocks": [
+          {
+            "type": "markdown",
+            "minRole": "public",
+            "file": "content/nos-equipes/senior-feminines/0.md"
+          },
+          { "type": "gallery", "minRole": "public", "images": ["senior-feminines-1.png"] }
+        ],
+        "children": []
+      },
+      {
+        "title": "U13 masculins",
+        "slug": "u13-masculins",
+        "status": "published",
+        "publicationStartDate": null,
+        "publicationEndDate": null,
+        "scope": { "mode": "scope", "name": "2026-u13-m" },
+        "minRole": null,
+        "seo": { "title": null, "description": null, "image": null },
+        "blocks": [
+          {
+            "type": "markdown",
+            "minRole": "public",
+            "file": "content/nos-equipes/u13-masculins/0.md"
+          },
+          { "type": "gallery", "minRole": "public", "images": ["u13-masculins.png"] }
+        ],
+        "children": []
+      }
+    ]
+  },
+  {
+    "title": "Espace membres",
+    "slug": "espace-membres",
+    "status": "published",
+    "publicationStartDate": null,
+    "publicationEndDate": null,
+    "scope": { "mode": "inherit" },
+    "minRole": "member",
+    "seo": { "title": null, "description": null, "image": null },
+    "blocks": [
+      { "type": "markdown", "minRole": "public", "file": "content/espace-membres/0.md" },
+      { "type": "markdown", "minRole": "manager", "file": "content/espace-membres/1.md" }
+    ],
+    "children": []
+  },
+  {
+    "title": "Coin des coachs",
+    "slug": "coin-des-coachs",
+    "status": "published",
+    "publicationStartDate": null,
+    "publicationEndDate": null,
+    "scope": { "mode": "scope", "name": "2026-coachs" },
+    "minRole": "editor",
+    "seo": { "title": null, "description": null, "image": null },
+    "blocks": [{ "type": "markdown", "minRole": "public", "file": "content/coin-des-coachs/0.md" }],
+    "children": [
+      {
+        "title": "Systèmes",
+        "slug": "systemes",
+        "status": "published",
+        "publicationStartDate": null,
+        "publicationEndDate": null,
+        "scope": { "mode": "inherit" },
+        "minRole": null,
+        "seo": { "title": null, "description": null, "image": null },
+        "blocks": [
+          {
+            "type": "markdown",
+            "minRole": "public",
+            "file": "content/coin-des-coachs/systemes/0.md"
+          }
+        ],
+        "children": []
+      }
+    ]
+  },
+  {
+    "title": "Tournoi de printemps",
+    "slug": "tournoi-de-printemps",
+    "status": "published",
+    "publicationStartDate": "2027-02-28T23:00:00.000Z",
+    "publicationEndDate": null,
+    "scope": { "mode": "inherit" },
+    "minRole": null,
+    "seo": { "title": null, "description": null, "image": null },
+    "blocks": [
+      { "type": "markdown", "minRole": "public", "file": "content/tournoi-de-printemps/0.md" }
+    ],
+    "children": []
+  },
+  {
+    "title": "Stage de Noël",
+    "slug": "stage-de-noel",
+    "status": "published",
+    "publicationStartDate": "2026-11-14T23:00:00.000Z",
+    "publicationEndDate": "2026-12-05T22:59:00.000Z",
+    "scope": { "mode": "inherit" },
+    "minRole": null,
+    "seo": { "title": null, "description": null, "image": null },
+    "blocks": [{ "type": "markdown", "minRole": "public", "file": "content/stage-de-noel/0.md" }],
+    "children": []
+  },
+  {
+    "title": "Tournoi de Noël 2025",
+    "slug": "tournoi-de-noel-2025",
+    "status": "withdrawn",
+    "publicationStartDate": null,
+    "publicationEndDate": null,
+    "scope": { "mode": "inherit" },
+    "minRole": null,
+    "seo": { "title": null, "description": null, "image": null },
+    "blocks": [
+      { "type": "markdown", "minRole": "public", "file": "content/tournoi-de-noel-2025/0.md" }
+    ],
+    "children": []
+  },
+  {
+    "title": "Saison 2027-2028",
+    "slug": "saison-2027-2028",
+    "status": "draft",
+    "publicationStartDate": null,
+    "publicationEndDate": null,
+    "scope": { "mode": "inherit" },
+    "minRole": null,
+    "seo": { "title": null, "description": null, "image": null },
+    "blocks": [
+      { "type": "markdown", "minRole": "public", "file": "content/saison-2027-2028/0.md" }
+    ],
+    "children": []
+  },
+  {
+    "title": "Contact",
+    "slug": "contact",
+    "status": "published",
+    "publicationStartDate": null,
+    "publicationEndDate": null,
+    "scope": { "mode": "inherit" },
+    "minRole": null,
+    "seo": { "title": null, "description": null, "image": null },
+    "blocks": [{ "type": "markdown", "minRole": "public", "file": "content/contact/0.md" }],
+    "children": []
+  },
+  {
+    "title": "Mentions légales",
+    "slug": "mentions-legales",
+    "status": "published",
+    "publicationStartDate": null,
+    "publicationEndDate": null,
+    "scope": { "mode": "inherit" },
+    "minRole": null,
+    "seo": { "title": null, "description": null, "image": null },
+    "blocks": [
+      { "type": "markdown", "minRole": "public", "file": "content/mentions-legales/0.md" }
+    ],
+    "children": []
+  }
+]

@@ -2,7 +2,7 @@ import { expect, test } from './support/fixtures';
 import { signIn } from './support/pages';
 
 test.describe('public site', () => {
-  test('the home page is in French', async ({ page }) => {
+  test('the home page is in French', async ({ page, freshHome: _freshHome }) => {
     await page.goto('/');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
@@ -11,7 +11,7 @@ test.describe('public site', () => {
     await expect(page.getByText('Le site internet de votre club de basket.')).toBeVisible();
   });
 
-  test('the home page links to the login page', async ({ page }) => {
+  test('the home page links to the login page', async ({ page, freshHome: _freshHome }) => {
     await page.goto('/');
     await page.getByRole('link', { name: 'Se connecter' }).click();
 
@@ -22,6 +22,7 @@ test.describe('public site', () => {
   test('an editor sees a link to the administration instead of the login link', async ({
     page,
     makeAccount,
+    freshHome: _freshHome,
   }) => {
     const editor = await makeAccount({ roles: [{ role: 'editor' }] });
     await signIn(page, editor);

@@ -1,0 +1,303 @@
+// The export: reads the database and builds the files of `packages/seed/data`. It is
+// deterministic: the same database gives the same bytes, so a commit only shows what changed.
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { variantKey } from '@hoopers-club/core/media/process.server';
+import type { Bucket, ImageStorage } from '@hoopers-club/core/media/storage.server';
+import { type Database, schema } from '@hoopers-club/db';
+import { DEMO_ACCOUNTS, LOCAL_ADMIN_EMAIL } from '@hoopers-club/db/seed-admin';
+import { asc } from 'drizzle-orm';
+import * as prettier from 'prettier';
+
+import type { SeedBlock, SeedFiles, SeedMenuItem, SeedPage } from './files';
+import { fileSlug } from './slug';
+
+/** Reads the bytes of an original image from the bucket that holds it. */
+export type OriginalReader = (bucket: Bucket, key: string) => Promise<Buffer>;
+
+/** Reads through the URLs of the storage: the CDN for a public image, a signed URL otherwise. */
+export function readThroughUrls(storage: ImageStorage): OriginalReader {
+  return async (bucket, key) => {
+    const url = bucket === 'public' ? storage.publicUrl(key) : await storage.presignedUrl(key, 60);
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Cannot read ${bucket}/${key}: HTTP ${response.status}.`);
+    return Buffer.from(await response.arrayBuffer());
+  };
+}
+
+export type ExportOptions = {
+  readOriginal: OriginalReader;
+  /** Accounts of the base seed, which a fresh install already has: they are left out. */
+  baseEmails?: readonly string[];
+};
+
+const EXTENSIONS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The emails of the accounts that the base seed creates. */
+export function defaultBaseEmails(source: Record<string, string | undefined> = process.env) {
+  return [
+    LOCAL_ADMIN_EMAIL,
+    ...DEMO_ACCOUNTS.map((account) => account.email),
+    ...(source.SEED_ADMIN_EMAIL ? [source.SEED_ADMIN_EMAIL.toLowerCase()] : []),
+  ];
+}
+
+/** Reads the whole database into the files of the data folder. */
+export async function buildExport(db: Database, options: ExportOptions): Promise<SeedFiles> {
+  const baseEmails = new Set(
+    (options.baseEmails ?? defaultBaseEmails()).map((e) => e.toLowerCase()),
+  );
+  const files: SeedFiles = new Map();
+
+  // Scopes.
+  const scopeRows = await db.select().from(schema.scopes);
+  const scopeName = new Map(scopeRows.map((scope) => [scope.id, scope.name]));
+  const scopeOf = (id: string | null) => (id === null ? null : (scopeName.get(id) ?? null));
+  files.set(
+    'scopes.json',
+    json(
+      scopeRows.map(({ name, label }) => ({ name, label })).sort((a, b) => byText(a.name, b.name)),
+    ),
+  );
+
+  // Images: a file name from the alt text, made unique with a numeric suffix, in creation order.
+  const imageRows = await db
+    .select()
+    .from(schema.images)
+    .orderBy(asc(schema.images.createdAt), asc(schema.images.id));
+  const fileOf = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const image of imageRows) {
+    const extension = EXTENSIONS[image.mimeType] ?? 'bin';
+    const base = fileSlug(image.altText);
+    let name = `${base}.${extension}`;
+    for (let n = 2; taken.has(name); n += 1) name = `${base}-${n}.${extension}`;
+    taken.add(name);
+    fileOf.set(image.id, name);
+  }
+  const imageFile = (id: string | null) => {
+    if (id === null) return null;
+    const name = fileOf.get(id);
+    if (!name) throw new Error(`The image ${id} is used but does not exist.`);
+    return name;
+  };
+  const imageEntries = [];
+  for (const image of imageRows) {
+    const file = fileOf.get(image.id)!;
+    const bucket: Bucket = image.minRole === 'public' ? 'public' : 'private';
+    const key = variantKey(image.id, 'original', image.mimeType as 'image/jpeg');
+    files.set(`images/${file}`, await options.readOriginal(bucket, key));
+    imageEntries.push({
+      file,
+      altText: image.altText,
+      minRole: image.minRole,
+      scope: scopeOf(image.scopeId),
+    });
+  }
+  files.set('images.json', json(imageEntries.sort((a, b) => byText(a.file, b.file))));
+
+  // Site header.
+  const [settings] = await db.select().from(schema.siteSettings);
+  if (!settings) throw new Error('The site settings row is missing.');
+  files.set(
+    'site.json',
+    json({
+      title: settings.title,
+      headerColor: settings.headerColor,
+      headerTextColor: settings.headerTextColor,
+      headerImage: imageFile(settings.headerImageId),
+      headerLogo: imageFile(settings.headerLogoId),
+    }),
+  );
+
+  // Accounts, without the ones of the base seed.
+  const users = await db.select().from(schema.user);
+  const assignments = await db.select().from(schema.roleAssignments);
+  files.set(
+    'accounts.json',
+    json(
+      users
+        .filter((user) => !baseEmails.has(user.email.toLowerCase()))
+        .map((user) => ({
+          name: user.name,
+          email: user.email,
+          roles: assignments
+            .filter((assignment) => assignment.userId === user.id)
+            .map((assignment) => ({ role: assignment.role, scope: scopeOf(assignment.scopeId) }))
+            .sort((a, b) => byText(`${a.role}/${a.scope}`, `${b.role}/${b.scope}`)),
+        }))
+        .sort((a, b) => byText(a.email, b.email)),
+    ),
+  );
+
+  // Pending invitations. The token is not exported: only its hash is stored.
+  const invitationRows = await db.select().from(schema.invitations);
+  files.set(
+    'invitations.json',
+    json(
+      invitationRows
+        .filter((invitation) => invitation.acceptedAt === null)
+        .map((invitation) => ({
+          email: invitation.email,
+          role: invitation.role,
+          scope: scopeOf(invitation.scopeId),
+        }))
+        .sort((a, b) => byText(a.email, b.email)),
+    ),
+  );
+
+  // Pages: the tree in display order, with the blocks of each one.
+  const pageRows = await db.select().from(schema.pages);
+  const blockRows = await db
+    .select()
+    .from(schema.layoutBlocks)
+    .orderBy(asc(schema.layoutBlocks.layoutId), asc(schema.layoutBlocks.position));
+  const pathOf = new Map(pageRows.map((page) => [page.id, page.path]));
+  const childrenOf = new Map<string | null, typeof pageRows>();
+  for (const page of pageRows) {
+    childrenOf.set(page.parentId, [...(childrenOf.get(page.parentId) ?? []), page]);
+  }
+  const imagesOfBlock = new Map<string, string[]>();
+  for (const block of blockRows) {
+    if (block.type === 'gallery') {
+      const ids = (block.data as { imageIds: string[] }).imageIds;
+      imagesOfBlock.set(
+        block.id,
+        ids.map((id) => imageFile(id)!),
+      );
+    }
+  }
+  const blocksOf = (page: (typeof pageRows)[number]): SeedBlock[] =>
+    blockRows
+      .filter((block) => block.layoutId === page.layoutId)
+      .map((block, index): SeedBlock => {
+        switch (block.type) {
+          case 'markdown': {
+            const file = `content/${page.path === '' ? 'home' : page.path}/${index}.md`;
+            files.set(file, markdownText((block.data as { markdown: string }).markdown));
+            return { type: 'markdown', minRole: block.minRole, file };
+          }
+          case 'separator':
+            return { type: 'separator', minRole: block.minRole };
+          case 'gallery':
+            return {
+              type: 'gallery',
+              minRole: block.minRole,
+              images: imagesOfBlock.get(block.id)!,
+            };
+          default:
+            throw new Error(
+              `The block type "${block.type}" has no mapping in the demo export. Add it to packages/seed.`,
+            );
+        }
+      });
+  const treeOf = (parentId: string | null): SeedPage[] =>
+    (childrenOf.get(parentId) ?? [])
+      .sort((a, b) => a.position - b.position || byText(a.slug, b.slug))
+      .map((page) => ({
+        title: page.title,
+        slug: page.slug,
+        status: page.publicationStatus,
+        publicationStartDate: page.publicationStartDate?.toISOString() ?? null,
+        publicationEndDate: page.publicationEndDate?.toISOString() ?? null,
+        scope:
+          page.scopeMode === 'scope'
+            ? { mode: 'scope', name: scopeOf(page.scopeId)! }
+            : { mode: page.scopeMode },
+        minRole: page.minRole,
+        seo: {
+          title: page.seoTitle,
+          description: page.seoDescription,
+          image: imageFile(page.seoImageId),
+        },
+        blocks: blocksOf(page),
+        children: treeOf(page.id),
+      }));
+  files.set('pages.json', json(treeOf(null)));
+
+  // Menus.
+  const menuRows = await db.select().from(schema.menus);
+  const itemRows = await db.select().from(schema.menuItems).orderBy(asc(schema.menuItems.position));
+  const menuTree = (menuId: string, parentId: string | null): SeedMenuItem[] =>
+    itemRows
+      .filter((item) => item.menuId === menuId && item.parentId === parentId)
+      .map((item): SeedMenuItem => {
+        let target: SeedMenuItem['target'];
+        if (item.targetType === 'page') {
+          const pagePath = item.pageId ? pathOf.get(item.pageId) : undefined;
+          if (pagePath === undefined) {
+            throw new Error(`The menu item "${item.label}" points to a page that was deleted.`);
+          }
+          target = { type: 'page', page: pagePath };
+        } else if (item.targetType === 'url') {
+          target = { type: 'url', url: item.url! };
+        } else if (item.targetType === 'route') {
+          target = { type: 'route', route: item.route as 'login' | 'account' };
+        } else {
+          target = { type: 'none' };
+        }
+        return { label: item.label, target, children: menuTree(menuId, item.id) };
+      });
+  const menuOf = (key: string) => {
+    const menu = menuRows.find((row) => row.key === key);
+    return menu ? menuTree(menu.id, null) : [];
+  };
+  files.set('menus.json', json({ main: menuOf('main'), footer: menuOf('footer') }));
+
+  // Redirects.
+  const redirectRows = await db.select().from(schema.redirects);
+  files.set(
+    'redirects.json',
+    json(
+      redirectRows
+        .map((redirect) => ({ from: redirect.fromPath, page: pathOf.get(redirect.pageId)! }))
+        .sort((a, b) => byText(a.from, b.from)),
+    ),
+  );
+
+  return formatFiles(files);
+}
+
+type JsonValue = unknown;
+/** A JSON file, as text to be formatted. */
+function json(value: JsonValue): string {
+  return JSON.stringify(value);
+}
+
+function markdownText(markdown: string): string {
+  return markdown.endsWith('\n') ? markdown : `${markdown}\n`;
+}
+
+/** Formats the JSON and Markdown files with the repository's Prettier configuration. */
+async function formatFiles(files: SeedFiles): Promise<SeedFiles> {
+  const config = (await prettier.resolveConfig(path.join(process.cwd(), 'x.json'))) ?? {};
+  const formatted: SeedFiles = new Map();
+  for (const [name, content] of files) {
+    if (typeof content !== 'string') formatted.set(name, content);
+    else if (name.endsWith('.json')) {
+      formatted.set(name, await prettier.format(content, { ...config, parser: 'json' }));
+    } else {
+      formatted.set(name, await prettier.format(content, { ...config, parser: 'markdown' }));
+    }
+  }
+  return formatted;
+}
+
+/** Rewrites the data folder: files of removed pages and images disappear, `git diff` is the review. */
+export async function writeFiles(directory: string, files: SeedFiles): Promise<void> {
+  const existing = await readdir(directory).catch(() => []);
+  for (const entry of existing) await rm(path.join(directory, entry), { recursive: true });
+  await mkdir(directory, { recursive: true });
+  for (const [name, content] of files) {
+    const target = path.join(directory, name);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, content);
+  }
+}

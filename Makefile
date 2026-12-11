@@ -5,12 +5,13 @@
 .DEFAULT_GOAL := help
 
 DB = pnpm --filter @hoopers-club/db
+SEED = pnpm --filter @hoopers-club/seed
 
 # Extra arguments for a script, for example: make db-generate ARGS="--custom --name=seed"
 ARGS ?=
 
 .PHONY: help install setup dev dev-stop services-up services-down build start lint format typecheck test test-e2e check \
-	db-generate db-migrate db-seed db-reset db-studio clean
+	db-generate db-migrate db-seed db-export-seed db-reset db-studio clean
 
 help: ## List all targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -72,8 +73,12 @@ db-generate: ## Generate a migration from schema changes (pass ARGS="--custom --
 db-migrate: services-up ## Apply migrations to the local database
 	$(DB) db:migrate
 
-db-seed: services-up ## Create the first account in the local database
+db-seed: services-up ## Create the first accounts, then the demo content, in the local database
 	$(DB) db:seed
+	$(SEED) db:import
+
+db-export-seed: services-up ## Export the local database to the demo files in packages/seed/data
+	$(SEED) db:export
 
 db-reset: ## Delete the local database and its data, then migrate and seed again
 	docker compose down -v

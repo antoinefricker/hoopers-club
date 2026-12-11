@@ -1,0 +1,59 @@
+{
+  "main": [
+    { "label": "Accueil", "target": { "type": "page", "page": "" }, "children": [] },
+    {
+      "label": "Le club",
+      "target": { "type": "page", "page": "le-club" },
+      "children": [
+        {
+          "label": "Histoire du club",
+          "target": { "type": "page", "page": "le-club/histoire" },
+          "children": []
+        },
+        {
+          "label": "Le bureau",
+          "target": { "type": "page", "page": "le-club/bureau" },
+          "children": []
+        }
+      ]
+    },
+    {
+      "label": "Nos équipes",
+      "target": { "type": "none" },
+      "children": [
+        {
+          "label": "SM1",
+          "target": { "type": "page", "page": "nos-equipes/senior-masculins-1" },
+          "children": []
+        },
+        {
+          "label": "SF1",
+          "target": { "type": "page", "page": "nos-equipes/senior-feminines" },
+          "children": []
+        },
+        {
+          "label": "U13-M",
+          "target": { "type": "page", "page": "nos-equipes/u13-masculins" },
+          "children": []
+        }
+      ]
+    },
+    {
+      "label": "Espace membres",
+      "target": { "type": "page", "page": "espace-membres" },
+      "children": []
+    },
+    { "label": "Connexion", "target": { "type": "route", "route": "login" }, "children": [] },
+    { "label": "Mon compte", "target": { "type": "route", "route": "account" }, "children": [] }
+  ],
+  "footer": [
+    { "label": "Contact", "target": { "type": "page", "page": "contact" }, "children": [] },
+    {
+      "label": "Mentions légales",
+      "target": { "type": "page", "page": "mentions-legales" },
+      "children": []
+    },
+    { "label": "FFBB", "target": { "type": "url", "url": "https://www.ffbb.com" }, "children": [] },
+    { "label": "Connexion", "target": { "type": "route", "route": "login" }, "children": [] }
+  ]
+}

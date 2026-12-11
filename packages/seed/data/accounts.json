@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Camille Roth",
+    "email": "coach-sf1@hoopers-club.local",
+    "roles": [{ "role": "editor", "scope": "2026-sf1" }]
+  },
+  {
+    "name": "Julien Weber",
+    "email": "coach-sm1@hoopers-club.local",
+    "roles": [{ "role": "editor", "scope": "2026-sm1" }]
+  },
+  {
+    "name": "Sophie Klein",
+    "email": "resp-jeunes@hoopers-club.local",
+    "roles": [{ "role": "manager", "scope": "2026-u13-m" }]
+  }
+]

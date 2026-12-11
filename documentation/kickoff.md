@@ -116,7 +116,7 @@ The Makefile is the go-to file for developers, and `make` with no argument runs 
 | `storybook`                    | Run Storybook                                                                                                            |
 | `check`                        | `lint` + `typecheck` + `test`; run before committing                                                                     |
 | `db-generate`                  | Generate a migration from schema changes (drizzle-kit); update `documentation/database-diagram.mermaid` at the same time |
-| `db-migrate`, `db-seed`        | Apply migrations; seed local data (admin user, scopes, sample content)                                                   |
+| `db-migrate`, `db-seed`        | Apply migrations; seed local data (admin and demo accounts, then the demo content of plan 016)                           |
 | `db-reset`, `db-studio`        | Drop, migrate and seed the local database; open Drizzle Studio                                                           |
 | `infra-plan`, `infra-apply`    | Preview and apply infrastructure changes with OpenTofu from `infra/`                                                     |
 | `clean`                        | Remove build output and caches                                                                                           |
