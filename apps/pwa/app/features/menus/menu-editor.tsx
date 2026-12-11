@@ -7,7 +7,7 @@ import {
   ROUTE_KEYS,
   type RouteKey,
 } from '@hoopers-club/core/menus/types';
-import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   type FormEvent,
   type ReactElement,
@@ -102,17 +102,25 @@ type ItemRowProps = {
   depth: number;
   /** How many children are folded under the item while it is moved. */
   folded: number;
+  /** Whether the form of the item is open: it shows its title only otherwise. */
+  expanded: boolean;
+  onToggle(): void;
   pages: PageChoice[];
   problems: ItemProblems | undefined;
   dispatch(action: Parameters<typeof treeReducer>[1]): void;
 };
 
-/** One item: a handle, its label and target, its state and the button to remove it. */
+/**
+ * One item: a handle, its title, its state and the buttons to remove it and to edit it. The form
+ * (label and target) is only shown once the item is opened with the edit button.
+ */
 function ItemRow({
   item,
   path,
   depth,
   folded,
+  expanded,
+  onToggle,
   pages,
   problems,
   dispatch,
@@ -140,97 +148,7 @@ function ItemRow({
       <div className="grid gap-2 rounded-lg border bg-card p-3">
         <div className="flex flex-wrap items-center gap-2">
           <TreeDragHandle row={row} label={`Déplacer l’élément ${path}`} />
-          <Input
-            aria-label={`Libellé de l’élément ${path}`}
-            aria-invalid={problems?.label !== undefined}
-            value={item.label}
-            maxLength={120}
-            className="w-56"
-            onChange={(event) =>
-              dispatch({ type: 'update', id: item.id, label: event.target.value })
-            }
-          />
-          <NativeSelect
-            size="sm"
-            aria-label={`Type de lien de l’élément ${path}`}
-            value={target.type}
-            onChange={(event) =>
-              dispatch({
-                type: 'update',
-                id: item.id,
-                target: emptyTarget(event.target.value as MenuTarget['type']),
-              })
-            }
-          >
-            {TARGET_TYPES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </NativeSelect>
-
-          {target.type === 'page' && (
-            <NativeSelect
-              size="sm"
-              aria-label={`Page de l’élément ${path}`}
-              aria-invalid={problems?.target !== undefined}
-              value={target.pageId && page ? target.pageId : ''}
-              onChange={(event) =>
-                dispatch({
-                  type: 'update',
-                  id: item.id,
-                  target: { type: 'page', pageId: event.target.value || null },
-                })
-              }
-            >
-              <option value="">Choisir une page…</option>
-              {pages.map((choice) => (
-                <option key={choice.id} value={choice.id}>
-                  {pageLabel(choice)}
-                </option>
-              ))}
-            </NativeSelect>
-          )}
-          {target.type === 'url' && (
-            <Input
-              type="url"
-              aria-label={`Adresse de l’élément ${path}`}
-              aria-invalid={problems?.target !== undefined}
-              placeholder="https://exemple.fr"
-              value={target.url}
-              className="w-72"
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(event) =>
-                dispatch({
-                  type: 'update',
-                  id: item.id,
-                  target: { type: 'url', url: event.target.value },
-                })
-              }
-            />
-          )}
-          {target.type === 'route' && (
-            <NativeSelect
-              size="sm"
-              aria-label={`Page intégrée de l’élément ${path}`}
-              value={target.route}
-              onChange={(event) =>
-                dispatch({
-                  type: 'update',
-                  id: item.id,
-                  target: { type: 'route', route: event.target.value as RouteKey },
-                })
-              }
-            >
-              {ROUTE_KEYS.map((key) => (
-                <option key={key} value={key}>
-                  {BUILT_IN_ROUTES[key].label}
-                </option>
-              ))}
-            </NativeSelect>
-          )}
-
+          <span className="font-medium">{name}</span>
           {pageState && pageState !== 'ok' && (
             <Badge variant={pageState === 'deleted' ? 'destructive' : 'secondary'}>
               {STATE_LABELS[pageState]}
@@ -243,12 +161,118 @@ function ItemRow({
             size="icon-sm"
             variant="outline"
             className="ml-auto"
+            aria-label={`Modifier l’élément ${path}`}
+            aria-expanded={expanded}
+            aria-controls={`item-form-${item.id}`}
+            onClick={onToggle}
+          >
+            <PencilIcon aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
             aria-label={`Supprimer l’élément ${path}`}
             onClick={() => dispatch({ type: 'remove', id: item.id })}
           >
             <Trash2Icon aria-hidden="true" />
           </Button>
         </div>
+
+        {expanded && (
+          <div id={`item-form-${item.id}`} className="flex flex-wrap items-center gap-2">
+            <Input
+              aria-label={`Libellé de l’élément ${path}`}
+              aria-invalid={problems?.label !== undefined}
+              value={item.label}
+              maxLength={120}
+              className="w-56"
+              onChange={(event) =>
+                dispatch({ type: 'update', id: item.id, label: event.target.value })
+              }
+            />
+            <NativeSelect
+              size="sm"
+              aria-label={`Type de lien de l’élément ${path}`}
+              value={target.type}
+              onChange={(event) =>
+                dispatch({
+                  type: 'update',
+                  id: item.id,
+                  target: emptyTarget(event.target.value as MenuTarget['type']),
+                })
+              }
+            >
+              {TARGET_TYPES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </NativeSelect>
+
+            {target.type === 'page' && (
+              <NativeSelect
+                size="sm"
+                aria-label={`Page de l’élément ${path}`}
+                aria-invalid={problems?.target !== undefined}
+                value={target.pageId && page ? target.pageId : ''}
+                onChange={(event) =>
+                  dispatch({
+                    type: 'update',
+                    id: item.id,
+                    target: { type: 'page', pageId: event.target.value || null },
+                  })
+                }
+              >
+                <option value="">Choisir une page…</option>
+                {pages.map((choice) => (
+                  <option key={choice.id} value={choice.id}>
+                    {pageLabel(choice)}
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
+            {target.type === 'url' && (
+              <Input
+                type="url"
+                aria-label={`Adresse de l’élément ${path}`}
+                aria-invalid={problems?.target !== undefined}
+                placeholder="https://exemple.fr"
+                value={target.url}
+                className="w-72"
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(event) =>
+                  dispatch({
+                    type: 'update',
+                    id: item.id,
+                    target: { type: 'url', url: event.target.value },
+                  })
+                }
+              />
+            )}
+            {target.type === 'route' && (
+              <NativeSelect
+                size="sm"
+                aria-label={`Page intégrée de l’élément ${path}`}
+                value={target.route}
+                onChange={(event) =>
+                  dispatch({
+                    type: 'update',
+                    id: item.id,
+                    target: { type: 'route', route: event.target.value as RouteKey },
+                  })
+                }
+              >
+                {ROUTE_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {BUILT_IN_ROUTES[key].label}
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
+          </div>
+        )}
 
         {problems?.label && <p className="text-sm text-destructive">{problems.label}</p>}
         {problems?.target && <p className="text-sm text-destructive">{problems.target}</p>}
@@ -284,6 +308,14 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
   }, [state.dirty, onDirtyChange]);
 
   const problems = problemsOf(state.items);
+  // The items whose form is open: all are closed at first, and a new item opens to be filled in.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const rows = useMemo(() => withDepth(state.items), [state.items]);
   const tree = useTreeDrag({
     items: rows,
@@ -350,6 +382,8 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
                 path={paths.get(row.id)!}
                 depth={tree.depthOf(row)}
                 folded={tree.foldedUnder(row.id)}
+                expanded={expanded.has(row.id)}
+                onToggle={() => toggle(row.id)}
                 pages={menu.pages}
                 problems={problems.get(row.id)}
                 dispatch={dispatch}
@@ -364,9 +398,11 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
           type="button"
           variant="outline"
           disabled={!canAddItem(state)}
-          onClick={() =>
-            dispatch({ type: 'add', id: crypto.randomUUID(), label: 'Nouvel élément' })
-          }
+          onClick={() => {
+            const id = crypto.randomUUID();
+            dispatch({ type: 'add', id, label: 'Nouvel élément' });
+            setExpanded((current) => new Set(current).add(id));
+          }}
         >
           <PlusIcon aria-hidden="true" />
           Ajouter un élément

@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 
-import { dragItem, editorItems, pageOption, saveMenu, setMenu } from './support/cms-menus';
+import {
+  dragItem,
+  editItem,
+  editorItems,
+  pageOption,
+  saveMenu,
+  setMenu,
+} from './support/cms-menus';
 import { insertPage } from './support/cms-pages';
 import { expect, test } from './support/fixtures';
 import { signIn } from './support/pages';
@@ -79,6 +86,7 @@ test.describe('menus', () => {
     await expect(page.getByText(SAVED)).toBeVisible();
 
     // A second save, with no reload in between, starts from the version the first one made.
+    await editItem(page, '1');
     await page.getByLabel('Libellé de l’élément 1').fill('Informations légales');
     await saveMenu(page);
     await expect(page.getByRole('status').filter({ hasText: SAVED })).toBeVisible();
@@ -87,7 +95,7 @@ test.describe('menus', () => {
     // What was saved is what comes back.
     await page.goto('/admin/menus');
     expect(await editorItems(page)).toHaveLength(4);
-    await expect(page.getByLabel('Libellé de l’élément 2.2')).toHaveValue('Boutique');
+    expect(await editorItems(page)).toContain('Élément 2.2 : Boutique');
 
     // A visitor, who has no account, sees both menus.
     const visitor = await browser.newContext({ baseURL });
@@ -251,10 +259,12 @@ test.describe('menus', () => {
     await signIn(other, second);
     await other.goto('/admin/menus');
 
+    await editItem(other, '1');
     await other.getByLabel('Libellé de l’élément 1').fill('Changé par le second');
     await saveMenu(other);
     await expect(other.getByText(SAVED)).toBeVisible();
 
+    await editItem(page, '1');
     await page.getByLabel('Libellé de l’élément 1').fill('Écrit par le premier');
     await saveMenu(page);
     await expect(
@@ -264,6 +274,7 @@ test.describe('menus', () => {
 
     // The stored menu is the second one's.
     await page.reload();
+    await editItem(page, '1');
     await expect(page.getByLabel('Libellé de l’élément 1')).toHaveValue('Changé par le second');
     await otherContext.close();
   });

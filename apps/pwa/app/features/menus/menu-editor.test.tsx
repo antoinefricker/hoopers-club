@@ -91,10 +91,23 @@ function renderEditor(
 
 const label = (path: string) => screen.getByLabelText(`Libellé de l’élément ${path}`);
 const button = (name: string) => screen.getByRole('button', { name });
-const labels = () =>
-  screen
-    .getAllByLabelText(/^Libellé de l’élément/)
-    .map((input) => (input as HTMLInputElement).value);
+/** The title of an item, as its row says it: "Élément 2.1 : Histoire". */
+const titleOf = (row: HTMLElement) =>
+  row.getAttribute('aria-label')!.replace(/^Élément [\d.]+ : /, '');
+/** The titles of the items, in order. */
+const labels = () => screen.getAllByRole('listitem', { name: /^Élément [\d.]+ : / }).map(titleOf);
+/** The title of the item at `path`. */
+const title = (path: string) =>
+  titleOf(screen.getByRole('listitem', { name: new RegExp(`^Élément ${path} : `) }));
+/** Opens the form of one item: the items show their title only, until they are edited. */
+const edit = (path: string) => userEvent.setup().click(button(`Modifier l’élément ${path}`));
+/** Opens the form of every item. */
+async function editAll() {
+  const person = userEvent.setup();
+  for (const opener of screen.getAllByRole('button', { name: /^Modifier l’élément/ })) {
+    await person.click(opener);
+  }
+}
 const save = () => screen.getByRole('button', { name: 'Enregistrer' });
 
 const handle = (path: string) => button(`Déplacer l’élément ${path}`);
@@ -122,19 +135,21 @@ describe('MenuEditor', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('starts with the stored tree, each item numbered by its place', () => {
+  it('starts with the stored tree, each item numbered by its place', async () => {
     renderEditor();
+    await editAll();
 
     expect(labels()).toEqual(['Accueil', 'Le club', 'Histoire', 'Externe', 'Contact']);
     const list = screen.getByRole('list', { name: 'Éléments du menu' });
     expect(within(list).getAllByRole('listitem', { name: /^Élément \d : / })).toHaveLength(3);
     expect(within(list).getAllByRole('listitem', { name: /^Élément 2\.\d : / })).toHaveLength(2);
-    expect(label('2.1')).toHaveValue('Histoire');
-    expect(label('2.2')).toHaveValue('Externe');
+    expect(title('2.1')).toBe('Histoire');
+    expect(title('2.2')).toBe('Externe');
   });
 
-  it('shows the target of each item in its own field', () => {
+  it('shows the target of each item in its own field', async () => {
     renderEditor();
+    await editAll();
 
     expect(screen.getByLabelText('Type de lien de l’élément 1')).toHaveValue('page');
     expect(screen.getByLabelText('Page de l’élément 1')).toHaveValue('accueil');
@@ -182,7 +197,7 @@ describe('MenuEditor', () => {
       ).toBeInTheDocument();
     });
 
-    it('flags a page that was deleted, and asks to pick another or remove the item', () => {
+    it('flags a page that was deleted, and asks to pick another or remove the item', async () => {
       renderEditor(
         menu({
           items: [
@@ -190,6 +205,7 @@ describe('MenuEditor', () => {
           ],
         }),
       );
+      await editAll();
 
       expect(
         screen.getByText('Page supprimée', { selector: '[data-slot=badge]' }),
@@ -201,6 +217,7 @@ describe('MenuEditor', () => {
     it('follows the page that is chosen', async () => {
       const person = userEvent.setup();
       renderEditor();
+      await editAll();
 
       await person.selectOptions(screen.getByLabelText('Page de l’élément 1'), 'brouillon');
 
@@ -209,8 +226,9 @@ describe('MenuEditor', () => {
       expect(screen.queryByText('Brouillon', { selector: '[data-slot=badge]' })).toBeNull();
     });
 
-    it('lists the pages in tree order, with their address', () => {
+    it('lists the pages in tree order, with their address', async () => {
       renderEditor();
+      await editAll();
 
       const options = within(screen.getByLabelText('Page de l’élément 1'))
         .getAllByRole('option')
@@ -221,9 +239,62 @@ describe('MenuEditor', () => {
   });
 
   describe('editing', () => {
+    it('shows the title of each item only, until it is edited', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+
+      expect(screen.queryByLabelText(/^Libellé de l’élément/)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Type de lien de l’élément/)).not.toBeInTheDocument();
+      expect(button('Modifier l’élément 1')).toHaveAttribute('aria-expanded', 'false');
+      expect(within(screen.getByRole('listitem', { name: /^Élément 1 :/ })).getByText('Accueil'));
+
+      await person.click(button('Modifier l’élément 1'));
+      expect(button('Modifier l’élément 1')).toHaveAttribute('aria-expanded', 'true');
+      expect(label('1')).toHaveValue('Accueil');
+      // The other items stay closed.
+      expect(screen.queryByLabelText('Libellé de l’élément 2')).not.toBeInTheDocument();
+
+      await person.click(button('Modifier l’élément 1'));
+      expect(screen.queryByLabelText('Libellé de l’élément 1')).not.toBeInTheDocument();
+    });
+
+    it('keeps the title in step with the label that is typed', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+      await edit('1');
+
+      await person.clear(label('1'));
+      await person.type(label('1'), 'Bienvenue');
+      await person.click(button('Modifier l’élément 1'));
+
+      expect(title('1')).toBe('Bienvenue');
+    });
+
+    it('opens a new item, so that it can be filled in', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+
+      await person.click(button('Ajouter un élément'));
+
+      expect(button('Modifier l’élément 4')).toHaveAttribute('aria-expanded', 'true');
+      expect(label('4')).toHaveValue('Nouvel élément');
+    });
+
+    it('still says what is wrong with an item whose form is closed', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+      await edit('1');
+      await person.clear(label('1'));
+      await person.click(button('Modifier l’élément 1'));
+
+      expect(screen.queryByLabelText('Libellé de l’élément 1')).not.toBeInTheDocument();
+      expect(screen.getByText('Saisissez un libellé.')).toBeInTheDocument();
+    });
+
     it('renames an item', async () => {
       const person = userEvent.setup();
       renderEditor();
+      await editAll();
 
       await person.clear(label('1'));
       await person.type(label('1'), 'Bienvenue');
@@ -235,6 +306,7 @@ describe('MenuEditor', () => {
     it('changes the type of an item and shows the field of the new type', async () => {
       const person = userEvent.setup();
       renderEditor();
+      await editAll();
 
       await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'url');
 
@@ -288,8 +360,8 @@ describe('MenuEditor', () => {
       await dragWithKeyboard('1', 'ArrowDown', 'ArrowDown', 'ArrowDown');
 
       expect(labels()).toEqual(['Le club', 'Histoire', 'Externe', 'Accueil', 'Contact']);
-      expect(label('2')).toHaveValue('Accueil');
-      expect(label('3')).toHaveValue('Contact');
+      expect(title('2')).toBe('Accueil');
+      expect(title('3')).toBe('Contact');
     });
 
     it('puts an item first in a group when it is dropped on the parent of that group', async () => {
@@ -298,7 +370,7 @@ describe('MenuEditor', () => {
       await dragWithKeyboard('1', 'ArrowDown');
 
       expect(labels()).toEqual(['Le club', 'Accueil', 'Histoire', 'Externe', 'Contact']);
-      expect(label('1.1')).toHaveValue('Accueil');
+      expect(title('1.1')).toBe('Accueil');
     });
 
     it('changes the level with the arrows left and right, and tells which one', async () => {
@@ -312,13 +384,13 @@ describe('MenuEditor', () => {
         expect(screen.getByText('Niveau 2, sous « Le club ».')).toBeInTheDocument(),
       );
       await person.keyboard(' ');
-      expect(label('2.3')).toHaveValue('Contact');
+      expect(title('2.3')).toBe('Contact');
 
       // The arrow left brings it back to the root, after the group it was in.
       await dragWithKeyboard('2.3', 'ArrowLeft');
       expect(labels()).toEqual(['Accueil', 'Le club', 'Histoire', 'Externe', 'Contact']);
-      expect(label('2.2')).toHaveValue('Externe');
-      expect(label('3')).toHaveValue('Contact');
+      expect(title('2.2')).toBe('Externe');
+      expect(title('3')).toBe('Contact');
     });
 
     it('does not let an item that has children go down a level', async () => {
@@ -327,8 +399,8 @@ describe('MenuEditor', () => {
 
       await dragWithKeyboard('2', 'ArrowRight', 'ArrowRight');
 
-      expect(label('2')).toHaveValue('Le club');
-      expect(label('2.1')).toHaveValue('Histoire');
+      expect(title('2')).toBe('Le club');
+      expect(title('2.1')).toBe('Histoire');
       expect(onDirtyChange).not.toHaveBeenCalled();
     });
 
@@ -386,6 +458,7 @@ describe('MenuEditor', () => {
       const submissions = renderEditor();
 
       await dragWithKeyboard('1', 'ArrowDown', 'ArrowDown', 'ArrowDown');
+      await edit('2');
       await person.clear(label('2'));
       await person.type(label('2'), 'Bienvenue');
       await person.click(save());
@@ -402,6 +475,7 @@ describe('MenuEditor', () => {
     it('does not send an address that is not valid, and says why', async () => {
       const person = userEvent.setup();
       const submissions = renderEditor();
+      await edit('2.2');
 
       const address = screen.getByLabelText('Adresse de l’élément 2.2');
       await person.clear(address);
@@ -424,6 +498,7 @@ describe('MenuEditor', () => {
     it('does not send a blank label or a page that is not chosen', async () => {
       const person = userEvent.setup();
       const submissions = renderEditor();
+      await editAll();
 
       await person.clear(label('1'));
       await person.selectOptions(screen.getByLabelText('Page de l’élément 2.1'), '');

@@ -93,6 +93,12 @@ export async function dragItem(
   });
 }
 
+/** Opens the form of an item, which shows its title only until it is edited (a new item is open). */
+export async function editItem(page: Page, path: string) {
+  const opener = page.getByRole('button', { name: `Modifier l’élément ${path}` });
+  if ((await opener.getAttribute('aria-expanded')) === 'false') await opener.click();
+}
+
 /** Saves the menu form and waits for the answer. */
 export async function saveMenu(page: Page) {
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
