@@ -67,26 +67,27 @@ export function MenusScreen({ menu, result }: MenusScreenProps): ReactElement {
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-3xl font-bold">Menus</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="text-3xl font-bold">Menus</h1>
+        <nav aria-label="Choix du menu" className="flex gap-2">
+          {MENU_TABS.map((tab) => (
+            <Link
+              key={tab.key}
+              to={`?menu=${tab.param}`}
+              aria-current={tab.key === menu.key ? 'page' : undefined}
+              className={`rounded-md border px-3 py-1.5 text-sm font-medium ${
+                tab.key === menu.key ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
+              }`}
+            >
+              {tab.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
       <p className="text-muted-foreground">
         Les liens affichés dans l’en-tête et en bas de toutes les pages publiques. Un lien
         n’apparaît que pour les personnes qui peuvent ouvrir sa page.
       </p>
-
-      <nav aria-label="Choix du menu" className="flex gap-2">
-        {MENU_TABS.map((tab) => (
-          <Link
-            key={tab.key}
-            to={`?menu=${tab.param}`}
-            aria-current={tab.key === menu.key ? 'page' : undefined}
-            className={`rounded-md border px-3 py-1.5 text-sm font-medium ${
-              tab.key === menu.key ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
-            }`}
-          >
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
 
       <MenuEditor
         key={`${menu.key}-${epoch}`}
