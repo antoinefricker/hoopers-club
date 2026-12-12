@@ -53,7 +53,7 @@ function Callout({
   return (
     <div data-slot="callout" data-variant={variant} className={classes} {...props}>
       <details open={defaultOpen} className="group/callout">
-        <summary className="flex cursor-pointer list-none items-center gap-2 font-medium select-none marker:hidden [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-base font-medium select-none marker:hidden [&::-webkit-details-marker]:hidden">
           {icon && <span className="shrink-0 [&_svg]:size-4">{icon}</span>}
           <span className="flex-1">{title}</span>
           <ChevronDown
