@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { authClient } from '~/lib/auth.client';
 
+import { findToast, findToastWith } from '../../../test/toast';
 import { EmailForm, NameForm, PasswordForm } from './account-forms';
 
 vi.mock('~/lib/auth.client', () => ({
@@ -39,7 +40,7 @@ describe('NameForm', () => {
     await person.click(screen.getByRole('button', { name: 'Enregistrer le nom' }));
 
     expect(updateUser).toHaveBeenCalledWith({ name: 'Camille Martin' });
-    expect(await screen.findByRole('status')).toHaveTextContent('Votre nom a été enregistré.');
+    expect(await findToast()).toHaveTextContent('Votre nom a été enregistré.');
   });
 
   it('shows a French error when saving fails', async () => {
@@ -49,7 +50,7 @@ describe('NameForm', () => {
 
     await person.click(await screen.findByRole('button', { name: 'Enregistrer le nom' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Trop de tentatives.');
+    expect(await findToast()).toHaveTextContent('Trop de tentatives.');
   });
 });
 
@@ -69,7 +70,7 @@ describe('EmailForm', () => {
       newEmail: 'new@club.example',
       callbackURL: '/compte?email=confirm',
     });
-    const status = await screen.findByRole('status');
+    const status = await findToast();
     expect(status).toHaveTextContent(
       'Si le changement est possible, un email a été envoyé à camille@club.example',
     );
@@ -85,7 +86,7 @@ describe('EmailForm', () => {
     await person.type(await screen.findByLabelText('Nouvelle adresse email'), 'taken@club.example');
     await person.click(screen.getByRole('button', { name: 'Changer d’adresse' }));
 
-    expect(await screen.findByRole('status')).not.toHaveTextContent(/déjà|existe|utilisée|pris/);
+    expect(await findToast()).not.toHaveTextContent(/déjà|existe|utilisée|pris/);
   });
 
   it('refuses the address the account already has, without calling the server', async () => {
@@ -98,9 +99,7 @@ describe('EmailForm', () => {
     );
     await person.click(screen.getByRole('button', { name: 'Changer d’adresse' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Cette adresse est déjà celle de votre compte.',
-    );
+    expect(await findToast()).toHaveTextContent('Cette adresse est déjà celle de votre compte.');
     expect(changeEmail).not.toHaveBeenCalled();
   });
 
@@ -112,7 +111,7 @@ describe('EmailForm', () => {
     await person.type(await screen.findByLabelText('Nouvelle adresse email'), 'new@club.example');
     await person.click(screen.getByRole('button', { name: 'Changer d’adresse' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Trop de tentatives.');
+    expect(await findToast()).toHaveTextContent('Trop de tentatives.');
   });
 });
 
@@ -141,9 +140,7 @@ describe('PasswordForm', () => {
       newPassword: 'a-brand-new-password',
       revokeOtherSessions: true,
     });
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Vos autres connexions ont été fermées.',
-    );
+    expect(await findToast()).toHaveTextContent('Vos autres connexions ont été fermées.');
     expect(screen.getByLabelText('Mot de passe actuel')).toHaveValue('');
   });
 
@@ -157,9 +154,7 @@ describe('PasswordForm', () => {
 
     await fill(person, 'not-the-right-one', 'a-brand-new-password', 'a-brand-new-password');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Le mot de passe actuel est incorrect.',
-    );
+    expect(await findToast()).toHaveTextContent('Le mot de passe actuel est incorrect.');
     expect(screen.getByLabelText('Nouveau mot de passe')).toHaveValue('a-brand-new-password');
   });
 
@@ -174,13 +169,14 @@ describe('PasswordForm', () => {
     await person.type(screen.getByLabelText('Confirmer le nouveau mot de passe'), 'short');
     form.noValidate = true;
     await person.click(screen.getByRole('button', { name: 'Changer de mot de passe' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('au moins 12 caractères');
+    expect(await findToast()).toHaveTextContent('au moins 12 caractères');
 
     await person.clear(screen.getByLabelText('Nouveau mot de passe'));
     await person.type(screen.getByLabelText('Nouveau mot de passe'), 'a-brand-new-password');
     await person.click(screen.getByRole('button', { name: 'Changer de mot de passe' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Les deux mots de passe ne sont pas identiques.',
+    expect(await findToastWith('Les deux mots de passe ne sont pas identiques.')).toHaveAttribute(
+      'data-type',
+      'error',
     );
 
     expect(changePassword).not.toHaveBeenCalled();

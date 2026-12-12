@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
+import { findToast } from '../../../test/toast';
 import { type BlockTypesActionData, BlockTypesScreen } from './block-types-screen';
 
 const rule = (overrides: Partial<BlockTypeRuleSummary> = {}): BlockTypeRuleSummary => ({
@@ -166,9 +167,9 @@ describe('BlockTypesScreen', () => {
       ]);
   });
 
-  it('shows the answer of an action', () => {
+  it('shows the answer of an action', async () => {
     renderScreen({ result: { ok: false, message: 'Cette règle existe déjà.' } });
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Cette règle existe déjà.');
+    expect(await findToast()).toHaveTextContent('Cette règle existe déjà.');
   });
 });

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { findToast } from '../../../test/toast';
 import { type PagesActionData, PagesScreen } from './pages-screen';
 
 const NOW = new Date('2026-12-10T12:00:00Z');
@@ -216,18 +217,21 @@ describe('PagesScreen', () => {
     );
   });
 
-  it('says so when there is no page, and shows what an action answered', () => {
+  it('says so when there is no page, and shows what an action answered', async () => {
     renderScreen({ items: [], result: { ok: false, message: 'Cette page a des sous-pages.' } });
 
     expect(screen.getByText('Aucune page pour le moment.')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Cette page a des sous-pages.');
+    const toast = await findToast();
+    expect(toast).toHaveTextContent('Cette page a des sous-pages.');
+    expect(toast).toHaveAttribute('data-type', 'error');
   });
 
-  it('shows a success as a status', () => {
+  it('shows a success in a success toast', async () => {
     renderScreen({ result: { ok: true, message: 'La page a été supprimée.' } });
 
-    // The drag and drop library has its own `status` region: the alert is found by its text.
-    expect(screen.getByText('La page a été supprimée.').closest('[role="status"]')).not.toBeNull();
+    const toast = await findToast();
+    expect(toast).toHaveTextContent('La page a été supprimée.');
+    expect(toast).toHaveAttribute('data-type', 'success');
   });
 
   it('explains in a tooltip why a page with sub-pages cannot be deleted', async () => {

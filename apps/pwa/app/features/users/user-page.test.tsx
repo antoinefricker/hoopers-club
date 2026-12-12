@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
+import { findToast } from '../../../test/toast';
 import { UserPage, type UserPageProps } from './user-page';
 
 const base: UserPageProps = {
@@ -128,12 +129,10 @@ describe('UserPage', () => {
     expect(screen.getByText('Aucun rôle supplémentaire.')).toBeInTheDocument();
   });
 
-  it('shows the answer of an action', () => {
+  it('shows the answer of an action', async () => {
     renderPage({ result: { ok: false, message: 'Cet utilisateur a un rôle supérieur au vôtre.' } });
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Cet utilisateur a un rôle supérieur au vôtre.',
-    );
+    expect(await findToast()).toHaveTextContent('Cet utilisateur a un rôle supérieur au vôtre.');
   });
 
   describe('deleting the account', () => {

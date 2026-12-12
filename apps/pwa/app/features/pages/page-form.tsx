@@ -33,6 +33,7 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect } from '~/components/ui/native-select';
+import { useActionToast } from '~/hooks/use-action-toast';
 
 import { ROLE_LABELS } from '../access/roles';
 import { ImagePicker, type PickedImage } from '../layouts/image-picker';
@@ -132,6 +133,7 @@ export function PageForm({
   notice,
   result,
 }: PageFormProps): ReactElement {
+  useActionToast(result);
   const navigation = useNavigation();
   const saving = navigation.state === 'submitting';
 
@@ -214,14 +216,6 @@ export function PageForm({
       {notice && (
         <Alert role="status">
           <AlertDescription>{notice}</AlertDescription>
-        </Alert>
-      )}
-      {result && (
-        <Alert
-          variant={result.ok ? 'default' : 'destructive'}
-          role={result.ok ? 'status' : 'alert'}
-        >
-          <AlertDescription>{result.message}</AlertDescription>
         </Alert>
       )}
 

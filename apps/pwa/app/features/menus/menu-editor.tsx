@@ -52,6 +52,7 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
+import { useActionToast } from '~/hooks/use-action-toast';
 
 import {
   canAddItem,
@@ -374,6 +375,7 @@ function ItemRow({
  * form is not sent until it is fixed.
  */
 export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): ReactElement {
+  useActionToast(result);
   const [state, dispatch] = useReducer(treeReducer, menu, initialTreeState);
   const [attempted, setAttempted] = useState(false);
   const navigation = useNavigation();
@@ -429,14 +431,6 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
       <input type="hidden" name="menu" value={menu.key} />
       <input type="hidden" name="tree" value={JSON.stringify(toSaveInput(state))} />
 
-      {result && (
-        <Alert
-          variant={result.ok ? 'default' : 'destructive'}
-          role={result.ok ? 'status' : 'alert'}
-        >
-          <AlertDescription>{result.message}</AlertDescription>
-        </Alert>
-      )}
       {attempted && problems.size > 0 && (
         <Alert variant="destructive" role="alert">
           <AlertDescription>

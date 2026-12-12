@@ -1,32 +1,21 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { useRevalidator } from 'react-router';
 
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { authErrorMessage, MIN_PASSWORD_LENGTH } from '~/features/auth/auth-errors';
+import { type ActionResult, useActionToast } from '~/hooks/use-action-toast';
 import { authClient } from '~/lib/auth.client';
 
-/** What a form tells the user after it was sent. */
-type Feedback = { ok: boolean; message: string } | null;
-
-function FormFeedback({ feedback }: { feedback: Feedback }) {
-  if (!feedback) return null;
-  return (
-    <Alert
-      variant={feedback.ok ? 'default' : 'destructive'}
-      role={feedback.ok ? 'status' : 'alert'}
-    >
-      <AlertDescription>{feedback.message}</AlertDescription>
-    </Alert>
-  );
-}
+/** What a form tells the user after it was sent, shown in a toast. */
+type Feedback = ActionResult | null;
 
 /** Changes the name shown in the administration. */
 export function NameForm({ name }: { name: string }) {
   const revalidator = useRevalidator();
   const [feedback, setFeedback] = useState<Feedback>(null);
+  useActionToast(feedback);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -48,7 +37,6 @@ export function NameForm({ name }: { name: string }) {
 
   return (
     <form onSubmit={onSubmit} className="grid gap-4">
-      <FormFeedback feedback={feedback} />
       <div className="grid gap-2">
         <Label htmlFor="account-name">Nom</Label>
         <Input
@@ -75,6 +63,7 @@ export function NameForm({ name }: { name: string }) {
 export function EmailForm({ email }: { email: string }) {
   const form = useRef<HTMLFormElement>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  useActionToast(feedback);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -107,7 +96,6 @@ export function EmailForm({ email }: { email: string }) {
 
   return (
     <form onSubmit={onSubmit} ref={form} className="grid gap-4">
-      <FormFeedback feedback={feedback} />
       <div className="grid gap-2">
         <Label htmlFor="account-email">Nouvelle adresse email</Label>
         <Input id="account-email" name="email" type="email" autoComplete="email" required />
@@ -123,6 +111,7 @@ export function EmailForm({ email }: { email: string }) {
 export function PasswordForm() {
   const form = useRef<HTMLFormElement>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  useActionToast(feedback);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -165,7 +154,6 @@ export function PasswordForm() {
 
   return (
     <form onSubmit={onSubmit} ref={form} className="grid gap-4">
-      <FormFeedback feedback={feedback} />
       <div className="grid gap-2">
         <Label htmlFor="account-current-password">Mot de passe actuel</Label>
         <Input

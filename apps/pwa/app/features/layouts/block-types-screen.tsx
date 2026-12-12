@@ -3,7 +3,6 @@ import type { BlockTypeRuleSummary, ContentType } from '@hoopers-club/core/layou
 import { Trash2 } from 'lucide-react';
 import { Form } from 'react-router';
 
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
+import { useActionToast } from '~/hooks/use-action-toast';
 
 import { ROLE_LABELS } from '../access/roles';
 
@@ -50,6 +50,7 @@ type BlockTypesScreenProps = {
 };
 
 export function BlockTypesScreen({ rules, blockTypes, scopes, result }: BlockTypesScreenProps) {
+  useActionToast(result);
   return (
     <div className="grid gap-8">
       <div>
@@ -61,15 +62,6 @@ export function BlockTypesScreen({ rules, blockTypes, scopes, result }: BlockTyp
           de ce type.
         </p>
       </div>
-
-      {result && (
-        <Alert
-          variant={result.ok ? 'default' : 'destructive'}
-          role={result.ok ? 'status' : 'alert'}
-        >
-          <AlertDescription>{result.message}</AlertDescription>
-        </Alert>
-      )}
 
       {(Object.keys(CONTENT_TYPE_LABELS) as ContentType[]).map((contentType) => (
         <ContentTypeSection

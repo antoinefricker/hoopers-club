@@ -2,7 +2,6 @@ import { Send, X } from 'lucide-react';
 import { Form } from 'react-router';
 
 import { Pagination } from '~/components/pagination';
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -26,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
+import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
 /** What an action answers: a message to show, as a success or as an error. */
@@ -66,18 +66,10 @@ export function InvitationsScreen({
   pageSize,
   result,
 }: InvitationsScreenProps) {
+  useActionToast(result);
   return (
     <div className="grid gap-6">
       <h1 className="text-3xl font-bold">Invitations</h1>
-
-      {result && (
-        <Alert
-          variant={result.ok ? 'default' : 'destructive'}
-          role={result.ok ? 'status' : 'alert'}
-        >
-          <AlertDescription>{result.message}</AlertDescription>
-        </Alert>
-      )}
 
       <Form method="post" className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="intent" value="create" />

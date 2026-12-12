@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
+import { findToast } from '../../../test/toast';
 import {
   type MediaActionData,
   type MediaItem,
@@ -152,10 +153,10 @@ describe('MediaScreen', () => {
     expect(screen.queryByRole('button', { name: 'Téléverser des images' })).not.toBeInTheDocument();
   });
 
-  it('shows the answer of an action', () => {
+  it('shows the answer of an action', async () => {
     renderScreen({ result: { ok: false, message: 'Cette image n’existe plus.' } });
 
-    expect(screen.getByRole('alert')).toHaveTextContent('n’existe plus');
+    expect(await findToast()).toHaveTextContent('n’existe plus');
   });
 
   it('numbers the pages, marks the current one and keeps the search in every link', () => {

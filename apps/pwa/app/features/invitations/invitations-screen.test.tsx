@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
+import { findToast } from '../../../test/toast';
 import {
   type InvitationRow,
   type InvitationsActionData,
@@ -88,12 +89,12 @@ describe('InvitationsScreen', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('shows the answer of an action', () => {
+  it('shows the answer of an action', async () => {
     renderScreen({
       result: { ok: false, message: 'Cette adresse a déjà une invitation en attente' },
     });
 
-    expect(screen.getByRole('alert')).toHaveTextContent('déjà une invitation en attente');
+    expect(await findToast()).toHaveTextContent('déjà une invitation en attente');
   });
 
   it('invites a plain user by default, and sends the chosen role otherwise', async () => {

@@ -9,10 +9,10 @@ import { headerColorSchema, headerTextColorSchema } from '@hoopers-club/core/sit
 import { type FormEvent, type ReactElement, useId, useState } from 'react';
 import { Form } from 'react-router';
 
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
+import { useActionToast } from '~/hooks/use-action-toast';
 
 import { ImagePicker, type PickedImage } from '../layouts/image-picker';
 import { SiteHeader } from './site-header';
@@ -82,6 +82,7 @@ function ImageField({
 }
 
 export function SiteHeaderScreen({ values, result }: SiteHeaderScreenProps): ReactElement {
+  useActionToast(result);
   const ids = useId();
   const [title, setTitle] = useState(values.title);
   // What is typed in the hexadecimal field; the picker and the preview follow it while it is valid.
@@ -140,15 +141,6 @@ export function SiteHeaderScreen({ values, result }: SiteHeaderScreenProps): Rea
       </section>
 
       <Form method="post" className="grid gap-6" onSubmit={submit} noValidate>
-        {result && (
-          <Alert
-            variant={result.ok ? 'default' : 'destructive'}
-            role={result.ok ? 'status' : 'alert'}
-          >
-            <AlertDescription>{result.message}</AlertDescription>
-          </Alert>
-        )}
-
         <div className="grid gap-2">
           <Label htmlFor={`${ids}-title`}>Titre du site</Label>
           <Input

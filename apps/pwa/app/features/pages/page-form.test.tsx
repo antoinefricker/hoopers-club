@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
+import { findToast } from '../../../test/toast';
 import { emptyFormValues } from './form-values';
 import { PageForm, type PageFormResult, type PageFormValues } from './page-form';
 
@@ -352,15 +353,13 @@ describe('PageForm', () => {
     });
   });
 
-  it('shows what the action answered above the form', () => {
+  it('shows what the action answered above the form', async () => {
     renderForm({ result: { ok: false, message: 'Une autre page utilise déjà cette adresse.' } });
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Une autre page utilise déjà cette adresse.',
-    );
+    expect(await findToast()).toHaveTextContent('Une autre page utilise déjà cette adresse.');
   });
 
-  it('shows a layout conflict above the editor as well as the message above the form', () => {
+  it('shows a layout conflict above the editor as well as the message in a toast', async () => {
     renderForm({
       result: {
         ok: false,
@@ -369,9 +368,8 @@ describe('PageForm', () => {
       },
     });
 
-    const alerts = screen.getAllByRole('alert');
-    expect(alerts).toHaveLength(2);
-    expect(alerts[1]).toHaveTextContent(/modifiée par une autre personne/);
+    expect(await findToast()).toHaveTextContent(/modifiée par une autre personne/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/modifiée par une autre personne/);
   });
 
   it('shows a confirmation notice', () => {
