@@ -372,10 +372,10 @@ describe('PageForm', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/modifiée par une autre personne/);
   });
 
-  it('shows a confirmation notice', () => {
+  it('shows a confirmation notice in a toast', async () => {
     renderForm({ notice: 'La page a été créée.' });
 
-    expect(screen.getByText('La page a été créée.')).toBeInTheDocument();
+    expect(await findToast()).toHaveTextContent('La page a été créée.');
   });
 
   it('links to the public page only for a page that exists', () => {

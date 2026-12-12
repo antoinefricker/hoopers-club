@@ -1,9 +1,9 @@
 import { Form, Link } from 'react-router';
 
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { EmailForm, NameForm, PasswordForm } from './account-forms';
 
@@ -40,6 +40,12 @@ function Section({
 }
 
 export function AccountPage({ user, roles, emailConfirmed, embedded = false }: AccountPageProps) {
+  useFlashToast(
+    emailConfirmed
+      ? 'Votre confirmation a été prise en compte. Si le changement d’adresse n’est pas encore terminé, un email a été envoyé à la nouvelle adresse.'
+      : null,
+    'email',
+  );
   const Frame = embedded ? 'div' : 'main';
   return (
     <Frame className={embedded ? 'grid gap-6' : 'container mx-auto grid max-w-2xl gap-6 p-4 pt-12'}>
@@ -49,15 +55,6 @@ export function AccountPage({ user, roles, emailConfirmed, embedded = false }: A
           Connecté en tant que <strong>{user.email}</strong>.
         </p>
       </div>
-
-      {emailConfirmed && (
-        <Alert role="status">
-          <AlertDescription>
-            Votre confirmation a été prise en compte. Si le changement d’adresse n’est pas encore
-            terminé, un email a été envoyé à la nouvelle adresse.
-          </AlertDescription>
-        </Alert>
-      )}
 
       <Section
         title="Vos rôles"

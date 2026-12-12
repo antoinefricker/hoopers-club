@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
+import { findToast } from '../../../test/toast';
 import { UsersList, usersPageUrl } from './users-list';
 
 const S1 = '11111111-1111-4111-8111-111111111111';
@@ -18,7 +19,11 @@ const user = (n: number, assignments: UserSummary['assignments'] = []): UserSumm
 
 type Page = Parameters<typeof UsersList>[0]['page'];
 
-function renderList(page: Partial<Page> = {}, options: { query?: string; deleted?: boolean } = {}) {
+function renderList(
+  page: Partial<Page> = {},
+  options: { query?: string; deleted?: boolean } = {},
+  url = '/admin/utilisateurs',
+) {
   const full: Page = { users: [user(1)], total: 1, page: 1, pageSize: 20, ...page };
   function Where() {
     const location = useLocation();
@@ -36,7 +41,7 @@ function renderList(page: Partial<Page> = {}, options: { query?: string; deleted
     },
     { path: '/admin/utilisateurs/:id', Component: () => <p>Page utilisateur</p> },
   ]);
-  return render(<Stub initialEntries={['/admin/utilisateurs']} />);
+  return render(<Stub initialEntries={[url]} />);
 }
 
 describe('usersPageUrl', () => {
@@ -141,9 +146,12 @@ describe('UsersList', () => {
     );
   });
 
-  it('confirms that an account was deleted', () => {
-    renderList({}, { deleted: true });
+  it('confirms that an account was deleted in a toast, once, and clears the address', async () => {
+    renderList({}, { deleted: true }, '/admin/utilisateurs?deleted=1&q=camille');
 
-    expect(screen.getByRole('status')).toHaveTextContent('Le compte a été supprimé.');
+    const toast = await findToast();
+    expect(toast).toHaveTextContent('Le compte a été supprimé.');
+    expect(toast).toHaveAttribute('data-type', 'success');
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/admin\/utilisateurs\?q=camille$/);
   });
 });

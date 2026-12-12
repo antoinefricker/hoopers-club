@@ -1,8 +1,8 @@
 import { redirect } from 'react-router';
 
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import { AuthCard } from '~/features/auth/auth-card';
 import { LoginForm } from '~/features/auth/login-form';
+import { useFlashToast } from '~/hooks/use-flash-toast';
 import { env } from '~/lib/env.server';
 import { safeRedirect } from '~/lib/safe-redirect';
 import { getUser } from '~/lib/session.server';
@@ -28,16 +28,15 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export default function Login({ loaderData }: Route.ComponentProps) {
+  useFlashToast(
+    loaderData.passwordChanged
+      ? 'Votre mot de passe a été modifié. Vous pouvez vous connecter.'
+      : null,
+    'reset',
+  );
   return (
     <AuthCard title="Connexion" description="Accédez à votre compte HoopersClub.">
       <div className="grid gap-4">
-        {loaderData.passwordChanged && (
-          <Alert role="status">
-            <AlertDescription>
-              Votre mot de passe a été modifié. Vous pouvez vous connecter.
-            </AlertDescription>
-          </Alert>
-        )}
         <LoginForm googleEnabled={loaderData.googleEnabled} redirectTo={loaderData.redirectTo} />
       </div>
     </AuthCard>
