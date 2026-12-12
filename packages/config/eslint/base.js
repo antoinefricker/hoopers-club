@@ -11,6 +11,7 @@ export default defineConfig([
     '**/.turbo/**',
     '**/.react-router/**',
     '**/build/**',
+    '**/storybook-static/**',
     '**/dist/**',
     '**/coverage/**',
     '**/playwright-report/**',
