@@ -16,3 +16,4 @@
 | 016   | [Demo seed](016-demo-seed-12-2026.md)                             | Draft  |
 | 017   | [Page tree drag and drop](017-page-drag-and-drop-12-2026.md)      | Done   |
 | 018   | [Menu item drag and drop](018-menu-drag-and-drop-12-2026.md)      | Done   |
+| 019   | [Toast feedback](019-toast-feedback-12-2026.md)                   | Draft  |
