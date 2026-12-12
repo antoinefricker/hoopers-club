@@ -439,6 +439,22 @@ describe('MenuEditor', () => {
       expect(onDirtyChange).not.toHaveBeenCalled();
     });
 
+    it('closes the form of an item while it is moved, and shows it again once it is dropped', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+      await edit('1');
+      expect(label('1')).toBeInTheDocument();
+
+      handle('1').focus();
+      await person.keyboard(' ');
+      await vi.waitFor(() =>
+        expect(screen.queryByLabelText('Libellé de l’élément 1')).not.toBeInTheDocument(),
+      );
+
+      await person.keyboard('{Escape}');
+      expect(await screen.findByLabelText('Libellé de l’élément 1')).toBeInTheDocument();
+    });
+
     it('folds the children under an item that is taken, and unfolds them when it is dropped', async () => {
       const person = userEvent.setup();
       renderEditor();

@@ -453,7 +453,8 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
                   path={paths.get(row.id)!}
                   depth={tree.depthOf(row)}
                   folded={tree.foldedUnder(row.id)}
-                  expanded={expanded.has(row.id)}
+                  // The form of an item is closed while the item is moved.
+                  expanded={expanded.has(row.id) && tree.drag?.activeId !== row.id}
                   onToggle={() => toggle(row.id)}
                   pages={menu.pages}
                   problems={problems.get(row.id)}
