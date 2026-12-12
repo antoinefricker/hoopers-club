@@ -17,6 +17,8 @@ import { useFlashToast } from '~/hooks/use-flash-toast';
 import { formatDate } from '~/lib/format-date';
 
 import { assignmentLabel } from '../access/roles';
+import type { InvitationOption } from '../invitations/invitation-options';
+import { InviteDialog } from '../invitations/invite-dialog';
 
 type UsersListProps = {
   page: UsersPage;
@@ -24,6 +26,8 @@ type UsersListProps = {
   query: string;
   /** Whether an account was just deleted. */
   deleted: boolean;
+  /** The roles the signed-in user may invite with. */
+  inviteOptions: InvitationOption[];
 };
 
 /** The link to another page of the same search. The search and the page live in the URL. */
@@ -35,12 +39,15 @@ export function usersPageUrl(query: string, page: number): string {
   return search ? `/admin/utilisateurs?${search}` : '/admin/utilisateurs';
 }
 
-export function UsersList({ page, query, deleted }: UsersListProps) {
+export function UsersList({ page, query, deleted, inviteOptions }: UsersListProps) {
   useFlashToast(deleted ? 'Le compte a été supprimé.' : null, 'deleted');
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-3xl font-bold">Utilisateurs</h1>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <h1 className="text-3xl font-bold">Utilisateurs</h1>
+        <InviteDialog options={inviteOptions} />
+      </div>
 
       <Form method="get" role="search" replace className="flex flex-wrap items-end gap-3">
         <SearchInput

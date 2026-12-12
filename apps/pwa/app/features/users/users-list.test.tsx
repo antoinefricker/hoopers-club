@@ -34,7 +34,12 @@ function renderList(
       path: '/admin/utilisateurs',
       Component: () => (
         <>
-          <UsersList page={full} query={options.query ?? ''} deleted={options.deleted ?? false} />
+          <UsersList
+            page={full}
+            query={options.query ?? ''}
+            deleted={options.deleted ?? false}
+            inviteOptions={[{ value: 'manager:global', label: 'Gestionnaire · global' }]}
+          />
           <Where />
         </>
       ),
@@ -153,5 +158,22 @@ describe('UsersList', () => {
     expect(toast).toHaveTextContent('Le compte a été supprimé.');
     expect(toast).toHaveAttribute('data-type', 'success');
     expect(screen.getByTestId('where')).toHaveTextContent(/^\/admin\/utilisateurs\?q=camille$/);
+  });
+});
+
+describe('UsersList invitation', () => {
+  it('opens the invitation form from the header', async () => {
+    const person = userEvent.setup();
+    renderList();
+
+    await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvelle invitation' });
+    expect(within(dialog).getByLabelText('Adresse email à inviter')).toBeInTheDocument();
+    expect(
+      within(within(dialog).getByLabelText('Rôle'))
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Lecteur (aucun rôle supplémentaire)', 'Gestionnaire · global']);
   });
 });

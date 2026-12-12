@@ -100,7 +100,8 @@ describe('InvitationsScreen', () => {
   it('invites a plain user by default, and sends the chosen role otherwise', async () => {
     const person = userEvent.setup();
     const submissions = renderScreen();
-    const role = screen.getByLabelText('Rôle');
+    await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
+    const role = await screen.findByLabelText('Rôle');
     expect(
       within(role)
         .getAllByRole('option')
@@ -118,22 +119,6 @@ describe('InvitationsScreen', () => {
         { intent: 'create', email: 'new@club.example', assignment: '' },
       ]),
     );
-
-    await person.selectOptions(role, 'editor:scope-1');
-    await person.click(screen.getByRole('button', { name: 'Envoyer l’invitation' }));
-    await vi.waitFor(() =>
-      expect(submissions[1]).toEqual({
-        intent: 'create',
-        email: 'new@club.example',
-        assignment: 'editor:scope-1',
-      }),
-    );
-  });
-
-  it('offers only the roles it is given', () => {
-    renderScreen({ options: [] });
-
-    expect(within(screen.getByLabelText('Rôle')).getAllByRole('option')).toHaveLength(1);
   });
 
   it('resends an invitation', async () => {

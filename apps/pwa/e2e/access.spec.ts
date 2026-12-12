@@ -503,6 +503,7 @@ test.describe('invitations', () => {
 
   async function invite(page: Page, email: string, role?: string) {
     await page.goto('/admin/invitations');
+    await page.getByRole('button', { name: 'Créer une invitation' }).click();
     await page.getByLabel('Adresse email à inviter').fill(email);
     if (role) await page.getByLabel('Rôle').selectOption({ label: role });
     await page.getByRole('button', { name: 'Envoyer l’invitation', exact: true }).click();

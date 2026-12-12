@@ -1,5 +1,6 @@
-import { listUsers } from '@hoopers-club/core/access/queries.server';
+import { listScopes, listUsers } from '@hoopers-club/core/access/queries.server';
 
+import { buildInvitationOptions } from '~/features/invitations/invitation-options';
 import { UsersList } from '~/features/users/users-list';
 import { database } from '~/lib/db.server';
 import { requireRole } from '~/lib/session.server';
@@ -11,7 +12,7 @@ export function meta(_args: Route.MetaArgs) {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  await requireRole(request, 'manager');
+  const { actor } = await requireRole(request, 'manager');
 
   const params = new URL(request.url).searchParams;
   const query = params.get('q')?.trim() ?? '';
@@ -22,9 +23,17 @@ export async function loader({ request }: Route.LoaderArgs) {
     page: await listUsers(database.db, { query, page }),
     query,
     deleted: params.get('deleted') === '1',
+    inviteOptions: buildInvitationOptions(actor, await listScopes(database.db)),
   };
 }
 
 export default function Users({ loaderData }: Route.ComponentProps) {
-  return <UsersList page={loaderData.page} query={loaderData.query} deleted={loaderData.deleted} />;
+  return (
+    <UsersList
+      page={loaderData.page}
+      query={loaderData.query}
+      deleted={loaderData.deleted}
+      inviteOptions={loaderData.inviteOptions}
+    />
+  );
 }

@@ -14,9 +14,6 @@ import {
 } from '~/components/ui/alert-dialog';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
-import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
-import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import {
   Table,
   TableBody,
@@ -27,6 +24,9 @@ import {
 } from '~/components/ui/table';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
+
+import type { InvitationOption } from './invitation-options';
+import { InviteDialog } from './invite-dialog';
 
 /** What an action answers: a message to show, as a success or as an error. */
 export type InvitationsActionData = { ok: boolean; message: string } | undefined;
@@ -44,7 +44,7 @@ export type InvitationRow = {
 type InvitationsScreenProps = {
   invitations: InvitationRow[];
   /** The roles the signed-in user may invite with. */
-  options: { value: string; label: string }[];
+  options: InvitationOption[];
   /** How many invitations the user may manage, over all the pages. */
   total: number;
   /** The current page, from 1. */
@@ -69,29 +69,10 @@ export function InvitationsScreen({
   useActionToast(result);
   return (
     <div className="grid gap-6">
-      <h1 className="text-3xl font-bold">Invitations</h1>
-
-      <Form method="post" className="flex flex-wrap items-end gap-3">
-        <input type="hidden" name="intent" value="create" />
-        <div className="grid gap-2">
-          <Label htmlFor="invite-email">Adresse email à inviter</Label>
-          <Input id="invite-email" name="email" type="email" required className="w-72" />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="invite-role">Rôle</Label>
-          <NativeSelect id="invite-role" name="assignment" defaultValue="">
-            <NativeSelectOption value="">Lecteur (aucun rôle supplémentaire)</NativeSelectOption>
-            {options.map((option) => (
-              <NativeSelectOption key={option.value} value={option.value}>
-                {option.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
-        <Button type="submit" variant="accent">
-          Envoyer l’invitation
-        </Button>
-      </Form>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <h1 className="text-3xl font-bold">Invitations</h1>
+        <InviteDialog options={options} />
+      </div>
 
       {invitations.length === 0 ? (
         <p>Aucune invitation en attente.</p>
