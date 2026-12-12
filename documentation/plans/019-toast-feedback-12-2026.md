@@ -1,6 +1,6 @@
 # Plan 019 — Toast feedback
 
-Status: draft
+Status: done
 
 Source: the request to show the feedback of saves and other actions in a toast, coloured by the status of the result, instead of a block in the page. The inventory of the `Alert` usages is in the section below.
 
@@ -10,7 +10,7 @@ When an action finishes, the person sees a toast in a corner of the screen:
 
 - **green** (`success`) when the action worked,
 - **red** (`destructive`) when it failed,
-- it disappears by itself (a failure stays longer), can be closed, and is announced to screen readers (`role="status"` for a success, `role="alert"` for a failure).
+- it disappears by itself (a failure stays longer), can be closed, and is announced to screen readers through the polite live region of the toaster.
 
 The block in the page disappears for these messages. The wording of the messages does not change.
 
@@ -54,7 +54,7 @@ Every section below carries these requirements.
 - **Durations.** Success: 4 seconds. Failure: 8 seconds, and it stays while the pointer is over it. Both can be closed.
 - **Validation errors (group D).**
   - `menu-editor`: the toast says « Corrigez les éléments signalés avant d’enregistrer le menu. » when the person tries to save with problems. The rows already carry their own error text, so nothing is lost when the toast disappears.
-  - `layout-editor`: the error comes from the loader or the action as a code. It becomes an error toast like group A.
+  - `layout-editor`: the message above the editor is removed, with its `errorCode` and `errorReason` props. The page action already answers the same sentence as `result.message`, which is a toast, so a second one would say it twice. The `layoutError` field of the answer stays and is recorded in the backlog.
 - **Authentication cards stay inline (group E).** The error is next to the field to correct, the person is not signed in yet and may not look at a corner of the screen. They keep `Alert`.
 - **Group F and G keep `Alert`.** They explain the next step or are tied to a dialog. `Alert` stays in the design system for them.
 - **The `success` variant of `Alert` is kept.** It is no longer used by the group A screens, but group F may use it later.
@@ -65,7 +65,7 @@ Commit: `feat: add the toast component and mount it in the root layout`
 
 - Add `sonner` to `apps/pwa` and generate `app/components/ui/sonner.tsx` with the shadcn registry (as done for `select`).
 - Style it: success in `success-text`, error in `destructive`, info and warning with their tokens, same radius and border as `Alert`.
-- Mount `<Toaster />` in `app/root.tsx`, bottom right on desktop, top centre on small screens, with the close button and the French label.
+- Mount `<Toaster />` in `app/root.tsx`, bottom right, with the close button and the French label. `sonner` already stretches it to the width of the screen on small screens.
 - Add a Storybook story with the four statuses, next to the `button` and `badge` stories.
 - Tests: the component renders a toast with the right role and the close button label.
 
@@ -73,8 +73,8 @@ Commit: `feat: add the toast component and mount it in the root layout`
 
 Commit: `feat: add useActionToast and useFlashToast`
 
-- `app/lib/use-action-toast.ts`: `useActionToast(result)` as decided above.
-- `app/lib/use-flash-toast.ts`: `useFlashToast(active, message, { clear })`.
+- `app/hooks/use-action-toast.ts`: `useActionToast(result)` as decided above.
+- `app/hooks/use-flash-toast.ts`: `useFlashToast(active, message, { clear })`.
 - Tests, with the `sonner` `toast` mocked: shows a success, shows a failure, shows nothing without a result, does not repeat for the same result object, shows again for a new result object with the same message (a second save), and the flash hook removes the search parameter.
 
 ## 3. Move the action results (groups A and B)
@@ -87,7 +87,7 @@ One screen after another, in this order: `pages-screen`, `page-form`, `menu-edit
 - `account-forms`: `FormFeedback` becomes the hook call. The forms keep their `feedback` state, set by the client calls.
 - `scopes-screen`: the creation failure stays in the dialog (group G). The toast is skipped when `createOpen && createFailed`, as the block is today, so the error is not told twice.
 - Update each screen test: `getByRole('status')` and `getByRole('alert')` assertions on the message become assertions on the toast (the `Toaster` is rendered in the test helper, or the `toast` call is asserted when the screen test does not render it).
-- Add a render helper in `app/test` that mounts the `Toaster`, so screen tests keep reading what the person reads.
+- `test/setup.ts` mounts the `Toaster` before every test, and `test/toast.ts` gives `findToast`, `getToast`, `getToasts` and `findToastWith`, so screen tests keep reading what the person reads. A toast carries its status in `data-type`.
 
 ## 4. Move the one-off confirmations (group C)
 
@@ -101,7 +101,7 @@ Commit: `feat: show the confirmations that come from the URL in a toast`
 
 Commit: `feat: show the menu and layout errors in a toast`
 
-- `menu-editor`: toast on a save attempt with problems, once per attempt (not on every render while `attempted` is true).
+- `menu-editor`: the error toast is fired by the submit handler, once per attempt. The `attempted` state is removed: the rows showed their own errors without it.
 - `layout-editor`: error toast with `layoutErrorMessage(errorCode, errorReason)`.
 - Tests for both.
 
@@ -112,6 +112,12 @@ Commit: `docs: document the toast feedback`
 - A short « Feedback » rule in `CLAUDE.md` under « UI (PWA) »: results of actions go in a toast through `useActionToast`; errors of an authentication card, a message that explains the next step and an error inside a dialog stay inline with `Alert`.
 - The « Feedback » rule in `documentation/kickoff.md` if the UI conventions are described there.
 - Update `documentation/plans/index.md` (done with the plan commit) and set the status to done at the end.
+
+## Differences found while building
+
+- `sonner` gives its toasts no `role`: the whole toaster is one `aria-live="polite"` region, so a failure is announced politely, not as an alert. Tests read the status in `data-type` instead of the role.
+- The hooks live in `app/hooks` (the `hooks` alias of `components.json`), not in `app/lib`.
+- The mount of the `Toaster` is global in the test setup, so no screen test needs a wrapper.
 
 ## Backlog items touched
 

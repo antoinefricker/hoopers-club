@@ -80,6 +80,11 @@ The source of truth for the stack, architecture, access model and module specifi
   - In a dialog the page is not in the address: give `Pagination` an `onPageChange` instead of `hrefFor`, and keep the page in the state of the dialog.
   - The page is the `page` search parameter, counted from 1 and left out for the first page. Anything that is not a positive integer means the first page. Keep the search and the filters in the address of each page.
   - The page size is set by the query in `packages/core` (20 by default, 24 for images), never in the screen. The loader passes `page` and returns `page`, `pageSize` and `total` to the screen.
+- Feedback of an action:
+  - The result of an action (saved, deleted, refused) is a toast, green for a success and red for a failure. Call `useActionToast(result)` (`apps/pwa/app/hooks/use-action-toast.ts`) with the `{ ok, message }` the action returns. Do not write an `Alert` block for it.
+  - A confirmation that arrives in the address (`?deleted=1` after a redirect) uses `useFlashToast(message, param)`, which shows it once and removes the parameter.
+  - Keep an inline `Alert` for what is content and not feedback: an error in an authentication card, a message that explains the next step, a banner about the state of a page, and an error inside a dialog.
+  - In a test, read a toast with `findToast()` from `apps/pwa/test/toast.ts`. The test setup mounts the `Toaster`.
 
 ## Architecture rules
 
