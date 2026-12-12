@@ -95,10 +95,10 @@ const button = (name: string) => screen.getByRole('button', { name });
 const titleOf = (row: HTMLElement) =>
   row.getAttribute('aria-label')!.replace(/^Élément [\d.]+ : /, '');
 /** The titles of the items, in order. */
-const labels = () => screen.getAllByRole('listitem', { name: /^Élément [\d.]+ : / }).map(titleOf);
+const labels = () => screen.getAllByRole('row', { name: /^Élément [\d.]+ : / }).map(titleOf);
 /** The title of the item at `path`. */
 const title = (path: string) =>
-  titleOf(screen.getByRole('listitem', { name: new RegExp(`^Élément ${path} : `) }));
+  titleOf(screen.getByRole('row', { name: new RegExp(`^Élément ${path} : `) }));
 /** Opens the form of one item: the items show their title only, until they are edited. */
 const edit = (path: string) => userEvent.setup().click(button(`Modifier l’élément ${path}`));
 /** Opens the form of every item. */
@@ -129,8 +129,8 @@ describe('MenuEditor', () => {
       this: HTMLElement,
     ) {
       const items = this.parentElement ? [...this.parentElement.children] : [];
-      const top = this.tagName === 'LI' ? items.indexOf(this) * 50 : 0;
-      return new DOMRect(0, top, 800, this.tagName === 'LI' ? 50 : 0);
+      const top = this.tagName === 'TR' ? items.indexOf(this) * 50 : 0;
+      return new DOMRect(0, top, 800, this.tagName === 'TR' ? 50 : 0);
     });
   });
   afterEach(() => vi.restoreAllMocks());
@@ -140,9 +140,9 @@ describe('MenuEditor', () => {
     await editAll();
 
     expect(labels()).toEqual(['Accueil', 'Le club', 'Histoire', 'Externe', 'Contact']);
-    const list = screen.getByRole('list', { name: 'Éléments du menu' });
-    expect(within(list).getAllByRole('listitem', { name: /^Élément \d : / })).toHaveLength(3);
-    expect(within(list).getAllByRole('listitem', { name: /^Élément 2\.\d : / })).toHaveLength(2);
+    const list = screen.getByRole('table', { name: 'Éléments du menu' });
+    expect(within(list).getAllByRole('row', { name: /^Élément \d : / })).toHaveLength(3);
+    expect(within(list).getAllByRole('row', { name: /^Élément 2\.\d : / })).toHaveLength(2);
     expect(title('2.1')).toBe('Histoire');
     expect(title('2.2')).toBe('Externe');
   });
@@ -159,17 +159,23 @@ describe('MenuEditor', () => {
     expect(screen.queryByLabelText('Page de l’élément 2')).not.toBeInTheDocument();
   });
 
-  it('tells the type of link of each item with an icon', () => {
+  it('is a table: a title, a type of link and what it points to for each item', () => {
     renderEditor();
 
-    const typeOf = (path: string) =>
-      within(screen.getByRole('listitem', { name: new RegExp(`^Élément ${path} :`) }))
-        .getByRole('img')
-        .getAttribute('aria-label');
-    expect(typeOf('1')).toBe('Page du site');
-    expect(typeOf('2')).toBe('Titre sans lien');
-    expect(typeOf('2.2')).toBe('Adresse externe');
-    expect(typeOf('3')).toBe('Page intégrée');
+    const table = screen.getByRole('table', { name: 'Éléments du menu' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual(['Libellé', 'Type de lien', 'Lien', 'Actions']);
+    const cells = (path: string) =>
+      within(screen.getByRole('row', { name: new RegExp(`^Élément ${path} :`) }))
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent);
+    expect(cells('1').slice(0, 3)).toEqual(['Accueil', 'Page du site', 'Page accueil (/accueil)']);
+    expect(cells('2').slice(0, 3)).toEqual(['Le club', 'Titre sans lien', '']);
+    expect(cells('2.2').slice(0, 3)).toEqual(['Externe', 'Adresse externe', 'https://example.com']);
+    expect(cells('3').slice(0, 3)).toEqual(['Contact', 'Page intégrée', 'Connexion']);
   });
 
   it('shows an empty menu as empty', () => {
@@ -194,7 +200,7 @@ describe('MenuEditor', () => {
       );
 
       const badge = (path: string) =>
-        within(screen.getByRole('listitem', { name: new RegExp(`^Élément ${path} :`) }));
+        within(screen.getByRole('row', { name: new RegExp(`^Élément ${path} :`) }));
       expect(badge('1').queryByText(/Brouillon|Retirée|Programmée|Expirée|supprimée/)).toBeNull();
       expect(
         badge('2').getByText('Brouillon', { selector: '[data-slot=badge]' }),
@@ -259,7 +265,9 @@ describe('MenuEditor', () => {
       expect(screen.queryByLabelText(/^Libellé de l’élément/)).not.toBeInTheDocument();
       expect(screen.queryByLabelText(/^Type de lien de l’élément/)).not.toBeInTheDocument();
       expect(button('Modifier l’élément 1')).toHaveAttribute('aria-expanded', 'false');
-      expect(within(screen.getByRole('listitem', { name: /^Élément 1 :/ })).getByText('Accueil'));
+      expect(
+        within(screen.getByRole('row', { name: /^Élément 1 :/ })).getByText('Accueil'),
+      ).toBeVisible();
 
       await person.click(button('Modifier l’élément 1'));
       expect(button('Modifier l’élément 1')).toHaveAttribute('aria-expanded', 'true');
@@ -269,25 +277,6 @@ describe('MenuEditor', () => {
 
       await person.click(button('Modifier l’élément 1'));
       expect(screen.queryByLabelText('Libellé de l’élément 1')).not.toBeInTheDocument();
-    });
-
-    it('labels the fields of the form, whatever the type of link', async () => {
-      const person = userEvent.setup();
-      renderEditor();
-      await edit('1');
-
-      const form = document.getElementById(
-        button('Modifier l’élément 1').getAttribute('aria-controls')!,
-      )!;
-      const labelsOf = () => [...form.querySelectorAll('label')].map((item) => item.textContent);
-      expect(labelsOf()).toEqual(['Libellé', 'Type de lien', 'Page']);
-
-      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'url');
-      expect(labelsOf()).toEqual(['Libellé', 'Type de lien', 'Adresse']);
-      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'route');
-      expect(labelsOf()).toEqual(['Libellé', 'Type de lien', 'Page intégrée']);
-      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'none');
-      expect(labelsOf()).toEqual(['Libellé', 'Type de lien']);
     });
 
     it('keeps the title in step with the label that is typed', async () => {
@@ -332,7 +321,7 @@ describe('MenuEditor', () => {
       await person.type(label('1'), 'Bienvenue');
 
       expect(label('1')).toHaveValue('Bienvenue');
-      expect(screen.getByRole('listitem', { name: 'Élément 1 : Bienvenue' })).toBeInTheDocument();
+      expect(screen.getByRole('row', { name: 'Élément 1 : Bienvenue' })).toBeInTheDocument();
     });
 
     it('changes the type of an item and shows the field of the new type', async () => {

@@ -20,7 +20,6 @@ import {
 import {
   type FormEvent,
   type ReactElement,
-  type ReactNode,
   useEffect,
   useMemo,
   useReducer,
@@ -36,8 +35,15 @@ import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
 import { NativeSelect } from '~/components/ui/native-select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '~/components/ui/table';
 
 import {
   canAddItem,
@@ -103,24 +109,6 @@ function emptyTarget(type: MenuTarget['type']): MenuTarget {
 const pageLabel = (page: PageChoice) =>
   `${'— '.repeat(Math.max(0, page.depth - 1))}${page.title} (/${page.path})`;
 
-/** A form field with its visible label, for the form of an item. */
-function Field({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  children: ReactNode;
-}): ReactElement {
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor={htmlFor}>{label}</Label>
-      {children}
-    </div>
-  );
-}
-
 /** What is said to a screen reader while an item is dragged. */
 const DRAG_LABELS: SortableTreeLabels = {
   instructions:
@@ -139,7 +127,7 @@ type ItemRowProps = {
   depth: number;
   /** How many children are folded under the item while it is moved. */
   folded: number;
-  /** Whether the form of the item is open: it shows its title only otherwise. */
+  /** Whether the item is being edited: its cells show fields, and its title and link otherwise. */
   expanded: boolean;
   onToggle(): void;
   pages: PageChoice[];
@@ -147,9 +135,24 @@ type ItemRowProps = {
   dispatch(action: Parameters<typeof treeReducer>[1]): void;
 };
 
+/** What a link points to, in words: the page and its address, the address, or the built-in page. */
+function targetSummary(target: MenuTarget, page: PageChoice | null | undefined): string {
+  switch (target.type) {
+    case 'page':
+      return page ? `${page.title} (/${page.path})` : '';
+    case 'url':
+      return target.url;
+    case 'route':
+      return BUILT_IN_ROUTES[target.route].label;
+    default:
+      return '';
+  }
+}
+
 /**
- * One item: a handle, its title, its state and the buttons to remove it and to edit it. The form
- * (label and target) is only shown once the item is opened with the edit button.
+ * One item, as a row of the table: its title with a handle, the type of its link, what it points
+ * to and the buttons to edit and to remove it. The cells show text until the item is edited with
+ * the pencil button, then the same cells show the fields, under the title of their column.
  */
 function ItemRow({
   item,
@@ -169,44 +172,161 @@ function ItemRow({
     target.type === 'page' ? (page ? page.state : 'deleted') : null;
   const name = item.label.trim() || `élément ${path}`;
   const TargetIcon = TARGET_ICONS[target.type];
+  const typeLabel = TARGET_TYPES.find((option) => option.value === target.type)?.label;
 
   return (
-    <li
+    <TableRow
       {...row.rowProps}
       aria-label={`Élément ${path} : ${name}`}
-      // The level is a padding, not a margin: a margin would move the box of the item while it is
-      // dragged, and the drag and drop library would make up for it by moving the item back.
-      style={{ ...row.rowProps.style, paddingLeft: `${(depth - 1) * (INDENT_PX / 16)}rem` }}
       className={
         row.isDragging
-          ? 'relative z-10 [&>div]:bg-muted [&>div]:shadow-[inset_0_-2px_0_0_var(--color-brand)]'
+          ? 'relative z-10 [&>td]:bg-muted [&>td]:shadow-[inset_0_-2px_0_0_var(--color-brand)]'
           : undefined
       }
     >
-      <div className="grid gap-2 rounded-lg border bg-card p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <TreeDragHandle row={row} label={`Déplacer l’élément ${path}`} />
-          <TargetIcon
-            className="size-4 shrink-0 text-muted-foreground"
-            role="img"
-            aria-label={TARGET_TYPES.find((option) => option.value === target.type)?.label}
-          />
-          <span className="font-medium">{name}</span>
-          {pageState && pageState !== 'ok' && (
-            <Badge variant={pageState === 'deleted' ? 'destructive' : 'secondary'}>
-              {STATE_LABELS[pageState]}
-            </Badge>
+      <TableCell className="align-top">
+        <div className="grid gap-1">
+          <div
+            className="flex items-center gap-2"
+            style={{ paddingLeft: `${(depth - 1) * (INDENT_PX / 16)}rem` }}
+          >
+            <TreeDragHandle row={row} label={`Déplacer l’élément ${path}`} />
+            {expanded ? (
+              <Input
+                aria-label={`Libellé de l’élément ${path}`}
+                aria-invalid={problems?.label !== undefined}
+                value={item.label}
+                maxLength={120}
+                className="min-w-40"
+                onChange={(event) =>
+                  dispatch({ type: 'update', id: item.id, label: event.target.value })
+                }
+              />
+            ) : (
+              <span className="font-medium">{name}</span>
+            )}
+            {pageState && pageState !== 'ok' && (
+              <Badge variant={pageState === 'deleted' ? 'destructive' : 'secondary'}>
+                {STATE_LABELS[pageState]}
+              </Badge>
+            )}
+            {/* The children folded away while the item is moved are counted. */}
+            {folded > 0 && <span className="text-sm text-muted-foreground">(+ {folded})</span>}
+          </div>
+          {problems?.label && <p className="text-sm text-destructive">{problems.label}</p>}
+        </div>
+      </TableCell>
+
+      <TableCell className="w-[200px] align-top">
+        {expanded ? (
+          <NativeSelect
+            size="sm"
+            aria-label={`Type de lien de l’élément ${path}`}
+            value={target.type}
+            onChange={(event) =>
+              dispatch({
+                type: 'update',
+                id: item.id,
+                target: emptyTarget(event.target.value as MenuTarget['type']),
+              })
+            }
+          >
+            {TARGET_TYPES.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </NativeSelect>
+        ) : (
+          <span className="flex items-center gap-2">
+            <TargetIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            {typeLabel}
+          </span>
+        )}
+      </TableCell>
+
+      <TableCell className="align-top">
+        <div className="grid gap-1">
+          {expanded && target.type === 'page' && (
+            <NativeSelect
+              size="sm"
+              aria-label={`Page de l’élément ${path}`}
+              aria-invalid={problems?.target !== undefined}
+              value={target.pageId && page ? target.pageId : ''}
+              onChange={(event) =>
+                dispatch({
+                  type: 'update',
+                  id: item.id,
+                  target: { type: 'page', pageId: event.target.value || null },
+                })
+              }
+            >
+              <option value="">Choisir une page…</option>
+              {pages.map((choice) => (
+                <option key={choice.id} value={choice.id}>
+                  {pageLabel(choice)}
+                </option>
+              ))}
+            </NativeSelect>
           )}
-          {/* The children folded away while the item is moved are counted. */}
-          {folded > 0 && <span className="text-sm text-muted-foreground">(+ {folded})</span>}
+          {expanded && target.type === 'url' && (
+            <Input
+              type="url"
+              aria-label={`Adresse de l’élément ${path}`}
+              aria-invalid={problems?.target !== undefined}
+              placeholder="https://exemple.fr"
+              value={target.url}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(event) =>
+                dispatch({
+                  type: 'update',
+                  id: item.id,
+                  target: { type: 'url', url: event.target.value },
+                })
+              }
+            />
+          )}
+          {expanded && target.type === 'route' && (
+            <NativeSelect
+              size="sm"
+              aria-label={`Page intégrée de l’élément ${path}`}
+              value={target.route}
+              onChange={(event) =>
+                dispatch({
+                  type: 'update',
+                  id: item.id,
+                  target: { type: 'route', route: event.target.value as RouteKey },
+                })
+              }
+            >
+              {ROUTE_KEYS.map((key) => (
+                <option key={key} value={key}>
+                  {BUILT_IN_ROUTES[key].label}
+                </option>
+              ))}
+            </NativeSelect>
+          )}
+          {!expanded && <span className="break-all">{targetSummary(target, page)}</span>}
+          {problems?.target && <p className="text-sm text-destructive">{problems.target}</p>}
+          {pageState && pageState !== 'ok' && !problems?.target && (
+            <p className="text-sm text-muted-foreground">
+              {pageState === 'deleted'
+                ? 'Cette page n’existe plus : choisissez-en une autre ou supprimez l’élément.'
+                : 'Cet élément n’est pas affiché sur le site tant que la page n’est pas publiée.'}
+            </p>
+          )}
+        </div>
+      </TableCell>
+
+      <TableCell className="w-px align-top">
+        <div className="flex justify-end gap-2">
           <Button
             type="button"
             size="icon-sm"
             variant="outline"
-            className="ml-auto"
             aria-label={`Modifier l’élément ${path}`}
             aria-expanded={expanded}
-            aria-controls={`item-form-${item.id}`}
             onClick={onToggle}
           >
             <PencilIcon aria-hidden="true" />
@@ -221,128 +341,8 @@ function ItemRow({
             <Trash2Icon aria-hidden="true" />
           </Button>
         </div>
-
-        {expanded && (
-          <div id={`item-form-${item.id}`} className="flex flex-wrap items-start gap-3">
-            <Field label="Libellé" htmlFor={`item-label-${item.id}`}>
-              <Input
-                id={`item-label-${item.id}`}
-                aria-label={`Libellé de l’élément ${path}`}
-                aria-invalid={problems?.label !== undefined}
-                value={item.label}
-                maxLength={120}
-                className="w-56"
-                onChange={(event) =>
-                  dispatch({ type: 'update', id: item.id, label: event.target.value })
-                }
-              />
-            </Field>
-            <Field label="Type de lien" htmlFor={`item-type-${item.id}`}>
-              <NativeSelect
-                id={`item-type-${item.id}`}
-                size="sm"
-                aria-label={`Type de lien de l’élément ${path}`}
-                value={target.type}
-                onChange={(event) =>
-                  dispatch({
-                    type: 'update',
-                    id: item.id,
-                    target: emptyTarget(event.target.value as MenuTarget['type']),
-                  })
-                }
-              >
-                {TARGET_TYPES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
-
-            {target.type === 'page' && (
-              <Field label="Page" htmlFor={`item-target-${item.id}`}>
-                <NativeSelect
-                  id={`item-target-${item.id}`}
-                  size="sm"
-                  aria-label={`Page de l’élément ${path}`}
-                  aria-invalid={problems?.target !== undefined}
-                  value={target.pageId && page ? target.pageId : ''}
-                  onChange={(event) =>
-                    dispatch({
-                      type: 'update',
-                      id: item.id,
-                      target: { type: 'page', pageId: event.target.value || null },
-                    })
-                  }
-                >
-                  <option value="">Choisir une page…</option>
-                  {pages.map((choice) => (
-                    <option key={choice.id} value={choice.id}>
-                      {pageLabel(choice)}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </Field>
-            )}
-            {target.type === 'url' && (
-              <Field label="Adresse" htmlFor={`item-target-${item.id}`}>
-                <Input
-                  id={`item-target-${item.id}`}
-                  type="url"
-                  aria-label={`Adresse de l’élément ${path}`}
-                  aria-invalid={problems?.target !== undefined}
-                  placeholder="https://exemple.fr"
-                  value={target.url}
-                  className="w-72"
-                  spellCheck={false}
-                  autoComplete="off"
-                  onChange={(event) =>
-                    dispatch({
-                      type: 'update',
-                      id: item.id,
-                      target: { type: 'url', url: event.target.value },
-                    })
-                  }
-                />
-              </Field>
-            )}
-            {target.type === 'route' && (
-              <Field label="Page intégrée" htmlFor={`item-target-${item.id}`}>
-                <NativeSelect
-                  id={`item-target-${item.id}`}
-                  size="sm"
-                  aria-label={`Page intégrée de l’élément ${path}`}
-                  value={target.route}
-                  onChange={(event) =>
-                    dispatch({
-                      type: 'update',
-                      id: item.id,
-                      target: { type: 'route', route: event.target.value as RouteKey },
-                    })
-                  }
-                >
-                  {ROUTE_KEYS.map((key) => (
-                    <option key={key} value={key}>
-                      {BUILT_IN_ROUTES[key].label}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </Field>
-            )}
-          </div>
-        )}
-
-        {problems?.label && <p className="text-sm text-destructive">{problems.label}</p>}
-        {problems?.target && <p className="text-sm text-destructive">{problems.target}</p>}
-        {pageState && pageState !== 'ok' && !problems?.target && (
-          <p className="text-sm text-muted-foreground">
-            {pageState === 'deleted'
-              ? 'Cette page n’existe plus : choisissez-en une autre ou supprimez l’élément.'
-              : 'Cet élément n’est pas affiché sur le site tant que la page n’est pas publiée.'}
-          </p>
-        )}
-      </div>
-    </li>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -432,22 +432,34 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
         <p className="text-muted-foreground">Ce menu est vide.</p>
       ) : (
         <SortableTree tree={tree} titleOf={titleOf} labels={DRAG_LABELS}>
-          <ol aria-label="Éléments du menu" className="grid gap-3">
-            {tree.rows.map((row) => (
-              <ItemRow
-                key={row.id}
-                item={row}
-                path={paths.get(row.id)!}
-                depth={tree.depthOf(row)}
-                folded={tree.foldedUnder(row.id)}
-                expanded={expanded.has(row.id)}
-                onToggle={() => toggle(row.id)}
-                pages={menu.pages}
-                problems={problems.get(row.id)}
-                dispatch={dispatch}
-              />
-            ))}
-          </ol>
+          <Table aria-label="Éléments du menu">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Libellé</TableHead>
+                <TableHead className="w-[200px]">Type de lien</TableHead>
+                <TableHead>Lien</TableHead>
+                <TableHead className="w-px text-right">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {tree.rows.map((row) => (
+                <ItemRow
+                  key={row.id}
+                  item={row}
+                  path={paths.get(row.id)!}
+                  depth={tree.depthOf(row)}
+                  folded={tree.foldedUnder(row.id)}
+                  expanded={expanded.has(row.id)}
+                  onToggle={() => toggle(row.id)}
+                  pages={menu.pages}
+                  problems={problems.get(row.id)}
+                  dispatch={dispatch}
+                />
+              ))}
+            </TableBody>
+          </Table>
         </SortableTree>
       )}
 

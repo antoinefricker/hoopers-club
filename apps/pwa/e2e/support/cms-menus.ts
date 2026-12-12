@@ -64,14 +64,14 @@ export const pageOption = (title: string, path: string) => `${title} (/${path})`
 /** The items of the editor, in order: "Élément 1 : Accueil", "Élément 1.1 : Histoire"… */
 export async function editorItems(page: Page): Promise<string[]> {
   const labels = await page
-    .locator('li[aria-label^="Élément "]')
+    .locator('tr[aria-label^="Élément "]')
     .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label') ?? ''));
   return labels;
 }
 
 /** The row of an item in the editor, found by its number: `2` or `2.1`. */
 export const itemRow = (page: Page, path: string) =>
-  page.locator(`li[aria-label^="Élément ${path} :"]`).first();
+  page.locator(`tr[aria-label^="Élément ${path} :"]`).first();
 
 /**
  * Drags the handle of an item with the mouse, in small steps: onto another item (below its middle

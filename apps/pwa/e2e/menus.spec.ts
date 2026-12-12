@@ -181,7 +181,7 @@ test.describe('menus', () => {
     // The editor tells the manager why each item is not shown.
     await signIn(page, manager);
     await page.goto('/admin/menus');
-    const row = (path: string) => page.locator(`li[aria-label^="Élément ${path} :"]`).first();
+    const row = (path: string) => page.locator(`tr[aria-label^="Élément ${path} :"]`).first();
     await expect(row('1').locator('[data-slot=badge]')).toHaveCount(0);
     await expect(row('2').locator('[data-slot=badge]')).toHaveText('Brouillon');
     await expect(row('4').locator('[data-slot=badge]')).toHaveText('Expirée');

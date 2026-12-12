@@ -56,7 +56,7 @@ function renderScreen(options: {
 /** The titles of the items, as their rows say them: "Élément 2 : Le club". */
 const labels = () =>
   screen
-    .queryAllByRole('listitem', { name: /^Élément [\d.]+ : /, hidden: true })
+    .queryAllByRole('row', { name: /^Élément [\d.]+ : /, hidden: true })
     .map((row) => row.getAttribute('aria-label')!.replace(/^Élément [\d.]+ : /, ''));
 /** Opens the form of the first item, which shows its title only at first. */
 const editFirst = async (person: ReturnType<typeof userEvent.setup>) =>
