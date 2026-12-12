@@ -553,7 +553,9 @@ describe('MenuEditor', () => {
       expect(
         screen.getByText('Saisissez une adresse complète, commençant par http:// ou https://.'),
       ).toBeInTheDocument();
-      expect(screen.getByRole('alert')).toHaveTextContent('Corrigez les éléments signalés');
+      const toast = await findToast();
+      expect(toast).toHaveTextContent('Corrigez les éléments signalés');
+      expect(toast).toHaveAttribute('data-type', 'error');
       expect(address).toHaveAttribute('aria-invalid', 'true');
 
       await person.clear(address);

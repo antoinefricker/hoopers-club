@@ -1,6 +1,5 @@
 import type { Actor } from '@hoopers-club/core/access/types';
 import { MAX_BLOCKS } from '@hoopers-club/core/layouts/constants';
-import type { LayoutErrorCode } from '@hoopers-club/core/layouts/errors';
 import type { EditableLayout, LockedBlock, StoredBlock } from '@hoopers-club/core/layouts/types';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -72,7 +71,6 @@ const library = [
 type Props = {
   layout: EditableLayout;
   actor?: Actor;
-  errorCode?: LayoutErrorCode;
   onDirtyChange?: (dirty: boolean) => void;
 };
 
@@ -85,7 +83,6 @@ function Harness(props: Props & { reloaded?: EditableLayout }) {
         layout={layout}
         actor={props.actor ?? editor}
         subject={subject}
-        {...(props.errorCode ? { errorCode: props.errorCode } : {})}
         {...(props.onDirtyChange ? { onDirtyChange: props.onDirtyChange } : {})}
       />
       {props.reloaded && (
@@ -269,20 +266,6 @@ describe('LayoutEditor', () => {
     const { container } = renderEditor({ layout: layoutOf([text('a')], { version: 7 }) });
 
     expect(submitted(container).expectedVersion).toBe(7);
-  });
-
-  it('shows the message of an error above the blocks', () => {
-    renderEditor({ layout: layoutOf([text('a')]), errorCode: 'conflict' });
-
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Cette mise en page a été modifiée par une autre personne. Rechargez la page pour voir ses changements.',
-    );
-  });
-
-  it('shows no alert when there is no error', () => {
-    renderEditor({ layout: layoutOf([text('a')]) });
-
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('tells the host about the first change, and again after a reload of the layout', async () => {

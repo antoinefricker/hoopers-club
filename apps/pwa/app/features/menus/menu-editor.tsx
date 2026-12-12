@@ -27,11 +27,11 @@ import {
   useState,
 } from 'react';
 import { Form, useNavigation } from 'react-router';
+import { toast } from 'sonner';
 
 import { SortableTree, type SortableTreeLabels } from '~/components/sortable-tree/sortable-tree';
 import { TreeDragHandle, useTreeRow } from '~/components/sortable-tree/tree-row';
 import { INDENT_PX, useTreeDrag } from '~/components/sortable-tree/use-tree-drag';
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
@@ -44,6 +44,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '~/components/ui/select';
+import { TOAST_DURATION } from '~/components/ui/sonner';
 import {
   Table,
   TableBody,
@@ -377,7 +378,6 @@ function ItemRow({
 export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): ReactElement {
   useActionToast(result);
   const [state, dispatch] = useReducer(treeReducer, menu, initialTreeState);
-  const [attempted, setAttempted] = useState(false);
   const navigation = useNavigation();
   const saving = navigation.state === 'submitting';
 
@@ -422,7 +422,9 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
   function submit(event: FormEvent<HTMLFormElement>) {
     if (problems.size > 0) {
       event.preventDefault();
-      setAttempted(true);
+      toast.error('Corrigez les éléments signalés avant d’enregistrer le menu.', {
+        duration: TOAST_DURATION.error,
+      });
     }
   }
 
@@ -430,14 +432,6 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
     <Form method="post" className="grid gap-4" onSubmit={submit} noValidate>
       <input type="hidden" name="menu" value={menu.key} />
       <input type="hidden" name="tree" value={JSON.stringify(toSaveInput(state))} />
-
-      {attempted && problems.size > 0 && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>
-            Corrigez les éléments signalés avant d’enregistrer le menu.
-          </AlertDescription>
-        </Alert>
-      )}
 
       {state.items.length === 0 ? (
         <p className="text-muted-foreground">Ce menu est vide.</p>

@@ -515,12 +515,6 @@ export function PageForm({
           layout={layout}
           actor={actor}
           subject={{ scopeId: layoutScopeId }}
-          {...(result?.layoutError
-            ? {
-                errorCode: result.layoutError.code,
-                ...(result.layoutError.reason ? { errorReason: result.layoutError.reason } : {}),
-              }
-            : {})}
           onDirtyChange={onLayoutDirty}
         />
       </section>

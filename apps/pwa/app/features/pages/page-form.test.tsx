@@ -359,7 +359,7 @@ describe('PageForm', () => {
     expect(await findToast()).toHaveTextContent('Une autre page utilise déjà cette adresse.');
   });
 
-  it('shows a layout conflict above the editor as well as the message in a toast', async () => {
+  it('tells a layout conflict once, in a toast', async () => {
     renderForm({
       result: {
         ok: false,
@@ -368,8 +368,10 @@ describe('PageForm', () => {
       },
     });
 
-    expect(await findToast()).toHaveTextContent(/modifiée par une autre personne/);
-    expect(screen.getByRole('alert')).toHaveTextContent(/modifiée par une autre personne/);
+    const toast = await findToast();
+    expect(toast).toHaveTextContent(/modifiée par une autre personne/);
+    expect(toast).toHaveAttribute('data-type', 'error');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('shows a confirmation notice in a toast', async () => {

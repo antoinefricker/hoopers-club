@@ -29,9 +29,6 @@ export const WithLockedBlock: Story = {
   },
 };
 
-/** Someone else saved first. */
-export const WithConflict: Story = { args: { errorCode: 'conflict' } };
-
 export const OnlyTextAllowed: Story = {
   args: { layout: { ...sampleLayout, allowedTypes: ['markdown'] } },
 };
