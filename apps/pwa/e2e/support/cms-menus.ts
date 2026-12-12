@@ -1,4 +1,6 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+
+import { dragByHandle } from './drag';
 
 /** The pool of the test database, as the `database` fixture gives it. */
 type Pool = {
@@ -62,25 +64,46 @@ export const pageOption = (title: string, path: string) => `${title} (/${path})`
 /** The items of the editor, in order: "Élément 1 : Accueil", "Élément 1.1 : Histoire"… */
 export async function editorItems(page: Page): Promise<string[]> {
   const labels = await page
-    .locator('li[aria-label^="Élément "]')
+    .locator('tr[aria-label^="Élément "]')
     .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label') ?? ''));
   return labels;
 }
 
-/** Drags the handle of an item onto another item of the same group, with the mouse, in small steps. */
-export async function dragItem(page: Page, from: string, to: string) {
-  const handle = page.getByRole('button', { name: `Déplacer l’élément ${from}` });
-  const target = page.locator(`li[aria-label^="Élément ${to} :"]`).first();
-  const handleBox = (await handle.boundingBox())!;
-  const targetBox = (await target.boundingBox())!;
+/** The row of an item in the editor, found by its number: `2` or `2.1`. */
+export const itemRow = (page: Page, path: string) =>
+  page.locator(`tr[aria-label^="Élément ${path} :"]`).first();
 
-  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
-  await page.mouse.down();
-  // Past the target when going down, before it when going up, so that the drop lands on it.
-  const goingDown = handleBox.y < targetBox.y;
-  const targetY = goingDown ? targetBox.y + targetBox.height - 4 : targetBox.y + 4;
-  await page.mouse.move(targetBox.x + targetBox.width / 2, targetY, { steps: 20 });
-  await page.mouse.up();
+/**
+ * Drags the handle of an item with the mouse, in small steps: onto another item (below its middle
+ * when `below`, above it otherwise), and `sideways` pixels to the right (one level is 24px).
+ * Dragging an item onto itself only moves it sideways.
+ */
+export async function dragItem(
+  page: Page,
+  from: string,
+  options: { onto?: string; below?: boolean; sideways?: number } = {},
+) {
+  const { onto = from, below = true, sideways = 0 } = options;
+  await dragByHandle(page, {
+    handle: page.getByRole('button', { name: `Déplacer l’élément ${from}` }),
+    row: itemRow(page, from),
+    target: onto === from ? undefined : itemRow(page, onto),
+    below,
+    sideways,
+  });
+}
+
+/**
+ * Opens the form of an item, which shows its title only until it is edited (a new item is open).
+ * After a save the editor starts over from the stored menu a moment after the answer shows, and
+ * that closes every form again: the opening is retried until the field stays there.
+ */
+export async function editItem(page: Page, path: string) {
+  await expect(async () => {
+    const opener = page.getByRole('button', { name: `Modifier l’élément ${path}` });
+    if ((await opener.getAttribute('aria-expanded')) === 'false') await opener.click();
+    await expect(page.getByLabel(`Libellé de l’élément ${path}`)).toBeVisible({ timeout: 500 });
+  }).toPass();
 }
 
 /** Saves the menu form and waits for the answer. */

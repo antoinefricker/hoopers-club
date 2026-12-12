@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 
-import { dragItem, editorItems, pageOption, saveMenu, setMenu } from './support/cms-menus';
+import {
+  dragItem,
+  editItem,
+  editorItems,
+  pageOption,
+  saveMenu,
+  setMenu,
+} from './support/cms-menus';
 import { insertPage } from './support/cms-pages';
 import { expect, test } from './support/fixtures';
 import { signIn } from './support/pages';
@@ -13,6 +20,12 @@ const SAVED = 'Le menu a été enregistré.';
 /** The main menu and the footer of the page, as a visitor reaches them. */
 const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Navigation principale' });
 const footerNav = (page: Page) => page.getByRole('navigation', { name: 'Pied de page' });
+
+/** Picks a type of link in the select of an item. */
+async function chooseType(page: Page, path: string, name: string) {
+  await page.getByRole('combobox', { name: `Type de lien de l’élément ${path}` }).click();
+  await page.getByRole('option', { name }).click();
+}
 
 /**
  * Adds an item to the editor, as a root item, and fills it. `path` is the number the editor gives
@@ -27,10 +40,10 @@ async function addItem(
   await page.getByRole('button', { name: 'Ajouter un élément' }).click();
   await page.getByLabel(`Libellé de l’élément ${path}`).fill(label);
   if (target && 'page' in target) {
-    await page.getByLabel(`Type de lien de l’élément ${path}`).selectOption('page');
+    await chooseType(page, path, 'Page du site');
     await page.getByLabel(`Page de l’élément ${path}`).selectOption({ label: target.page });
   } else if (target) {
-    await page.getByLabel(`Type de lien de l’élément ${path}`).selectOption('url');
+    await chooseType(page, path, 'Adresse externe');
     await page.getByLabel(`Adresse de l’élément ${path}`).fill(target.url);
   }
 }
@@ -58,9 +71,9 @@ test.describe('menus', () => {
     await addItem(page, '1', 'Nos équipes', { page: pageOption(teams.title, teams.path) });
     await addItem(page, '2', 'Le club');
     await addItem(page, '3', 'Notre histoire', { page: pageOption(history.title, history.path) });
-    await page.getByRole('button', { name: 'Mettre l’élément 3 en sous-élément' }).click();
+    await dragItem(page, '3', { sideways: 30 });
     await addItem(page, '3', 'Boutique', { url: 'https://example.com/boutique' });
-    await page.getByRole('button', { name: 'Mettre l’élément 3 en sous-élément' }).click();
+    await dragItem(page, '3', { sideways: 30 });
     expect(await editorItems(page)).toEqual([
       'Élément 1 : Nos équipes',
       'Élément 2 : Le club',
@@ -79,6 +92,7 @@ test.describe('menus', () => {
     await expect(page.getByText(SAVED)).toBeVisible();
 
     // A second save, with no reload in between, starts from the version the first one made.
+    await editItem(page, '1');
     await page.getByLabel('Libellé de l’élément 1').fill('Informations légales');
     await saveMenu(page);
     await expect(page.getByRole('status').filter({ hasText: SAVED })).toBeVisible();
@@ -87,7 +101,7 @@ test.describe('menus', () => {
     // What was saved is what comes back.
     await page.goto('/admin/menus');
     expect(await editorItems(page)).toHaveLength(4);
-    await expect(page.getByLabel('Libellé de l’élément 2.2')).toHaveValue('Boutique');
+    expect(await editorItems(page)).toContain('Élément 2.2 : Boutique');
 
     // A visitor, who has no account, sees both menus.
     const visitor = await browser.newContext({ baseURL });
@@ -173,7 +187,7 @@ test.describe('menus', () => {
     // The editor tells the manager why each item is not shown.
     await signIn(page, manager);
     await page.goto('/admin/menus');
-    const row = (path: string) => page.locator(`li[aria-label^="Élément ${path} :"]`).first();
+    const row = (path: string) => page.locator(`tr[aria-label^="Élément ${path} :"]`).first();
     await expect(row('1').locator('[data-slot=badge]')).toHaveCount(0);
     await expect(row('2').locator('[data-slot=badge]')).toHaveText('Brouillon');
     await expect(row('4').locator('[data-slot=badge]')).toHaveText('Expirée');
@@ -188,7 +202,7 @@ test.describe('menus', () => {
     await expect(page.getByText(SAVED)).toBeVisible();
   });
 
-  test('dragging an item reorders the menu, and the order is kept', async ({
+  test('dragging an item reorders the menu and changes its level, and the result is kept', async ({
     page,
     database,
     makeAccount,
@@ -207,11 +221,20 @@ test.describe('menus', () => {
       'Élément 3 : Troisième',
     ]);
 
-    await dragItem(page, '3', '1');
+    // Above the first item.
+    await dragItem(page, '3', { onto: '1', below: false });
     expect(await editorItems(page)).toEqual([
       'Élément 1 : Troisième',
       'Élément 2 : Premier',
       'Élément 3 : Deuxième',
+    ]);
+
+    // One level in: the last item becomes a child of the one above it.
+    await dragItem(page, '3', { sideways: 30 });
+    expect(await editorItems(page)).toEqual([
+      'Élément 1 : Troisième',
+      'Élément 2 : Premier',
+      'Élément 2.1 : Deuxième',
     ]);
     await saveMenu(page);
     await expect(page.getByText(SAVED)).toBeVisible();
@@ -220,7 +243,7 @@ test.describe('menus', () => {
     expect(await editorItems(page)).toEqual([
       'Élément 1 : Troisième',
       'Élément 2 : Premier',
-      'Élément 3 : Deuxième',
+      'Élément 2.1 : Deuxième',
     ]);
   });
 
@@ -242,10 +265,12 @@ test.describe('menus', () => {
     await signIn(other, second);
     await other.goto('/admin/menus');
 
+    await editItem(other, '1');
     await other.getByLabel('Libellé de l’élément 1').fill('Changé par le second');
     await saveMenu(other);
     await expect(other.getByText(SAVED)).toBeVisible();
 
+    await editItem(page, '1');
     await page.getByLabel('Libellé de l’élément 1').fill('Écrit par le premier');
     await saveMenu(page);
     await expect(
@@ -255,6 +280,7 @@ test.describe('menus', () => {
 
     // The stored menu is the second one's.
     await page.reload();
+    await editItem(page, '1');
     await expect(page.getByLabel('Libellé de l’élément 1')).toHaveValue('Changé par le second');
     await otherContext.close();
   });

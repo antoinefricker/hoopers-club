@@ -53,10 +53,14 @@ function renderScreen(options: {
   render(<Stub initialEntries={['/admin/menus']} />);
 }
 
+/** The titles of the items, as their rows say them: "Élément 2 : Le club". */
 const labels = () =>
   screen
-    .queryAllByLabelText(/^Libellé de l’élément/)
-    .map((input) => (input as HTMLInputElement).value);
+    .queryAllByRole('row', { name: /^Élément [\d.]+ : /, hidden: true })
+    .map((row) => row.getAttribute('aria-label')!.replace(/^Élément [\d.]+ : /, ''));
+/** Opens the form of the first item, which shows its title only at first. */
+const editFirst = async (person: ReturnType<typeof userEvent.setup>) =>
+  person.click(await screen.findByRole('button', { name: 'Modifier l’élément 1' }));
 
 describe('MenusScreen', () => {
   const menus = () => ({
@@ -106,7 +110,8 @@ describe('MenusScreen', () => {
       answer: () => ({ ok: false, message: 'Ce menu a été modifié par une autre personne.' }),
     });
 
-    await person.clear(await screen.findByLabelText('Libellé de l’élément 1'));
+    await editFirst(person);
+    await person.clear(screen.getByLabelText('Libellé de l’élément 1'));
     await person.type(screen.getByLabelText('Libellé de l’élément 1'), 'Ma version');
     await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
@@ -125,7 +130,8 @@ describe('MenusScreen', () => {
       },
     });
 
-    await person.clear(await screen.findByLabelText('Libellé de l’élément 1'));
+    await editFirst(person);
+    await person.clear(screen.getByLabelText('Libellé de l’élément 1'));
     await person.type(screen.getByLabelText('Libellé de l’élément 1'), 'Brouillon local');
     await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
@@ -158,7 +164,8 @@ describe('MenusScreen', () => {
     render(<Stub initialEntries={['/admin/menus']} />);
 
     for (const typed of ['Un', 'Deux']) {
-      await person.clear(await screen.findByLabelText('Libellé de l’élément 1'));
+      await editFirst(person);
+      await person.clear(screen.getByLabelText('Libellé de l’élément 1'));
       await person.type(screen.getByLabelText('Libellé de l’élément 1'), typed);
       await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
       await waitFor(() => expect(labels()).toEqual([`Enregistré v${version}`]));
