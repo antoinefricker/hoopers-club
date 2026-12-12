@@ -21,6 +21,12 @@ const SAVED = 'Le menu a été enregistré.';
 const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Navigation principale' });
 const footerNav = (page: Page) => page.getByRole('navigation', { name: 'Pied de page' });
 
+/** Picks a type of link in the select of an item. */
+async function chooseType(page: Page, path: string, name: string) {
+  await page.getByRole('combobox', { name: `Type de lien de l’élément ${path}` }).click();
+  await page.getByRole('option', { name }).click();
+}
+
 /**
  * Adds an item to the editor, as a root item, and fills it. `path` is the number the editor gives
  * the new item (the count of root items so far, plus one).
@@ -34,10 +40,10 @@ async function addItem(
   await page.getByRole('button', { name: 'Ajouter un élément' }).click();
   await page.getByLabel(`Libellé de l’élément ${path}`).fill(label);
   if (target && 'page' in target) {
-    await page.getByLabel(`Type de lien de l’élément ${path}`).selectOption('page');
+    await chooseType(page, path, 'Page du site');
     await page.getByLabel(`Page de l’élément ${path}`).selectOption({ label: target.page });
   } else if (target) {
-    await page.getByLabel(`Type de lien de l’élément ${path}`).selectOption('url');
+    await chooseType(page, path, 'Adresse externe');
     await page.getByLabel(`Adresse de l’élément ${path}`).fill(target.url);
   }
 }

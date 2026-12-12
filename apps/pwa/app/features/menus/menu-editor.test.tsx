@@ -108,6 +108,12 @@ async function editAll() {
     await person.click(opener);
   }
 }
+/** Picks a type of link in the select of an item (a Radix select: open it, then click an option). */
+async function chooseType(path: string, name: string) {
+  const person = userEvent.setup();
+  await person.click(screen.getByRole('combobox', { name: `Type de lien de l’élément ${path}` }));
+  await person.click(await screen.findByRole('option', { name }));
+}
 const save = () => screen.getByRole('button', { name: 'Enregistrer' });
 
 const handle = (path: string) => button(`Déplacer l’élément ${path}`);
@@ -151,9 +157,11 @@ describe('MenuEditor', () => {
     renderEditor();
     await editAll();
 
-    expect(screen.getByLabelText('Type de lien de l’élément 1')).toHaveValue('page');
+    expect(screen.getByLabelText('Type de lien de l’élément 1')).toHaveTextContent('Page du site');
     expect(screen.getByLabelText('Page de l’élément 1')).toHaveValue('accueil');
-    expect(screen.getByLabelText('Type de lien de l’élément 2')).toHaveValue('none');
+    expect(screen.getByLabelText('Type de lien de l’élément 2')).toHaveTextContent(
+      'Titre sans lien',
+    );
     expect(screen.getByLabelText('Adresse de l’élément 2.2')).toHaveValue('https://example.com');
     expect(screen.getByLabelText('Page intégrée de l’élément 3')).toHaveValue('login');
     expect(screen.queryByLabelText('Page de l’élément 2')).not.toBeInTheDocument();
@@ -279,17 +287,16 @@ describe('MenuEditor', () => {
       expect(screen.queryByLabelText('Libellé de l’élément 1')).not.toBeInTheDocument();
     });
 
-    it('keeps the icon of the type of link next to its select, and follows the type', async () => {
-      const person = userEvent.setup();
+    it('shows the icon of the type of link in its select, and follows the type', async () => {
       renderEditor();
       await edit('1');
 
       const icon = () =>
-        screen.getByLabelText('Type de lien de l’élément 1').closest('span')!.querySelector('svg')!;
+        screen.getByRole('combobox', { name: 'Type de lien de l’élément 1' }).querySelector('svg')!;
       expect(icon()).toHaveClass('lucide-file-text');
-      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'url');
+      await chooseType('1', 'Adresse externe');
       expect(icon()).toHaveClass('lucide-external-link');
-      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'none');
+      await chooseType('1', 'Titre sans lien');
       expect(icon()).toHaveClass('lucide-folder');
     });
 
@@ -339,17 +346,16 @@ describe('MenuEditor', () => {
     });
 
     it('changes the type of an item and shows the field of the new type', async () => {
-      const person = userEvent.setup();
       renderEditor();
       await editAll();
 
-      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'url');
+      await chooseType('1', 'Adresse externe');
 
       expect(screen.queryByLabelText('Page de l’élément 1')).not.toBeInTheDocument();
       expect(screen.getByLabelText('Adresse de l’élément 1')).toHaveValue('');
-      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'route');
+      await chooseType('1', 'Page intégrée');
       expect(screen.getByLabelText('Page intégrée de l’élément 1')).toHaveValue('login');
-      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'none');
+      await chooseType('1', 'Titre sans lien');
       expect(screen.queryByLabelText('Page intégrée de l’élément 1')).not.toBeInTheDocument();
     });
 

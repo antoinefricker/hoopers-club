@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { dragByHandle } from './drag';
 
@@ -93,10 +93,17 @@ export async function dragItem(
   });
 }
 
-/** Opens the form of an item, which shows its title only until it is edited (a new item is open). */
+/**
+ * Opens the form of an item, which shows its title only until it is edited (a new item is open).
+ * After a save the editor starts over from the stored menu a moment after the answer shows, and
+ * that closes every form again: the opening is retried until the field stays there.
+ */
 export async function editItem(page: Page, path: string) {
-  const opener = page.getByRole('button', { name: `Modifier l’élément ${path}` });
-  if ((await opener.getAttribute('aria-expanded')) === 'false') await opener.click();
+  await expect(async () => {
+    const opener = page.getByRole('button', { name: `Modifier l’élément ${path}` });
+    if ((await opener.getAttribute('aria-expanded')) === 'false') await opener.click();
+    await expect(page.getByLabel(`Libellé de l’élément ${path}`)).toBeVisible({ timeout: 500 });
+  }).toPass();
 }
 
 /** Saves the menu form and waits for the answer. */

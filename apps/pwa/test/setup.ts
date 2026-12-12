@@ -29,6 +29,15 @@ if (typeof window !== 'undefined' && !window.ResizeObserver) {
   };
 }
 
+// jsdom has no pointer capture and no `scrollIntoView`, which the Radix select uses to open and to
+// show the chosen option.
+if (typeof window !== 'undefined') {
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.setPointerCapture ??= () => {};
+  Element.prototype.releasePointerCapture ??= () => {};
+  Element.prototype.scrollIntoView ??= () => {};
+}
+
 // Any request that is not mocked fails the test instead of reaching the network.
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 

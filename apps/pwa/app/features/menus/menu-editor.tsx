@@ -37,6 +37,14 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { NativeSelect } from '~/components/ui/native-select';
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '~/components/ui/select';
+import {
   Table,
   TableBody,
   TableCell,
@@ -218,31 +226,44 @@ function ItemRow({
       </TableCell>
 
       <TableCell className="align-top">
-        <span className="flex items-center gap-2">
-          <TargetIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          {expanded ? (
-            <NativeSelect
+        {expanded ? (
+          <Select
+            value={target.type}
+            onValueChange={(value) =>
+              dispatch({
+                type: 'update',
+                id: item.id,
+                target: emptyTarget(value as MenuTarget['type']),
+              })
+            }
+          >
+            <SelectTrigger
               size="sm"
+              className="w-full"
               aria-label={`Type de lien de l’élément ${path}`}
-              value={target.type}
-              onChange={(event) =>
-                dispatch({
-                  type: 'update',
-                  id: item.id,
-                  target: emptyTarget(event.target.value as MenuTarget['type']),
-                })
-              }
             >
-              {TARGET_TYPES.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </NativeSelect>
-          ) : (
-            typeLabel
-          )}
-        </span>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper">
+              <SelectGroup>
+                {TARGET_TYPES.map((option) => {
+                  const OptionIcon = TARGET_ICONS[option.value];
+                  return (
+                    <SelectItem key={option.value} value={option.value}>
+                      <OptionIcon aria-hidden="true" className="text-muted-foreground" />
+                      {option.label}
+                    </SelectItem>
+                  );
+                })}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        ) : (
+          <span className="flex items-center gap-2">
+            <TargetIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            {typeLabel}
+          </span>
+        )}
       </TableCell>
 
       <TableCell className="align-top">
