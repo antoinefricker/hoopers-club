@@ -164,7 +164,8 @@ test.describe('scopes', () => {
     await newLabel.fill(`Équipe jeunes ${runId}`);
     await newIdentifier.fill(`autre-${runId}`);
     await page.getByRole('button', { name: 'Créer le périmètre' }).click();
-    await expect(toasts(page, 'Un périmètre porte déjà ce libellé.', 'error')).toBeVisible();
+    // A failed creation is told inside the dialog, not in a toast.
+    await expect(page.getByRole('alert')).toHaveText('Un périmètre porte déjà ce libellé.');
     await expect(newLabel).toHaveValue(`Équipe jeunes ${runId}`);
     await expect(newIdentifier).toHaveValue(`autre-${runId}`);
 
@@ -172,7 +173,7 @@ test.describe('scopes', () => {
     await newLabel.fill(`Autre libellé ${runId}`);
     await newIdentifier.fill(identifier.toUpperCase());
     await page.getByRole('button', { name: 'Créer le périmètre' }).click();
-    await expect(toasts(page, 'Un périmètre porte déjà cet identifiant.', 'error')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText('Un périmètre porte déjà cet identifiant.');
 
     // The dialog can be left without creating anything.
     await page.getByRole('button', { name: 'Annuler' }).click();
