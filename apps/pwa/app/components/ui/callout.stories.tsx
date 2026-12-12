@@ -28,12 +28,17 @@ export const Collapsible: Story = {
   render: () => (
     <div className="grid max-w-xl gap-3">
       {VARIANTS.map((variant) => (
-        <Callout key={variant} variant={variant} title={`Titre (${variant})`} icon={<Info />}>
+        <Callout key={variant} variant={variant} title={`Titre (${variant})`}>
           Contenu de la boîte repliable.
         </Callout>
       ))}
     </div>
   ),
+};
+
+/** The icon is optional: nothing is shown before the title unless `icon` is given. */
+export const WithIcon: Story = {
+  args: { variant: 'info', title: 'Avec icône', icon: <Info />, children: 'Contenu.' },
 };
 
 export const ClosedByDefault: Story = {
