@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { dragByHandle } from './drag';
+import { dismissToasts } from './toast';
 
 /** The pool of the test database, as the `database` fixture gives it. */
 type Pool = {
@@ -106,7 +107,8 @@ export async function editItem(page: Page, path: string) {
   }).toPass();
 }
 
-/** Saves the menu form and waits for the answer. */
+/** Saves the menu form. Older toasts are closed first, so the next toast is the answer to this save. */
 export async function saveMenu(page: Page) {
+  await dismissToasts(page);
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
 }

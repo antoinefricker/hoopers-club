@@ -4,6 +4,7 @@ import { DEMO } from './support/demo';
 import { countUsers, expect, rolesOf, test } from './support/fixtures';
 import { clearEmails, extractInvitationLink, waitForEmail } from './support/mailpit';
 import { signIn, signInWithPassword } from './support/pages';
+import { toasts } from './support/toast';
 
 // The tests share the rate limit counters and the mailbox, so they run one after the other.
 test.describe.configure({ mode: 'serial' });
@@ -148,7 +149,7 @@ test.describe('scopes', () => {
     await expect(newIdentifier).toHaveValue(identifier);
     await expect(page.getByText(`Enregistré sous : ${identifier}`)).toBeVisible();
     await page.getByRole('button', { name: 'Créer le périmètre' }).click();
-    await expect(page.getByRole('status')).toHaveText(`Le périmètre « ${label} » a été créé.`);
+    await expect(toasts(page, `Le périmètre « ${label} » a été créé.`, 'success')).toBeVisible();
     const row = page.getByRole('row', { name: new RegExp(label) });
     await expect(row.getByRole('cell').nth(0)).toHaveText(label);
     await expect(row.getByRole('cell').nth(1)).toHaveText(identifier);
@@ -163,7 +164,7 @@ test.describe('scopes', () => {
     await newLabel.fill(`Équipe jeunes ${runId}`);
     await newIdentifier.fill(`autre-${runId}`);
     await page.getByRole('button', { name: 'Créer le périmètre' }).click();
-    await expect(page.getByRole('alert')).toHaveText('Un périmètre porte déjà ce libellé.');
+    await expect(toasts(page, 'Un périmètre porte déjà ce libellé.', 'error')).toBeVisible();
     await expect(newLabel).toHaveValue(`Équipe jeunes ${runId}`);
     await expect(newIdentifier).toHaveValue(`autre-${runId}`);
 
@@ -171,7 +172,7 @@ test.describe('scopes', () => {
     await newLabel.fill(`Autre libellé ${runId}`);
     await newIdentifier.fill(identifier.toUpperCase());
     await page.getByRole('button', { name: 'Créer le périmètre' }).click();
-    await expect(page.getByRole('alert')).toHaveText('Un périmètre porte déjà cet identifiant.');
+    await expect(toasts(page, 'Un périmètre porte déjà cet identifiant.', 'error')).toBeVisible();
 
     // The dialog can be left without creating anything.
     await page.getByRole('button', { name: 'Annuler' }).click();
@@ -186,7 +187,7 @@ test.describe('scopes', () => {
     await dialog.getByLabel('Libellé').fill(renamed);
     await expect(dialog.getByLabel('Identifiant')).toHaveValue(`jeunes-u13-${runId}`);
     await dialog.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(page.getByRole('status')).toContainText(renamed);
+    await expect(toasts(page, renamed, 'success')).toBeVisible();
     const renamedRow = page.getByRole('row', { name: new RegExp(renamed) });
     await expect(renamedRow.getByRole('cell').nth(1)).toHaveText(`jeunes-u13-${runId}`);
 
@@ -195,7 +196,7 @@ test.describe('scopes', () => {
       `Supprimer le périmètre « ${renamed} » ?`,
     );
     await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click();
-    await expect(page.getByRole('status')).toHaveText('Le périmètre a été supprimé.');
+    await expect(toasts(page, 'Le périmètre a été supprimé.', 'success')).toBeVisible();
     await expect(page.getByRole('row', { name: new RegExp(renamed) })).toHaveCount(0);
   });
 
@@ -212,7 +213,7 @@ test.describe('scopes', () => {
     await page.getByRole('button', { name: 'Créer un périmètre' }).click();
     await page.getByLabel('Libellé du nouveau périmètre').fill(label);
     await page.getByRole('button', { name: 'Créer le périmètre' }).click();
-    await expect(page.getByRole('status')).toHaveText(`Le périmètre « ${label} » a été créé.`);
+    await expect(toasts(page, `Le périmètre « ${label} » a été créé.`, 'success')).toBeVisible();
 
     // The upload form offers the scope by its label.
     const alt = `Photo du club ${runId}`;
@@ -282,12 +283,12 @@ test.describe('users and roles', () => {
 
     await page.getByLabel('Attribuer un rôle').selectOption({ label: `Éditeur · ${scope.name}` });
     await page.getByRole('button', { name: 'Attribuer' }).click();
-    await expect(page.getByRole('status')).toHaveText('Le rôle a été attribué.');
+    await expect(toasts(page, 'Le rôle a été attribué.', 'success')).toBeVisible();
     await expect(page.getByText(`Éditeur · ${scope.name}`, { exact: true })).toBeVisible();
     expect(await rolesOf(database, target.email)).toEqual([`editor:${scope.name}`]);
 
     await page.getByRole('button', { name: `Retirer le rôle Éditeur · ${scope.name}` }).click();
-    await expect(page.getByRole('status')).toHaveText('Le rôle a été retiré.');
+    await expect(toasts(page, 'Le rôle a été retiré.', 'success')).toBeVisible();
     await expect(page.getByText('Aucun rôle supplémentaire.')).toBeVisible();
     expect(await rolesOf(database, target.email)).toEqual([]);
   });
@@ -307,11 +308,11 @@ test.describe('users and roles', () => {
 
     await page.getByLabel('Attribuer un rôle').selectOption({ label: `Membre · ${scope.name}` });
     await page.getByRole('button', { name: 'Attribuer' }).click();
-    await expect(page.getByRole('status')).toHaveText('Le rôle a été attribué.');
+    await expect(toasts(page, 'Le rôle a été attribué.', 'success')).toBeVisible();
     expect(await rolesOf(database, target.email)).toEqual([`member:${scope.name}`]);
 
     await page.getByRole('button', { name: `Retirer le rôle Membre · ${scope.name}` }).click();
-    await expect(page.getByRole('status')).toHaveText('Le rôle a été retiré.');
+    await expect(toasts(page, 'Le rôle a été retiré.', 'success')).toBeVisible();
     expect(await rolesOf(database, target.email)).toEqual([]);
   });
 
@@ -369,8 +370,9 @@ test.describe('users and roles', () => {
     await expect(confirm).toBeEnabled();
     await confirm.click();
 
-    await expect(page).toHaveURL(/\/admin\/utilisateurs\?deleted=1$/);
-    await expect(page.getByRole('status')).toHaveText('Le compte a été supprimé.');
+    await expect(toasts(page, 'Le compte a été supprimé.', 'success')).toBeVisible();
+    // The page removes `?deleted=1` once it has told, so that a reload does not tell it again.
+    await expect(page).toHaveURL(/\/admin\/utilisateurs$/);
     const attempt = await request.post('/api/auth/sign-in/email', {
       headers: { Origin: baseURL! },
       data: { email: victim.email, password: victim.password },
@@ -440,7 +442,7 @@ test.describe('a manager limited to a scope', () => {
     await expect(page.getByRole('button', { name: /Supprimer le compte/ })).toHaveCount(0);
     await page.getByLabel('Attribuer un rôle').selectOption({ label: `Éditeur · ${own.name}` });
     await page.getByRole('button', { name: 'Attribuer' }).click();
-    await expect(page.getByRole('status')).toHaveText('Le rôle a été attribué.');
+    await expect(toasts(page, 'Le rôle a été attribué.', 'success')).toBeVisible();
 
     // The same for invitations.
     await page.goto('/admin/invitations');
@@ -522,7 +524,7 @@ test.describe('invitations', () => {
     await signIn(page, admin);
 
     await invite(page, invitee, 'Éditeur · global');
-    await expect(page.getByRole('status')).toHaveText(`L’invitation a été envoyée à ${invitee}.`);
+    await expect(toasts(page, `L’invitation a été envoyée à ${invitee}.`, 'success')).toBeVisible();
     await expect(page.getByRole('row', { name: new RegExp(invitee) })).toContainText('En attente');
     const link = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
 
@@ -578,7 +580,7 @@ test.describe('invitations', () => {
     const invitee = emailFor('invite');
     await signIn(page, admin);
     await invite(page, invitee);
-    await expect(page.getByRole('status')).toContainText(invitee);
+    await expect(toasts(page, invitee, 'success')).toBeVisible();
     const oldLink = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
     await database.pool.query(
       "update invitations set expires_at = now() - interval '1 day' where email = $1",
@@ -594,7 +596,9 @@ test.describe('invitations', () => {
     await expect(row).toContainText('Expirée');
     await clearEmails(invitee);
     await row.getByRole('button', { name: `Renvoyer l’invitation à ${invitee}` }).click();
-    await expect(page.getByRole('status')).toHaveText(`L’invitation a été renvoyée à ${invitee}.`);
+    await expect(
+      toasts(page, `L’invitation a été renvoyée à ${invitee}.`, 'success'),
+    ).toBeVisible();
     await expect(row).toContainText('En attente');
     const newLink = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
 
@@ -626,7 +630,7 @@ test.describe('invitations', () => {
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Annuler l’invitation' })
       .click();
-    await expect(page.getByRole('status')).toHaveText('L’invitation a été annulée.');
+    await expect(toasts(page, 'L’invitation a été annulée.', 'success')).toBeVisible();
     await expect(page.getByRole('row', { name: new RegExp(invitee) })).toHaveCount(0);
 
     const guest = await browser.newContext({ baseURL: baseURL!, locale: 'fr-FR' });
@@ -649,14 +653,14 @@ test.describe('invitations', () => {
     await signIn(page, admin);
 
     await invite(page, member.email);
-    await expect(page.getByRole('alert')).toHaveText(
-      'Cette adresse email appartient déjà à un compte.',
-    );
+    await expect(
+      toasts(page, 'Cette adresse email appartient déjà à un compte.', 'error'),
+    ).toBeVisible();
 
     await invite(page, invitee);
-    await expect(page.getByRole('status')).toContainText(invitee);
+    await expect(toasts(page, invitee, 'success')).toBeVisible();
     await invite(page, invitee);
-    await expect(page.getByRole('alert')).toContainText('déjà une invitation en attente');
+    await expect(toasts(page, 'déjà une invitation en attente', 'error')).toBeVisible();
   });
 
   test('refuses two different passwords and keeps the link valid', async ({

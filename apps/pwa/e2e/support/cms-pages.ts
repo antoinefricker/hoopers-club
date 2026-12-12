@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { dragByHandle } from './drag';
+import { dismissToasts } from './toast';
 
 /** The pool of the test database, as the `database` fixture gives it. */
 type Pool = {
@@ -96,6 +97,8 @@ export async function dragBlock(page: Page, from: number, to: number) {
 
 /** Saves the page form and waits for the answer. */
 export async function savePage(page: Page) {
+  // Close older toasts, so that the next one is the answer to this save.
+  await dismissToasts(page);
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
 }
 
