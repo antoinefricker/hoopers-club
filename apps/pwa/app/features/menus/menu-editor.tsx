@@ -197,13 +197,13 @@ function ItemRow({
                 aria-invalid={problems?.label !== undefined}
                 value={item.label}
                 maxLength={120}
-                className="min-w-40"
+                className="min-w-0"
                 onChange={(event) =>
                   dispatch({ type: 'update', id: item.id, label: event.target.value })
                 }
               />
             ) : (
-              <span className="font-medium">{name}</span>
+              <span className="font-medium break-words">{name}</span>
             )}
             {pageState && pageState !== 'ok' && (
               <Badge variant={pageState === 'deleted' ? 'destructive' : 'secondary'}>
@@ -435,8 +435,10 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
           <Table aria-label="Éléments du menu">
             <TableHeader>
               <TableRow>
-                <TableHead>Libellé</TableHead>
-                <TableHead className="w-[200px]">Type de lien</TableHead>
+                <TableHead className="w-[260px] max-w-[260px] min-w-[260px]">Libellé</TableHead>
+                <TableHead className="w-[220px] max-w-[220px] min-w-[220px]">
+                  Type de lien
+                </TableHead>
                 <TableHead>Lien</TableHead>
                 <TableHead className="w-px text-right">
                   <span className="sr-only">Actions</span>
