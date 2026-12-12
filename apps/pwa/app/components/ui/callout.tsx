@@ -10,7 +10,7 @@ const calloutVariants = cva('w-full rounded-lg border px-3 py-2.5 text-left text
       error: 'border-destructive/40 bg-destructive/10 text-destructive',
       warning: 'border-warning/50 bg-warning/10 text-warning-text',
       success: 'border-success/50 bg-success/10 text-success-text',
-      info: 'border-info/50 bg-info/10 text-info-text',
+      info: 'border-border bg-muted/40',
     },
   },
   defaultVariants: { variant: 'default' },
