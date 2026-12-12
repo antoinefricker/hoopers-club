@@ -101,13 +101,6 @@ const title = (path: string) =>
   titleOf(screen.getByRole('row', { name: new RegExp(`^Élément ${path} : `) }));
 /** Opens the form of one item: the items show their title only, until they are edited. */
 const edit = (path: string) => userEvent.setup().click(button(`Modifier l’élément ${path}`));
-/** Opens the form of every item. */
-async function editAll() {
-  const person = userEvent.setup();
-  for (const opener of screen.getAllByRole('button', { name: /^Modifier l’élément/ })) {
-    await person.click(opener);
-  }
-}
 /** Picks a type of link in the select of an item (a Radix select: open it, then click an option). */
 async function chooseType(path: string, name: string) {
   const person = userEvent.setup();
@@ -143,7 +136,6 @@ describe('MenuEditor', () => {
 
   it('starts with the stored tree, each item numbered by its place', async () => {
     renderEditor();
-    await editAll();
 
     expect(labels()).toEqual(['Accueil', 'Le club', 'Histoire', 'Externe', 'Contact']);
     const list = screen.getByRole('table', { name: 'Éléments du menu' });
@@ -155,14 +147,17 @@ describe('MenuEditor', () => {
 
   it('shows the target of each item in its own field', async () => {
     renderEditor();
-    await editAll();
 
+    await edit('1');
     expect(screen.getByLabelText('Type de lien de l’élément 1')).toHaveTextContent('Page du site');
     expect(screen.getByLabelText('Page de l’élément 1')).toHaveValue('accueil');
+    await edit('2');
     expect(screen.getByLabelText('Type de lien de l’élément 2')).toHaveTextContent(
       'Titre sans lien',
     );
+    await edit('2.2');
     expect(screen.getByLabelText('Adresse de l’élément 2.2')).toHaveValue('https://example.com');
+    await edit('3');
     expect(screen.getByLabelText('Page intégrée de l’élément 3')).toHaveValue('login');
     expect(screen.queryByLabelText('Page de l’élément 2')).not.toBeInTheDocument();
   });
@@ -232,7 +227,7 @@ describe('MenuEditor', () => {
           ],
         }),
       );
-      await editAll();
+      await edit('1');
 
       expect(
         screen.getByText('Page supprimée', { selector: '[data-slot=badge]' }),
@@ -244,7 +239,7 @@ describe('MenuEditor', () => {
     it('follows the page that is chosen', async () => {
       const person = userEvent.setup();
       renderEditor();
-      await editAll();
+      await edit('1');
 
       await person.selectOptions(screen.getByLabelText('Page de l’élément 1'), 'brouillon');
 
@@ -255,7 +250,7 @@ describe('MenuEditor', () => {
 
     it('lists the pages in tree order, with their address', async () => {
       renderEditor();
-      await editAll();
+      await edit('1');
 
       const options = within(screen.getByLabelText('Page de l’élément 1'))
         .getAllByRole('option')
@@ -285,6 +280,20 @@ describe('MenuEditor', () => {
 
       await person.click(button('Modifier l’élément 1'));
       expect(screen.queryByLabelText('Libellé de l’élément 1')).not.toBeInTheDocument();
+    });
+
+    it('closes the open form when another one is opened, and when a new item is added', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+
+      await edit('1');
+      await edit('2');
+      expect(screen.queryByLabelText('Libellé de l’élément 1')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Libellé de l’élément 2')).toBeInTheDocument();
+
+      await person.click(button('Ajouter un élément'));
+      expect(screen.queryByLabelText('Libellé de l’élément 2')).not.toBeInTheDocument();
+      expect(screen.getAllByLabelText(/^Libellé de l’élément/)).toHaveLength(1);
     });
 
     it('shows the icon of the type of link in its select, and follows the type', async () => {
@@ -336,7 +345,7 @@ describe('MenuEditor', () => {
     it('renames an item', async () => {
       const person = userEvent.setup();
       renderEditor();
-      await editAll();
+      await edit('1');
 
       await person.clear(label('1'));
       await person.type(label('1'), 'Bienvenue');
@@ -347,7 +356,7 @@ describe('MenuEditor', () => {
 
     it('changes the type of an item and shows the field of the new type', async () => {
       renderEditor();
-      await editAll();
+      await edit('1');
 
       await chooseType('1', 'Adresse externe');
 
@@ -555,10 +564,10 @@ describe('MenuEditor', () => {
     it('does not send a blank label or a page that is not chosen', async () => {
       const person = userEvent.setup();
       const submissions = renderEditor();
-      await editAll();
-
-      await person.clear(label('1'));
+      await edit('2.1');
       await person.selectOptions(screen.getByLabelText('Page de l’élément 2.1'), '');
+      await edit('1');
+      await person.clear(label('1'));
       await person.click(save());
 
       expect(submissions).toEqual([]);

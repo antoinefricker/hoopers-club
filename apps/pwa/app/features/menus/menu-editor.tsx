@@ -387,14 +387,10 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
   }, [state.dirty, onDirtyChange]);
 
   const problems = problemsOf(state.items);
-  // The items whose form is open: all are closed at first, and a new item opens to be filled in.
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (id: string) =>
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  // The item whose form is open, if any: opening a form closes the other one. All are closed at
+  // first, and a new item opens to be filled in.
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const toggle = (id: string) => setExpandedId((current) => (current === id ? null : id));
   const rows = useMemo(() => withDepth(state.items), [state.items]);
   const tree = useTreeDrag({
     items: rows,
@@ -475,7 +471,7 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
                   depth={tree.depthOf(row)}
                   folded={tree.foldedUnder(row.id)}
                   // The form of an item is closed while the item is moved.
-                  expanded={expanded.has(row.id) && tree.drag?.activeId !== row.id}
+                  expanded={expandedId === row.id && tree.drag?.activeId !== row.id}
                   onToggle={() => toggle(row.id)}
                   pages={menu.pages}
                   problems={problems.get(row.id)}
@@ -495,7 +491,7 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
           onClick={() => {
             const id = crypto.randomUUID();
             dispatch({ type: 'add', id, label: 'Nouvel élément' });
-            setExpanded((current) => new Set(current).add(id));
+            setExpandedId(id);
           }}
         >
           <PlusIcon aria-hidden="true" />
