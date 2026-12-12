@@ -20,6 +20,7 @@ import {
 import {
   type FormEvent,
   type ReactElement,
+  type ReactNode,
   useEffect,
   useMemo,
   useReducer,
@@ -35,6 +36,7 @@ import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
+import { Label } from '~/components/ui/label';
 import { NativeSelect } from '~/components/ui/native-select';
 
 import {
@@ -100,6 +102,24 @@ function emptyTarget(type: MenuTarget['type']): MenuTarget {
 
 const pageLabel = (page: PageChoice) =>
   `${'— '.repeat(Math.max(0, page.depth - 1))}${page.title} (/${page.path})`;
+
+/** A form field with its visible label, for the form of an item. */
+function Field({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  children: ReactNode;
+}): ReactElement {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {children}
+    </div>
+  );
+}
 
 /** What is said to a screen reader while an item is dragged. */
 const DRAG_LABELS: SortableTreeLabels = {
@@ -203,96 +223,111 @@ function ItemRow({
         </div>
 
         {expanded && (
-          <div id={`item-form-${item.id}`} className="flex flex-wrap items-center gap-2">
-            <Input
-              aria-label={`Libellé de l’élément ${path}`}
-              aria-invalid={problems?.label !== undefined}
-              value={item.label}
-              maxLength={120}
-              className="w-56"
-              onChange={(event) =>
-                dispatch({ type: 'update', id: item.id, label: event.target.value })
-              }
-            />
-            <NativeSelect
-              size="sm"
-              aria-label={`Type de lien de l’élément ${path}`}
-              value={target.type}
-              onChange={(event) =>
-                dispatch({
-                  type: 'update',
-                  id: item.id,
-                  target: emptyTarget(event.target.value as MenuTarget['type']),
-                })
-              }
-            >
-              {TARGET_TYPES.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </NativeSelect>
-
-            {target.type === 'page' && (
-              <NativeSelect
-                size="sm"
-                aria-label={`Page de l’élément ${path}`}
-                aria-invalid={problems?.target !== undefined}
-                value={target.pageId && page ? target.pageId : ''}
-                onChange={(event) =>
-                  dispatch({
-                    type: 'update',
-                    id: item.id,
-                    target: { type: 'page', pageId: event.target.value || null },
-                  })
-                }
-              >
-                <option value="">Choisir une page…</option>
-                {pages.map((choice) => (
-                  <option key={choice.id} value={choice.id}>
-                    {pageLabel(choice)}
-                  </option>
-                ))}
-              </NativeSelect>
-            )}
-            {target.type === 'url' && (
+          <div id={`item-form-${item.id}`} className="flex flex-wrap items-start gap-3">
+            <Field label="Libellé" htmlFor={`item-label-${item.id}`}>
               <Input
-                type="url"
-                aria-label={`Adresse de l’élément ${path}`}
-                aria-invalid={problems?.target !== undefined}
-                placeholder="https://exemple.fr"
-                value={target.url}
-                className="w-72"
-                spellCheck={false}
-                autoComplete="off"
+                id={`item-label-${item.id}`}
+                aria-label={`Libellé de l’élément ${path}`}
+                aria-invalid={problems?.label !== undefined}
+                value={item.label}
+                maxLength={120}
+                className="w-56"
                 onChange={(event) =>
-                  dispatch({
-                    type: 'update',
-                    id: item.id,
-                    target: { type: 'url', url: event.target.value },
-                  })
+                  dispatch({ type: 'update', id: item.id, label: event.target.value })
                 }
               />
-            )}
-            {target.type === 'route' && (
+            </Field>
+            <Field label="Type de lien" htmlFor={`item-type-${item.id}`}>
               <NativeSelect
+                id={`item-type-${item.id}`}
                 size="sm"
-                aria-label={`Page intégrée de l’élément ${path}`}
-                value={target.route}
+                aria-label={`Type de lien de l’élément ${path}`}
+                value={target.type}
                 onChange={(event) =>
                   dispatch({
                     type: 'update',
                     id: item.id,
-                    target: { type: 'route', route: event.target.value as RouteKey },
+                    target: emptyTarget(event.target.value as MenuTarget['type']),
                   })
                 }
               >
-                {ROUTE_KEYS.map((key) => (
-                  <option key={key} value={key}>
-                    {BUILT_IN_ROUTES[key].label}
+                {TARGET_TYPES.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </NativeSelect>
+            </Field>
+
+            {target.type === 'page' && (
+              <Field label="Page" htmlFor={`item-target-${item.id}`}>
+                <NativeSelect
+                  id={`item-target-${item.id}`}
+                  size="sm"
+                  aria-label={`Page de l’élément ${path}`}
+                  aria-invalid={problems?.target !== undefined}
+                  value={target.pageId && page ? target.pageId : ''}
+                  onChange={(event) =>
+                    dispatch({
+                      type: 'update',
+                      id: item.id,
+                      target: { type: 'page', pageId: event.target.value || null },
+                    })
+                  }
+                >
+                  <option value="">Choisir une page…</option>
+                  {pages.map((choice) => (
+                    <option key={choice.id} value={choice.id}>
+                      {pageLabel(choice)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
+            )}
+            {target.type === 'url' && (
+              <Field label="Adresse" htmlFor={`item-target-${item.id}`}>
+                <Input
+                  id={`item-target-${item.id}`}
+                  type="url"
+                  aria-label={`Adresse de l’élément ${path}`}
+                  aria-invalid={problems?.target !== undefined}
+                  placeholder="https://exemple.fr"
+                  value={target.url}
+                  className="w-72"
+                  spellCheck={false}
+                  autoComplete="off"
+                  onChange={(event) =>
+                    dispatch({
+                      type: 'update',
+                      id: item.id,
+                      target: { type: 'url', url: event.target.value },
+                    })
+                  }
+                />
+              </Field>
+            )}
+            {target.type === 'route' && (
+              <Field label="Page intégrée" htmlFor={`item-target-${item.id}`}>
+                <NativeSelect
+                  id={`item-target-${item.id}`}
+                  size="sm"
+                  aria-label={`Page intégrée de l’élément ${path}`}
+                  value={target.route}
+                  onChange={(event) =>
+                    dispatch({
+                      type: 'update',
+                      id: item.id,
+                      target: { type: 'route', route: event.target.value as RouteKey },
+                    })
+                  }
+                >
+                  {ROUTE_KEYS.map((key) => (
+                    <option key={key} value={key}>
+                      {BUILT_IN_ROUTES[key].label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
             )}
           </div>
         )}

@@ -271,6 +271,25 @@ describe('MenuEditor', () => {
       expect(screen.queryByLabelText('Libellé de l’élément 1')).not.toBeInTheDocument();
     });
 
+    it('labels the fields of the form, whatever the type of link', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+      await edit('1');
+
+      const form = document.getElementById(
+        button('Modifier l’élément 1').getAttribute('aria-controls')!,
+      )!;
+      const labelsOf = () => [...form.querySelectorAll('label')].map((item) => item.textContent);
+      expect(labelsOf()).toEqual(['Libellé', 'Type de lien', 'Page']);
+
+      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'url');
+      expect(labelsOf()).toEqual(['Libellé', 'Type de lien', 'Adresse']);
+      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'route');
+      expect(labelsOf()).toEqual(['Libellé', 'Type de lien', 'Page intégrée']);
+      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'none');
+      expect(labelsOf()).toEqual(['Libellé', 'Type de lien']);
+    });
+
     it('keeps the title in step with the label that is typed', async () => {
       const person = userEvent.setup();
       renderEditor();
