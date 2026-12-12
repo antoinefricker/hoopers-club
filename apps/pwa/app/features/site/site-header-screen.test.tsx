@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub, useActionData } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
+import { findToast } from '../../../test/toast';
 import { type SiteHeaderActionData, SiteHeaderScreen } from './site-header-screen';
 
 const banner = { id: 'img-banner', altText: 'La salle', src: '/medias/img-banner/320' };
@@ -224,9 +225,7 @@ describe('SiteHeaderScreen', () => {
 
     await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'L’en-tête du site a été enregistré.',
-    );
+    expect(await findToast()).toHaveTextContent('L’en-tête du site a été enregistré.');
   });
 
   it('shows a refusal as an alert, and keeps what was typed', async () => {
@@ -241,9 +240,7 @@ describe('SiteHeaderScreen', () => {
     await person.type(colorField(), '#123456');
     await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Les informations saisies ne sont pas valides.',
-    );
+    expect(await findToast()).toHaveTextContent('Les informations saisies ne sont pas valides.');
     expect(screen.getByLabelText('Titre du site')).toHaveValue('Mon titre');
     expect(colorField()).toHaveValue('#123456');
   });

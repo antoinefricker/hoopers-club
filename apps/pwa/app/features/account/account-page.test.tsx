@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createRoutesStub } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
+import { findToast, getToasts } from '../../../test/toast';
 import { AccountPage } from './account-page';
 
 function renderPage(props: Partial<Parameters<typeof AccountPage>[0]> = {}) {
@@ -70,15 +71,13 @@ describe('AccountPage', () => {
   it('confirms that a confirmation link was followed', async () => {
     renderPage({ emailConfirmed: true });
 
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Votre confirmation a été prise en compte.',
-    );
+    expect(await findToast()).toHaveTextContent('Votre confirmation a été prise en compte.');
   });
 
   it('shows no notice by default', async () => {
     renderPage();
 
     await screen.findByRole('heading', { name: 'Mon compte' });
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(getToasts()).toHaveLength(0);
   });
 });

@@ -18,7 +18,6 @@ import type {
 import { type FormEvent, type ReactElement, useCallback, useState } from 'react';
 import { Form, Link, useBlocker, useNavigation } from 'react-router';
 
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,6 +32,8 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect } from '~/components/ui/native-select';
+import { useActionToast } from '~/hooks/use-action-toast';
+import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { ROLE_LABELS } from '../access/roles';
 import { ImagePicker, type PickedImage } from '../layouts/image-picker';
@@ -132,6 +133,8 @@ export function PageForm({
   notice,
   result,
 }: PageFormProps): ReactElement {
+  useActionToast(result);
+  useFlashToast(notice, 'creee');
   const navigation = useNavigation();
   const saving = navigation.state === 'submitting';
 
@@ -210,20 +213,6 @@ export function PageForm({
           )}
         </div>
       </div>
-
-      {notice && (
-        <Alert role="status">
-          <AlertDescription>{notice}</AlertDescription>
-        </Alert>
-      )}
-      {result && (
-        <Alert
-          variant={result.ok ? 'default' : 'destructive'}
-          role={result.ok ? 'status' : 'alert'}
-        >
-          <AlertDescription>{result.message}</AlertDescription>
-        </Alert>
-      )}
 
       <section className="grid gap-4" aria-labelledby="page-general">
         <h2 id="page-general" className="text-xl font-semibold">
@@ -526,12 +515,6 @@ export function PageForm({
           layout={layout}
           actor={actor}
           subject={{ scopeId: layoutScopeId }}
-          {...(result?.layoutError
-            ? {
-                errorCode: result.layoutError.code,
-                ...(result.layoutError.reason ? { errorReason: result.layoutError.reason } : {}),
-              }
-            : {})}
           onDirtyChange={onLayoutDirty}
         />
       </section>

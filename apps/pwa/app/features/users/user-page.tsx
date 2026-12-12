@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Form, Link } from 'react-router';
 
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -17,6 +16,7 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
+import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
 /** What an action answers: a message to show, as a success or as an error. */
@@ -34,6 +34,7 @@ export type UserPageProps = {
 };
 
 export function UserPage({ user, assignments, options, canDelete, isSelf, result }: UserPageProps) {
+  useActionToast(result);
   return (
     <div className="grid gap-8">
       <div>
@@ -47,15 +48,6 @@ export function UserPage({ user, assignments, options, canDelete, isSelf, result
           {user.email} · compte créé le {formatDate(user.createdAt)}
         </p>
       </div>
-
-      {result && (
-        <Alert
-          variant={result.ok ? 'default' : 'destructive'}
-          role={result.ok ? 'status' : 'alert'}
-        >
-          <AlertDescription>{result.message}</AlertDescription>
-        </Alert>
-      )}
 
       <section aria-labelledby="roles-title" className="grid gap-4">
         <h2 id="roles-title" className="text-xl font-semibold">

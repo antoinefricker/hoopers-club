@@ -6,7 +6,6 @@ import { Form, useFetcher } from 'react-router';
 
 import { Pagination } from '~/components/pagination';
 import { SearchInput } from '~/components/search-input';
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -31,6 +30,7 @@ import {
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
+import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
 import { formatDimensions, formatFileSize } from './format';
@@ -95,6 +95,7 @@ export function MediaScreen({
   visibilityOptions,
   result,
 }: MediaScreenProps) {
+  useActionToast(result);
   const canUpload = uploadOptions.global || uploadOptions.scopes.length > 0;
   const pageHref = (target: number) => {
     const params = new URLSearchParams();
@@ -113,15 +114,6 @@ export function MediaScreen({
         <h1 className="text-3xl font-bold">Médias</h1>
         {canUpload && <UploadDialog options={uploadOptions} />}
       </div>
-
-      {result && (
-        <Alert
-          variant={result.ok ? 'default' : 'destructive'}
-          role={result.ok ? 'status' : 'alert'}
-        >
-          <AlertDescription>{result.message}</AlertDescription>
-        </Alert>
-      )}
 
       <Form method="get" role="search" replace className="flex flex-wrap items-end gap-3">
         <div className="grid gap-2">

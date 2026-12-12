@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub, useActionData } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
+import { findToast } from '../../../test/toast';
 import { type ScopesActionData, ScopesScreen } from './scopes-screen';
 
 const scopes = [
@@ -130,16 +131,16 @@ describe('ScopesScreen', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('shows the answer of an action as a status when it worked', () => {
+  it('shows the answer of an action as a status when it worked', async () => {
     renderScreen({ result: { ok: true, message: 'Le périmètre « Jeunes » a été créé.' } });
 
-    expect(screen.getByRole('status')).toHaveTextContent('Le périmètre « Jeunes » a été créé.');
+    expect(await findToast()).toHaveTextContent('Le périmètre « Jeunes » a été créé.');
   });
 
-  it('shows a failure as an alert', () => {
+  it('shows a failure as an alert', async () => {
     renderScreen({ result: { ok: false, message: 'Un périmètre porte déjà ce nom.' } });
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Un périmètre porte déjà ce nom.');
+    expect(await findToast()).toHaveTextContent('Un périmètre porte déjà ce nom.');
   });
 
   it('names the columns of the table, with no visible title over the actions', () => {
@@ -323,7 +324,7 @@ describe('ScopesScreen', () => {
     await person.type(screen.getByLabelText('Libellé du nouveau périmètre'), 'X');
     await person.click(screen.getByRole('button', { name: 'Créer le périmètre' }));
 
-    await screen.findByRole('status');
+    await findToast();
     expect(screen.queryByLabelText('Libellé du nouveau périmètre')).not.toBeInTheDocument();
 
     await openCreateForm(person);
@@ -345,7 +346,7 @@ describe('ScopesScreen', () => {
     await openCreateForm(person);
     await person.type(label(), 'X');
     await person.click(screen.getByRole('button', { name: 'Créer le périmètre' }));
-    await screen.findByRole('status');
+    await findToast();
 
     await openCreateForm(person);
     await person.type(label(), 'Jeunes');

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { countUsers, expect, test } from './support/fixtures';
 import { countEmails, extractCode, extractResetLink, waitForEmail } from './support/mailpit';
 import { signInWithPassword } from './support/pages';
+import { toasts } from './support/toast';
 
 // The tests share the rate limit counters, so they run one after the other.
 test.describe.configure({ mode: 'serial' });
@@ -136,10 +137,11 @@ test.describe('password reset', () => {
     await page.getByLabel('Confirmer le mot de passe').fill(newPassword);
     await page.getByRole('button', { name: 'Enregistrer le mot de passe' }).click();
 
-    await expect(page).toHaveURL(/\/auth\/connexion\?reset=ok$/);
-    await expect(page.getByRole('status')).toHaveText(
-      'Votre mot de passe a été modifié. Vous pouvez vous connecter.',
-    );
+    await expect(
+      toasts(page, 'Votre mot de passe a été modifié. Vous pouvez vous connecter.', 'success'),
+    ).toBeVisible();
+    // The page removes `?reset=ok` once it has told, so that a reload does not tell it again.
+    await expect(page).toHaveURL(/\/auth\/connexion$/);
 
     // The old password no longer works, the new one does.
     await signInWithPassword(page, account.email, account.password);

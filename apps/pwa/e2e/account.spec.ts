@@ -1,6 +1,7 @@
 import { countUsers, expect, test } from './support/fixtures';
 import { clearEmails, countEmails, extractEmailChangeLink, waitForEmail } from './support/mailpit';
 import { signIn } from './support/pages';
+import { toasts } from './support/toast';
 
 // The tests share the rate limit counters and the mailbox, so they run one after the other.
 test.describe.configure({ mode: 'serial' });
@@ -71,7 +72,7 @@ test.describe('the account page', () => {
 
     await page.getByLabel('Nom', { exact: true }).fill('Nouveau Nom');
     await page.getByRole('button', { name: 'Enregistrer le nom' }).click();
-    await expect(page.getByRole('status')).toHaveText('Votre nom a été enregistré.');
+    await expect(toasts(page, 'Votre nom a été enregistré.', 'success')).toBeVisible();
 
     await page.reload();
     await expect(page.getByLabel('Nom', { exact: true })).toHaveValue('Nouveau Nom');
@@ -99,13 +100,17 @@ test.describe('the account page', () => {
     await page.getByLabel('Nouveau mot de passe', { exact: true }).fill(newPassword);
     await page.getByLabel('Confirmer le nouveau mot de passe').fill(newPassword);
     await page.getByRole('button', { name: 'Changer de mot de passe' }).click();
-    await expect(page.getByRole('alert')).toHaveText('Le mot de passe actuel est incorrect.');
+    await expect(toasts(page, 'Le mot de passe actuel est incorrect.', 'error')).toBeVisible();
 
     await page.getByLabel('Mot de passe actuel').fill(user.password);
     await page.getByRole('button', { name: 'Changer de mot de passe' }).click();
-    await expect(page.getByRole('status')).toHaveText(
-      'Votre mot de passe a été modifié. Vos autres connexions ont été fermées.',
-    );
+    await expect(
+      toasts(
+        page,
+        'Votre mot de passe a été modifié. Vos autres connexions ont été fermées.',
+        'success',
+      ),
+    ).toBeVisible();
 
     // This browser stays signed in, the other one is signed out, and only the new password works.
     await page.reload();
@@ -135,9 +140,13 @@ test.describe('the account page', () => {
 
     await page.getByLabel('Nouvelle adresse email').fill(newEmail);
     await page.getByRole('button', { name: 'Changer d’adresse' }).click();
-    await expect(page.getByRole('status')).toContainText(
-      `Si le changement est possible, un email a été envoyé à ${user.email}`,
-    );
+    await expect(
+      toasts(
+        page,
+        `Si le changement est possible, un email a été envoyé à ${user.email}`,
+        'success',
+      ),
+    ).toBeVisible();
 
     // First, the current address is asked to approve. Nothing changes yet, and the new address
     // has received nothing.
@@ -145,7 +154,10 @@ test.describe('the account page', () => {
     expect(approval).toContain(newEmail);
     expect(await countEmails(newEmail)).toBe(0);
     await page.goto(extractEmailChangeLink(approval));
-    await expect(page).toHaveURL(/\/compte\?email=confirm$/);
+    await expect(
+      toasts(page, 'Votre confirmation a été prise en compte.', 'success'),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/compte$/);
     await expect(page.getByText(user.email, { exact: true })).toBeVisible();
 
     // Then the new address is asked to confirm. The address only changes after that.
@@ -175,9 +187,13 @@ test.describe('the account page', () => {
 
     await page.getByLabel('Nouvelle adresse email').fill(taken.email);
     await page.getByRole('button', { name: 'Changer d’adresse' }).click();
-    await expect(page.getByRole('status')).toContainText(
-      `Si le changement est possible, un email a été envoyé à ${user.email}`,
-    );
+    await expect(
+      toasts(
+        page,
+        `Si le changement est possible, un email a été envoyé à ${user.email}`,
+        'success',
+      ),
+    ).toBeVisible();
 
     await page.waitForTimeout(1500);
     expect(await countEmails(user.email)).toBe(0);
@@ -197,9 +213,9 @@ test.describe('the account page', () => {
     await page.getByLabel('Nouvelle adresse email').fill(user.email.toUpperCase());
     await page.getByRole('button', { name: 'Changer d’adresse' }).click();
 
-    await expect(page.getByRole('alert')).toHaveText(
-      'Cette adresse est déjà celle de votre compte.',
-    );
+    await expect(
+      toasts(page, 'Cette adresse est déjà celle de votre compte.', 'error'),
+    ).toBeVisible();
     await page.waitForTimeout(500);
     expect(await countEmails(user.email)).toBe(0);
   });

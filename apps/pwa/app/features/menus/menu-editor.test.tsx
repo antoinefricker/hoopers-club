@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { findToast } from '../../../test/toast';
 import { type MenuActionData, MenuEditor } from './menu-editor';
 
 const page = (id: string, state: PageChoice['state'] = 'ok'): PageChoice => ({
@@ -552,7 +553,9 @@ describe('MenuEditor', () => {
       expect(
         screen.getByText('Saisissez une adresse complète, commençant par http:// ou https://.'),
       ).toBeInTheDocument();
-      expect(screen.getByRole('alert')).toHaveTextContent('Corrigez les éléments signalés');
+      const toast = await findToast();
+      expect(toast).toHaveTextContent('Corrigez les éléments signalés');
+      expect(toast).toHaveAttribute('data-type', 'error');
       expect(address).toHaveAttribute('aria-invalid', 'true');
 
       await person.clear(address);
@@ -575,15 +578,18 @@ describe('MenuEditor', () => {
       expect(screen.getByText('Choisissez une page.')).toBeInTheDocument();
     });
 
-    it('shows the answer of the last save', () => {
+    it('shows the answer of the last save in a success toast', async () => {
       renderEditor(menu(), { result: { ok: true, message: 'Le menu a été enregistré.' } });
-      // The drag and drop library has its own `status` region: the alert is found by its text.
-      expect(screen.getByText('Le menu a été enregistré.').closest('[role=status]')).not.toBeNull();
+      const toast = await findToast();
+      expect(toast).toHaveTextContent('Le menu a été enregistré.');
+      expect(toast).toHaveAttribute('data-type', 'success');
     });
 
-    it('shows a refusal as an alert', () => {
+    it('shows a refusal in an error toast', async () => {
       renderEditor(menu(), { result: { ok: false, message: 'Ce menu a été modifié.' } });
-      expect(screen.getByRole('alert')).toHaveTextContent('Ce menu a été modifié.');
+      const toast = await findToast();
+      expect(toast).toHaveTextContent('Ce menu a été modifié.');
+      expect(toast).toHaveAttribute('data-type', 'error');
     });
   });
 

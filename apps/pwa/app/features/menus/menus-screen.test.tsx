@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub, Link, useActionData, useLoaderData } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
+import { findToast } from '../../../test/toast';
 import type { MenuActionData } from './menu-editor';
 import { MenusScreen } from './menus-screen';
 
@@ -115,7 +116,7 @@ describe('MenusScreen', () => {
     await person.type(screen.getByLabelText('Libellé de l’élément 1'), 'Ma version');
     await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('modifié par une autre personne');
+    expect(await findToast()).toHaveTextContent('modifié par une autre personne');
     expect(labels()).toEqual(['Ma version', 'Le club']);
   });
 

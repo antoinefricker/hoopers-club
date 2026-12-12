@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { insertPage } from './support/cms-pages';
 import { expect, test } from './support/fixtures';
 import { signIn } from './support/pages';
+import { toasts } from './support/toast';
 
 // The tests share the rate limit counters and the settings of the site, so they run one after the
 // other.
@@ -44,7 +45,7 @@ async function chooseImage(page: Page, slot: 'Image de fond' | 'Logo', alt: stri
 
 async function save(page: Page) {
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByRole('status')).toContainText('L’en-tête du site a été enregistré.');
+  await expect(toasts(page, 'L’en-tête du site a été enregistré.', 'success')).toBeVisible();
 }
 
 test.describe('site header', () => {
@@ -215,18 +216,26 @@ test.describe('site header', () => {
     const edit = page.getByRole('dialog');
     await edit.getByLabel('Visible par').selectOption({ label: 'Gestionnaires et au-dessus' });
     await edit.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(page.getByRole('alert')).toContainText(
-      'Cette image est utilisée dans l’en-tête du site : elle doit rester publique.',
-    );
+    await expect(
+      toasts(
+        page,
+        'Cette image est utilisée dans l’en-tête du site : elle doit rester publique.',
+        'error',
+      ),
+    ).toBeVisible();
 
     await page.goto('/admin/medias');
     await page.getByRole('button', { name: `Supprimer l’image ${image.file}` }).click();
     await page.getByRole('button', { name: 'Supprimer l’image', exact: true }).click();
     // The confirmation stays open after a refusal, and the message is under it: close it to read.
     await page.getByRole('button', { name: 'Conserver l’image' }).click();
-    await expect(page.getByRole('alert')).toContainText(
-      'Cette image est utilisée dans l’en-tête du site : retirez-la de l’en-tête avant de la supprimer.',
-    );
+    await expect(
+      toasts(
+        page,
+        'Cette image est utilisée dans l’en-tête du site : retirez-la de l’en-tête avant de la supprimer.',
+        'error',
+      ),
+    ).toBeVisible();
 
     // Once the header lets go of it, it can be restricted.
     await page.goto('/admin/entete');
@@ -242,7 +251,7 @@ test.describe('site header', () => {
       .getByLabel('Visible par')
       .selectOption({ label: 'Gestionnaires et au-dessus' });
     await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(page.getByRole('status')).toContainText('modifications ont été enregistrées');
+    await expect(toasts(page, 'modifications ont été enregistrées', 'success')).toBeVisible();
   });
 
   test('a manager does not see the header screen and is refused when asking for it', async ({

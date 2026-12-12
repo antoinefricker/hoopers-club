@@ -14,18 +14,14 @@ import {
 } from '@dnd-kit/sortable';
 import type { Actor } from '@hoopers-club/core/access/types';
 import { MAX_BLOCKS } from '@hoopers-club/core/layouts/constants';
-import type { LayoutErrorCode } from '@hoopers-club/core/layouts/errors';
-import { type LayoutDenialReason, selectableMinRoles } from '@hoopers-club/core/layouts/rules';
+import { selectableMinRoles } from '@hoopers-club/core/layouts/rules';
 import type { EditableLayout, LayoutSubject } from '@hoopers-club/core/layouts/types';
 import { type ReactElement, useEffect, useMemo, useReducer, useRef } from 'react';
-
-import { Alert, AlertDescription } from '~/components/ui/alert';
 
 import { AddBlockMenu } from './add-block-menu';
 import { BlockCard } from './block-card';
 import { blockUi } from './block-ui';
 import { editorReducer, initialEditorState, toSaveInput } from './editor-state';
-import { layoutErrorMessage } from './layout-errors';
 
 type LayoutEditorProps = {
   layout: EditableLayout;
@@ -33,10 +29,6 @@ type LayoutEditorProps = {
   subject: LayoutSubject;
   /** The name of the hidden field the host form submits. */
   name?: string;
-  /** The code of the error the host got when it tried to save, shown above the blocks. */
-  errorCode?: LayoutErrorCode;
-  /** Only for `forbidden`: why. */
-  errorReason?: LayoutDenialReason;
   /** Tells the host whether there are unsaved changes, so that it can guard against leaving. */
   onDirtyChange?(dirty: boolean): void;
 };
@@ -52,8 +44,6 @@ export function LayoutEditor({
   actor,
   subject,
   name = 'layout',
-  errorCode,
-  errorReason,
   onDirtyChange,
 }: LayoutEditorProps): ReactElement {
   const [state, dispatch] = useReducer(editorReducer, layout, initialEditorState);
@@ -86,12 +76,6 @@ export function LayoutEditor({
 
   return (
     <div className="grid gap-4">
-      {errorCode && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{layoutErrorMessage(errorCode, errorReason)}</AlertDescription>
-        </Alert>
-      )}
-
       <input type="hidden" name={name} value={JSON.stringify(toSaveInput(state))} />
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>

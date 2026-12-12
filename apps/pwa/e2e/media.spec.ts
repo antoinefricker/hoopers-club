@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './support/fixtures';
 import { signIn } from './support/pages';
+import { toasts } from './support/toast';
 
 // The tests share the rate limit counters, so they run one after the other.
 test.describe.configure({ mode: 'serial' });
@@ -130,9 +131,9 @@ test.describe('media library', () => {
     const edit = managerPage.getByRole('dialog');
     await edit.getByLabel('Visible par').selectOption({ label: 'Gestionnaires et au-dessus' });
     await edit.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(managerPage.getByRole('status')).toContainText(
-      'modifications ont été enregistrées',
-    );
+    await expect(
+      toasts(managerPage, 'modifications ont été enregistrées', 'success'),
+    ).toBeVisible();
 
     expect((await page.request.get(`/medias/${id}/800`, { maxRedirects: 0 })).status()).toBe(403);
     expect((await managerPage.request.get(`/medias/${id}/800`)).status()).toBe(200);

@@ -3,7 +3,6 @@ import { Form, Link } from 'react-router';
 
 import { Pagination } from '~/components/pagination';
 import { SearchInput } from '~/components/search-input';
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import {
@@ -14,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
+import { useFlashToast } from '~/hooks/use-flash-toast';
 import { formatDate } from '~/lib/format-date';
 
 import { assignmentLabel } from '../access/roles';
@@ -36,15 +36,11 @@ export function usersPageUrl(query: string, page: number): string {
 }
 
 export function UsersList({ page, query, deleted }: UsersListProps) {
+  useFlashToast(deleted ? 'Le compte a été supprimé.' : null, 'deleted');
+
   return (
     <div className="grid gap-6">
       <h1 className="text-3xl font-bold">Utilisateurs</h1>
-
-      {deleted && (
-        <Alert role="status">
-          <AlertDescription>Le compte a été supprimé.</AlertDescription>
-        </Alert>
-      )}
 
       <Form method="get" role="search" replace className="flex flex-wrap items-end gap-3">
         <SearchInput

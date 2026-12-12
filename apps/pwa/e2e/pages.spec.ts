@@ -10,6 +10,7 @@ import {
 } from './support/cms-pages';
 import { expect, test } from './support/fixtures';
 import { signIn } from './support/pages';
+import { toasts } from './support/toast';
 
 // The tests share the rate limit counters and the database, so they run one after the other.
 test.describe.configure({ mode: 'serial' });
@@ -55,8 +56,9 @@ test.describe('building and publishing a page', () => {
 
     await savePage(page);
 
-    await expect(page).toHaveURL(/\/admin\/pages\/[0-9a-f-]{36}\?creee=1$/);
-    await expect(page.getByText('La page a été créée.')).toBeVisible();
+    await expect(toasts(page, 'La page a été créée.', 'success')).toBeVisible();
+    // The page removes `?creee=1` once it has told, so that a reload does not tell it again.
+    await expect(page).toHaveURL(/\/admin\/pages\/[0-9a-f-]{36}$/);
     expect(await blockOrder(page)).toEqual([GALLERY, 'Séparateur', 'Texte']);
     const editUrl = page.url().replace(/\?.*$/, '');
 
@@ -73,7 +75,9 @@ test.describe('building and publishing a page', () => {
     await expect(managerPage.getByLabel('État')).toBeEnabled();
     await managerPage.getByLabel('État').selectOption('published');
     await savePage(managerPage);
-    await expect(managerPage.getByText('La page a été enregistrée.')).toBeVisible();
+    await expect(
+      toasts(managerPage, 'La page a été enregistrée.', 'success').first(),
+    ).toBeVisible();
 
     // Now the visitor reads it, with the SEO title in the tab.
     const response = await visitor.goto(`/${slug}`);
@@ -112,7 +116,7 @@ test.describe('moving pages in the list', () => {
 
     // Dropped on another row of the same level: the move is saved at once.
     await dragPage(page, alpha!.title, { onto: bravo!.title });
-    await expect(page.getByText('La page a été déplacée.')).toBeVisible();
+    await expect(toasts(page, 'La page a été déplacée.', 'success').first()).toBeVisible();
     await page.reload();
     expect(await pageTitles(page, runId)).toEqual([bravo!.title, alpha!.title, charlie!.title]);
 
@@ -124,7 +128,7 @@ test.describe('moving pages in the list', () => {
       dialog.getByText(`/${alpha!.path}/${charlie!.path}`, { exact: true }),
     ).toBeVisible();
     await dialog.getByRole('button', { name: 'Déplacer la page' }).click();
-    await expect(page.getByText('La page a été déplacée.')).toBeVisible();
+    await expect(toasts(page, 'La page a été déplacée.', 'success').first()).toBeVisible();
 
     // The order and the new address survive a reload, and the old address redirects.
     await page.reload();
@@ -229,7 +233,7 @@ test.describe('publication and redirects', () => {
     await page.getByLabel('Adresse', { exact: true }).fill(newSlug);
     await expect(page.getByText('Les anciennes adresses seront redirigées.')).toBeVisible();
     await savePage(page);
-    await expect(page.getByText('La page a été enregistrée.')).toBeVisible();
+    await expect(toasts(page, 'La page a été enregistrée.', 'success').first()).toBeVisible();
 
     const old = await request.get(`/${oldPath}`, { maxRedirects: 0 });
     expect(old.status()).toBe(301);
@@ -354,7 +358,7 @@ test.describe('scopes and ranks', () => {
     await card.getByLabel('Texte', { exact: true }).fill(`Secret ${runId}`);
     await card.getByLabel('Visible par').selectOption('manager');
     await savePage(page);
-    await expect(page.getByText('La page a été créée.')).toBeVisible();
+    await expect(toasts(page, 'La page a été créée.', 'success').first()).toBeVisible();
     const editUrl = page.url().replace(/\?.*$/, '');
 
     // The editor sees a locked block, with no content, and saves the page anyway.
@@ -366,7 +370,7 @@ test.describe('scopes and ranks', () => {
     await expect(editorPage.getByText(`Secret ${runId}`)).toHaveCount(0);
     await editorPage.getByLabel('Titre pour les moteurs de recherche').fill(`Titre ${runId}`);
     await savePage(editorPage);
-    await expect(editorPage.getByText('La page a été enregistrée.')).toBeVisible();
+    await expect(toasts(editorPage, 'La page a été enregistrée.', 'success').first()).toBeVisible();
     await expect(editorPage.getByText('Bloc réservé')).toBeVisible();
 
     // The content is still there for the manager.
@@ -402,11 +406,11 @@ test.describe('editing together', () => {
 
     await page.getByLabel('Titre pour les moteurs de recherche').fill(`Premier ${runId}`);
     await savePage(page);
-    await expect(page.getByText('La page a été enregistrée.')).toBeVisible();
+    await expect(toasts(page, 'La page a été enregistrée.', 'success').first()).toBeVisible();
 
     await second.getByLabel('Titre pour les moteurs de recherche').fill(`Second ${runId}`);
     await savePage(second);
-    await expect(second.getByRole('alert')).toContainText('modifiée par une autre personne');
+    await expect(toasts(second, 'modifiée par une autre personne', 'error')).toBeVisible();
 
     await secondContext.close();
   });
@@ -444,7 +448,7 @@ test.describe('block types', () => {
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Supprimer la règle' })
         .click();
-      await expect(page.getByText('La règle a été supprimée.')).toBeVisible();
+      await expect(toasts(page, 'La règle a été supprimée.', 'success').first()).toBeVisible();
 
       const editorContext = await browser.newContext({ baseURL: baseURL!, locale: 'fr-FR' });
       const editor = await editorContext.newPage();
@@ -458,12 +462,12 @@ test.describe('block types', () => {
       await pages.getByLabel('Type de bloc', { exact: true }).selectOption({ label: 'Séparateur' });
       await pages.getByLabel('Périmètre', { exact: true }).selectOption({ label: scope.name });
       await pages.getByRole('button', { name: 'Ajouter la règle' }).click();
-      await expect(page.getByText('La règle a été ajoutée.')).toBeVisible();
+      await expect(toasts(page, 'La règle a été ajoutée.', 'success').first()).toBeVisible();
       // The same rule twice is refused.
       await pages.getByLabel('Type de bloc', { exact: true }).selectOption({ label: 'Séparateur' });
       await pages.getByLabel('Périmètre', { exact: true }).selectOption({ label: scope.name });
       await pages.getByRole('button', { name: 'Ajouter la règle' }).click();
-      await expect(page.getByRole('alert')).toContainText('Cette règle existe déjà.');
+      await expect(toasts(page, 'Cette règle existe déjà.', 'error')).toBeVisible();
 
       await editor.reload();
       await editor.getByRole('button', { name: 'Ajouter un bloc' }).click();

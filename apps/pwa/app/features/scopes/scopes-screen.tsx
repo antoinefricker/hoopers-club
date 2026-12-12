@@ -37,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
+import { useActionToast } from '~/hooks/use-action-toast';
 
 /** What an action answers: a message to show, as a success or as an error. */
 export type ScopesActionData =
@@ -62,6 +63,8 @@ type ScopesScreenProps = {
 const COUNTER_COLUMN = 'w-[90px] min-w-[90px] max-w-[90px]';
 
 export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
+  // A failed creation is told inside the dialog: the page behind it cannot be read.
+  useActionToast(result?.ok === false && result.intent === 'create' ? null : result);
   // The form closes once a scope is created, and its fields are made again the next time it opens.
   // After a failure it stays open with what was typed. Each answer is a new object, so this runs
   // once per creation that worked, and not again when the screen renders twice.
@@ -120,15 +123,6 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
           </DialogContent>
         </Dialog>
       </div>
-
-      {result && !(createOpen && createFailed) && (
-        <Alert
-          variant={result.ok ? 'default' : 'destructive'}
-          role={result.ok ? 'status' : 'alert'}
-        >
-          <AlertDescription>{result.message}</AlertDescription>
-        </Alert>
-      )}
 
       {scopes.length === 0 ? (
         <p>Aucun périmètre pour le moment.</p>

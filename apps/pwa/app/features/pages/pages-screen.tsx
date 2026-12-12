@@ -16,7 +16,6 @@ import { Form, Link, useNavigation, useSubmit } from 'react-router';
 import { SortableTree, type SortableTreeLabels } from '~/components/sortable-tree/sortable-tree';
 import { TreeDragHandle, useTreeRow } from '~/components/sortable-tree/tree-row';
 import { INDENT_PX, useTreeDrag } from '~/components/sortable-tree/use-tree-drag';
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,6 +38,7 @@ import {
   TableRow,
 } from '~/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
+import { useActionToast } from '~/hooks/use-action-toast';
 
 import { applyPlacement, moveEffects, PAGE_TREE, type Placement } from './page-drop';
 import {
@@ -96,6 +96,7 @@ const DRAG_LABELS: SortableTreeLabels = {
 };
 
 export function PagesScreen({ items, scopeLabels, canCreate, now, result }: PagesScreenProps) {
+  useActionToast(result);
   const names = new Map(Object.entries(scopeLabels));
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -150,15 +151,6 @@ export function PagesScreen({ items, scopeLabels, canCreate, now, result }: Page
           </Button>
         )}
       </div>
-
-      {result && (
-        <Alert
-          variant={result.ok ? 'default' : 'destructive'}
-          role={result.ok ? 'status' : 'alert'}
-        >
-          <AlertDescription>{result.message}</AlertDescription>
-        </Alert>
-      )}
 
       {items.length === 0 ? (
         <p>Aucune page pour le moment.</p>

@@ -11,6 +11,7 @@ import {
 import { insertPage } from './support/cms-pages';
 import { expect, test } from './support/fixtures';
 import { signIn } from './support/pages';
+import { toasts } from './support/toast';
 
 // The tests share the rate limit counters and the two menus, so they run one after the other.
 test.describe.configure({ mode: 'serial' });
@@ -81,7 +82,7 @@ test.describe('menus', () => {
       'Élément 2.2 : Boutique',
     ]);
     await saveMenu(page);
-    await expect(page.getByText(SAVED)).toBeVisible();
+    await expect(toasts(page, SAVED, 'success').last()).toBeVisible();
 
     // The footer is its own menu, and an empty one at first.
     await page.getByRole('link', { name: 'Pied de page' }).click();
@@ -89,14 +90,14 @@ test.describe('menus', () => {
     await expect(page.getByText('Ce menu est vide.')).toBeVisible();
     await addItem(page, '1', 'Mentions légales', { page: pageOption(legal.title, legal.path) });
     await saveMenu(page);
-    await expect(page.getByText(SAVED)).toBeVisible();
+    await expect(toasts(page, SAVED, 'success').last()).toBeVisible();
 
     // A second save, with no reload in between, starts from the version the first one made.
     await editItem(page, '1');
     await page.getByLabel('Libellé de l’élément 1').fill('Informations légales');
     await saveMenu(page);
-    await expect(page.getByRole('status').filter({ hasText: SAVED })).toBeVisible();
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(toasts(page, SAVED, 'success').last()).toBeVisible();
+    await expect(toasts(page, undefined, 'error')).toHaveCount(0);
 
     // What was saved is what comes back.
     await page.goto('/admin/menus');
@@ -196,10 +197,10 @@ test.describe('menus', () => {
     // A deleted page has to be repaired or removed before the menu can be saved again.
     await saveMenu(page);
     await expect(page.getByText('Choisissez une page.')).toBeVisible();
-    await expect(page.getByText(SAVED)).toHaveCount(0);
+    await expect(toasts(page, SAVED)).toHaveCount(0);
     await page.getByRole('button', { name: 'Supprimer l’élément 5' }).click();
     await saveMenu(page);
-    await expect(page.getByText(SAVED)).toBeVisible();
+    await expect(toasts(page, SAVED, 'success').last()).toBeVisible();
   });
 
   test('dragging an item reorders the menu and changes its level, and the result is kept', async ({
@@ -237,7 +238,7 @@ test.describe('menus', () => {
       'Élément 2.1 : Deuxième',
     ]);
     await saveMenu(page);
-    await expect(page.getByText(SAVED)).toBeVisible();
+    await expect(toasts(page, SAVED, 'success').last()).toBeVisible();
 
     await page.reload();
     expect(await editorItems(page)).toEqual([
@@ -268,14 +269,12 @@ test.describe('menus', () => {
     await editItem(other, '1');
     await other.getByLabel('Libellé de l’élément 1').fill('Changé par le second');
     await saveMenu(other);
-    await expect(other.getByText(SAVED)).toBeVisible();
+    await expect(toasts(other, SAVED, 'success').last()).toBeVisible();
 
     await editItem(page, '1');
     await page.getByLabel('Libellé de l’élément 1').fill('Écrit par le premier');
     await saveMenu(page);
-    await expect(
-      page.getByRole('alert').filter({ hasText: 'modifié par une autre personne' }),
-    ).toBeVisible();
+    await expect(toasts(page, 'modifié par une autre personne', 'error')).toBeVisible();
     await expect(page.getByLabel('Libellé de l’élément 1')).toHaveValue('Écrit par le premier');
 
     // The stored menu is the second one's.

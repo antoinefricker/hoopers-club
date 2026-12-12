@@ -80,6 +80,17 @@ The source of truth for the stack, architecture, access model and module specifi
   - In a dialog the page is not in the address: give `Pagination` an `onPageChange` instead of `hrefFor`, and keep the page in the state of the dialog.
   - The page is the `page` search parameter, counted from 1 and left out for the first page. Anything that is not a positive integer means the first page. Keep the search and the filters in the address of each page.
   - The page size is set by the query in `packages/core` (20 by default, 24 for images), never in the screen. The loader passes `page` and returns `page`, `pageSize` and `total` to the screen.
+- Feedback (toasts and inline alerts):
+  - What a toast is for: it tells the result of something the person just did (saved, created, deleted, refused). The `Toaster` (`apps/pwa/app/components/ui/sonner.tsx`, built on `sonner`) is mounted once in `app/root.tsx`. Never mount another one.
+  - Status colours: green (`success`) when the action worked, red (`error`) when it failed. Use `info` and `warning` only for what is neither, and never to say a result.
+  - The result of an action returned by a route (`{ ok, message }`): call `useActionToast(result)` (`app/hooks/use-action-toast.ts`) in the screen. Do not write an `Alert` block for it. A client call (for example `authClient`) keeps its `{ ok, message }` in state and passes that state to the same hook.
+  - A confirmation carried by the address after a redirect (`?deleted=1`): call `useFlashToast(message, param)` (`app/hooks/use-flash-toast.ts`). It shows the toast once and removes the parameter, so that a reload shows nothing.
+  - Call `toast.success` or `toast.error` directly only from an event handler that is not an action result, for example a form that refuses to submit (`menu-editor`). Never call it during render.
+  - Durations come from `TOAST_DURATION` (success 4 seconds, error 8 seconds). Do not set another one.
+  - Messages are written in French, as a full sentence that says what happened (« La page a été enregistrée. »), never a bare « OK » or a technical error. The message of an action is the same for the toast and for any other reader.
+  - Keep an inline `Alert` when the message is content and not the result of an action: an error in an authentication card, a message that explains the next step (code sent, link invalid), a banner about the state of a page (draft), and an error inside a dialog. In a dialog the page behind cannot be read, so the failure is told in the dialog and not in a toast.
+  - A toast is not announced as an alert (`sonner` has one polite live region). If a failure must stop the person, say it inline.
+  - In a test, read a toast with `findToast()` or `findToastWith(text)` from `apps/pwa/test/toast.ts`, and check its status with the `data-type` attribute (`success` or `error`). The test setup mounts the `Toaster`, so no screen test needs a wrapper.
 
 ## Architecture rules
 
