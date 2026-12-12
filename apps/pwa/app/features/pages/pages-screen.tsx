@@ -1,16 +1,6 @@
 import type { PageTreeItem } from '@hoopers-club/core/pages/types';
-import {
-  CalendarArrowLeft,
-  CalendarArrowRight,
-  Check,
-  Eye,
-  FileX,
-  type LucideIcon,
-  NotebookPen,
-  Pencil,
-  Trash2,
-} from 'lucide-react';
-import { type ComponentProps, type ReactNode, useMemo, useState } from 'react';
+import { Eye, Pencil, Trash2 } from 'lucide-react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Form, Link, useNavigation, useSubmit } from 'react-router';
 
 import { SortableTree, type SortableTreeLabels } from '~/components/sortable-tree/sortable-tree';
@@ -27,7 +17,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '~/components/ui/alert-dialog';
-import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import {
   Table,
@@ -41,14 +30,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/comp
 import { useActionToast } from '~/hooks/use-action-toast';
 
 import { applyPlacement, moveEffects, PAGE_TREE, type Placement } from './page-drop';
-import {
-  audienceLabel,
-  PUBLICATION_STATE_LABELS,
-  type PublicationState,
-  publicationState,
-  publicationWindow,
-  scopeLabel,
-} from './publication';
+import { audienceLabel, publicationState, publicationWindow, scopeLabel } from './publication';
+import { PublicationBadge } from './publication-badge';
 
 /** What an action answers: a message to show, as a success or as an error. */
 export type PagesActionData = { ok: boolean; message: string } | undefined;
@@ -62,24 +45,6 @@ type PagesScreenProps = {
   /** The time the list was built at: the "Programmée" and "Expirée" states depend on it. */
   now: Date;
   result: PagesActionData;
-};
-
-/** Green for what is online, yellow for what is not online yet, red for what is no longer online. */
-export const BADGE_VARIANT: Record<PublicationState, ComponentProps<typeof Badge>['variant']> = {
-  published: 'success',
-  scheduled: 'warning',
-  draft: 'warning',
-  withdrawn: 'destructive',
-  expired: 'destructive',
-};
-
-/** The icon of each state, so that the states of the same color are told apart. */
-export const STATE_ICON: Record<PublicationState, LucideIcon> = {
-  published: Check,
-  draft: NotebookPen,
-  withdrawn: FileX,
-  scheduled: CalendarArrowRight,
-  expired: CalendarArrowLeft,
 };
 
 /** The public address of a page: the home page is `/`. */
@@ -242,7 +207,6 @@ function PageRow({
   // The home page stays where it is: its handle is there but off.
   const row = useTreeRow(item.id, { disabled: item.path === '' });
   const state = publicationState(item, now);
-  const StateIcon = STATE_ICON[state];
   const window = publicationWindow(item);
 
   return (
@@ -282,10 +246,7 @@ function PageRow({
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Badge variant={BADGE_VARIANT[state]}>
-                  <StateIcon aria-hidden="true" />
-                  {PUBLICATION_STATE_LABELS[state]}
-                </Badge>
+                <PublicationBadge state={state} />
               </TooltipTrigger>
               {window && <TooltipContent>{window}</TooltipContent>}
             </Tooltip>

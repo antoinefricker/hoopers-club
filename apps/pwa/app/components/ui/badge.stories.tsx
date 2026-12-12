@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Check } from 'lucide-react';
 
-import { BADGE_VARIANT, STATE_ICON } from '~/features/pages/pages-screen';
 import { PUBLICATION_STATE_LABELS, type PublicationState } from '~/features/pages/publication';
+import { PublicationBadge } from '~/features/pages/publication-badge';
 
 import { Badge } from './badge';
 
@@ -59,26 +59,29 @@ export const StatusColors: Story = {
   ),
 };
 
-/** The badge of each publication state, as the list of the pages shows it. */
-function PublicationBadge({ state }: { state: PublicationState }) {
-  const Icon = STATE_ICON[state];
-  return (
-    <Badge variant={BADGE_VARIANT[state]}>
-      <Icon aria-hidden="true" />
-      {PUBLICATION_STATE_LABELS[state]}
-    </Badge>
-  );
-}
-
+/** The badge of each publication state, in full and compact (icon only), as the pages list shows it. */
 export const PublicationStates: Story = {
-  render: () => (
-    <section>
-      <h2 className={title}>États de publication</h2>
-      <div className={cell}>
-        {(Object.keys(PUBLICATION_STATE_LABELS) as PublicationState[]).map((state) => (
-          <PublicationBadge key={state} state={state} />
-        ))}
+  render: () => {
+    const states = Object.keys(PUBLICATION_STATE_LABELS) as PublicationState[];
+    return (
+      <div className="grid gap-6">
+        <section>
+          <h2 className={title}>Complet</h2>
+          <div className={cell}>
+            {states.map((state) => (
+              <PublicationBadge key={state} state={state} />
+            ))}
+          </div>
+        </section>
+        <section>
+          <h2 className={title}>Réduit (icône seule)</h2>
+          <div className={cell}>
+            {states.map((state) => (
+              <PublicationBadge key={state} state={state} compact />
+            ))}
+          </div>
+        </section>
       </div>
-    </section>
-  ),
+    );
+  },
 };
