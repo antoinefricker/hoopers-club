@@ -319,33 +319,27 @@ export function PageForm({
         }
       >
         <div className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="page-status">État</Label>
-            <NativeSelect
-              id="page-status"
-              name={canPublish ? 'publicationStatus' : undefined}
-              defaultValue={values.publicationStatus}
-              disabled={!canPublish}
-              className="w-full max-w-xs"
-            >
-              {STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </NativeSelect>
-            {!canPublish && (
-              <>
+          <div className="grid gap-4 sm:grid-cols-4">
+            <div className="grid content-start gap-2">
+              <Label htmlFor="page-status">État</Label>
+              <NativeSelect
+                id="page-status"
+                name={canPublish ? 'publicationStatus' : undefined}
+                defaultValue={values.publicationStatus}
+                disabled={!canPublish}
+                className="w-full"
+              >
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </NativeSelect>
+              {!canPublish && (
                 <input type="hidden" name="publicationStatus" value={values.publicationStatus} />
-                <p className="text-xs text-muted-foreground">
-                  Seul un gestionnaire peut publier ou retirer une page.
-                </p>
-              </>
-            )}
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
+              )}
+            </div>
+            <div className="grid content-start gap-2 sm:col-start-3">
               <Label htmlFor="page-start">Publier à partir du</Label>
               <Input
                 id="page-start"
@@ -361,8 +355,9 @@ export function PageForm({
                   value={values.publicationStartDate}
                 />
               )}
+              <p className="text-xs text-muted-foreground">Dates et heures de Paris.</p>
             </div>
-            <div className="grid gap-2">
+            <div className="grid content-start gap-2">
               <Label htmlFor="page-end">Retirer à partir du</Label>
               <Input
                 id="page-end"
@@ -376,7 +371,11 @@ export function PageForm({
               )}
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">Dates et heures de Paris.</p>
+          {!canPublish && (
+            <p className="text-xs text-muted-foreground">
+              Seul un gestionnaire peut publier ou retirer une page.
+            </p>
+          )}
 
           <div className="grid gap-2">
             <Label htmlFor="page-scope">Périmètre</Label>
