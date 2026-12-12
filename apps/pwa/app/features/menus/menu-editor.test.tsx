@@ -279,6 +279,20 @@ describe('MenuEditor', () => {
       expect(screen.queryByLabelText('Libellé de l’élément 1')).not.toBeInTheDocument();
     });
 
+    it('keeps the icon of the type of link next to its select, and follows the type', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+      await edit('1');
+
+      const icon = () =>
+        screen.getByLabelText('Type de lien de l’élément 1').closest('span')!.querySelector('svg')!;
+      expect(icon()).toHaveClass('lucide-file-text');
+      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'url');
+      expect(icon()).toHaveClass('lucide-external-link');
+      await person.selectOptions(screen.getByLabelText('Type de lien de l’élément 1'), 'none');
+      expect(icon()).toHaveClass('lucide-folder');
+    });
+
     it('keeps the title in step with the label that is typed', async () => {
       const person = userEvent.setup();
       renderEditor();

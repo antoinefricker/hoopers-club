@@ -217,32 +217,32 @@ function ItemRow({
         </div>
       </TableCell>
 
-      <TableCell className="w-[200px] align-top">
-        {expanded ? (
-          <NativeSelect
-            size="sm"
-            aria-label={`Type de lien de l’élément ${path}`}
-            value={target.type}
-            onChange={(event) =>
-              dispatch({
-                type: 'update',
-                id: item.id,
-                target: emptyTarget(event.target.value as MenuTarget['type']),
-              })
-            }
-          >
-            {TARGET_TYPES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </NativeSelect>
-        ) : (
-          <span className="flex items-center gap-2">
-            <TargetIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-            {typeLabel}
-          </span>
-        )}
+      <TableCell className="align-top">
+        <span className="flex items-center gap-2">
+          <TargetIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          {expanded ? (
+            <NativeSelect
+              size="sm"
+              aria-label={`Type de lien de l’élément ${path}`}
+              value={target.type}
+              onChange={(event) =>
+                dispatch({
+                  type: 'update',
+                  id: item.id,
+                  target: emptyTarget(event.target.value as MenuTarget['type']),
+                })
+              }
+            >
+              {TARGET_TYPES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </NativeSelect>
+          ) : (
+            typeLabel
+          )}
+        </span>
       </TableCell>
 
       <TableCell className="align-top">
