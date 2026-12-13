@@ -11,13 +11,20 @@ const routesDirectory = fileURLToPath(new URL('../../app/routes', import.meta.ur
 const topLevelSegments = new Set(
   readdirSync(routesDirectory)
     // The public routes live under the pathless `_public` layout: `_public.blog._index.tsx` is `blog`.
-    .map((file) => file.replace(/^_public\.(?!tsx$)/, '').split('.')[0]!)
+    .map((file) => {
+      // `rss[.]xml.ts` is the address `rss.xml`: the brackets escape the dot of a flat route.
+      const [segment] = file
+        .replace(/^_public\.(?!tsx$)/, '')
+        .replace(/\[\.\]/g, '@@dot@@')
+        .split('.');
+      return segment!.replace(/@@dot@@/g, '.');
+    })
     // Pathless layouts and the index and splat of the public site are not named routes.
     .filter((segment) => !segment.startsWith('_') && segment !== '$'),
 );
 
 /** Reserved for what comes later: no route yet, and no page may take them in the meantime. */
-const NOT_BUILT_YET = ['sitemap', 'rss'];
+const NOT_BUILT_YET: string[] = [];
 
 describe('reserved page slugs', () => {
   it('keep "blog" reserved now that it is a public route', () => {
@@ -32,7 +39,7 @@ describe('reserved page slugs', () => {
     for (const slug of RESERVED_SLUGS) {
       const first = slug.split('.')[0]!;
       expect(
-        topLevelSegments.has(first) || NOT_BUILT_YET.includes(first),
+        topLevelSegments.has(slug) || topLevelSegments.has(first) || NOT_BUILT_YET.includes(first),
         `"${slug}" is reserved but is no route and not a known future one`,
       ).toBe(true);
     }
