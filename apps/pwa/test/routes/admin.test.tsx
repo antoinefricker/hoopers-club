@@ -48,6 +48,7 @@ describe('admin layout loader', () => {
         blockTypes: false,
         siteHeader: false,
         menus: false,
+        redirects: false,
       },
     });
   });

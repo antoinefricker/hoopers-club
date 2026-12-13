@@ -8,6 +8,7 @@ import {
   Mail,
   PanelTop,
   Shapes,
+  Signpost,
   Users,
 } from 'lucide-react';
 
@@ -24,6 +25,7 @@ export const adminIcons = {
   blockTypes: Blocks,
   siteHeader: PanelTop,
   menus: ListTree,
+  redirects: Signpost,
 } satisfies Record<AdminNavItem['key'], unknown>;
 
 /** The icon of the link to the public site. */

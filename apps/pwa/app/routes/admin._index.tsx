@@ -34,6 +34,7 @@ const HIDDEN_KEYS = new Set<AdminNavItem['key']>([
   'siteHeader',
   'menus',
   'scopes',
+  'redirects',
 ]);
 
 type DashboardCard = Pick<AdminNavItem, 'label' | 'to' | 'description'> & {
