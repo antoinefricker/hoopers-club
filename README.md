@@ -70,7 +70,7 @@ An existing local database keeps the passwords it already has: run `make db-rese
 
 ### Demo content
 
-Outside production, `make db-seed` also imports a demo club (plan 016) from `packages/seed/data`: four scopes, a media library, 17 pages that cover every publication status, scope mode and restricted role, the header, the two menus, a redirect and the invitations above. It is meant to present the site, and it is the reference data of the end-to-end tests, which only read it (`apps/pwa/e2e/support/demo.ts` names it).
+Outside production, `make db-seed` also imports a demo club (plan 016) from `packages/seed/data`: four scopes, a media library, 17 pages that cover every publication status, scope mode and restricted role, 8 posts with their categories and tags, the header, the two menus, a redirect and the invitations above. It is meant to present the site, and it is the reference data of the end-to-end tests, which only read it (`apps/pwa/e2e/support/demo.ts` names it).
 
 - The import goes through the domain modules of `packages/core`, as the first admin, and checks every file before it writes anything. It never overwrites: when the site already has a page, it stops and says so. Run `make db-reset` to start over. It refuses to run when `NODE_ENV` is `production`.
 - To change the demo, edit it in the administration, then run `make db-export-seed` and review `git diff packages/seed/data`. The export rewrites the whole folder: JSON for the structure, one Markdown file per text block, and the original images. References are by name (a scope by its name, an image by its file, a page by its path), never by id, and the base accounts are left out.
@@ -163,6 +163,10 @@ A page or a post carries a layout: an ordered list of blocks (text, separator, i
 
 The site is a tree of pages up to three levels deep (`/club/equipes/u13`), edited in `/admin/pages`. Each page has a title, an address that follows its parent, a layout of blocks, publication dates, a scope, a minimum role to read it and SEO fields; an old address redirects when a published page is renamed or moved. An editor can see a draft on its public address with a banner, everyone else gets a 404. The home page is the page with an empty address; until one exists, `/` shows a placeholder. An admin chooses which block types each content type accepts in `/admin/types-de-blocs`. The reference is [documentation/pages.md](documentation/pages.md).
 
+## Posts
+
+Posts are chronological articles, edited in `/admin/articles` from the editor role up. Each has a title, an address, an optional excerpt, up to 3 categories and 10 tags, a layout of blocks, publication dates, a scope, a minimum role to read it and SEO fields. Global managers manage the categories and tags in `/admin/categories`. The public blog is at `/blog`, filtered with `?categorie=` and `?etiquette=`, and a post is at `/blog/:slug`; the posts also feed `/rss.xml` and `/sitemap.xml`. The reference is [documentation/posts.md](documentation/posts.md).
+
 ## Site header
 
 The public pages share a header: a title, a colour (the text turns white or black by itself to stay readable, unless an admin picks its colour) and two optional public images from the library, a banner and a logo. An admin sets them in `/admin/entete`; the site title also appears in the tab title of the public pages. The reference is [documentation/site.md](documentation/site.md).
@@ -171,6 +175,7 @@ The public pages share a header: a title, a colour (the text turns white or blac
 
 - [Documentation index](documentation/index.md)
 - [Pages](documentation/pages.md)
+- [Posts](documentation/posts.md)
 - [Layouts](documentation/layouts.md)
 - [Media routes](documentation/media-routes.md)
 - [Implementation plans](documentation/plans/index.md)

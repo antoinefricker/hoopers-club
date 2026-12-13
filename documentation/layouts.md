@@ -118,7 +118,7 @@ A markdown block is untrusted. `MarkdownView` drops raw HTML (`skipHtml`), sanit
 
 ## Embedding in a page or a post
 
-The editor is a field of the host form, not a screen. The page form (`apps/pwa/app/features/pages/page-form.tsx`, routes `admin.pages.nouvelle.tsx` and `admin.pages.$id.tsx`) is the reference.
+The editor is a field of the host form, not a screen. The page form (`apps/pwa/app/features/pages/page-form.tsx`, routes `admin.pages.nouvelle.tsx` and `admin.pages.$id.tsx`) is the reference, and the post form (`apps/pwa/app/features/posts/post-form.tsx`, routes `admin.articles.nouveau.tsx` and `admin.articles.$id.tsx`) embeds the editor the same way, with the scope of the post as the scope of the layout.
 
 ```tsx
 // Loader: what the editor needs. The scope is the effective scope of the page when it was loaded.

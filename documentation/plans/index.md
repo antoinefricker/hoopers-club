@@ -10,7 +10,7 @@
 | 006   | [Media library](006-media-library-12-2026.md)                                                     | Done   |
 | 007   | [Layouts](007-layouts-12-2026.md)                                                                 | Done   |
 | 008   | [Pages](008-pages-12-2026.md)                                                                     | Done   |
-| 009   | [Posts](009-posts-12-2026.md)                                                                     | Draft  |
+| 009   | [Posts](009-posts-12-2026.md)                                                                     | Done   |
 | 014   | [Scope slugs and display labels](014-scope-slugs-12-2026.md)                                      | Done   |
 | 015   | [Site header](015-site-header-12-2026.md)                                                         | Done   |
 | 010   | [Menus](010-menus-12-2026.md)                                                                     | Done   |

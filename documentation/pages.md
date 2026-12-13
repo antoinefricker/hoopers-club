@@ -154,4 +154,4 @@ For a new page, the editor offers the block types of a default scope (none for s
 
 ## For the posts module
 
-Plan 009 reuses `isPubliclyVisible` and the `publication_status` values for posts, and the block types screen already lists the `post` content type, so the posts only need their own rules. The public routes can share `readPublicPage`'s mapping of answers.
+Posts reuse `isPubliclyVisible`, `validateSlug` and the `publication_status` values, and the block types screen lists the `post` content type. The public post route follows the same mapping of answers as `readPublicPage`. The reference is [posts.md](posts.md).
