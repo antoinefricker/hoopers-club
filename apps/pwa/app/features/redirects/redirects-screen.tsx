@@ -3,7 +3,7 @@ import type {
   RedirectSummary,
   RedirectTarget,
 } from '@hoopers-club/core/redirects/types';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Link as LinkIcon, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { Form, Link, useFetcher } from 'react-router';
 
@@ -162,6 +162,18 @@ function RedirectRow({
       <TableCell>{formatDate(redirect.createdAt)}</TableCell>
       <TableCell className="w-px">
         <div className="flex justify-end gap-2">
+          {/* A plain link, in a new tab: the old address must be requested from the server. */}
+          <Button variant="outline" size="icon-sm" asChild>
+            <a
+              href={`/${redirect.fromPath}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Tester"
+              aria-label={`Tester la redirection depuis /${redirect.fromPath}`}
+            >
+              <LinkIcon aria-hidden="true" />
+            </a>
+          </Button>
           <RedirectDialog redirect={redirect} result={result} />
           <DeleteDialog redirect={redirect} />
         </div>

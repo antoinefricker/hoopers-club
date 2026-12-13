@@ -92,6 +92,15 @@ describe('RedirectsScreen', () => {
     expect(screen.getByText('Actions')).toHaveClass('sr-only');
   });
 
+  it('offers a link that opens the old address in a new tab', () => {
+    renderScreen();
+
+    const link = screen.getByRole('link', { name: 'Tester la redirection depuis /ancien/equipes' });
+    expect(link).toHaveAttribute('href', '/ancien/equipes');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+
   it('counts the redirects and links to the other pages, keeping the search', () => {
     renderScreen({ query: 'club', total: 45, pageNumber: 2 });
 
