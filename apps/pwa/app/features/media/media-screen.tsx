@@ -35,7 +35,12 @@ import { formatDate } from '~/lib/format-date';
 
 import { RoleBadge } from '../access/role-badge';
 import { ScopeBadge } from '../scopes/scope-badge';
-import { formatDimensions, formatFileSize, truncateAtWord } from './format';
+import {
+  ALT_TEXT_PREVIEW_LENGTH,
+  formatDimensions,
+  formatFileSize,
+  truncateAtWord,
+} from './format';
 import {
   DEFAULT_MIN_ROLE,
   VISIBILITY_FILTER_OPTIONS,
@@ -414,7 +419,14 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
           </div>
           <div className="grid gap-2">
             <Label htmlFor="upload-alt">Texte alternatif</Label>
-            <Textarea id="upload-alt" name="altText" required maxLength={300} />
+            <Textarea
+              id="upload-alt"
+              name="altText"
+              required
+              maxLength={300}
+              showCount
+              recommendedLength={ALT_TEXT_PREVIEW_LENGTH}
+            />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="upload-role">Visible par</Label>
@@ -500,6 +512,8 @@ function EditDialog({
               defaultValue={image.altText}
               required
               maxLength={300}
+              showCount
+              recommendedLength={ALT_TEXT_PREVIEW_LENGTH}
             />
           </div>
           {image.canChangeVisibility && (

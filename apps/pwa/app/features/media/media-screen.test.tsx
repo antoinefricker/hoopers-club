@@ -438,6 +438,23 @@ describe('MediaScreen', () => {
     expect(edit).toHaveValue('Les joueurs du tournoi');
   });
 
+  it('counts the characters of the alternative text, out of the 180 recommended', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
+    const upload = within(await screen.findByRole('dialog'));
+    expect(upload.getByText('0/180 caractères')).toBeInTheDocument();
+    await person.type(upload.getByLabelText('Texte alternatif'), 'Le gymnase');
+    expect(upload.getByText('10/180 caractères')).toBeInTheDocument();
+    await person.keyboard('{Escape}');
+
+    await person.click(screen.getByRole('button', { name: /Modifier l’image/ }));
+    expect(
+      within(await screen.findByRole('dialog')).getByText('22/180 caractères'),
+    ).toBeInTheDocument();
+  });
+
   it('edits the alternative text only, for someone who cannot change the visibility', async () => {
     const person = userEvent.setup();
     const { submissions } = renderScreen();
