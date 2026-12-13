@@ -17,6 +17,7 @@ describe('adminPermissions', () => {
       Actor,
       {
         pages: boolean;
+        posts: boolean;
         media: boolean;
         users: boolean;
         invitations: boolean;
@@ -33,6 +34,7 @@ describe('adminPermissions', () => {
       person(global('editor')),
       {
         pages: true,
+        posts: true,
         media: true,
         users: false,
         invitations: false,
@@ -48,6 +50,7 @@ describe('adminPermissions', () => {
       person({ role: 'editor', scopeId: S1 }),
       {
         pages: true,
+        posts: true,
         media: true,
         users: false,
         invitations: false,
@@ -63,6 +66,7 @@ describe('adminPermissions', () => {
       person(global('manager')),
       {
         pages: true,
+        posts: true,
         media: true,
         users: true,
         invitations: true,
@@ -78,6 +82,7 @@ describe('adminPermissions', () => {
       person({ role: 'manager', scopeId: S1 }),
       {
         pages: true,
+        posts: true,
         media: true,
         users: true,
         invitations: true,
@@ -93,6 +98,7 @@ describe('adminPermissions', () => {
       person(global('admin')),
       {
         pages: true,
+        posts: true,
         media: true,
         users: true,
         invitations: true,
@@ -110,13 +116,19 @@ describe('adminPermissions', () => {
 
 describe('adminNavigation', () => {
   it('shows an editor the dashboard and the media library', () => {
-    expect(labels(person(global('editor')))).toEqual(['Tableau de bord', 'Pages', 'Médias']);
+    expect(labels(person(global('editor')))).toEqual([
+      'Tableau de bord',
+      'Pages',
+      'Articles',
+      'Médias',
+    ]);
   });
 
   it('adds users and invitations for a manager', () => {
     expect(labels(person(global('manager')))).toEqual([
       'Tableau de bord',
       'Pages',
+      'Articles',
       'Médias',
       'Menus',
       'Utilisateurs',
@@ -128,6 +140,7 @@ describe('adminNavigation', () => {
     expect(labels(person(global('admin')))).toEqual([
       'Tableau de bord',
       'Pages',
+      'Articles',
       'Médias',
       'Types de blocs',
       'En-tête du site',
@@ -142,6 +155,7 @@ describe('adminNavigation', () => {
   it('points every item to the administration', () => {
     const items = adminNavigation({
       pages: true,
+      posts: true,
       media: true,
       users: true,
       invitations: true,
@@ -155,6 +169,7 @@ describe('adminNavigation', () => {
     expect(items.map((item) => item.to)).toEqual([
       '/admin',
       '/admin/pages',
+      '/admin/articles',
       '/admin/medias',
       '/admin/types-de-blocs',
       '/admin/entete',
@@ -169,6 +184,7 @@ describe('adminNavigation', () => {
   it('shows nothing the permissions do not give', () => {
     const items = adminNavigation({
       pages: false,
+      posts: false,
       media: false,
       users: false,
       invitations: false,
@@ -182,9 +198,10 @@ describe('adminNavigation', () => {
     expect(items.map((item) => item.key)).toEqual(['dashboard', 'scopes']);
   });
 
-  it('groups pages, media, block types, the site header, menus and redirections under "Contenus" and users, invitations and scopes under "Accès"', () => {
+  it('groups pages, posts, media, block types, the site header, menus and redirections under "Contenus" and users, invitations and scopes under "Accès"', () => {
     const items = adminNavigation({
       pages: true,
+      posts: true,
       media: true,
       users: true,
       invitations: true,
@@ -197,6 +214,7 @@ describe('adminNavigation', () => {
 
     expect(items.filter((item) => item.section === 'Contenus').map((item) => item.label)).toEqual([
       'Pages',
+      'Articles',
       'Médias',
       'Types de blocs',
       'En-tête du site',

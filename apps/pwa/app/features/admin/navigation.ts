@@ -13,6 +13,7 @@ import { canManageSiteSettings } from '@hoopers-club/core/site/rules';
 /** What a user may reach in the administration. It only decides what the navigation shows. */
 export type AdminPermissions = {
   pages: boolean;
+  posts: boolean;
   media: boolean;
   users: boolean;
   invitations: boolean;
@@ -27,6 +28,7 @@ export type AdminNavItem = {
   key:
     | 'dashboard'
     | 'pages'
+    | 'posts'
     | 'media'
     | 'users'
     | 'invitations'
@@ -53,6 +55,7 @@ export function adminPermissions(actor: Actor): AdminPermissions {
   const manager = canManageUsers(actor);
   return {
     pages: atLeast(highestRole(actor.assignments), 'editor'),
+    posts: atLeast(highestRole(actor.assignments), 'editor'),
     media: atLeast(highestRole(actor.assignments), 'editor'),
     users: manager,
     invitations: manager,
@@ -84,6 +87,15 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
       section: CONTENT_SECTION,
       to: '/admin/pages',
       description: 'Créer et organiser les pages du site, leur mise en page et leur publication.',
+    });
+  }
+  if (permissions.posts) {
+    items.push({
+      key: 'posts',
+      label: 'Articles',
+      section: CONTENT_SECTION,
+      to: '/admin/articles',
+      description: 'Écrire et publier les articles du blog, avec leurs catégories et étiquettes.',
     });
   }
   if (permissions.media) {

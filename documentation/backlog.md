@@ -92,6 +92,14 @@ From plan 010 (`feat/010-menus`). Paths are relative to the repository root.
 | **The menu tree is read on every request.** Both menus are read for each public page (the items and the page index), and they depend on who looks, so a cache must be keyed by role or hold the unfiltered tree and filter it per request, never serve a signed-in person's menu to a visitor. Decide it with the cache lifetime of public pages in plan 011. | Low    | `packages/core/src/menus/queries.server.ts`, `apps/pwa/app/routes/_public.tsx`             |
 | **The post picker of the menu editor is not searchable.** It is a plain list of the posts the menu uses and the 50 most recent, so an older post cannot be chosen. Add a search by title or slug that asks the server (20 results), like the redirect target picker of plan 021.                                                                              | Low    | `apps/pwa/app/features/menus/menu-editor.tsx`, `packages/core/src/menus/queries.server.ts` | plan 009 |
 
+## Posts
+
+From plan 009 (`feat/009-posts`). Paths are relative to the repository root.
+
+| Item                                                                                                                                                                                                                                                                                                                                    | Impact | Where                                                                                     | Source   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------- | -------- |
+| **The excerpt placeholder follows the saved layout, not the one being edited.** The form shows the preview of the first public text as it was when the post was loaded, so it does not change while the person types in the layout editor. Have the layout editor report its blocks to the form, or compute the preview in the browser. | Low    | `apps/pwa/app/routes/admin.articles.$id.tsx`, `apps/pwa/app/features/posts/post-form.tsx` | plan 009 |
+
 ## Tooling and local environment
 
 | Item                                                                                                                                                                                                                                                                                  | Impact | Where                                    |

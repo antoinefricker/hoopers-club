@@ -11,7 +11,11 @@ import type { ComponentProps } from 'react';
 
 import { Badge } from '~/components/ui/badge';
 
-import { PUBLICATION_STATE_LABELS, type PublicationState } from './publication';
+import {
+  PUBLICATION_STATE_LABELS,
+  PUBLICATION_STATE_LABELS_MASCULINE,
+  type PublicationState,
+} from './publication';
 
 /** Green for what is online, yellow for what is not online yet, red for what is no longer online. */
 export const BADGE_VARIANT: Record<PublicationState, ComponentProps<typeof Badge>['variant']> = {
@@ -35,17 +39,20 @@ type PublicationBadgeProps = Omit<ComponentProps<typeof Badge>, 'variant' | 'chi
   state: PublicationState;
   /** Only the icon, in a round badge. The label stays for screen readers and as a tooltip. */
   compact?: boolean;
+  /** The labels agree with a masculine noun (an article). */
+  masculine?: boolean;
 };
 
 /** The badge of a publication state, in full (icon and label) or compact (icon only). */
 export function PublicationBadge({
   state,
   compact = false,
+  masculine = false,
   className,
   ...props
 }: PublicationBadgeProps) {
   const Icon = STATE_ICON[state];
-  const label = PUBLICATION_STATE_LABELS[state];
+  const label = (masculine ? PUBLICATION_STATE_LABELS_MASCULINE : PUBLICATION_STATE_LABELS)[state];
 
   return (
     <Badge

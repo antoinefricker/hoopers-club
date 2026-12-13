@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   ListTree,
   Mail,
+  Newspaper,
   PanelTop,
   Shapes,
   Signpost,
@@ -18,6 +19,7 @@ import type { AdminNavItem } from './navigation';
 export const adminIcons = {
   dashboard: LayoutDashboard,
   pages: FileText,
+  posts: Newspaper,
   media: Images,
   users: Users,
   invitations: Mail,
