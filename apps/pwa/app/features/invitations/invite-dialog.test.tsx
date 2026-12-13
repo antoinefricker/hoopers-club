@@ -4,19 +4,30 @@ import { createRoutesStub, data } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { findToast } from '../../../test/toast';
+import type { AssignmentChoice } from '../access/assignment-choices';
 import { InviteDialog } from './invite-dialog';
 
-const options = [{ value: 'editor:scope-1', label: 'Éditeur · Partenaires' }];
+const options: AssignmentChoice[] = [
+  {
+    role: 'editor',
+    label: 'Éditeur',
+    scopes: [
+      { value: 'global', label: 'Global' },
+      { value: 'scope-1', label: 'Partenaires' },
+    ],
+  },
+  { role: 'manager', label: 'Gestionnaire', scopes: [{ value: 'global', label: 'Global' }] },
+];
 
 /** The dialog sits on another page, and posts to the invitations route. */
 function renderDialog(answer: () => unknown) {
-  const submissions: Record<string, string>[] = [];
+  const submissions: [string, string][][] = [];
   const Stub = createRoutesStub([
     { path: '/admin/utilisateurs', Component: () => <InviteDialog options={options} /> },
     {
       path: '/admin/invitations',
       action: async ({ request }) => {
-        submissions.push(Object.fromEntries(await request.formData()) as Record<string, string>);
+        submissions.push([...(await request.formData()).entries()] as [string, string][]);
         return answer();
       },
     },
@@ -28,7 +39,9 @@ function renderDialog(answer: () => unknown) {
 async function fillAndSend(person: ReturnType<typeof userEvent.setup>) {
   await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
   await person.type(await screen.findByLabelText('Adresse email à inviter'), 'new@club.example');
-  await person.selectOptions(screen.getByLabelText('Rôle'), 'editor:scope-1');
+  await person.click(screen.getByRole('button', { name: 'Ajouter un rôle' }));
+  await person.selectOptions(screen.getByLabelText('Rôle 1'), 'editor');
+  await person.selectOptions(screen.getByLabelText('Périmètre 1'), 'scope-1');
   await person.click(screen.getByRole('button', { name: 'Envoyer l’invitation' }));
 }
 
@@ -41,7 +54,45 @@ describe('InviteDialog', () => {
 
     await vi.waitFor(() =>
       expect(submissions).toEqual([
-        { intent: 'create', email: 'new@club.example', assignment: 'editor:scope-1' },
+        [
+          ['intent', 'create'],
+          ['email', 'new@club.example'],
+          ['assignment', 'editor:scope-1'],
+        ],
+      ]),
+    );
+  });
+
+  it('posts one assignment per chosen pair, and none for a plain viewer', async () => {
+    const person = userEvent.setup();
+    const submissions = renderDialog(() => ({ ok: true, message: 'Envoyée.' }));
+    await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
+    await person.type(await screen.findByLabelText('Adresse email à inviter'), 'new@club.example');
+    await person.click(screen.getByRole('button', { name: 'Envoyer l’invitation' }));
+    await vi.waitFor(() => expect(submissions).toHaveLength(1));
+    expect(submissions[0]).toEqual([
+      ['intent', 'create'],
+      ['email', 'new@club.example'],
+    ]);
+  });
+
+  it('posts several assignments', async () => {
+    const person = userEvent.setup();
+    const submissions = renderDialog(() => ({ ok: true, message: 'Envoyée.' }));
+    await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
+    await person.type(await screen.findByLabelText('Adresse email à inviter'), 'new@club.example');
+    await person.click(screen.getByRole('button', { name: 'Ajouter un rôle' }));
+    await person.selectOptions(screen.getByLabelText('Rôle 1'), 'editor');
+    await person.selectOptions(screen.getByLabelText('Périmètre 1'), 'scope-1');
+    await person.click(screen.getByRole('button', { name: 'Ajouter un rôle' }));
+    await person.selectOptions(screen.getByLabelText('Rôle 2'), 'manager');
+
+    await person.click(screen.getByRole('button', { name: 'Envoyer l’invitation' }));
+
+    await vi.waitFor(() =>
+      expect(submissions[0]?.filter(([name]) => name === 'assignment')).toEqual([
+        ['assignment', 'editor:scope-1'],
+        ['assignment', 'manager:global'],
       ]),
     );
   });

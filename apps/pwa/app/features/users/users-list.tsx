@@ -15,8 +15,8 @@ import {
 import { useFlashToast } from '~/hooks/use-flash-toast';
 import { formatDate } from '~/lib/format-date';
 
+import type { AssignmentChoice } from '../access/assignment-choices';
 import { assignmentLabel } from '../access/roles';
-import type { InvitationOption } from '../invitations/invitation-options';
 import { InviteDialog } from '../invitations/invite-dialog';
 
 type UsersListProps = {
@@ -26,7 +26,7 @@ type UsersListProps = {
   /** Whether an account was just deleted. */
   deleted: boolean;
   /** The roles the signed-in user may invite with. */
-  inviteOptions: InvitationOption[];
+  inviteOptions: AssignmentChoice[];
 };
 
 /** The link to another page of the same search. The search and the page live in the URL. */

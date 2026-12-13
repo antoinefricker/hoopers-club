@@ -25,7 +25,8 @@ import {
 import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
-import type { InvitationOption } from './invitation-options';
+import type { AssignmentChoice } from '../access/assignment-choices';
+import { EditInvitationDialog } from './edit-invitation-dialog';
 import { InviteDialog } from './invite-dialog';
 
 /** What an action answers: a message to show, as a success or as an error. */
@@ -34,8 +35,8 @@ export type InvitationsActionData = { ok: boolean; message: string } | undefined
 export type InvitationRow = {
   id: string;
   email: string;
-  /** The role it gives as a person reads it, or null for a plain account. */
-  roleLabel: string | null;
+  /** What it gives, highest role first: the label a person reads and the `role:scope` value. Empty for a plain account. */
+  assignments: { value: string; label: string }[];
   inviterName: string | null;
   expiresAt: Date | string;
   status: 'pending' | 'expired';
@@ -43,8 +44,8 @@ export type InvitationRow = {
 
 type InvitationsScreenProps = {
   invitations: InvitationRow[];
-  /** The roles the signed-in user may invite with. */
-  options: InvitationOption[];
+  /** The roles and scopes the signed-in user may invite with. */
+  options: AssignmentChoice[];
   /** How many invitations the user may manage, over all the pages. */
   total: number;
   /** The current page, from 1. */
@@ -94,7 +95,19 @@ export function InvitationsScreen({
             {invitations.map((invitation) => (
               <TableRow key={invitation.id}>
                 <TableCell className="font-medium">{invitation.email}</TableCell>
-                <TableCell>{invitation.roleLabel ?? 'Lecteur'}</TableCell>
+                <TableCell>
+                  {invitation.assignments.length === 0 ? (
+                    'Lecteur'
+                  ) : (
+                    <ul className="flex flex-wrap gap-1">
+                      {invitation.assignments.map((assignment) => (
+                        <li key={assignment.value}>
+                          <Badge variant="secondary">{assignment.label}</Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </TableCell>
                 <TableCell>{invitation.inviterName ?? '—'}</TableCell>
                 <TableCell>{formatDate(invitation.expiresAt)}</TableCell>
                 <TableCell>
@@ -104,6 +117,16 @@ export function InvitationsScreen({
                 </TableCell>
                 <TableCell className="w-px">
                   <div className="flex justify-end gap-2">
+                    {invitation.status === 'pending' && (
+                      <EditInvitationDialog
+                        invitation={{
+                          id: invitation.id,
+                          email: invitation.email,
+                          assignments: invitation.assignments.map(({ value }) => value),
+                        }}
+                        choices={options}
+                      />
+                    )}
                     <Form method="post">
                       <input type="hidden" name="intent" value="resend" />
                       <input type="hidden" name="id" value={invitation.id} />

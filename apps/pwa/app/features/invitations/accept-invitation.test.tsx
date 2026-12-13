@@ -8,7 +8,7 @@ import { AcceptInvitation, InvalidInvitation } from './accept-invitation';
 const invitation = {
   email: 'coach@club.example',
   inviterName: 'Camille Martin',
-  roleLabel: 'Éditeur · Partenaires',
+  roleLabels: ['Éditeur · Partenaires'],
 };
 
 function renderAccept(props: Partial<Parameters<typeof AcceptInvitation>[0]> = {}) {
@@ -40,8 +40,18 @@ describe('AcceptInvitation', () => {
     expect(screen.getByText('Rôle prévu : Éditeur · Partenaires.')).toBeInTheDocument();
   });
 
+  it('lists every role when the invitation gives several', () => {
+    renderAccept({
+      invitation: { ...invitation, roleLabels: ['Éditeur · Partenaires', 'Membre · global'] },
+    });
+
+    expect(
+      screen.getByText('Rôles prévus : Éditeur · Partenaires, Membre · global.'),
+    ).toBeInTheDocument();
+  });
+
   it('copes with an unknown sender and a plain account', () => {
-    renderAccept({ invitation: { email: 'a@b.example', inviterName: null, roleLabel: null } });
+    renderAccept({ invitation: { email: 'a@b.example', inviterName: null, roleLabels: [] } });
 
     expect(
       screen.getByText('Un responsable du club vous invite à rejoindre HoopersClub.'),

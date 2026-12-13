@@ -1,6 +1,6 @@
 import { AccessError } from '@hoopers-club/core/access/errors';
 import { acceptInvitation } from '@hoopers-club/core/access/mutations.server';
-import { findInvitationByToken, listScopes } from '@hoopers-club/core/access/queries.server';
+import { findInvitationByToken } from '@hoopers-club/core/access/queries.server';
 import { data, redirect } from 'react-router';
 
 import { accessErrorMessage, actionErrorMessage } from '~/features/access/access-errors';
@@ -29,16 +29,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const invitation = await findInvitationByToken(database.db, params.token);
   if (!invitation) return data({ valid: false as const }, { status: 404 });
 
-  const scopes = await listScopes(database.db);
-  const scopeLabel = scopes.find((scope) => scope.id === invitation.scopeId)?.label ?? null;
   return {
     valid: true as const,
     invitation: {
       email: invitation.email,
       inviterName: invitation.inviterName,
-      roleLabel: invitation.role
-        ? assignmentLabel({ role: invitation.role, scopeId: invitation.scopeId }, scopeLabel)
-        : null,
+      roleLabels: invitation.assignments.map((assignment) =>
+        assignmentLabel(assignment, assignment.scopeLabel),
+      ),
     },
   };
 }

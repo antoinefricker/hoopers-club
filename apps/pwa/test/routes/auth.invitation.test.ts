@@ -54,12 +54,14 @@ beforeEach(() => {
 });
 
 describe('invitation loader', () => {
-  it('shows who invited the user, the address and the role', async () => {
+  it('shows who invited the user, the address and the roles', async () => {
     vi.mocked(findInvitationByToken).mockResolvedValue({
       email: 'coach@club.example',
       inviterName: 'Camille Martin',
-      role: 'editor',
-      scopeId: S1,
+      assignments: [
+        { role: 'editor', scopeId: S1, scopeLabel: 'Partenaires' },
+        { role: 'manager', scopeId: null, scopeLabel: null },
+      ],
     } as never);
 
     const data = await loader(loaderArgs());
@@ -70,7 +72,7 @@ describe('invitation loader', () => {
       invitation: {
         email: 'coach@club.example',
         inviterName: 'Camille Martin',
-        roleLabel: 'Éditeur · Partenaires',
+        roleLabels: ['Éditeur · Partenaires', 'Gestionnaire · global'],
       },
     });
   });
@@ -79,11 +81,10 @@ describe('invitation loader', () => {
     vi.mocked(findInvitationByToken).mockResolvedValue({
       email: 'a@b.example',
       inviterName: null,
-      role: null,
-      scopeId: null,
+      assignments: [],
     } as never);
 
-    expect(await loader(loaderArgs())).toMatchObject({ invitation: { roleLabel: null } });
+    expect(await loader(loaderArgs())).toMatchObject({ invitation: { roleLabels: [] } });
   });
 
   it('answers 404 with the same body whatever is wrong with the link', async () => {

@@ -4,6 +4,7 @@ import { createRoutesStub } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { findToast } from '../../../test/toast';
+import type { AssignmentChoice } from '../access/assignment-choices';
 import {
   type InvitationRow,
   type InvitationsActionData,
@@ -14,7 +15,10 @@ const rows: InvitationRow[] = [
   {
     id: 'inv-1',
     email: 'coach@club.example',
-    roleLabel: 'Éditeur · Partenaires',
+    assignments: [
+      { value: 'editor:scope-1', label: 'Éditeur · Partenaires' },
+      { value: 'member:global', label: 'Membre · global' },
+    ],
     inviterName: 'Camille Martin',
     expiresAt: new Date('2026-12-08T10:00:00Z'),
     status: 'pending',
@@ -22,16 +26,24 @@ const rows: InvitationRow[] = [
   {
     id: 'inv-2',
     email: 'parent@club.example',
-    roleLabel: null,
+    assignments: [],
     inviterName: null,
     expiresAt: new Date('2026-11-01T10:00:00Z'),
     status: 'expired',
   },
 ];
 
-const options = [
-  { value: 'manager:global', label: 'Gestionnaire · global' },
-  { value: 'editor:scope-1', label: 'Éditeur · Partenaires' },
+const options: AssignmentChoice[] = [
+  { role: 'manager', label: 'Gestionnaire', scopes: [{ value: 'global', label: 'Global' }] },
+  {
+    role: 'editor',
+    label: 'Éditeur',
+    scopes: [
+      { value: 'global', label: 'Global' },
+      { value: 'scope-1', label: 'Partenaires' },
+    ],
+  },
+  { role: 'member', label: 'Membre', scopes: [{ value: 'global', label: 'Global' }] },
 ];
 
 function renderScreen(
@@ -73,6 +85,7 @@ describe('InvitationsScreen', () => {
 
     const pending = screen.getByRole('row', { name: /coach@club.example/ });
     expect(within(pending).getByText('Éditeur · Partenaires')).toBeInTheDocument();
+    expect(within(pending).getByText('Membre · global')).toBeInTheDocument();
     expect(within(pending).getByText('Camille Martin')).toBeInTheDocument();
     expect(within(pending).getByText('08/12/2026')).toBeInTheDocument();
     expect(within(pending).getByText('En attente')).toBeInTheDocument();
@@ -97,28 +110,48 @@ describe('InvitationsScreen', () => {
     expect(await findToast()).toHaveTextContent('déjà une invitation en attente');
   });
 
-  it('invites a plain user by default, and sends the chosen role otherwise', async () => {
+  it('invites a plain viewer by default, with the roles and scopes the user may give on offer', async () => {
     const person = userEvent.setup();
     const submissions = renderScreen();
     await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
-    const role = await screen.findByLabelText('Rôle');
+    await person.click(await screen.findByRole('button', { name: 'Ajouter un rôle' }));
+    const role = screen.getByLabelText('Rôle 1');
     expect(
       within(role)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual([
-      'Lecteur (aucun rôle supplémentaire)',
-      'Gestionnaire · global',
-      'Éditeur · Partenaires',
-    ]);
+    ).toEqual(['Choisir un rôle…', 'Gestionnaire', 'Éditeur', 'Membre']);
+    await person.click(screen.getByRole('button', { name: 'Retirer le rôle 1' }));
 
     await person.type(screen.getByLabelText('Adresse email à inviter'), 'new@club.example');
     await person.click(screen.getByRole('button', { name: 'Envoyer l’invitation' }));
     await vi.waitFor(() =>
-      expect(submissions).toEqual([
-        { intent: 'create', email: 'new@club.example', assignment: '' },
-      ]),
+      expect(submissions).toEqual([{ intent: 'create', email: 'new@club.example' }]),
     );
+  });
+
+  it('edits the roles of a pending invitation only, from a row action', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Modifier les rôles de l’invitation à coach@club.example',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {
+        name: 'Modifier les rôles de l’invitation à parent@club.example',
+      }),
+    ).not.toBeInTheDocument();
+
+    await person.click(
+      screen.getByRole('button', {
+        name: 'Modifier les rôles de l’invitation à coach@club.example',
+      }),
+    );
+    expect(await screen.findByLabelText('Rôle 1')).toHaveValue('editor');
+    expect(screen.getByLabelText('Rôle 2')).toHaveValue('member');
   });
 
   it('resends an invitation', async () => {
