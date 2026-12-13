@@ -203,12 +203,7 @@ describe('LayoutEditor', () => {
       .getAllByRole('option')
       .map((option) => option.textContent);
 
-    expect(options).toEqual([
-      'Public',
-      'Comptes connectés',
-      'Membres et au-dessus',
-      'Éditeurs et au-dessus',
-    ]);
+    expect(options).toEqual(['Public', 'Comptes connectés', 'Membres +', 'Éditeurs +']);
   });
 
   it('changes the minimum role of a block', async () => {

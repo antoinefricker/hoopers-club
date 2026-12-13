@@ -319,33 +319,27 @@ export function PageForm({
         }
       >
         <div className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="page-status">État</Label>
-            <NativeSelect
-              id="page-status"
-              name={canPublish ? 'publicationStatus' : undefined}
-              defaultValue={values.publicationStatus}
-              disabled={!canPublish}
-              className="w-full max-w-xs"
-            >
-              {STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </NativeSelect>
-            {!canPublish && (
-              <>
+          <div className="grid gap-4 sm:grid-cols-4">
+            <div className="grid content-start gap-2">
+              <Label htmlFor="page-status">État</Label>
+              <NativeSelect
+                id="page-status"
+                name={canPublish ? 'publicationStatus' : undefined}
+                defaultValue={values.publicationStatus}
+                disabled={!canPublish}
+                className="w-full"
+              >
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </NativeSelect>
+              {!canPublish && (
                 <input type="hidden" name="publicationStatus" value={values.publicationStatus} />
-                <p className="text-xs text-muted-foreground">
-                  Seul un gestionnaire peut publier ou retirer une page.
-                </p>
-              </>
-            )}
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
+              )}
+            </div>
+            <div className="grid content-start gap-2 sm:col-start-3">
               <Label htmlFor="page-start">Publier à partir du</Label>
               <Input
                 id="page-start"
@@ -361,8 +355,9 @@ export function PageForm({
                   value={values.publicationStartDate}
                 />
               )}
+              <p className="text-xs text-muted-foreground">Dates et heures de Paris.</p>
             </div>
-            <div className="grid gap-2">
+            <div className="grid content-start gap-2">
               <Label htmlFor="page-end">Retirer à partir du</Label>
               <Input
                 id="page-end"
@@ -376,60 +371,66 @@ export function PageForm({
               )}
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">Dates et heures de Paris.</p>
+          {!canPublish && (
+            <p className="text-xs text-muted-foreground">
+              Seul un gestionnaire peut publier ou retirer une page.
+            </p>
+          )}
 
-          <div className="grid gap-2">
-            <Label htmlFor="page-scope">Périmètre</Label>
-            {scopeChoices ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid content-start gap-2">
+              <Label htmlFor="page-scope">Périmètre</Label>
+              {scopeChoices ? (
+                <NativeSelect
+                  id="page-scope"
+                  name="scope"
+                  value={scope}
+                  onChange={(event) => setScope(event.target.value)}
+                  className="w-full"
+                >
+                  {scopeChoices.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.value === 'inherit'
+                        ? `Hériter du parent (${scopeLabel(inheritedScope, scopeLabels)})`
+                        : option.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              ) : (
+                <>
+                  <NativeSelect id="page-scope" disabled className="w-full">
+                    <option>
+                      {scope === 'inherit'
+                        ? `Hérité : ${scopeLabel(inheritedScope, scopeLabels)}`
+                        : scope === 'none'
+                          ? 'Aucun périmètre'
+                          : scopeLabel(scope, scopeLabels)}
+                    </option>
+                  </NativeSelect>
+                  <input type="hidden" name="scope" value={scope} />
+                  <p className="text-xs text-muted-foreground">
+                    Seul un gestionnaire peut changer le périmètre d’une page.
+                  </p>
+                </>
+              )}
+            </div>
+
+            <div className="grid content-start gap-2">
+              <Label htmlFor="page-role">Visible par</Label>
               <NativeSelect
-                id="page-scope"
-                name="scope"
-                value={scope}
-                onChange={(event) => setScope(event.target.value)}
-                className="w-full max-w-md"
+                id="page-role"
+                name="minRole"
+                defaultValue={values.minRole}
+                className="w-full"
               >
-                {scopeChoices.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.value === 'inherit'
-                      ? `Hériter du parent (${scopeLabel(inheritedScope, scopeLabels)})`
-                      : option.label}
+                <option value="">Hériter du parent ({audienceLabel(inheritedRole)})</option>
+                {roleOptions.map((option) => (
+                  <option key={option} value={option}>
+                    {option === 'public' ? 'Public' : `${ROLE_LABELS[option]} et plus`}
                   </option>
                 ))}
               </NativeSelect>
-            ) : (
-              <>
-                <NativeSelect id="page-scope" disabled className="w-full max-w-md">
-                  <option>
-                    {scope === 'inherit'
-                      ? `Hérité : ${scopeLabel(inheritedScope, scopeLabels)}`
-                      : scope === 'none'
-                        ? 'Aucun périmètre'
-                        : scopeLabel(scope, scopeLabels)}
-                  </option>
-                </NativeSelect>
-                <input type="hidden" name="scope" value={scope} />
-                <p className="text-xs text-muted-foreground">
-                  Seul un gestionnaire peut changer le périmètre d’une page.
-                </p>
-              </>
-            )}
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="page-role">Visible par</Label>
-            <NativeSelect
-              id="page-role"
-              name="minRole"
-              defaultValue={values.minRole}
-              className="w-full max-w-md"
-            >
-              <option value="">Hériter du parent ({audienceLabel(inheritedRole)})</option>
-              {roleOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option === 'public' ? 'Public' : `${ROLE_LABELS[option]} et plus`}
-                </option>
-              ))}
-            </NativeSelect>
+            </div>
           </div>
         </div>
       </Callout>

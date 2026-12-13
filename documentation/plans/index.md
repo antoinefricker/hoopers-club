@@ -13,7 +13,7 @@
 | 014   | [Scope slugs and display labels](014-scope-slugs-12-2026.md)      | Done   |
 | 015   | [Site header](015-site-header-12-2026.md)                         | Done   |
 | 010   | [Menus](010-menus-12-2026.md)                                     | Done   |
-| 016   | [Demo seed](016-demo-seed-12-2026.md)                             | Draft  |
+| 016   | [Demo seed](016-demo-seed-12-2026.md)                             | Done   |
 | 017   | [Page tree drag and drop](017-page-drag-and-drop-12-2026.md)      | Done   |
 | 018   | [Menu item drag and drop](018-menu-drag-and-drop-12-2026.md)      | Done   |
 | 019   | [Toast feedback](019-toast-feedback-12-2026.md)                   | Done   |

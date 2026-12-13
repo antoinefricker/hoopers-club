@@ -68,7 +68,7 @@ test.describe('site header', () => {
     await signIn(page, admin);
     await upload(page, { ...banner, visibility: 'Public' });
     await upload(page, { ...logo, visibility: 'Public' });
-    await upload(page, { ...closed, visibility: 'Éditeurs et au-dessus' });
+    await upload(page, { ...closed, visibility: 'Éditeurs +' });
 
     await page.goto('/admin/entete');
     await expect(page.getByRole('heading', { level: 1, name: 'En-tête du site' })).toBeVisible();
@@ -214,7 +214,7 @@ test.describe('site header', () => {
     await page.goto('/admin/medias');
     await page.getByRole('button', { name: `Modifier l’image ${image.file}` }).click();
     const edit = page.getByRole('dialog');
-    await edit.getByLabel('Visible par').selectOption({ label: 'Gestionnaires et au-dessus' });
+    await edit.getByLabel('Visible par').selectOption({ label: 'Gestionnaires +' });
     await edit.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(
       toasts(
@@ -249,7 +249,7 @@ test.describe('site header', () => {
     await page
       .getByRole('dialog')
       .getByLabel('Visible par')
-      .selectOption({ label: 'Gestionnaires et au-dessus' });
+      .selectOption({ label: 'Gestionnaires +' });
     await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
     await expect(toasts(page, 'modifications ont été enregistrées', 'success')).toBeVisible();
   });

@@ -4,9 +4,9 @@ import type { Role } from '@hoopers-club/core/access/types';
 export const VISIBILITY_OPTIONS: { value: Role; label: string }[] = [
   { value: 'public', label: 'Public' },
   { value: 'viewer', label: 'Comptes connectés' },
-  { value: 'member', label: 'Membres et au-dessus' },
-  { value: 'editor', label: 'Éditeurs et au-dessus' },
-  { value: 'manager', label: 'Gestionnaires et au-dessus' },
+  { value: 'member', label: 'Membres +' },
+  { value: 'editor', label: 'Éditeurs +' },
+  { value: 'manager', label: 'Gestionnaires +' },
   { value: 'admin', label: 'Administrateurs' },
 ];
 

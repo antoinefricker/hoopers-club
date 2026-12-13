@@ -97,12 +97,13 @@ describe('MediaScreen', () => {
       images: [item({ minRole: 'public', scopeId: 's1', scopeLabel: 'Partenaires' })],
     });
 
-    const card = screen.getByText('tournoi.png').closest('li') as HTMLElement;
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
     expect(within(card).getByRole('img', { name: 'Les joueurs du tournoi' })).toHaveAttribute(
       'src',
       '/medias/img-1/320',
     );
-    expect(within(card).getByText('tournoi.png')).toBeInTheDocument();
     expect(card).toHaveTextContent(/1600 × 900 px/);
     expect(card).toHaveTextContent(/2,5\s+Mo/);
     expect(card).toHaveTextContent('05/12/2026');
@@ -110,11 +111,121 @@ describe('MediaScreen', () => {
     expect(within(card).getByText('Partenaires')).toBeInTheDocument();
   });
 
-  it('says "Aucun périmètre" for an image without scope', () => {
+  it('puts the edit and delete buttons in the top right corner, above the picture', () => {
+    renderScreen({ images: [item({ canEdit: true, canDelete: true })] });
+
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
+    const picture = screen.getByRole('img', { name: 'Les joueurs du tournoi' });
+    const header = card.querySelector('[data-role]')?.parentElement as HTMLElement;
+    const edit = within(card).getByRole('button', { name: /Modifier l’image/ });
+    const remove = within(card).getByRole('button', { name: /Supprimer l’image/ });
+
+    // The role is on the left, and the buttons on the right, on the same row, above the picture.
+    expect(header).toHaveClass('flex', 'justify-between');
+    expect(header).toContainElement(edit);
+    expect(header).toContainElement(remove);
+    expect(header.compareDocumentPosition(picture) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.lastElementChild).not.toContainElement(edit);
+  });
+
+  it('shows the role badge above the picture and the scope badge under it', () => {
+    renderScreen({ images: [item({ scopeId: 's1', scopeLabel: 'Partenaires' })] });
+
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
+    const role = card.querySelector('[data-role]') as HTMLElement;
+    const picture = screen.getByRole('img', { name: 'Les joueurs du tournoi' });
+    const scope = within(card)
+      .getByText('Partenaires')
+      .closest('[data-slot="badge"]') as HTMLElement;
+
+    expect(role.compareDocumentPosition(picture) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(picture.compareDocumentPosition(scope) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows no scope badge for an image without scope, but keeps the height of its line', () => {
     renderScreen();
 
-    const card = screen.getByText('tournoi.png').closest('li') as HTMLElement;
-    expect(within(card).getByText('Aucun périmètre')).toBeInTheDocument();
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
+    expect(within(card).queryByText('Aucun périmètre')).not.toBeInTheDocument();
+    expect(card.querySelector('.lucide-bookmark, .lucide-bookmark-off')).toBeNull();
+    // An empty line as high as a badge (24px) takes its place, and says nothing to screen readers.
+    const space = card.querySelector('[data-slot="scope-badge-space"]');
+    expect(space).toHaveClass('h-6');
+    expect(space).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('shows the name of the scope of an image that has one', () => {
+    renderScreen({ images: [item({ scopeId: 's1', scopeLabel: 'Partenaires' })] });
+
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
+    expect(within(card).getByText('Partenaires')).not.toHaveClass('sr-only');
+  });
+
+  it('has a panel with everything about an image, that slides up from the bottom of its picture', () => {
+    renderScreen({ images: [item({ usage: { blocks: 2, publicBlocks: 1 } })] });
+
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
+    const panel = card.querySelector('[data-slot="image-info"]') as HTMLElement;
+
+    // The panel does not repeat the title of the image.
+    expect(within(panel).queryByRole('heading')).not.toBeInTheDocument();
+    expect(panel).not.toHaveTextContent('tournoi.png');
+    const lines = Array.from(panel.querySelectorAll('p')).map((line) => line.textContent);
+    expect(lines).toEqual([
+      'Les joueurs du tournoi',
+      expect.stringMatching(/^1600 × 900 px · 2,5\s+Mo$/),
+      'Ajoutée le 05/12/2026',
+      'Utilisée dans 2 blocs',
+    ]);
+    // The alternative text is in italics, a little faded, and a rule separates it from the technical details.
+    expect(within(panel).getByText('Les joueurs du tournoi')).toHaveClass('italic', 'opacity-70');
+    expect(panel.querySelector('hr')).toBeInTheDocument();
+    // It waits below the picture, and comes up when the picture is hovered.
+    expect(panel).toHaveClass('bottom-0', 'translate-y-full', 'group-hover/picture:translate-y-0');
+  });
+
+  it('keeps the details out of the card, and only in the panel', () => {
+    renderScreen({ images: [item({ usage: { blocks: 2, publicBlocks: 1 } })] });
+
+    const card = screen.getByRole('img', { name: 'Les joueurs du tournoi' }).closest('li');
+    const panel = card?.querySelector('[data-slot="image-info"]') as HTMLElement;
+    // Nothing of the format, the weight, the date and the usage is outside the panel.
+    for (const text of ['1600 × 900 px', 'Ajoutée le', 'Utilisée dans']) {
+      expect(within(card as HTMLElement).getAllByText(new RegExp(text))).toHaveLength(1);
+      expect(within(panel).getAllByText(new RegExp(text))).toHaveLength(1);
+    }
+    // It is the only place that says them, so screen readers can reach it.
+    expect(panel).not.toHaveAttribute('aria-hidden');
+  });
+
+  it('cuts a long alternative text in the panel, at the end of a word, and keeps it whole on the picture', () => {
+    const alt = `${'mot '.repeat(60)}fin de la phrase`;
+    renderScreen({ images: [item({ altText: alt })] });
+
+    const panel = document.querySelector('[data-slot="image-info"]') as HTMLElement;
+    const shown = panel.querySelector('.italic')?.textContent as string;
+    expect(shown.endsWith('…')).toBe(true);
+    expect(shown.length).toBeLessThan(alt.length);
+    expect(alt.startsWith(shown.slice(0, -1))).toBe(true);
+    expect(screen.getByRole('img', { name: alt })).toBeInTheDocument();
+  });
+
+  it('says an image is not used, and skips an empty alternative text, in the panel', () => {
+    renderScreen({ images: [item({ altText: '' })] });
+
+    const panel = document.querySelector('[data-slot="image-info"]') as HTMLElement;
+    expect(within(panel).getByText('Aucune utilisation')).toBeInTheDocument();
+    expect(panel.querySelector('.italic')).toBeNull();
   });
 
   it('says so when the library is empty, and when a search finds nothing', () => {
@@ -308,6 +419,99 @@ describe('MediaScreen', () => {
       'aria-current',
       'page',
     );
+  });
+
+  it('writes the alternative text in a field of 3 lines, to edit an image and to upload one', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
+    const upload = within(await screen.findByRole('dialog')).getByLabelText('Texte alternatif');
+    expect(upload.tagName).toBe('TEXTAREA');
+    expect(upload).toHaveAttribute('rows', '3');
+    await person.keyboard('{Escape}');
+
+    await person.click(screen.getByRole('button', { name: /Modifier l’image/ }));
+    const edit = within(await screen.findByRole('dialog')).getByLabelText('Texte alternatif');
+    expect(edit.tagName).toBe('TEXTAREA');
+    expect(edit).toHaveAttribute('rows', '3');
+    expect(edit).toHaveValue('Les joueurs du tournoi');
+  });
+
+  it('counts the characters of the alternative text, out of the 180 recommended', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
+    const upload = within(await screen.findByRole('dialog'));
+    expect(upload.getByText('0/180 caractères')).toBeInTheDocument();
+    await person.type(upload.getByLabelText('Texte alternatif'), 'Le gymnase');
+    expect(upload.getByText('10/180 caractères')).toBeInTheDocument();
+    await person.keyboard('{Escape}');
+
+    await person.click(screen.getByRole('button', { name: /Modifier l’image/ }));
+    expect(
+      within(await screen.findByRole('dialog')).getByText('22/180 caractères'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the visibility and the scope on one row, in both dialogs', async () => {
+    const person = userEvent.setup();
+    renderScreen({ images: [item({ canChangeVisibility: true })] });
+
+    await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
+    for (const field of ['upload-role', 'upload-scope']) {
+      const row = (await screen.findByRole('dialog')).querySelector('[data-slot="role-and-scope"]');
+      expect(row).toHaveClass('grid', 'sm:grid-cols-2');
+      expect(row).toContainElement(document.getElementById(field));
+    }
+    await person.keyboard('{Escape}');
+
+    await person.click(screen.getByRole('button', { name: /Modifier l’image/ }));
+    const row = (await screen.findByRole('dialog')).querySelector('[data-slot="role-and-scope"]');
+    expect(row).toHaveClass('grid', 'sm:grid-cols-2');
+    expect(row).toContainElement(within(row as HTMLElement).getByLabelText('Visible par'));
+    expect(row).toContainElement(within(row as HTMLElement).getByLabelText('Périmètre'));
+  });
+
+  it('does not show the title of the image in the edit form, but keeps the title of the dialog', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    await person.click(screen.getByRole('button', { name: /Modifier l’image/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Modifier l’image' });
+    expect(within(dialog).getByText('Modifier l’image')).not.toHaveClass('sr-only');
+    // The file name stays in the page for screen readers, and is not drawn.
+    expect(within(dialog).getByText('tournoi.png')).toHaveClass('sr-only');
+  });
+
+  it('shows the 320px variant of the image at the top of the edit form', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    await person.click(screen.getByRole('button', { name: /Modifier l’image/ }));
+    const dialog = await screen.findByRole('dialog');
+    const preview = dialog.querySelector('[data-slot="edit-preview"]') as HTMLElement;
+
+    expect(preview).toHaveAttribute('src', item().src);
+    expect(preview).toHaveAttribute('alt', '');
+    expect(preview).toHaveClass('max-w-[320px]');
+    // It comes before the first field of the form.
+    const alt = within(dialog).getByLabelText('Texte alternatif');
+    expect(preview.compareDocumentPosition(alt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('opens the upload and edit dialogs 540px wide', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
+    expect(await screen.findByRole('dialog')).toHaveClass('sm:max-w-[540px]');
+    await person.keyboard('{Escape}');
+
+    await person.click(screen.getByRole('button', { name: /Modifier l’image/ }));
+    expect(await screen.findByRole('dialog')).toHaveClass('sm:max-w-[540px]');
   });
 
   it('edits the alternative text only, for someone who cannot change the visibility', async () => {

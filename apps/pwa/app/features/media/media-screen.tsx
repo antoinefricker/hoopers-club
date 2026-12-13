@@ -16,7 +16,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '~/components/ui/alert-dialog';
-import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import {
   Dialog,
@@ -30,10 +29,18 @@ import {
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
+import { Textarea } from '~/components/ui/textarea';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
-import { formatDimensions, formatFileSize } from './format';
+import { RoleBadge } from '../access/role-badge';
+import { ScopeBadge } from '../scopes/scope-badge';
+import {
+  ALT_TEXT_PREVIEW_LENGTH,
+  formatDimensions,
+  formatFileSize,
+  truncateAtWord,
+} from './format';
 import {
   DEFAULT_MIN_ROLE,
   VISIBILITY_FILTER_OPTIONS,
@@ -192,33 +199,26 @@ export function MediaScreen({
         <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
           {images.map((image) => (
             <li key={image.id} className="grid content-start gap-2 rounded-lg border p-3">
-              <img
-                src={image.src}
-                alt={image.altText}
-                width={image.width}
-                height={image.height}
-                loading="lazy"
-                className="aspect-4/3 w-full rounded-md bg-muted object-cover"
-              />
+              {/* Above the picture: the role on the left, and the actions in the top right corner. */}
+              <div className="flex items-center justify-between gap-2">
+                <RoleBadge level={image.minRole} label={visibilityLabel(image.minRole)} />
+                {(image.canEdit || image.canDelete) && (
+                  <div className="flex gap-1">
+                    {image.canEdit && (
+                      <EditDialog image={image} visibilityOptions={visibilityOptions} />
+                    )}
+                    {image.canDelete && <DeleteDialog image={image} />}
+                  </div>
+                )}
+              </div>
+              <ImageWithInfo image={image} />
               <div className="grid gap-1">
-                <p className="truncate font-medium" title={image.filename}>
-                  {image.filename}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {formatDimensions(image.width, image.height)} · {formatFileSize(image.sizeBytes)}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Ajoutée le {formatDate(image.createdAt)}
-                </p>
-                <div className="flex flex-wrap gap-1">
-                  <Badge variant={image.minRole === 'public' ? 'default' : 'secondary'}>
-                    {visibilityLabel(image.minRole)}
-                  </Badge>
-                  <Badge variant="outline">{image.scopeLabel ?? 'Aucun périmètre'}</Badge>
-                  {image.usage.blocks > 0 && (
-                    <Badge variant="outline">
-                      Utilisée dans {image.usage.blocks} {image.usage.blocks > 1 ? 'blocs' : 'bloc'}
-                    </Badge>
+                <div className="grid justify-items-start gap-1">
+                  {/* An image without a scope has no badge, but keeps the line, so cards stay aligned. */}
+                  {image.scopeLabel !== null ? (
+                    <ScopeBadge label={image.scopeLabel} />
+                  ) : (
+                    <span data-slot="scope-badge-space" aria-hidden="true" className="h-6" />
                   )}
                 </div>
                 {image.minRole === 'public' &&
@@ -230,14 +230,6 @@ export function MediaScreen({
                     </p>
                   )}
               </div>
-              {(image.canEdit || image.canDelete) && (
-                <div className="flex gap-2">
-                  {image.canEdit && (
-                    <EditDialog image={image} visibilityOptions={visibilityOptions} />
-                  )}
-                  {image.canDelete && <DeleteDialog image={image} />}
-                </div>
-              )}
             </li>
           ))}
         </ul>
@@ -274,6 +266,46 @@ function ScopeSelect({
       ))}
     </NativeSelect>
   );
+}
+
+/**
+ * The picture of an image. Hovering it slides up, from its bottom edge, a panel with everything the
+ * library knows about the image: the card does not repeat it, so the panel stays in the page for
+ * screen readers, and only its position hides it for the others.
+ */
+function ImageWithInfo({ image }: { image: MediaItem }) {
+  return (
+    <div className="group/picture relative overflow-hidden rounded-md">
+      <img
+        src={image.src}
+        alt={image.altText}
+        width={image.width}
+        height={image.height}
+        loading="lazy"
+        className="aspect-4/3 w-full bg-muted object-cover"
+      />
+      <div
+        data-slot="image-info"
+        className="pointer-events-none absolute inset-x-0 bottom-0 grid translate-y-full gap-1 bg-foreground/90 p-3 text-left text-xs text-background transition-transform duration-200 ease-out group-hover/picture:translate-y-0"
+      >
+        {image.altText && (
+          <p className="break-words italic opacity-70">{truncateAtWord(image.altText)}</p>
+        )}
+        <hr className="my-1 border-background/30" />
+        <p>
+          {formatDimensions(image.width, image.height)} · {formatFileSize(image.sizeBytes)}
+        </p>
+        <p>Ajoutée le {formatDate(image.createdAt)}</p>
+        <p>{usageLabel(image.usage.blocks)}</p>
+      </div>
+    </div>
+  );
+}
+
+/** How many times an image is used, in the layouts. */
+function usageLabel(blocks: number): string {
+  if (blocks === 0) return 'Aucune utilisation';
+  return `Utilisée dans ${blocks} ${blocks > 1 ? 'blocs' : 'bloc'}`;
 }
 
 function VisibilitySelect({ id, defaultValue }: { id: string; defaultValue: Role }) {
@@ -365,7 +397,7 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
       <DialogTrigger asChild>
         <Button variant="accent">Téléverser des images</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[540px]">
         <form ref={formRef} onSubmit={onSubmit} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Téléverser des images</DialogTitle>
@@ -387,19 +419,28 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
           </div>
           <div className="grid gap-2">
             <Label htmlFor="upload-alt">Texte alternatif</Label>
-            <Input id="upload-alt" name="altText" required maxLength={300} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="upload-role">Visible par</Label>
-            <VisibilitySelect id="upload-role" defaultValue={DEFAULT_MIN_ROLE} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="upload-scope">Périmètre</Label>
-            <ScopeSelect
-              id="upload-scope"
-              choices={options}
-              defaultValue={options.global ? 'global' : (options.scopes[0]?.id ?? '')}
+            <Textarea
+              id="upload-alt"
+              name="altText"
+              required
+              maxLength={300}
+              showCount
+              recommendedLength={ALT_TEXT_PREVIEW_LENGTH}
             />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2" data-slot="role-and-scope">
+            <div className="grid gap-2">
+              <Label htmlFor="upload-role">Visible par</Label>
+              <VisibilitySelect id="upload-role" defaultValue={DEFAULT_MIN_ROLE} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="upload-scope">Périmètre</Label>
+              <ScopeSelect
+                id="upload-scope"
+                choices={options}
+                defaultValue={options.global ? 'global' : (options.scopes[0]?.id ?? '')}
+              />
+            </div>
           </div>
 
           {outcomes.length > 0 && (
@@ -457,26 +498,38 @@ function EditDialog({
           <Pencil aria-hidden="true" />
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[540px]">
         <Form method="post" onSubmit={() => setOpen(false)} className="grid gap-4">
           <input type="hidden" name="intent" value="update" />
           <input type="hidden" name="id" value={image.id} />
           <DialogHeader>
             <DialogTitle>Modifier l’image</DialogTitle>
-            <DialogDescription>{image.filename}</DialogDescription>
+            {/* The name of the file is not shown, but screen readers still hear it. */}
+            <DialogDescription className="sr-only">{image.filename}</DialogDescription>
           </DialogHeader>
+          {/* The 320px variant, the one the card shows. It is decorative: the field below says what it shows. */}
+          <img
+            data-slot="edit-preview"
+            src={image.src}
+            alt=""
+            width={image.width}
+            height={image.height}
+            className="mx-auto h-auto w-full max-w-[320px] rounded-md bg-muted"
+          />
           <div className="grid gap-2">
             <Label htmlFor={`alt-${image.id}`}>Texte alternatif</Label>
-            <Input
+            <Textarea
               id={`alt-${image.id}`}
               name="altText"
               defaultValue={image.altText}
               required
               maxLength={300}
+              showCount
+              recommendedLength={ALT_TEXT_PREVIEW_LENGTH}
             />
           </div>
           {image.canChangeVisibility && (
-            <>
+            <div className="grid gap-4 sm:grid-cols-2" data-slot="role-and-scope">
               <div className="grid gap-2">
                 <Label htmlFor={`role-${image.id}`}>Visible par</Label>
                 <VisibilitySelect id={`role-${image.id}`} defaultValue={image.minRole} />
@@ -485,7 +538,7 @@ function EditDialog({
                 <Label htmlFor={`scope-${image.id}`}>Périmètre</Label>
                 <ScopeSelect id={`scope-${image.id}`} choices={choices} defaultValue={scopeValue} />
               </div>
-            </>
+            </div>
           )}
           <DialogFooter>
             <Button type="submit">Enregistrer</Button>

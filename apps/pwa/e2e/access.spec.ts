@@ -447,6 +447,7 @@ test.describe('a manager limited to a scope', () => {
 
     // The same for invitations.
     await page.goto('/admin/invitations');
+    await page.getByRole('button', { name: 'Créer une invitation' }).click();
     await expect(page.getByLabel('Rôle').getByRole('option')).toHaveText([
       'Lecteur (aucun rôle supplémentaire)',
       `Gestionnaire · ${own.name}`,
@@ -503,6 +504,7 @@ test.describe('invitations', () => {
 
   async function invite(page: Page, email: string, role?: string) {
     await page.goto('/admin/invitations');
+    await page.getByRole('button', { name: 'Créer une invitation' }).click();
     await page.getByLabel('Adresse email à inviter').fill(email);
     if (role) await page.getByLabel('Rôle').selectOption({ label: role });
     await page.getByRole('button', { name: 'Envoyer l’invitation', exact: true }).click();
@@ -654,14 +656,17 @@ test.describe('invitations', () => {
     await signIn(page, admin);
 
     await invite(page, member.email);
-    await expect(
-      toasts(page, 'Cette adresse email appartient déjà à un compte.', 'error'),
-    ).toBeVisible();
+    // A refusal is told inside the dialog, which stays open.
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
+      'Cette adresse email appartient déjà à un compte.',
+    );
 
     await invite(page, invitee);
     await expect(toasts(page, invitee, 'success')).toBeVisible();
     await invite(page, invitee);
-    await expect(toasts(page, 'déjà une invitation en attente', 'error')).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
+      'déjà une invitation en attente',
+    );
   });
 
   test('refuses two different passwords and keeps the link valid', async ({

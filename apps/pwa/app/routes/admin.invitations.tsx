@@ -6,14 +6,14 @@ import {
   revokeInvitation,
 } from '@hoopers-club/core/access/mutations.server';
 import { listInvitations, listScopes } from '@hoopers-club/core/access/queries.server';
-import { assignableAssignments } from '@hoopers-club/core/access/rules';
 import { assignmentSchema } from '@hoopers-club/core/access/schemas';
 import type { AssignableRole } from '@hoopers-club/core/access/types';
 import { data } from 'react-router';
 
 import { InvitationEmail, invitationEmailSubject } from '~/emails/invitation-email';
 import { actionErrorMessage } from '~/features/access/access-errors';
-import { assignmentLabel, assignmentValue, parseAssignmentValue } from '~/features/access/roles';
+import { assignmentLabel, parseAssignmentValue } from '~/features/access/roles';
+import { buildInvitationOptions } from '~/features/invitations/invitation-options';
 import { InvitationsScreen } from '~/features/invitations/invitations-screen';
 import { database } from '~/lib/db.server';
 import { env } from '~/lib/env.server';
@@ -48,14 +48,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       expiresAt: invitation.expiresAt,
       status: invitation.status,
     })),
-    // The screen offers what the rules allow, and the mutations check it again.
-    options: assignableAssignments(
-      actor,
-      scopes.map((scope) => scope.id),
-    ).map((option) => ({
-      value: assignmentValue(option),
-      label: label(option.role, option.scopeId),
-    })),
+    options: buildInvitationOptions(actor, scopes),
   };
 }
 
