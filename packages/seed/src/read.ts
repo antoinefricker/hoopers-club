@@ -77,6 +77,9 @@ export function parseSeed(files: SeedFiles): ParsedSeed {
     'images.json': data['images.json'],
     'pages.json': data['pages.json'],
     'menus.json': data['menus.json'],
+    'categories.json': data['categories.json'],
+    'tags.json': data['tags.json'],
+    'posts.json': data['posts.json'],
     'redirects.json': data['redirects.json'],
   } as SeedData;
 
@@ -131,6 +134,33 @@ function checkReferences(data: SeedData, files: SeedFiles) {
     }
   });
 
+  const categories = new Set(data['categories.json'].map((category) => category.slug));
+  const tags = new Set(data['tags.json'].map((tag) => tag.slug));
+  const postSlugs = new Set<string>();
+  for (const post of data['posts.json']) {
+    const where = `posts.json (${post.slug})`;
+    if (postSlugs.has(post.slug)) throw new SeedDataError(`${where}: this slug is used twice.`);
+    postSlugs.add(post.slug);
+    scope(post.scope, where);
+    image(post.seo.image, where);
+    for (const slug of post.categories) {
+      if (!categories.has(slug)) {
+        throw new SeedDataError(`${where}: the category "${slug}" is not in categories.json.`);
+      }
+    }
+    for (const slug of post.tags) {
+      if (!tags.has(slug)) {
+        throw new SeedDataError(`${where}: the tag "${slug}" is not in tags.json.`);
+      }
+    }
+    for (const block of post.blocks) {
+      if (block.type === 'markdown' && typeof files.get(block.file) !== 'string') {
+        throw new SeedDataError(`${where}: the file ${block.file} is missing.`);
+      }
+      if (block.type === 'gallery') for (const file of block.images) image(file, where);
+    }
+  }
+
   const page = (pagePath: string, where: string) => {
     if (!paths.has(pagePath)) {
       throw new SeedDataError(`${where}: the page "${pagePath}" is not in pages.json.`);
@@ -139,6 +169,11 @@ function checkReferences(data: SeedData, files: SeedFiles) {
   const checkMenu = (items: SeedData['menus.json']['main'], key: string) => {
     for (const item of items) {
       if (item.target.type === 'page') page(item.target.page, `menus.json (${key}, ${item.label})`);
+      if (item.target.type === 'post' && !postSlugs.has(item.target.post)) {
+        throw new SeedDataError(
+          `menus.json (${key}, ${item.label}): the post "${item.target.post}" is not in posts.json.`,
+        );
+      }
       checkMenu(item.children, key);
     }
   };

@@ -11,7 +11,7 @@ import { DEMO_ACCOUNTS, LOCAL_ADMIN_EMAIL } from '@hoopers-club/db/seed-admin';
 import { asc } from 'drizzle-orm';
 import * as prettier from 'prettier';
 
-import type { SeedBlock, SeedFiles, SeedMenuItem, SeedPage } from './files';
+import type { SeedBlock, SeedFiles, SeedMenuItem, SeedPage, SeedPost } from './files';
 import { fileSlug } from './slug';
 
 /** Reads the bytes of an original image from the bucket that holds it. */
@@ -179,13 +179,14 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
       );
     }
   }
-  const blocksOf = (page: (typeof pageRows)[number]): SeedBlock[] =>
+  // The blocks of a layout. The Markdown of each goes to its own file under `directory`.
+  const blocksOf = (layoutId: string, directory: string): SeedBlock[] =>
     blockRows
-      .filter((block) => block.layoutId === page.layoutId)
+      .filter((block) => block.layoutId === layoutId)
       .map((block, index): SeedBlock => {
         switch (block.type) {
           case 'markdown': {
-            const file = `content/${page.path === '' ? 'home' : page.path}/${index}.md`;
+            const file = `content/${directory}/${index}.md`;
             files.set(file, markdownText((block.data as { markdown: string }).markdown));
             return { type: 'markdown', minRole: block.minRole, file };
           }
@@ -222,10 +223,57 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
           description: page.seoDescription,
           image: imageFile(page.seoImageId),
         },
-        blocks: blocksOf(page),
+        blocks: blocksOf(page.layoutId, page.path === '' ? 'home' : page.path),
         children: treeOf(page.id),
       }));
   files.set('pages.json', json(treeOf(null)));
+
+  // Categories and tags, by slug.
+  const taxonomyFile = (rows: { slug: string; label: string }[]) =>
+    rows.map(({ slug, label }) => ({ slug, label })).sort((a, b) => byText(a.slug, b.slug));
+  const categoryRows = await db.select().from(schema.categories);
+  const tagRows = await db.select().from(schema.tags);
+  files.set('categories.json', json(taxonomyFile(categoryRows)));
+  files.set('tags.json', json(taxonomyFile(tagRows)));
+  const categorySlug = new Map(categoryRows.map((row) => [row.id, row.slug]));
+  const tagSlug = new Map(tagRows.map((row) => [row.id, row.slug]));
+
+  // Posts, by slug, with the blocks of their layout under `content/blog/<slug>/`.
+  const postRows = await db.select().from(schema.posts);
+  const postCategoryRows = await db.select().from(schema.postCategories);
+  const postTagRows = await db.select().from(schema.postTags);
+  const slugOfPost = new Map(postRows.map((post) => [post.id, post.slug]));
+  files.set(
+    'posts.json',
+    json(
+      postRows
+        .map((post): SeedPost => ({
+          title: post.title,
+          slug: post.slug,
+          excerpt: post.excerpt,
+          status: post.publicationStatus,
+          publicationStartDate: post.publicationStartDate?.toISOString() ?? null,
+          publicationEndDate: post.publicationEndDate?.toISOString() ?? null,
+          scope: scopeOf(post.scopeId),
+          minRole: post.minRole,
+          seo: {
+            title: post.seoTitle,
+            description: post.seoDescription,
+            image: imageFile(post.seoImageId),
+          },
+          categories: postCategoryRows
+            .filter((row) => row.postId === post.id)
+            .map((row) => categorySlug.get(row.categoryId)!)
+            .sort(byText),
+          tags: postTagRows
+            .filter((row) => row.postId === post.id)
+            .map((row) => tagSlug.get(row.tagId)!)
+            .sort(byText),
+          blocks: blocksOf(post.layoutId, `blog/${post.slug}`),
+        }))
+        .sort((a, b) => byText(a.slug, b.slug)),
+    ),
+  );
 
   // Menus.
   const menuRows = await db.select().from(schema.menus);
@@ -242,10 +290,11 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
           }
           target = { type: 'page', page: pagePath };
         } else if (item.targetType === 'post') {
-          // Posts join the seed in the seed section of plan 009.
-          throw new Error(
-            `The menu item "${item.label}" points to a post, which is not exported yet.`,
-          );
+          const slug = item.postId ? slugOfPost.get(item.postId) : undefined;
+          if (slug === undefined) {
+            throw new Error(`The menu item "${item.label}" points to a post that was deleted.`);
+          }
+          target = { type: 'post', post: slug };
         } else if (item.targetType === 'url') {
           target = { type: 'url', url: item.url! };
         } else if (item.targetType === 'route') {

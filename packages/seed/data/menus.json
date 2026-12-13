@@ -38,6 +38,7 @@
         }
       ]
     },
+    { "label": "Blog", "target": { "type": "route", "route": "blog" }, "children": [] },
     {
       "label": "Espace membres",
       "target": { "type": "page", "page": "espace-membres" },
@@ -47,6 +48,11 @@
     { "label": "Mon compte", "target": { "type": "route", "route": "account" }, "children": [] }
   ],
   "footer": [
+    {
+      "label": "Dernière soirée",
+      "target": { "type": "post", "post": "soiree-conviviale" },
+      "children": []
+    },
     { "label": "Contact", "target": { "type": "page", "page": "contact" }, "children": [] },
     {
       "label": "Mentions légales",

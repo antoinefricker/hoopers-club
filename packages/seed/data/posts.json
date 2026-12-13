@@ -1,0 +1,137 @@
+[
+  {
+    "title": "Calendrier de la saison 2027-2028",
+    "slug": "calendrier-saison-2027-2028",
+    "excerpt": null,
+    "status": "draft",
+    "publicationStartDate": null,
+    "publicationEndDate": null,
+    "scope": null,
+    "minRole": "public",
+    "seo": { "title": null, "description": null, "image": null },
+    "categories": ["communiques"],
+    "tags": [],
+    "blocks": [
+      {
+        "type": "markdown",
+        "minRole": "public",
+        "file": "content/blog/calendrier-saison-2027-2028/0.md"
+      }
+    ]
+  },
+  {
+    "title": "Informations aux membres",
+    "slug": "informations-membres",
+    "excerpt": null,
+    "status": "published",
+    "publicationStartDate": "2026-11-10T08:00:00.000Z",
+    "publicationEndDate": null,
+    "scope": null,
+    "minRole": "member",
+    "seo": { "title": null, "description": null, "image": null },
+    "categories": ["communiques"],
+    "tags": [],
+    "blocks": [
+      { "type": "markdown", "minRole": "public", "file": "content/blog/informations-membres/0.md" }
+    ]
+  },
+  {
+    "title": "Les seniors masculins enchaînent",
+    "slug": "recap-sm1",
+    "excerpt": null,
+    "status": "published",
+    "publicationStartDate": "2026-12-01T09:00:00.000Z",
+    "publicationEndDate": null,
+    "scope": "2026-sm1",
+    "minRole": "public",
+    "seo": { "title": null, "description": null, "image": null },
+    "categories": ["matchs"],
+    "tags": ["senior"],
+    "blocks": [{ "type": "markdown", "minRole": "public", "file": "content/blog/recap-sm1/0.md" }]
+  },
+  {
+    "title": "Une soirée conviviale réussie",
+    "slug": "soiree-conviviale",
+    "excerpt": null,
+    "status": "published",
+    "publicationStartDate": "2026-11-20T19:00:00.000Z",
+    "publicationEndDate": null,
+    "scope": null,
+    "minRole": "public",
+    "seo": { "title": null, "description": null, "image": "soiree-conviviale.png" },
+    "categories": ["vie-du-club"],
+    "tags": [],
+    "blocks": [
+      { "type": "markdown", "minRole": "public", "file": "content/blog/soiree-conviviale/0.md" },
+      { "type": "gallery", "minRole": "public", "images": ["soiree-conviviale.png"] }
+    ]
+  },
+  {
+    "title": "Stage de Noël annulé",
+    "slug": "stage-de-noel-annule",
+    "excerpt": null,
+    "status": "withdrawn",
+    "publicationStartDate": "2026-12-02T10:00:00.000Z",
+    "publicationEndDate": null,
+    "scope": null,
+    "minRole": "public",
+    "seo": { "title": null, "description": null, "image": null },
+    "categories": ["communiques"],
+    "tags": [],
+    "blocks": [
+      { "type": "markdown", "minRole": "public", "file": "content/blog/stage-de-noel-annule/0.md" }
+    ]
+  },
+  {
+    "title": "Retour sur le tournoi de Noël 2025",
+    "slug": "tournoi-de-noel-2025",
+    "excerpt": null,
+    "status": "published",
+    "publicationStartDate": "2025-12-10T10:00:00.000Z",
+    "publicationEndDate": "2025-12-31T23:00:00.000Z",
+    "scope": null,
+    "minRole": "public",
+    "seo": { "title": null, "description": null, "image": null },
+    "categories": ["vie-du-club"],
+    "tags": ["tournoi"],
+    "blocks": [
+      { "type": "markdown", "minRole": "public", "file": "content/blog/tournoi-de-noel-2025/0.md" }
+    ]
+  },
+  {
+    "title": "Tournoi de Noël 2027 : inscriptions",
+    "slug": "tournoi-de-noel-2027",
+    "excerpt": null,
+    "status": "published",
+    "publicationStartDate": "2027-11-15T08:00:00.000Z",
+    "publicationEndDate": null,
+    "scope": null,
+    "minRole": "public",
+    "seo": { "title": null, "description": null, "image": null },
+    "categories": ["communiques"],
+    "tags": ["tournoi"],
+    "blocks": [
+      { "type": "markdown", "minRole": "public", "file": "content/blog/tournoi-de-noel-2027/0.md" }
+    ]
+  },
+  {
+    "title": "Victoire des U13 face à Blainville",
+    "slug": "victoire-u13",
+    "excerpt": "Les U13 masculins s'imposent 52 à 47 à domicile, au terme d'un dernier quart-temps plein de suspense.",
+    "status": "published",
+    "publicationStartDate": "2026-12-06T18:00:00.000Z",
+    "publicationEndDate": null,
+    "scope": null,
+    "minRole": "public",
+    "seo": {
+      "title": null,
+      "description": "Les U13 masculins s'imposent à domicile dans un match serré.",
+      "image": "u13-masculins.png"
+    },
+    "categories": ["matchs"],
+    "tags": ["u13"],
+    "blocks": [
+      { "type": "markdown", "minRole": "public", "file": "content/blog/victoire-u13/0.md" }
+    ]
+  }
+]

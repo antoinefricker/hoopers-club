@@ -20,7 +20,7 @@ try {
   );
   console.log(
     result.status === 'imported'
-      ? `Imported the demo: ${result.pages} pages and ${result.images} images.`
+      ? `Imported the demo: ${result.pages} pages, ${result.posts} posts and ${result.images} images.`
       : result.reason,
   );
 } finally {

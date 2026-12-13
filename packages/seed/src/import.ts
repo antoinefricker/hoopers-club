@@ -13,6 +13,7 @@ import { uploadImage } from '@hoopers-club/core/media/mutations.server';
 import type { ImageStorage } from '@hoopers-club/core/media/storage.server';
 import { saveMenu } from '@hoopers-club/core/menus/mutations.server';
 import { createPage } from '@hoopers-club/core/pages/mutations.server';
+import { createCategory, createPost, createTag } from '@hoopers-club/core/posts/mutations.server';
 import { updateSiteSettings } from '@hoopers-club/core/site/mutations.server';
 import { type Database, schema } from '@hoopers-club/db';
 import { createAccount, LOCAL_ADMIN_PASSWORD } from '@hoopers-club/db/seed-admin';
@@ -22,7 +23,8 @@ import type { SeedBlock, SeedMenuItem, SeedPage } from './files';
 import { type ParsedSeed, SeedDataError, walkPages } from './read';
 
 export type ImportResult =
-  { status: 'imported'; pages: number; images: number } | { status: 'skipped'; reason: string };
+  | { status: 'imported'; pages: number; posts: number; images: number }
+  | { status: 'skipped'; reason: string };
 
 /**
  * Creates the demo. Stops, without touching anything, when the site already has a page: images
@@ -145,6 +147,42 @@ export async function runImport(
   let pageCount = 0;
   walkPages(data['pages.json'], () => (pageCount += 1));
 
+  // Categories and tags, then the posts with their layouts.
+  const categoryId = new Map<string, string>();
+  for (const category of data['categories.json']) {
+    categoryId.set(category.slug, (await createCategory(db, actor, category)).id);
+  }
+  const tagId = new Map<string, string>();
+  for (const tag of data['tags.json']) {
+    tagId.set(tag.slug, (await createTag(db, actor, tag)).id);
+  }
+  const postId = new Map<string, string>();
+  for (const post of data['posts.json']) {
+    const saved = await createPost(
+      db,
+      actor,
+      {
+        title: post.title,
+        slug: post.slug,
+        excerpt: post.excerpt,
+        publicationStatus: post.status,
+        publicationStartDate: post.publicationStartDate
+          ? new Date(post.publicationStartDate)
+          : null,
+        publicationEndDate: post.publicationEndDate ? new Date(post.publicationEndDate) : null,
+        scopeId: scopeOf(post.scope),
+        minRole: post.minRole,
+        categoryIds: post.categories.map((slug) => categoryId.get(slug)!),
+        tagIds: post.tags.map((slug) => tagId.get(slug)!),
+        seoTitle: post.seo.title,
+        seoDescription: post.seo.description,
+        seoImageId: imageOf(post.seo.image),
+      },
+      { expectedVersion: 1, blocks: post.blocks.map(blockOf) },
+    );
+    postId.set(post.slug, saved.post.id);
+  }
+
   // Menus.
   for (const key of ['main', 'footer'] as const) {
     const [menu] = await db.select().from(schema.menus).where(eq(schema.menus.key, key));
@@ -161,7 +199,9 @@ export async function runImport(
         const target =
           node.target.type === 'page'
             ? { type: 'page', pageId: pageId.get(node.target.page)! }
-            : node.target;
+            : node.target.type === 'post'
+              ? { type: 'post', postId: postId.get(node.target.post)! }
+              : node.target;
         items.push({ id, parentId, position, label: node.label, target });
         flatten(node.children, id);
       });
@@ -195,5 +235,10 @@ export async function runImport(
     );
   }
 
-  return { status: 'imported', pages: pageCount, images: data['images.json'].length };
+  return {
+    status: 'imported',
+    pages: pageCount,
+    posts: data['posts.json'].length,
+    images: data['images.json'].length,
+  };
 }

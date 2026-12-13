@@ -1,6 +1,6 @@
 // The shape of the files in `packages/seed/data`. The export writes them, the import reads them
 // through these schemas, and every reference between records is by natural key: a scope by its
-// name, an image by its file name, a page by its path.
+// name, an image by its file name, a page by its path, a post, a category and a tag by their slug.
 import { ASSIGNABLE_ROLES, ROLES } from '@hoopers-club/core/access/types';
 import { ROUTE_KEYS } from '@hoopers-club/core/menus/types';
 import { z } from 'zod';
@@ -111,6 +111,8 @@ const menuTargetSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('none') }),
   /** `page` is the path of a page; a deleted page cannot be exported. */
   z.strictObject({ type: z.literal('page'), page: z.string() }),
+  /** `post` is the slug of a post. */
+  z.strictObject({ type: z.literal('post'), post: text }),
   z.strictObject({ type: z.literal('url'), url: text }),
   z.strictObject({ type: z.literal('route'), route: z.enum(ROUTE_KEYS) }),
 ]);
@@ -134,6 +136,34 @@ export const menusFileSchema = z.strictObject({
   footer: z.array(menuItemSchema),
 });
 
+/** A category or a tag: the slug is its key, in the posts and in the filters of the blog. */
+export const taxonomyFileSchema = z.array(z.strictObject({ slug: text, label: text }));
+
+export const postsFileSchema = z.array(
+  z.strictObject({
+    title: text,
+    slug: text,
+    excerpt: text.nullable(),
+    status: z.enum(['draft', 'published', 'withdrawn']),
+    publicationStartDate: isoDate.nullable(),
+    publicationEndDate: isoDate.nullable(),
+    /** The name of a scope, or null for no scope. */
+    scope: text.nullable(),
+    /** A post has no parent to inherit from: the minimum role is always set. */
+    minRole: role,
+    seo: z.strictObject({
+      title: text.nullable(),
+      description: text.nullable(),
+      image: text.nullable(),
+    }),
+    /** Slugs of the categories and of the tags of `categories.json` and `tags.json`. */
+    categories: z.array(text),
+    tags: z.array(text),
+    blocks: z.array(blockSchema),
+  }),
+);
+export type SeedPost = z.infer<typeof postsFileSchema>[number];
+
 export const redirectsFileSchema = z.array(z.strictObject({ from: text, page: z.string() }));
 
 /** Every file of the data folder that is JSON, by name. */
@@ -145,6 +175,9 @@ export const JSON_FILES = {
   'images.json': imagesFileSchema,
   'pages.json': pagesFileSchema,
   'menus.json': menusFileSchema,
+  'categories.json': taxonomyFileSchema,
+  'tags.json': taxonomyFileSchema,
+  'posts.json': postsFileSchema,
   'redirects.json': redirectsFileSchema,
 } as const;
 
