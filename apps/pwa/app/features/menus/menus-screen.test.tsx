@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub, Link, useActionData, useLoaderData } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { findToast } from '../../../test/toast';
+import { findToast, getToasts } from '../../../test/toast';
 import type { MenuActionData } from './menu-editor';
 import { MenusScreen } from './menus-screen';
 
@@ -33,7 +33,9 @@ function renderScreen(options: {
   const Stub = createRoutesStub([
     {
       path: '/admin/menus',
-      loader: ({ request }) => {
+      loader: async ({ request }) => {
+        // The menu is read again after the save, a moment after the answer of the action.
+        await new Promise((resolve) => setTimeout(resolve, 50));
         const footer = new URL(request.url).searchParams.get('menu') === 'pied-de-page';
         return { menu: options.menus()[footer ? 'footer' : 'main'] };
       },
@@ -116,7 +118,9 @@ describe('MenusScreen', () => {
     await person.type(screen.getByLabelText('Libellé de l’élément 1'), 'Ma version');
     await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
-    expect(await findToast()).toHaveTextContent('modifié par une autre personne');
+    const toast = await findToast();
+    expect(toast).toHaveTextContent('modifié par une autre personne');
+    expect(toast).toHaveAttribute('data-type', 'error');
     expect(labels()).toEqual(['Ma version', 'Le club']);
   });
 
@@ -138,6 +142,11 @@ describe('MenusScreen', () => {
 
     expect(await screen.findByText('Le menu a été enregistré.')).toBeInTheDocument();
     await waitFor(() => expect(labels()).toEqual(['Enregistré v2']));
+    // The editor was made again from the saved menu: the answer is not told a second time. A toast
+    // shows up a moment after the effect that makes it, so a second one is waited for.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(getToasts()).toHaveLength(1);
+    expect(getToasts()[0]).toHaveAttribute('data-type', 'success');
   });
 
   it('sends the version that the first save made when it is saved again', async () => {
@@ -199,6 +208,8 @@ describe('MenusScreen', () => {
       await person.click(await screen.findByRole('button', { name: 'Ajouter un élément' }));
       await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
       expect(await screen.findByText('Le menu a été enregistré.')).toBeInTheDocument();
+      // The editor starts over from the saved menu, which is read a moment after the answer.
+      await waitFor(() => expect(labels()).toEqual(['Accueil']));
       await person.click(screen.getByRole('link', { name: 'Pied de page' }));
 
       expect(screen.queryByText('Quitter sans enregistrer ?')).not.toBeInTheDocument();

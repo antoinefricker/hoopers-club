@@ -106,14 +106,11 @@ describe('UsersList', () => {
     );
   });
 
-  it('keeps the search in the field and can clear it', () => {
+  it('keeps the search in the field, with no button to clear it', () => {
     renderList({ total: 3 }, { query: 'camille' });
 
     expect(screen.getByLabelText('Rechercher par nom ou par adresse email')).toHaveValue('camille');
-    expect(screen.getByRole('link', { name: 'Effacer la recherche' })).toHaveAttribute(
-      'href',
-      '/admin/utilisateurs',
-    );
+    expect(screen.queryByRole('link', { name: 'Effacer la recherche' })).not.toBeInTheDocument();
   });
 
   it('says so when nothing matches, or when there is nobody', () => {

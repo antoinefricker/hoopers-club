@@ -5,7 +5,7 @@ import { createRoutesStub } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { findToast } from '../../../test/toast';
-import { type MenuActionData, MenuEditor } from './menu-editor';
+import { MenuEditor } from './menu-editor';
 
 const page = (id: string, state: PageChoice['state'] = 'ok'): PageChoice => ({
   id,
@@ -67,15 +67,13 @@ type Saved = { menu: string; tree: { version: number; items: Record<string, unkn
 
 function renderEditor(
   value: MenuForEditing = menu(),
-  options: { result?: MenuActionData; onDirtyChange?(dirty: boolean): void } = {},
+  options: { onDirtyChange?(dirty: boolean): void } = {},
 ) {
   const submissions: Saved[] = [];
   const Stub = createRoutesStub([
     {
       path: '/admin/menus',
-      Component: () => (
-        <MenuEditor menu={value} result={options.result} onDirtyChange={options.onDirtyChange} />
-      ),
+      Component: () => <MenuEditor menu={value} onDirtyChange={options.onDirtyChange} />,
       action: async ({ request }) => {
         const form = await request.formData();
         submissions.push({
@@ -171,15 +169,20 @@ describe('MenuEditor', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((header) => header.textContent),
-    ).toEqual(['Libellé', 'Type de lien', 'Lien', 'Actions']);
+    ).toEqual(['Libellé', 'Statut', 'Type de lien', 'Lien', 'Actions']);
     const cells = (path: string) =>
       within(screen.getByRole('row', { name: new RegExp(`^Élément ${path} :`) }))
         .getAllByRole('cell')
         .map((cell) => cell.textContent);
-    expect(cells('1').slice(0, 3)).toEqual(['Accueil', 'Page du site', 'Page accueil (/accueil)']);
-    expect(cells('2').slice(0, 3)).toEqual(['Le club', 'Titre sans lien', '']);
-    expect(cells('2.2').slice(0, 3)).toEqual(['Externe', 'Adresse externe', 'https://example.com']);
-    expect(cells('3').slice(0, 3)).toEqual(['Contact', 'Page intégrée', 'Connexion']);
+    expect(cells('1').slice(0, 4)).toEqual(['Accueil', '', 'Page du site', 'Page accueil']);
+    expect(cells('2').slice(0, 4)).toEqual(['Le club', '', 'Titre sans lien', '']);
+    expect(cells('2.2').slice(0, 4)).toEqual([
+      'Externe',
+      '',
+      'Adresse externe',
+      'https://example.com',
+    ]);
+    expect(cells('3').slice(0, 4)).toEqual(['Contact', '', 'Page intégrée', 'Connexion']);
   });
 
   it('shows an empty menu as empty', () => {
@@ -190,7 +193,7 @@ describe('MenuEditor', () => {
   });
 
   describe('the state of the pages', () => {
-    it('flags a page that is not public, and says nothing about a public one', () => {
+    it('shows the status of each page that is not public, and nothing for a public one', () => {
       renderEditor(
         menu({
           items: [
@@ -203,21 +206,41 @@ describe('MenuEditor', () => {
         }),
       );
 
-      const badge = (path: string) =>
+      expect(screen.getByRole('columnheader', { name: 'Statut' })).toBeInTheDocument();
+      const row = (path: string) =>
         within(screen.getByRole('row', { name: new RegExp(`^Élément ${path} :`) }));
-      expect(badge('1').queryByText(/Brouillon|Retirée|Programmée|Expirée|supprimée/)).toBeNull();
-      expect(
-        badge('2').getByText('Brouillon', { selector: '[data-slot=badge]' }),
-      ).toBeInTheDocument();
-      expect(
-        badge('3').getByText('Retirée', { selector: '[data-slot=badge]' }),
-      ).toBeInTheDocument();
-      expect(
-        badge('4').getByText('Programmée', { selector: '[data-slot=badge]' }),
-      ).toBeInTheDocument();
-      expect(
-        badge('5').getByText('Expirée', { selector: '[data-slot=badge]' }),
-      ).toBeInTheDocument();
+      // The badge is compact: an icon, with the label for screen readers and as a tooltip.
+      expect(row('1').queryByText(/Publiée|Brouillon|Retirée|Programmée|Expirée/)).toBeNull();
+      for (const [path, label] of [
+        ['2', 'Brouillon'],
+        ['3', 'Retirée'],
+        ['4', 'Programmée'],
+        ['5', 'Expirée'],
+      ] as const) {
+        const badge = row(path)
+          .getByText(label, { selector: '.sr-only' })
+          .closest('[data-slot=badge]');
+        expect(badge).toHaveAttribute('data-compact', 'true');
+        expect(badge).toHaveAttribute('title', label);
+      }
+    });
+
+    it('shows no status for an item that does not point to a page', () => {
+      renderEditor(
+        menu({
+          items: [
+            entry('a', 'Titre', { target: { type: 'none' } }),
+            entry('b', 'Externe', { position: 1, target: { type: 'url', url: 'https://x.fr' } }),
+          ],
+        }),
+      );
+
+      for (const path of ['1', '2']) {
+        const row = within(screen.getByRole('row', { name: new RegExp(`^Élément ${path} :`) }));
+        expect(
+          row.queryByText(/Publiée|Brouillon|Retirée|Programmée|Expirée|supprimée/),
+        ).toBeNull();
+      }
     });
 
     it('flags a page that was deleted, and asks to pick another or remove the item', async () => {
@@ -230,9 +253,7 @@ describe('MenuEditor', () => {
       );
       await edit('1');
 
-      expect(
-        screen.getByText('Page supprimée', { selector: '[data-slot=badge]' }),
-      ).toBeInTheDocument();
+      expect(screen.getByText('Page supprimée').closest('[data-slot=badge]')).toBeInTheDocument();
       expect(screen.getByText(/Choisissez une page\./)).toBeInTheDocument();
       expect(screen.getByLabelText('Page de l’élément 1')).toHaveValue('');
     });
@@ -241,12 +262,13 @@ describe('MenuEditor', () => {
       const person = userEvent.setup();
       renderEditor();
       await edit('1');
+      const status = () => within(screen.getByRole('row', { name: /^Élément 1 :/ }));
 
       await person.selectOptions(screen.getByLabelText('Page de l’élément 1'), 'brouillon');
 
-      expect(screen.getByText('Brouillon', { selector: '[data-slot=badge]' })).toBeInTheDocument();
+      expect(status().getByText('Brouillon', { selector: '.sr-only' })).toBeInTheDocument();
       await person.selectOptions(screen.getByLabelText('Page de l’élément 1'), 'accueil');
-      expect(screen.queryByText('Brouillon', { selector: '[data-slot=badge]' })).toBeNull();
+      expect(status().queryByText('Brouillon', { selector: '.sr-only' })).toBeNull();
     });
 
     it('lists the pages in tree order, with their address', async () => {
@@ -576,20 +598,6 @@ describe('MenuEditor', () => {
       expect(submissions).toEqual([]);
       expect(screen.getByText('Saisissez un libellé.')).toBeInTheDocument();
       expect(screen.getByText('Choisissez une page.')).toBeInTheDocument();
-    });
-
-    it('shows the answer of the last save in a success toast', async () => {
-      renderEditor(menu(), { result: { ok: true, message: 'Le menu a été enregistré.' } });
-      const toast = await findToast();
-      expect(toast).toHaveTextContent('Le menu a été enregistré.');
-      expect(toast).toHaveAttribute('data-type', 'success');
-    });
-
-    it('shows a refusal in an error toast', async () => {
-      renderEditor(menu(), { result: { ok: false, message: 'Ce menu a été modifié.' } });
-      const toast = await findToast();
-      expect(toast).toHaveTextContent('Ce menu a été modifié.');
-      expect(toast).toHaveAttribute('data-type', 'error');
     });
   });
 

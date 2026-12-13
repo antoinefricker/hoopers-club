@@ -11,6 +11,7 @@ import {
   AppWindowIcon,
   ExternalLinkIcon,
   FileTextIcon,
+  FileXIcon,
   FolderIcon,
   type LucideIcon,
   PencilIcon,
@@ -53,8 +54,9 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
-import { useActionToast } from '~/hooks/use-action-toast';
 
+import type { PublicationState } from '../pages/publication';
+import { PublicationBadge } from '../pages/publication-badge';
 import {
   canAddItem,
   type DraftItem,
@@ -72,8 +74,6 @@ export type MenuActionData = { ok: boolean; message: string } | undefined;
 
 type MenuEditorProps = {
   menu: MenuForEditing;
-  /** What the action answers to the last save. */
-  result: MenuActionData;
   /** Tells the host whether there are unsaved changes, so that it can guard against leaving. */
   onDirtyChange?(dirty: boolean): void;
 };
@@ -93,14 +93,33 @@ const TARGET_ICONS: Record<MenuTarget['type'], LucideIcon> = {
   route: AppWindowIcon,
 };
 
-/** The badge of a page that is not public: why the item is not shown on the site. */
-const STATE_LABELS: Record<Exclude<PageState, 'ok'>, string> = {
-  draft: 'Brouillon',
-  withdrawn: 'Retirée',
-  scheduled: 'Programmée',
-  expired: 'Expirée',
-  deleted: 'Page supprimée',
+/** The publication state of each page that is not public: what the badge tells. */
+const PUBLICATION_OF_PAGE: Record<
+  Exclude<PageState, 'ok' | 'deleted'>,
+  Exclude<PublicationState, 'published'>
+> = {
+  draft: 'draft',
+  withdrawn: 'withdrawn',
+  scheduled: 'scheduled',
+  expired: 'expired',
 };
+
+/**
+ * The publication status of the page an item points to, as a compact badge. Nothing is shown for an
+ * item that does not point to a page, nor for a public page: only what keeps an item off the site.
+ */
+function StatusBadge({ state }: { state: PageState | null }): ReactElement | null {
+  if (state === null || state === 'ok') return null;
+  if (state === 'deleted') {
+    return (
+      <Badge variant="destructive" title="Page supprimée" className="size-6 px-0">
+        <FileXIcon aria-hidden="true" />
+        <span className="sr-only">Page supprimée</span>
+      </Badge>
+    );
+  }
+  return <PublicationBadge compact state={PUBLICATION_OF_PAGE[state]} />;
+}
 
 /** The default target when the type of an item changes. */
 function emptyTarget(type: MenuTarget['type']): MenuTarget {
@@ -145,11 +164,11 @@ type ItemRowProps = {
   dispatch(action: Parameters<typeof treeReducer>[1]): void;
 };
 
-/** What a link points to, in words: the page and its address, the address, or the built-in page. */
+/** What a link points to, in words: the title of the page, the address, or the built-in page. */
 function targetSummary(target: MenuTarget, page: PageChoice | null | undefined): string {
   switch (target.type) {
     case 'page':
-      return page ? `${page.title} (/${page.path})` : '';
+      return page ? page.title : '';
     case 'url':
       return target.url;
     case 'route':
@@ -215,15 +234,16 @@ function ItemRow({
             ) : (
               <span className="font-medium break-words">{name}</span>
             )}
-            {pageState && pageState !== 'ok' && (
-              <Badge variant={pageState === 'deleted' ? 'destructive' : 'secondary'}>
-                {STATE_LABELS[pageState]}
-              </Badge>
-            )}
             {/* The children folded away while the item is moved are counted. */}
             {folded > 0 && <span className="text-sm text-muted-foreground">(+ {folded})</span>}
           </div>
           {problems?.label && <p className="text-sm text-destructive">{problems.label}</p>}
+        </div>
+      </TableCell>
+
+      <TableCell className="w-[30px] max-w-[30px] min-w-[30px] px-0 align-top">
+        <div className="flex justify-center">
+          <StatusBadge state={pageState} />
         </div>
       </TableCell>
 
@@ -332,11 +352,9 @@ function ItemRow({
           )}
           {!expanded && <span className="break-all">{targetSummary(target, page)}</span>}
           {problems?.target && <p className="text-sm text-destructive">{problems.target}</p>}
-          {pageState && pageState !== 'ok' && !problems?.target && (
+          {pageState === 'deleted' && !problems?.target && (
             <p className="text-sm text-muted-foreground">
-              {pageState === 'deleted'
-                ? 'Cette page n’existe plus : choisissez-en une autre ou supprimez l’élément.'
-                : 'Cet élément n’est pas affiché sur le site tant que la page n’est pas publiée.'}
+              Cette page n’existe plus : choisissez-en une autre ou supprimez l’élément.
             </p>
           )}
         </div>
@@ -375,8 +393,7 @@ function ItemRow({
  * sideways (or with the arrows left and right) to change their level. A bad item is flagged and the
  * form is not sent until it is fixed.
  */
-export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): ReactElement {
-  useActionToast(result);
+export function MenuEditor({ menu, onDirtyChange }: MenuEditorProps): ReactElement {
   const [state, dispatch] = useReducer(treeReducer, menu, initialTreeState);
   const navigation = useNavigation();
   const saving = navigation.state === 'submitting';
@@ -441,6 +458,9 @@ export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): Re
             <TableHeader>
               <TableRow>
                 <TableHead className="w-[260px] max-w-[260px] min-w-[260px]">Libellé</TableHead>
+                <TableHead className="w-[30px] max-w-[30px] min-w-[30px] px-0">
+                  <span className="sr-only">Statut</span>
+                </TableHead>
                 <TableHead className="w-[220px] max-w-[220px] min-w-[220px]">
                   Type de lien
                 </TableHead>

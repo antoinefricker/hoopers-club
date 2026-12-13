@@ -15,7 +15,14 @@ import {
   renameScope,
   revokeRole,
 } from './mutations.server';
-import { getActor, getAssignments, getUser, listScopes, listUsers } from './queries.server';
+import {
+  getActor,
+  getAssignments,
+  getUser,
+  listScopes,
+  listScopesPage,
+  listUsers,
+} from './queries.server';
 import type { Assignment } from './types';
 
 const {
@@ -216,6 +223,30 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         blockTypeRuleCount: 0,
         pageCount: 0,
       });
+    });
+
+    it('finds scopes by a part of their label or identifier, whatever the case', async () => {
+      const scopeId = await createTestScope('searchable');
+
+      const byLabel = await listScopesPage(db, { query: shown('searchable').toUpperCase() });
+      const byName = await listScopesPage(db, { query: ` ${label('searchable')} ` });
+      const none = await listScopesPage(db, { query: `absent-${suffix}` });
+
+      expect(byLabel.scopes.map((scope) => scope.id)).toEqual([scopeId]);
+      expect(byLabel.total).toBe(1);
+      expect(byName.scopes.map((scope) => scope.id)).toEqual([scopeId]);
+      expect(none).toMatchObject({ scopes: [], total: 0 });
+    });
+
+    it('pages the scopes, with the total of the whole search', async () => {
+      for (const name of ['paged-a', 'paged-b', 'paged-c']) await createTestScope(name);
+
+      const first = await listScopesPage(db, { query: `paged-`, page: 1, pageSize: 2 });
+      const second = await listScopesPage(db, { query: `paged-`, page: 2, pageSize: 2 });
+
+      expect(first).toMatchObject({ total: 3, page: 1, pageSize: 2 });
+      expect(first.scopes.map((scope) => scope.name)).toEqual([label('paged-a'), label('paged-b')]);
+      expect(second.scopes.map((scope) => scope.name)).toEqual([label('paged-c')]);
     });
 
     it('counts the images that use a scope', async () => {

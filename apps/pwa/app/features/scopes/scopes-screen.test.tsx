@@ -4,7 +4,7 @@ import { createRoutesStub, useActionData } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { findToast } from '../../../test/toast';
-import { type ScopesActionData, ScopesScreen } from './scopes-screen';
+import { type ScopesActionData, scopesPageUrl, ScopesScreen } from './scopes-screen';
 
 const scopes = [
   {
@@ -64,6 +64,9 @@ function renderScreen(
   options: {
     result?: ScopesActionData;
     list?: typeof scopes;
+    query?: string;
+    total?: number;
+    pageNumber?: number;
     /** What the action answers; with several, one per submission, the last one repeating. */
     answer?: ScopesActionData | ScopesActionData[];
   } = {},
@@ -74,7 +77,18 @@ function renderScreen(
       path: '/admin/perimetres',
       Component: () => {
         const answered = useActionData() as ScopesActionData;
-        return <ScopesScreen scopes={options.list ?? scopes} result={answered ?? options.result} />;
+        return (
+          <ScopesScreen
+            page={{
+              scopes: options.list ?? scopes,
+              total: options.total ?? (options.list ?? scopes).length,
+              page: options.pageNumber ?? 1,
+              pageSize: 20,
+            }}
+            query={options.query}
+            result={answered ?? options.result}
+          />
+        );
       },
       action: async ({ request }) => {
         submissions.push(Object.fromEntries(await request.formData()) as Record<string, string>);
@@ -93,7 +107,46 @@ async function openCreateForm(person: ReturnType<typeof userEvent.setup>) {
   await screen.findByLabelText('Libellé du nouveau périmètre');
 }
 
+describe('scopesPageUrl', () => {
+  it.each([
+    ['', 1, '/admin/perimetres'],
+    ['', 3, '/admin/perimetres?page=3'],
+    ['jeunes', 1, '/admin/perimetres?q=jeunes'],
+    ['a b&c', 2, '/admin/perimetres?q=a+b%26c&page=2'],
+  ])('keeps the search and the page in the address (%j, page %i)', (query, page, expected) => {
+    expect(scopesPageUrl(query, page)).toBe(expected);
+  });
+});
+
 describe('ScopesScreen', () => {
+  it('counts the scopes shown and links to the other pages, keeping the search', () => {
+    renderScreen({ query: 'part', total: 45, pageNumber: 2 });
+
+    const nav = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(screen.getByText(/Périmètres 21 à 40 sur 45/)).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Page 3' })).toHaveAttribute(
+      'href',
+      '/admin/perimetres?q=part&page=3',
+    );
+  });
+
+  it('shows the search with the typed text, with no button to clear it', () => {
+    renderScreen({ query: 'part' });
+
+    expect(
+      screen.getByRole('searchbox', { name: 'Rechercher par libellé ou par identifiant' }),
+    ).toHaveValue('part');
+    expect(screen.queryByRole('link', { name: 'Effacer la recherche' })).not.toBeInTheDocument();
+  });
+
+  it('says that nothing matches the search, when it finds no scope', () => {
+    renderScreen({ list: [], query: 'zzz' });
+
+    expect(
+      screen.getByText('Aucun périmètre ne correspond à cette recherche.'),
+    ).toBeInTheDocument();
+  });
+
   it('lists the scopes by label, with their identifier and what uses each', () => {
     renderScreen();
 
