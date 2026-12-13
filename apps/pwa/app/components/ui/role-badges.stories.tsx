@@ -3,7 +3,7 @@ import { ROLES } from '@hoopers-club/core/access/types';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { cn } from 'cn';
 import { Eye, Globe, type LucideIcon, PencilLine, ShieldCheck, UserCog, Users } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, Fragment } from 'react';
 
 import { Badge } from '~/components/ui/badge';
 import { ROLE_LABELS } from '~/features/access/roles';
@@ -34,18 +34,9 @@ const PROPOSAL: Record<Role, Proposal> = {
   public: { icon: Globe, variant: 'info', meaning: 'Visiteur sans compte' },
 };
 
-function RoleBadge({
-  level,
-  compact = false,
-  scope,
-}: {
-  level: Role;
-  compact?: boolean;
-  /** The scope it is limited to, or nothing for a global role. */
-  scope?: string;
-}) {
+function RoleBadge({ level, compact = false }: { level: Role; compact?: boolean }) {
   const { icon: Icon, variant } = PROPOSAL[level];
-  const label = scope ? `${ROLE_LABELS[level]} · ${scope}` : ROLE_LABELS[level];
+  const label = ROLE_LABELS[level];
   return (
     <Badge
       variant={variant}
@@ -88,29 +79,13 @@ export const Roles: Story = {
 /** The same, with what each role stands for. */
 export const Legend: Story = {
   render: () => (
-    <table className="text-sm">
-      <tbody>
-        {ROLES.map((role) => (
-          <tr key={role}>
-            <td className="py-1 pr-6">
-              <RoleBadge level={role} />
-            </td>
-            <td className="py-1 text-muted-foreground">{PROPOSAL[role].meaning}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  ),
-};
-
-/** Roles given on a scope, as the users list shows them ("Éditeur · Partenaires"). */
-export const WithScope: Story = {
-  render: () => (
-    <div className={cell}>
-      <RoleBadge level="admin" scope="global" />
-      <RoleBadge level="manager" scope="Partenaires" />
-      <RoleBadge level="editor" scope="Jeunes" />
-      <RoleBadge level="member" scope="Jeunes" />
+    <div className="grid grid-cols-[max-content_1fr] items-center gap-x-12 gap-y-4 text-sm">
+      {ROLES.map((role) => (
+        <Fragment key={role}>
+          <RoleBadge level={role} />
+          <span className="text-muted-foreground">{PROPOSAL[role].meaning}</span>
+        </Fragment>
+      ))}
     </div>
   ),
 };
