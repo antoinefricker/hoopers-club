@@ -174,12 +174,7 @@ describe('MenuEditor', () => {
       within(screen.getByRole('row', { name: new RegExp(`^Élément ${path} :`) }))
         .getAllByRole('cell')
         .map((cell) => cell.textContent);
-    expect(cells('1').slice(0, 4)).toEqual([
-      'Accueil',
-      '',
-      'Page du site',
-      'Page accueil (/accueil)',
-    ]);
+    expect(cells('1').slice(0, 4)).toEqual(['Accueil', '', 'Page du site', 'Page accueil']);
     expect(cells('2').slice(0, 4)).toEqual(['Le club', '', 'Titre sans lien', '']);
     expect(cells('2.2').slice(0, 4)).toEqual([
       'Externe',

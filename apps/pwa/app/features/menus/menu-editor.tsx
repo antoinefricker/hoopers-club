@@ -164,11 +164,11 @@ type ItemRowProps = {
   dispatch(action: Parameters<typeof treeReducer>[1]): void;
 };
 
-/** What a link points to, in words: the page and its address, the address, or the built-in page. */
+/** What a link points to, in words: the title of the page, the address, or the built-in page. */
 function targetSummary(target: MenuTarget, page: PageChoice | null | undefined): string {
   switch (target.type) {
     case 'page':
-      return page ? `${page.title} (/${page.path})` : '';
+      return page ? page.title : '';
     case 'url':
       return target.url;
     case 'route':
