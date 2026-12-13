@@ -82,6 +82,7 @@ test.describe('who can enter the administration', () => {
       '/admin/invitations',
       '/admin/perimetres',
       '/admin/types-de-blocs',
+      '/admin/redirections',
     ]) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(403);
@@ -106,6 +107,7 @@ test.describe('who can enter the administration', () => {
     expect((await page.goto('/admin/invitations'))?.status()).toBe(200);
     expect((await page.goto('/admin/perimetres'))?.status()).toBe(403);
     expect((await page.goto('/admin/types-de-blocs'))?.status()).toBe(403);
+    expect((await page.goto('/admin/redirections'))?.status()).toBe(403);
   });
 
   test('an admin sees every section', async ({ page, makeAccount }) => {
@@ -121,6 +123,7 @@ test.describe('who can enter the administration', () => {
       'Types de blocs',
       'En-tête du site',
       'Menus',
+      'Redirections',
       'Utilisateurs',
       'Invitations',
       'Périmètres',
@@ -506,6 +509,7 @@ test.describe('a manager limited to a scope', () => {
     expect(await rolesOf(database, boss.email)).toEqual(['admin']);
     expect((await page.goto('/admin/perimetres'))?.status()).toBe(403);
     expect((await page.goto('/admin/types-de-blocs'))?.status()).toBe(403);
+    expect((await page.goto('/admin/redirections'))?.status()).toBe(403);
   });
 });
 

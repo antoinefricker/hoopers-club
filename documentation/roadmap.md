@@ -160,3 +160,9 @@ Sentry (EU region), `pino` logging, security headers and CSP, and a review of ra
 - The items of a menu are moved with the drag and drop of the page list: between rows, and between levels with a sideways drag or the arrows. The up, down, indent and outdent buttons are removed.
 - The projection of a drop and the drag UI (sensors, handle, announcements) are extracted from the page list and shared by both screens.
 - No schema, no change in `packages/core`. Reference: [018-menu-drag-and-drop-12-2026.md](plans/018-menu-drag-and-drop-12-2026.md).
+
+### 021 Redirects administration
+
+- An admin-only section, `/admin/redirections`, that lists the redirects recorded by the pages module (search and pagination), creates them by hand, edits their old address and target page (drafts excluded), and deletes them.
+- A new core module `packages/core/src/redirects/`.
+- No schema. Reference: [021-redirects-admin-12-2026.md](plans/021-redirects-admin-12-2026.md).

@@ -7,6 +7,7 @@ import {
 import type { Actor } from '@hoopers-club/core/access/types';
 import { canManageBlockTypeRules } from '@hoopers-club/core/layouts/rules';
 import { canManageMenus } from '@hoopers-club/core/menus/rules';
+import { canManageRedirects } from '@hoopers-club/core/redirects/rules';
 import { canManageSiteSettings } from '@hoopers-club/core/site/rules';
 
 /** What a user may reach in the administration. It only decides what the navigation shows. */
@@ -19,6 +20,7 @@ export type AdminPermissions = {
   blockTypes: boolean;
   siteHeader: boolean;
   menus: boolean;
+  redirects: boolean;
 };
 
 export type AdminNavItem = {
@@ -31,7 +33,8 @@ export type AdminNavItem = {
     | 'scopes'
     | 'blockTypes'
     | 'siteHeader'
-    | 'menus';
+    | 'menus'
+    | 'redirects';
   label: string;
   /** The titled section of the menu this item belongs to; none for an item on its own. */
   section?: string;
@@ -43,7 +46,7 @@ export type AdminNavItem = {
 /**
  * The sections of the administration for this actor: editors and above use the pages and the media
  * library,
- * managers and admins manage users and invitations, admins also manage scopes and block types. Every route still
+ * managers and admins manage users and invitations, admins also manage scopes, block types and redirects. Every route still
  * checks the rank itself.
  */
 export function adminPermissions(actor: Actor): AdminPermissions {
@@ -57,13 +60,14 @@ export function adminPermissions(actor: Actor): AdminPermissions {
     blockTypes: canManageBlockTypeRules(actor).allowed,
     siteHeader: canManageSiteSettings(actor),
     menus: canManageMenus(actor),
+    redirects: canManageRedirects(actor),
   };
 }
 
 const CONTENT_SECTION = 'Contenus';
 const ACCESS_SECTION = 'Accès';
 
-/** The navigation items for these permissions, in display order: the content sections (pages, media, block types, site header) are grouped under "Contenus" and the access ones (users, invitations, scopes) under "Accès". */
+/** The navigation items for these permissions, in display order: the content sections (pages, media, block types, site header, menus, redirects) are grouped under "Contenus" and the access ones (users, invitations, scopes) under "Accès". */
 export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
   const items: AdminNavItem[] = [
     {
@@ -116,6 +120,16 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
       section: CONTENT_SECTION,
       to: '/admin/menus',
       description: 'Choisir les liens du menu principal et du pied de page du site.',
+    });
+  }
+  if (permissions.redirects) {
+    items.push({
+      key: 'redirects',
+      label: 'Redirections',
+      section: CONTENT_SECTION,
+      to: '/admin/redirections',
+      description:
+        'Consulter, créer, modifier ou supprimer les anciennes adresses qui renvoient vers une page.',
     });
   }
   if (permissions.users) {

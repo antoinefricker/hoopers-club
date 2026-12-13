@@ -18,3 +18,4 @@
 | 018   | [Menu item drag and drop](018-menu-drag-and-drop-12-2026.md)                                      | Done   |
 | 019   | [Toast feedback](019-toast-feedback-12-2026.md)                                                   | Done   |
 | 020   | [Role/scope pairs: invitations and user assignments](020-multi-assignment-invitations-12-2026.md) | Done   |
+| 021   | [Redirects administration](021-redirects-admin-12-2026.md)                                        | Done   |

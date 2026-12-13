@@ -40,6 +40,7 @@ const none = {
   blockTypes: false,
   siteHeader: false,
   menus: false,
+  redirects: false,
 };
 
 describe('AdminLayout', () => {
@@ -61,6 +62,7 @@ describe('AdminLayout', () => {
       blockTypes: false,
       siteHeader: false,
       menus: false,
+      redirects: false,
     });
 
     expect(screen.getByRole('link', { name: 'Mon compte' })).toHaveAttribute(
@@ -91,6 +93,7 @@ describe('AdminLayout', () => {
       blockTypes: false,
       siteHeader: false,
       menus: false,
+      redirects: false,
     });
 
     const navigation = screen.getByRole('list', { name: 'Administration' });
@@ -114,6 +117,7 @@ describe('AdminLayout', () => {
       blockTypes: false,
       siteHeader: false,
       menus: false,
+      redirects: false,
     });
 
     const navigation = screen.getByRole('list', { name: 'Administration' });
@@ -134,6 +138,7 @@ describe('AdminLayout', () => {
         blockTypes: true,
         siteHeader: true,
         menus: true,
+        redirects: true,
       },
       '/admin/utilisateurs',
     );
@@ -157,6 +162,7 @@ describe('AdminLayout', () => {
       blockTypes: true,
       siteHeader: true,
       menus: true,
+      redirects: true,
     });
 
     expect(screen.getByRole('link', { name: 'Tableau de bord' })).toHaveAttribute(
@@ -177,6 +183,7 @@ describe('AdminLayout', () => {
       blockTypes: false,
       siteHeader: false,
       menus: false,
+      redirects: false,
     });
 
     await person.tab();
@@ -199,6 +206,7 @@ describe('AdminLayout', () => {
       blockTypes: true,
       siteHeader: true,
       menus: true,
+      redirects: true,
     });
 
     const section = screen.getByRole('list', { name: 'Contenus' });
@@ -206,7 +214,7 @@ describe('AdminLayout', () => {
       within(section)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Pages', 'Médias', 'Types de blocs', 'En-tête du site', 'Menus']);
+    ).toEqual(['Pages', 'Médias', 'Types de blocs', 'En-tête du site', 'Menus', 'Redirections']);
     expect(within(section).queryByText('Utilisateurs')).not.toBeInTheDocument();
   });
 
@@ -220,6 +228,7 @@ describe('AdminLayout', () => {
       blockTypes: false,
       siteHeader: false,
       menus: false,
+      redirects: false,
     });
 
     expect(screen.queryByText('Contenus')).not.toBeInTheDocument();
@@ -235,6 +244,7 @@ describe('AdminLayout', () => {
       blockTypes: false,
       siteHeader: false,
       menus: false,
+      redirects: false,
     });
 
     const section = screen.getByRole('list', { name: 'Accès' });

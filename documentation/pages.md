@@ -49,6 +49,7 @@ Dates are typed in Europe/Paris time in `datetime-local` fields and stored in UT
 - A rename or a move of a page that is **not a draft** records a redirect from every old path of the page and its descendants. A draft was never public (the database does not remember if a draft was published before, so "not a draft" stands for "was public"), and the home page has no path to leave.
 - A page that takes a path removes the redirect that used it: the page wins.
 - Deleting a page deletes its redirects; the old links answer `404`.
+- A global admin manages redirects in **Contenus › Redirections** (`/admin/redirections`, plan 021): list with search and pagination, create, edit (old address and target page) and delete. The module is `packages/core/src/redirects/`. The old address is stored like a page path (no slash at either end, lowercase, slug segments, 3 levels at most, first segment not reserved). It cannot be the path of a page (the page wins) nor of another redirect, and the target is a page that is not a draft. A redirect whose page is later set back to draft stays in the list, flagged, and must get a new target when saved again.
 - A redirect is followed only when the target page would be readable, or would ask the visitor to sign in. Otherwise the old path answers `404`, so a redirect never shows that a hidden page exists.
 
 ## Rights

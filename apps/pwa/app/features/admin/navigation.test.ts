@@ -24,6 +24,7 @@ describe('adminPermissions', () => {
         blockTypes: boolean;
         siteHeader: boolean;
         menus: boolean;
+        redirects: boolean;
       },
     ]
   >([
@@ -39,6 +40,7 @@ describe('adminPermissions', () => {
         blockTypes: false,
         siteHeader: false,
         menus: false,
+        redirects: false,
       },
     ],
     [
@@ -53,6 +55,7 @@ describe('adminPermissions', () => {
         blockTypes: false,
         siteHeader: false,
         menus: false,
+        redirects: false,
       },
     ],
     [
@@ -67,6 +70,7 @@ describe('adminPermissions', () => {
         blockTypes: false,
         siteHeader: false,
         menus: true,
+        redirects: false,
       },
     ],
     [
@@ -81,6 +85,7 @@ describe('adminPermissions', () => {
         blockTypes: false,
         siteHeader: false,
         menus: false,
+        redirects: false,
       },
     ],
     [
@@ -95,6 +100,7 @@ describe('adminPermissions', () => {
         blockTypes: true,
         siteHeader: true,
         menus: true,
+        redirects: true,
       },
     ],
   ])('for %s', (_label, actor, expected) => {
@@ -126,6 +132,7 @@ describe('adminNavigation', () => {
       'Types de blocs',
       'En-tête du site',
       'Menus',
+      'Redirections',
       'Utilisateurs',
       'Invitations',
       'Périmètres',
@@ -142,6 +149,7 @@ describe('adminNavigation', () => {
       blockTypes: true,
       siteHeader: true,
       menus: true,
+      redirects: true,
     });
 
     expect(items.map((item) => item.to)).toEqual([
@@ -151,6 +159,7 @@ describe('adminNavigation', () => {
       '/admin/types-de-blocs',
       '/admin/entete',
       '/admin/menus',
+      '/admin/redirections',
       '/admin/utilisateurs',
       '/admin/invitations',
       '/admin/perimetres',
@@ -167,12 +176,13 @@ describe('adminNavigation', () => {
       blockTypes: false,
       siteHeader: false,
       menus: false,
+      redirects: false,
     });
 
     expect(items.map((item) => item.key)).toEqual(['dashboard', 'scopes']);
   });
 
-  it('groups pages, media, block types, the site header and menus under "Contenus" and users, invitations and scopes under "Accès"', () => {
+  it('groups pages, media, block types, the site header, menus and redirections under "Contenus" and users, invitations and scopes under "Accès"', () => {
     const items = adminNavigation({
       pages: true,
       media: true,
@@ -182,6 +192,7 @@ describe('adminNavigation', () => {
       blockTypes: true,
       siteHeader: true,
       menus: true,
+      redirects: true,
     });
 
     expect(items.filter((item) => item.section === 'Contenus').map((item) => item.label)).toEqual([
@@ -190,6 +201,7 @@ describe('adminNavigation', () => {
       'Types de blocs',
       'En-tête du site',
       'Menus',
+      'Redirections',
     ]);
     expect(items.filter((item) => item.section === 'Accès').map((item) => item.label)).toEqual([
       'Utilisateurs',
