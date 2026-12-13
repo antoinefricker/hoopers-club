@@ -5,9 +5,11 @@ import {
   assignmentSchema,
   emailSchema,
   invitationSchema,
+  MAX_INVITATION_ASSIGNMENTS,
   scopeInputSchema,
   scopeLabelSchema,
   scopeNameSchema,
+  updateInvitationAssignmentsSchema,
 } from './schemas';
 import { ASSIGNABLE_ROLES } from './types';
 
@@ -156,43 +158,100 @@ describe('emailSchema', () => {
 });
 
 describe('invitationSchema', () => {
+  const otherScopeId = '22222222-2222-4222-8222-222222222222';
+  const email = 'a@club.example';
+
   it.each([
-    { email: 'a@club.example', role: null, scopeId: null },
-    { email: 'a@club.example', role: 'manager', scopeId: null },
-    { email: 'a@club.example', role: 'editor', scopeId },
-    { email: 'a@club.example', role: 'member', scopeId },
-    { email: 'a@club.example', role: 'admin', scopeId: null },
-  ])('accepts %j', (value) => {
-    expect(invitationSchema.safeParse(value).success).toBe(true);
+    [],
+    [{ role: 'manager', scopeId: null }],
+    [{ role: 'editor', scopeId }],
+    [{ role: 'admin', scopeId: null }],
+    [
+      { role: 'editor', scopeId },
+      { role: 'editor', scopeId: otherScopeId },
+      { role: 'member', scopeId },
+      { role: 'manager', scopeId: null },
+    ],
+  ])('accepts the assignments %j', (...assignments) => {
+    expect(invitationSchema.safeParse({ email, assignments }).success).toBe(true);
   });
 
   it('lower-cases the address', () => {
-    expect(
-      invitationSchema.parse({ email: 'A@Club.Example', role: null, scopeId: null }).email,
-    ).toBe('a@club.example');
+    expect(invitationSchema.parse({ email: 'A@Club.Example', assignments: [] }).email).toBe(
+      'a@club.example',
+    );
   });
 
-  it('refuses a scope without a role', () => {
-    const result = invitationSchema.safeParse({ email: 'a@club.example', role: null, scopeId });
-
-    expect(firstMessage(result)).toBe('Choisissez un rôle pour ce périmètre.');
-  });
-
-  it.each([
-    ['viewer', null],
-    ['viewer', scopeId],
-    ['user', null],
-    ['public', null],
-  ])('refuses the implicit role %s (scope %s): no role means a viewer', (role, scope) => {
-    expect(
-      invitationSchema.safeParse({ email: 'a@club.example', role, scopeId: scope }).success,
-    ).toBe(false);
-  });
+  it.each(['viewer', 'user', 'public'])(
+    'refuses the implicit role %s, with and without a scope: no assignment means a viewer',
+    (role) => {
+      for (const scope of [null, scopeId]) {
+        expect(
+          invitationSchema.safeParse({ email, assignments: [{ role, scopeId: scope }] }).success,
+        ).toBe(false);
+      }
+    },
+  );
 
   it('refuses an admin on a scope', () => {
-    const result = invitationSchema.safeParse({ email: 'a@club.example', role: 'admin', scopeId });
+    const result = invitationSchema.safeParse({
+      email,
+      assignments: [{ role: 'admin', scopeId }],
+    });
 
     expect(firstMessage(result)).toBe('Le rôle administrateur est toujours global.');
+  });
+
+  it('refuses the same pair twice, in French, on the second one', () => {
+    const result = invitationSchema.safeParse({
+      email,
+      assignments: [
+        { role: 'editor', scopeId },
+        { role: 'editor', scopeId },
+      ],
+    });
+
+    expect(firstMessage(result)).toBe('Ce rôle est déjà donné sur ce périmètre.');
+    expect(result.error?.issues[0]?.path).toEqual(['assignments', 1]);
+  });
+
+  it('refuses the same global role twice', () => {
+    const twice = { role: 'manager', scopeId: null };
+
+    expect(invitationSchema.safeParse({ email, assignments: [twice, twice] }).success).toBe(false);
+  });
+
+  it('accepts MAX_INVITATION_ASSIGNMENTS pairs and refuses one more', () => {
+    const pairs = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        role: 'editor',
+        scopeId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      }));
+
+    expect(
+      invitationSchema.safeParse({ email, assignments: pairs(MAX_INVITATION_ASSIGNMENTS) }).success,
+    ).toBe(true);
+    expect(
+      firstMessage(
+        invitationSchema.safeParse({
+          email,
+          assignments: pairs(MAX_INVITATION_ASSIGNMENTS + 1),
+        }),
+      ),
+    ).toBe(`Une invitation ne peut pas donner plus de ${MAX_INVITATION_ASSIGNMENTS} rôles.`);
+  });
+});
+
+describe('updateInvitationAssignmentsSchema', () => {
+  it('takes the same list as an invitation, empty included', () => {
+    expect(updateInvitationAssignmentsSchema.parse({ assignments: [] })).toEqual({
+      assignments: [],
+    });
+    expect(
+      updateInvitationAssignmentsSchema.safeParse({
+        assignments: [{ role: 'viewer', scopeId: null }],
+      }).success,
+    ).toBe(false);
   });
 });
 

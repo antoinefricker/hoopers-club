@@ -13,6 +13,8 @@ export type AccessErrorCode =
   | 'invitation_not_found'
   /** The link is unknown, used, expired, revoked, or its sender can no longer grant the role. */
   | 'invitation_invalid'
+  /** The invitation is past its date: resend it before editing it. */
+  | 'invitation_expired'
   /** The address already has a pending invitation: resend or revoke it. */
   | 'invitation_pending'
   /** The address already belongs to an account. */
