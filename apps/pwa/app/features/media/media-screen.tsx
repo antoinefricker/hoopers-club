@@ -428,17 +428,19 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
               recommendedLength={ALT_TEXT_PREVIEW_LENGTH}
             />
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="upload-role">Visible par</Label>
-            <VisibilitySelect id="upload-role" defaultValue={DEFAULT_MIN_ROLE} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="upload-scope">Périmètre</Label>
-            <ScopeSelect
-              id="upload-scope"
-              choices={options}
-              defaultValue={options.global ? 'global' : (options.scopes[0]?.id ?? '')}
-            />
+          <div className="grid gap-4 sm:grid-cols-2" data-slot="role-and-scope">
+            <div className="grid gap-2">
+              <Label htmlFor="upload-role">Visible par</Label>
+              <VisibilitySelect id="upload-role" defaultValue={DEFAULT_MIN_ROLE} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="upload-scope">Périmètre</Label>
+              <ScopeSelect
+                id="upload-scope"
+                choices={options}
+                defaultValue={options.global ? 'global' : (options.scopes[0]?.id ?? '')}
+              />
+            </div>
           </div>
 
           {outcomes.length > 0 && (
@@ -517,7 +519,7 @@ function EditDialog({
             />
           </div>
           {image.canChangeVisibility && (
-            <>
+            <div className="grid gap-4 sm:grid-cols-2" data-slot="role-and-scope">
               <div className="grid gap-2">
                 <Label htmlFor={`role-${image.id}`}>Visible par</Label>
                 <VisibilitySelect id={`role-${image.id}`} defaultValue={image.minRole} />
@@ -526,7 +528,7 @@ function EditDialog({
                 <Label htmlFor={`scope-${image.id}`}>Périmètre</Label>
                 <ScopeSelect id={`scope-${image.id}`} choices={choices} defaultValue={scopeValue} />
               </div>
-            </>
+            </div>
           )}
           <DialogFooter>
             <Button type="submit">Enregistrer</Button>

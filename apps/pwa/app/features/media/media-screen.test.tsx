@@ -455,6 +455,25 @@ describe('MediaScreen', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the visibility and the scope on one row, in both dialogs', async () => {
+    const person = userEvent.setup();
+    renderScreen({ images: [item({ canChangeVisibility: true })] });
+
+    await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
+    for (const field of ['upload-role', 'upload-scope']) {
+      const row = (await screen.findByRole('dialog')).querySelector('[data-slot="role-and-scope"]');
+      expect(row).toHaveClass('grid', 'sm:grid-cols-2');
+      expect(row).toContainElement(document.getElementById(field));
+    }
+    await person.keyboard('{Escape}');
+
+    await person.click(screen.getByRole('button', { name: /Modifier l’image/ }));
+    const row = (await screen.findByRole('dialog')).querySelector('[data-slot="role-and-scope"]');
+    expect(row).toHaveClass('grid', 'sm:grid-cols-2');
+    expect(row).toContainElement(within(row as HTMLElement).getByLabelText('Visible par'));
+    expect(row).toContainElement(within(row as HTMLElement).getByLabelText('Périmètre'));
+  });
+
   it('opens the upload and edit dialogs 540px wide', async () => {
     const person = userEvent.setup();
     renderScreen();
