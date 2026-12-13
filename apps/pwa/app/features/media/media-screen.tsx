@@ -194,14 +194,7 @@ export function MediaScreen({
         <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
           {images.map((image) => (
             <li key={image.id} className="grid content-start gap-2 rounded-lg border p-3">
-              <img
-                src={image.src}
-                alt={image.altText}
-                width={image.width}
-                height={image.height}
-                loading="lazy"
-                className="aspect-4/3 w-full rounded-md bg-muted object-cover"
-              />
+              <ImageWithInfo image={image} />
               <div className="grid gap-1">
                 <p className="truncate font-medium" title={image.filename}>
                   {image.filename}
@@ -275,6 +268,46 @@ function ScopeSelect({
       ))}
     </NativeSelect>
   );
+}
+
+/**
+ * The picture of an image. Hovering it slides down, from its top edge, a panel with everything the
+ * library knows about the image. The card already says the same in text, so the panel is only a
+ * shortcut for the mouse and is hidden from screen readers.
+ */
+function ImageWithInfo({ image }: { image: MediaItem }) {
+  return (
+    <div className="group/picture relative overflow-hidden rounded-md">
+      <img
+        src={image.src}
+        alt={image.altText}
+        width={image.width}
+        height={image.height}
+        loading="lazy"
+        className="aspect-4/3 w-full bg-muted object-cover"
+      />
+      <div
+        data-slot="image-info"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 grid -translate-y-full gap-1 bg-foreground/90 p-3 text-left text-xs text-background transition-transform duration-200 ease-out group-hover/picture:translate-y-0"
+      >
+        <h3 className="text-sm font-semibold break-words">{image.filename}</h3>
+        {image.altText && <p className="break-words italic opacity-70">{image.altText}</p>}
+        <hr className="my-1 border-background/30" />
+        <p>
+          {formatDimensions(image.width, image.height)} · {formatFileSize(image.sizeBytes)}
+        </p>
+        <p>Ajoutée le {formatDate(image.createdAt)}</p>
+        <p>{usageLabel(image.usage.blocks)}</p>
+      </div>
+    </div>
+  );
+}
+
+/** How many times an image is used, in the layouts. */
+function usageLabel(blocks: number): string {
+  if (blocks === 0) return 'Aucune utilisation';
+  return `Utilisée dans ${blocks} ${blocks > 1 ? 'blocs' : 'bloc'}`;
 }
 
 function VisibilitySelect({ id, defaultValue }: { id: string; defaultValue: Role }) {

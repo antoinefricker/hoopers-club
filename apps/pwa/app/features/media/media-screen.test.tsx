@@ -97,12 +97,12 @@ describe('MediaScreen', () => {
       images: [item({ minRole: 'public', scopeId: 's1', scopeLabel: 'Partenaires' })],
     });
 
-    const card = screen.getByText('tournoi.png').closest('li') as HTMLElement;
+    const card = screen.getByTitle('tournoi.png').closest('li') as HTMLElement;
     expect(within(card).getByRole('img', { name: 'Les joueurs du tournoi' })).toHaveAttribute(
       'src',
       '/medias/img-1/320',
     );
-    expect(within(card).getByText('tournoi.png')).toBeInTheDocument();
+    expect(within(card).getByTitle('tournoi.png')).toBeInTheDocument();
     expect(card).toHaveTextContent(/1600 × 900 px/);
     expect(card).toHaveTextContent(/2,5\s+Mo/);
     expect(card).toHaveTextContent('05/12/2026');
@@ -113,7 +113,7 @@ describe('MediaScreen', () => {
   it('shows no scope badge for an image without scope', () => {
     renderScreen();
 
-    const card = screen.getByText('tournoi.png').closest('li') as HTMLElement;
+    const card = screen.getByTitle('tournoi.png').closest('li') as HTMLElement;
     expect(within(card).queryByText('Aucun périmètre')).not.toBeInTheDocument();
     expect(card.querySelector('.lucide-bookmark, .lucide-bookmark-off')).toBeNull();
   });
@@ -121,8 +121,46 @@ describe('MediaScreen', () => {
   it('shows the name of the scope of an image that has one', () => {
     renderScreen({ images: [item({ scopeId: 's1', scopeLabel: 'Partenaires' })] });
 
-    const card = screen.getByText('tournoi.png').closest('li') as HTMLElement;
+    const card = screen.getByTitle('tournoi.png').closest('li') as HTMLElement;
     expect(within(card).getByText('Partenaires')).not.toHaveClass('sr-only');
+  });
+
+  it('has a panel with everything about an image, that slides down from the top of its picture', () => {
+    renderScreen({ images: [item({ usage: { blocks: 2, publicBlocks: 1 } })] });
+
+    const card = screen.getByTitle('tournoi.png').closest('li') as HTMLElement;
+    const panel = card.querySelector('[data-slot="image-info"]') as HTMLElement;
+
+    // The title is a heading, a little bigger than the lines under it.
+    const heading = within(panel).getByRole('heading', { name: 'tournoi.png', hidden: true });
+    expect(heading).toHaveClass('text-sm', 'font-semibold');
+    const lines = Array.from(panel.querySelectorAll('p')).map((line) => line.textContent);
+    expect(lines).toEqual([
+      'Les joueurs du tournoi',
+      expect.stringMatching(/^1600 × 900 px · 2,5\s+Mo$/),
+      'Ajoutée le 05/12/2026',
+      'Utilisée dans 2 blocs',
+    ]);
+    // The alternative text is in italics, a little faded, and a rule separates it from the technical details.
+    expect(within(panel).getByText('Les joueurs du tournoi')).toHaveClass('italic', 'opacity-70');
+    expect(panel.querySelector('hr')).toBeInTheDocument();
+    // It waits above the picture, and comes down when the picture is hovered.
+    expect(panel).toHaveClass('-translate-y-full', 'group-hover/picture:translate-y-0');
+  });
+
+  it('hides the panel from screen readers, since the card says the same', () => {
+    renderScreen();
+
+    const card = screen.getByTitle('tournoi.png').closest('li') as HTMLElement;
+    expect(card.querySelector('[data-slot="image-info"]')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('says an image is not used, and skips an empty alternative text, in the panel', () => {
+    renderScreen({ images: [item({ altText: '' })] });
+
+    const panel = document.querySelector('[data-slot="image-info"]') as HTMLElement;
+    expect(within(panel).getByText('Aucune utilisation')).toBeInTheDocument();
+    expect(panel.querySelector('.italic')).toBeNull();
   });
 
   it('says so when the library is empty, and when a search finds nothing', () => {
@@ -450,8 +488,12 @@ describe('MediaScreen', () => {
         ],
       });
 
-      expect(screen.getByText('Utilisée dans 1 bloc')).toBeInTheDocument();
-      expect(screen.getByText('Utilisée dans 3 blocs')).toBeInTheDocument();
+      expect(
+        screen.getByText('Utilisée dans 1 bloc', { selector: '[data-slot="badge"]' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Utilisée dans 3 blocs', { selector: '[data-slot="badge"]' }),
+      ).toBeInTheDocument();
     });
 
     it('warns about a public image that only restricted blocks use', () => {
