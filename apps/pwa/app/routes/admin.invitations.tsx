@@ -4,15 +4,15 @@ import {
   INVITATION_VALIDITY_DAYS,
   resendInvitation,
   revokeInvitation,
+  updateInvitationAssignments,
 } from '@hoopers-club/core/access/mutations.server';
 import { listInvitations, listScopes } from '@hoopers-club/core/access/queries.server';
-import { assignmentSchema } from '@hoopers-club/core/access/schemas';
-import type { AssignableRole } from '@hoopers-club/core/access/types';
+import { invitationAssignmentsSchema } from '@hoopers-club/core/access/schemas';
 import { data } from 'react-router';
 
 import { InvitationEmail, invitationEmailSubject } from '~/emails/invitation-email';
 import { actionErrorMessage } from '~/features/access/access-errors';
-import { assignmentLabel, parseAssignmentValue } from '~/features/access/roles';
+import { assignmentLabel, assignmentValue, parseAssignmentValue } from '~/features/access/roles';
 import { buildInvitationOptions } from '~/features/invitations/invitation-options';
 import { InvitationsScreen } from '~/features/invitations/invitations-screen';
 import { database } from '~/lib/db.server';
@@ -29,9 +29,6 @@ export function meta(_args: Route.MetaArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const { actor } = await requireRole(request, 'manager');
   const scopes = await listScopes(database.db);
-  const scopeLabel = new Map(scopes.map((scope) => [scope.id, scope.label]));
-  const label = (role: AssignableRole, scopeId: string | null) =>
-    assignmentLabel({ role, scopeId }, scopeId ? (scopeLabel.get(scopeId) ?? null) : null);
 
   const requested = Number.parseInt(new URL(request.url).searchParams.get('page') ?? '1', 10);
   const page = Number.isFinite(requested) && requested > 0 ? requested : 1;
@@ -43,7 +40,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     invitations: listed.invitations.map((invitation) => ({
       id: invitation.id,
       email: invitation.email,
-      roleLabel: invitation.role ? label(invitation.role, invitation.scopeId) : null,
+      assignments: invitation.assignments.map((assignment) => ({
+        value: assignmentValue(assignment),
+        label: assignmentLabel(assignment, assignment.scopeLabel),
+      })),
       inviterName: invitation.inviterName,
       expiresAt: invitation.expiresAt,
       status: invitation.status,
@@ -52,17 +52,24 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
-/** The role chosen in the form: nothing means a plain account. */
-function readRole(value: FormDataEntryValue | null) {
-  if (value === null || value === '') return { role: null, scopeId: null };
-  return assignmentSchema.parse(parseAssignmentValue(value) ?? {});
+/**
+ * The roles chosen in the form, one `assignment` field each: none means a plain account. They are
+ * checked here, so that a malformed value is refused before anything is called.
+ */
+function readAssignments(form: FormData) {
+  return invitationAssignmentsSchema.parse(
+    form
+      .getAll('assignment')
+      .filter((value) => value !== '')
+      .map((value) => parseAssignmentValue(value) ?? {}),
+  );
 }
 
 /** Sends the invitation email. The link holds the token, which is shown only here. */
 async function sendInvitation(
   invitation: CreatedInvitation,
   inviterName: string,
-  roleLabel: string | null,
+  roleLabels: string[],
 ) {
   const url = new URL(`/auth/invitation/${invitation.token}`, env.APP_URL).toString();
   await sendMail({
@@ -70,7 +77,7 @@ async function sendInvitation(
     subject: invitationEmailSubject,
     react: InvitationEmail({
       inviterName,
-      roleLabel,
+      roleLabels,
       url,
       expiresInDays: INVITATION_VALIDITY_DAYS,
     }),
@@ -87,15 +94,13 @@ export async function action({ request }: Route.ActionArgs) {
   try {
     switch (form.get('intent')) {
       case 'create': {
-        const { role, scopeId } = readRole(form.get('assignment'));
         const invitation = await createInvitation(database.db, actor.userId, {
           email: String(form.get('email') ?? ''),
-          role,
-          scopeId,
+          assignments: readAssignments(form),
         });
-        const label = await roleLabelOf(invitation);
+        const labels = await roleLabelsOf(invitation);
         try {
-          await sendInvitation(invitation, user.name, label);
+          await sendInvitation(invitation, user.name, labels);
         } catch (error) {
           console.error('Failed to send an invitation email', error);
           return data({ ok: false, message: NOT_SENT }, { status: 502 });
@@ -109,15 +114,21 @@ export async function action({ request }: Route.ActionArgs) {
           actor.userId,
           String(form.get('id') ?? ''),
         );
-        const label = await roleLabelOf(invitation);
+        const labels = await roleLabelsOf(invitation);
         try {
-          await sendInvitation(invitation, user.name, label);
+          await sendInvitation(invitation, user.name, labels);
         } catch (error) {
           console.error('Failed to send an invitation email', error);
           return data({ ok: false, message: NOT_SENT }, { status: 502 });
         }
         return { ok: true, message: `L’invitation a été renvoyée à ${invitation.email}.` };
       }
+
+      case 'update':
+        await updateInvitationAssignments(database.db, actor.userId, String(form.get('id') ?? ''), {
+          assignments: readAssignments(form),
+        });
+        return { ok: true, message: 'Les rôles de l’invitation ont été modifiés.' };
 
       case 'revoke':
         await revokeInvitation(database.db, actor.userId, String(form.get('id') ?? ''));
@@ -131,11 +142,16 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
-async function roleLabelOf(invitation: CreatedInvitation): Promise<string | null> {
-  if (!invitation.role) return null;
+/** What the invitation gives, as people read it in the email. */
+async function roleLabelsOf(invitation: CreatedInvitation): Promise<string[]> {
+  if (invitation.assignments.length === 0) return [];
   const scopes = await listScopes(database.db);
-  const scopeLabel = scopes.find((scope) => scope.id === invitation.scopeId)?.label ?? null;
-  return assignmentLabel({ role: invitation.role, scopeId: invitation.scopeId }, scopeLabel);
+  return invitation.assignments.map((assignment) =>
+    assignmentLabel(
+      assignment,
+      scopes.find((scope) => scope.id === assignment.scopeId)?.label ?? null,
+    ),
+  );
 }
 
 export default function Invitations({ loaderData, actionData }: Route.ComponentProps) {

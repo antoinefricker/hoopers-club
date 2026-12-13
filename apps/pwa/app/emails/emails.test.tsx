@@ -46,7 +46,7 @@ describe('InvitationEmail', () => {
 
   it('names the sender and links the button to the invitation', async () => {
     const element = (
-      <InvitationEmail inviterName="Camille Martin" roleLabel={null} url={url} expiresInDays={7} />
+      <InvitationEmail inviterName="Camille Martin" roleLabels={[]} url={url} expiresInDays={7} />
     );
 
     const html = await render(element);
@@ -60,23 +60,34 @@ describe('InvitationEmail', () => {
     expect(text).toContain(url);
   });
 
-  it('mentions the role only when the invitation gives one', async () => {
+  it('mentions the roles only when the invitation gives some', async () => {
     const withRole = await render(
       <InvitationEmail
         inviterName="C"
-        roleLabel="Éditeur · Partenaires"
+        roleLabels={['Éditeur · Partenaires']}
+        url={url}
+        expiresInDays={7}
+      />,
+      { plainText: true },
+    );
+    const withRoles = await render(
+      <InvitationEmail
+        inviterName="C"
+        roleLabels={['Éditeur · Partenaires', 'Membre · global']}
         url={url}
         expiresInDays={7}
       />,
       { plainText: true },
     );
     const without = await render(
-      <InvitationEmail inviterName="C" roleLabel={null} url={url} expiresInDays={7} />,
+      <InvitationEmail inviterName="C" roleLabels={[]} url={url} expiresInDays={7} />,
       { plainText: true },
     );
 
     expect(withRole).toContain('Rôle prévu : Éditeur · Partenaires.');
+    expect(withRoles).toContain('Rôles prévus : Éditeur · Partenaires, Membre · global.');
     expect(without).not.toContain('Rôle prévu');
+    expect(without).not.toContain('Rôles prévus');
   });
 });
 

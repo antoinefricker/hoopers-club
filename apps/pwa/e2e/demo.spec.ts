@@ -129,6 +129,8 @@ test.describe('the demo set', () => {
 
   test('an admin sees the pending invitation and the scopes', async ({ page }) => {
     await signIn(page, accounts.admin);
+    // 26 invitations, 20 per page, in the order of the seed file: the pending coach is the last of
+    // the first page.
     await page.goto('/admin/invitations');
     await expect(page.getByText(DEMO.invitedEmail)).toBeVisible();
     await page.goto('/admin/perimetres');

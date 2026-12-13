@@ -6,6 +6,7 @@ import {
   canAssign,
   canDeleteUser,
   canInvite,
+  canInviteWith,
   canManageInvitation,
   canManageScopes,
   canManageUsers,
@@ -504,92 +505,141 @@ describe('assignableAssignments', () => {
   });
 });
 
+describe('canInviteWith', () => {
+  it('lets a manager invite a plain viewer with no assignment', () => {
+    expect(canInviteWith(person('a', globalManager), [])).toEqual(allowed);
+  });
+
+  it('refuses an editor, even for a plain viewer', () => {
+    expect(canInviteWith(person('a', globalEditor), [])).toEqual(refused('insufficient_role'));
+  });
+
+  it('allows a set when every assignment is allowed', () => {
+    const actor = person('a', { role: 'manager', scopeId: S1 }, { role: 'manager', scopeId: S2 });
+
+    expect(
+      canInviteWith(actor, [
+        { role: 'editor', scopeId: S1 },
+        { role: 'member', scopeId: S2 },
+      ]),
+    ).toEqual(allowed);
+  });
+
+  it('refuses the whole set when one assignment is refused', () => {
+    expect(
+      canInviteWith(person('a', managerOn(S1)), [
+        { role: 'editor', scopeId: S1 },
+        { role: 'editor', scopeId: S2 },
+      ]),
+    ).toEqual(refused('out_of_scope'));
+  });
+});
+
 describe('canManageInvitation', () => {
-  const invitation = (
-    invitedBy: string | null,
-    role: Assignment['role'] | null,
-    scopeId: string | null,
-  ) => ({ invitedBy, role, scopeId });
+  const invitation = (invitedBy: string | null, ...assignments: Assignment[]) => ({
+    invitedBy,
+    assignments,
+  });
+  const editor = (scopeId: string | null): Assignment => ({ role: 'editor', scopeId });
 
   it.each<[string, Actor, ReturnType<typeof invitation>, unknown]>([
     [
       'an admin manages any invitation',
       person('a', admin),
-      invitation('x', 'admin', null),
+      invitation('x', { role: 'admin', scopeId: null }),
       allowed,
     ],
     [
       'a global manager manages a plain invitation of someone else',
       person('a', globalManager),
-      invitation('x', null, null),
+      invitation('x'),
       allowed,
     ],
     [
       'a global manager manages a scoped one of someone else',
       person('a', globalManager),
-      invitation('x', 'editor', S1),
+      invitation('x', editor(S1)),
+      allowed,
+    ],
+    [
+      'a global manager manages one with several assignments',
+      person('a', globalManager),
+      invitation('x', editor(S1), editor(S2), { role: 'member', scopeId: null }),
       allowed,
     ],
     [
       'a global manager cannot manage an admin invitation',
       person('a', globalManager),
-      invitation('x', 'admin', null),
+      invitation('x', { role: 'admin', scopeId: null }),
+      refused('out_of_scope'),
+    ],
+    [
+      'a global manager cannot manage one that holds an admin among other assignments',
+      person('a', globalManager),
+      invitation('x', editor(S1), { role: 'admin', scopeId: null }),
       refused('out_of_scope'),
     ],
     [
       'a scoped manager manages their own',
       person('a', managerOn(S1)),
-      invitation('a', 'editor', S1),
+      invitation('a', editor(S1)),
       allowed,
     ],
     [
       'a scoped manager manages their own plain invitation',
       person('a', managerOn(S1)),
-      invitation('a', null, null),
+      invitation('a'),
       allowed,
     ],
     [
       'a scoped manager manages one on their scope sent by someone else',
       person('a', managerOn(S1)),
-      invitation('x', 'editor', S1),
+      invitation('x', editor(S1)),
+      allowed,
+    ],
+    [
+      'a scoped manager reaches one through any of its scopes',
+      person('a', { role: 'manager', scopeId: S1 }, { role: 'manager', scopeId: S2 }),
+      invitation('x', editor(S2), editor(S1)),
       allowed,
     ],
     [
       'a scoped manager cannot manage a plain one of someone else',
       person('a', managerOn(S1)),
-      invitation('x', null, null),
+      invitation('x'),
       refused('out_of_scope'),
     ],
     [
       'a scoped manager cannot manage one on another scope',
       person('a', managerOn(S1)),
-      invitation('x', 'editor', S2),
+      invitation('x', editor(S2)),
+      refused('out_of_scope'),
+    ],
+    [
+      'a scoped manager cannot manage one where an assignment is out of their reach',
+      person('a', managerOn(S1)),
+      invitation('x', editor(S1), editor(S2)),
       refused('out_of_scope'),
     ],
     [
       'a scoped manager cannot manage a global one of someone else',
       person('a', managerOn(S1)),
-      invitation('x', 'editor', null),
+      invitation('x', editor(null)),
       refused('out_of_scope'),
     ],
     [
       'a demoted sender cannot manage their own high invitation',
       person('a', managerOn(S1)),
-      invitation('a', 'admin', null),
+      invitation('a', { role: 'admin', scopeId: null }),
       refused('out_of_scope'),
     ],
     [
       'an editor cannot manage even their own',
       person('a', globalEditor),
-      invitation('a', null, null),
+      invitation('a'),
       refused('insufficient_role'),
     ],
-    [
-      'a plain user cannot manage any',
-      person('a'),
-      invitation('a', null, null),
-      refused('insufficient_role'),
-    ],
+    ['a plain user cannot manage any', person('a'), invitation('a'), refused('insufficient_role')],
   ])('%s', (_label, actor, subject, expected) => {
     expect(canManageInvitation(actor, subject)).toEqual(expected);
   });

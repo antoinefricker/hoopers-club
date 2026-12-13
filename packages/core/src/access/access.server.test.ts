@@ -32,6 +32,7 @@ const {
   scopes,
   roleAssignments,
   invitations,
+  invitationAssignments,
   images,
   layoutBlockTypes,
   layouts,
@@ -67,6 +68,24 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
       .values({ name: label(name), label: shown(name) })
       .returning();
     return created!.id;
+  }
+
+  /** An editor invitation on a scope, the way a pending or accepted one looks in the database. */
+  async function insertInvitation(values: {
+    email: string;
+    scopeId: string;
+    invitedBy?: string;
+    expiresAt: Date;
+    acceptedAt?: Date | null;
+  }) {
+    const { scopeId, ...invitation } = values;
+    const [created] = await db
+      .insert(invitations)
+      .values({ ...invitation, tokenHash: randomUUID() })
+      .returning();
+    await db
+      .insert(invitationAssignments)
+      .values({ invitationId: created!.id, role: 'editor', scopeId });
   }
 
   const global = (role: Assignment['role']): Assignment => ({ role, scopeId: null });
@@ -199,18 +218,16 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
       const scopeId = await createTestScope('counted');
       const first = await createUser('counted-1', [on('editor', scopeId)]);
       await createUser('counted-2', [on('manager', scopeId)]);
-      const insertInvitation = (email: string, accepted: boolean) =>
-        db.insert(invitations).values({
+      const insertCounted = (email: string, accepted: boolean) =>
+        insertInvitation({
           email: `${email}-${suffix}@hoopers-club.local`,
-          tokenHash: randomUUID(),
-          role: 'editor',
           scopeId,
           invitedBy: first,
           expiresAt: new Date(Date.now() + 86_400_000),
           acceptedAt: accepted ? new Date() : null,
         });
-      await insertInvitation('pending', false);
-      await insertInvitation('accepted', true);
+      await insertCounted('pending', false);
+      await insertCounted('accepted', true);
 
       const found = (await listScopes(db)).find((scope) => scope.id === scopeId);
 
@@ -459,10 +476,8 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
       const admin = await createUser('b-admin', [global('admin')]);
       const scopeId = await createTestScope('busy');
       await createUser('b-editor', [on('editor', scopeId)]);
-      await db.insert(invitations).values({
+      await insertInvitation({
         email: `busy-${suffix}@hoopers-club.local`,
-        tokenHash: randomUUID(),
-        role: 'editor',
         scopeId,
         expiresAt: new Date(Date.now() + 86_400_000),
       });
@@ -484,10 +499,8 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
     it('keeps a pending invitation and refuses when it is all that uses the scope', async () => {
       const admin = await createUser('p-admin', [global('admin')]);
       const scopeId = await createTestScope('pending-only');
-      await db.insert(invitations).values({
+      await insertInvitation({
         email: `pending-only-${suffix}@hoopers-club.local`,
-        tokenHash: randomUUID(),
-        role: 'editor',
         scopeId,
         expiresAt: new Date(Date.now() + 86_400_000),
       });
@@ -590,10 +603,8 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
     it('deletes a scope that only accepted invitations still mention', async () => {
       const admin = await createUser('h-admin', [global('admin')]);
       const scopeId = await createTestScope('history');
-      await db.insert(invitations).values({
+      await insertInvitation({
         email: `history-${suffix}@hoopers-club.local`,
-        tokenHash: randomUUID(),
-        role: 'editor',
         scopeId,
         expiresAt: new Date(Date.now() + 86_400_000),
         acceptedAt: new Date(),

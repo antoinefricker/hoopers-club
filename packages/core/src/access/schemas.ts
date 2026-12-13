@@ -7,6 +7,9 @@ import { ASSIGNABLE_ROLES } from './types';
 export const MIN_PASSWORD_LENGTH = 12;
 export const MAX_PASSWORD_LENGTH = 128;
 
+/** The most assignments one invitation can carry. */
+export const MAX_INVITATION_ASSIGNMENTS = 10;
+
 const ADMIN_IS_GLOBAL = 'Le rôle administrateur est toujours global.';
 
 /** A role on a scope, or globally when `scopeId` is null. */
@@ -69,25 +72,40 @@ export const emailSchema = z
   .toLowerCase()
   .pipe(z.email({ error: 'Cette adresse email n’est pas valide.' }));
 
-/** An invitation: an address and, optionally, one role with an optional scope. */
-export const invitationSchema = z
-  .object({
-    email: emailSchema,
-    role: z.enum(ASSIGNABLE_ROLES).nullable(),
-    scopeId: z.uuid({ error: 'Périmètre invalide.' }).nullable(),
+/**
+ * What an invitation gives: any number of role and scope pairs, up to `MAX_INVITATION_ASSIGNMENTS`,
+ * the same pair at most once. An empty list means a plain viewer.
+ */
+export const invitationAssignmentsSchema = z
+  .array(assignmentSchema)
+  .max(MAX_INVITATION_ASSIGNMENTS, {
+    error: `Une invitation ne peut pas donner plus de ${MAX_INVITATION_ASSIGNMENTS} rôles.`,
   })
-  .superRefine((value, context) => {
-    if (value.scopeId !== null && value.role === null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['role'],
-        message: 'Choisissez un rôle pour ce périmètre.',
-      });
-    }
-    if (value.role === 'admin' && value.scopeId !== null) {
-      context.addIssue({ code: 'custom', path: ['scopeId'], message: ADMIN_IS_GLOBAL });
-    }
+  .superRefine((assignments, context) => {
+    const seen = new Set<string>();
+    assignments.forEach((assignment, index) => {
+      const key = `${assignment.role}:${assignment.scopeId ?? ''}`;
+      if (seen.has(key)) {
+        context.addIssue({
+          code: 'custom',
+          path: [index],
+          message: 'Ce rôle est déjà donné sur ce périmètre.',
+        });
+      }
+      seen.add(key);
+    });
   });
+
+/** An invitation: an address and the assignments it gives. */
+export const invitationSchema = z.object({
+  email: emailSchema,
+  assignments: invitationAssignmentsSchema,
+});
+
+/** The new set of assignments of a pending invitation. */
+export const updateInvitationAssignmentsSchema = z.object({
+  assignments: invitationAssignmentsSchema,
+});
 
 /** What a person gives when they accept an invitation. */
 export const acceptInvitationSchema = z.object({
@@ -108,4 +126,5 @@ export const acceptInvitationSchema = z.object({
 
 export type AssignmentInput = z.infer<typeof assignmentSchema>;
 export type InvitationInput = z.infer<typeof invitationSchema>;
+export type UpdateInvitationAssignmentsInput = z.infer<typeof updateInvitationAssignmentsSchema>;
 export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;

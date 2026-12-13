@@ -38,7 +38,13 @@ function renderList(
             page={full}
             query={options.query ?? ''}
             deleted={options.deleted ?? false}
-            inviteOptions={[{ value: 'manager:global', label: 'Gestionnaire · global' }]}
+            inviteOptions={[
+              {
+                role: 'manager',
+                label: 'Gestionnaire',
+                scopes: [{ value: 'global', label: 'Global' }],
+              },
+            ]}
           />
           <Where />
         </>
@@ -167,10 +173,11 @@ describe('UsersList invitation', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Nouvelle invitation' });
     expect(within(dialog).getByLabelText('Adresse email à inviter')).toBeInTheDocument();
+    await person.click(within(dialog).getByRole('button', { name: 'Ajouter un rôle' }));
     expect(
-      within(within(dialog).getByLabelText('Rôle'))
+      within(within(dialog).getByLabelText('Rôle 1'))
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['Lecteur (aucun rôle supplémentaire)', 'Gestionnaire · global']);
+    ).toEqual(['Choisir un rôle…', 'Gestionnaire']);
   });
 });

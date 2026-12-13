@@ -11,8 +11,8 @@ export type AcceptInvitationProps = {
   invitation: {
     email: string;
     inviterName: string | null;
-    /** The role it gives as a person reads it, or null for a plain account. */
-    roleLabel: string | null;
+    /** The roles it gives as a person reads them. Empty for a plain account. */
+    roleLabels: string[];
   };
   /** An error to show above the form. */
   message?: string;
@@ -54,8 +54,11 @@ export function AcceptInvitation({ invitation, message }: AcceptInvitationProps)
           <Label htmlFor="invitation-email">Adresse email</Label>
           <Input id="invitation-email" value={invitation.email} readOnly autoComplete="username" />
         </div>
-        {invitation.roleLabel && (
-          <p className="text-sm text-muted-foreground">Rôle prévu : {invitation.roleLabel}.</p>
+        {invitation.roleLabels.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {invitation.roleLabels.length > 1 ? 'Rôles prévus' : 'Rôle prévu'} :{' '}
+            {invitation.roleLabels.join(', ')}.
+          </p>
         )}
         <div className="grid gap-2">
           <Label htmlFor="invitation-name">Votre nom</Label>

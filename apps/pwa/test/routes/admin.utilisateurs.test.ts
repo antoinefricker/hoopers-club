@@ -119,8 +119,11 @@ describe('users list loader', () => {
 });
 
 describe('user page loader', () => {
+  /** The offered pairs as `role:scope` values. */
   const values = (data: Awaited<ReturnType<typeof loader>>) =>
-    data.options.map((option) => option.value).sort();
+    data.options
+      .flatMap((choice) => choice.scopes.map((scope) => `${choice.role}:${scope.value}`))
+      .sort();
 
   it('requires a manager', async () => {
     signedInAs('me', global('manager'));
@@ -160,12 +163,15 @@ describe('user page loader', () => {
         `member:${S2}`,
       ].sort(),
     );
-    expect(data.options.find((option) => option.value === `editor:${S1}`)?.label).toBe(
-      'Éditeur · Partenaires',
-    );
-    expect(data.options.find((option) => option.value === `member:${S1}`)?.label).toBe(
-      'Membre · Partenaires',
-    );
+    expect(data.options.find((choice) => choice.role === 'editor')).toEqual({
+      role: 'editor',
+      label: 'Éditeur',
+      scopes: [
+        { value: 'global', label: 'Global' },
+        { value: S2, label: 'Jeunes' },
+        { value: S1, label: 'Partenaires' },
+      ],
+    });
     expect(data.canDelete).toBe(false);
   });
 

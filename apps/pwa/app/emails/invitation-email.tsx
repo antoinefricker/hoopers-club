@@ -7,8 +7,8 @@ export const invitationEmailSubject = 'Invitation à rejoindre HoopersClub';
 type InvitationEmailProps = {
   /** The name of the person who sent the invitation. */
   inviterName: string;
-  /** The role the invitation gives, as a person reads it, or null for a plain account. */
-  roleLabel: string | null;
+  /** The roles the invitation gives, as a person reads them. Empty for a plain account. */
+  roleLabels: string[];
   url: string;
   expiresInDays: number;
 };
@@ -16,7 +16,7 @@ type InvitationEmailProps = {
 /** Link to create an account. */
 export function InvitationEmail({
   inviterName,
-  roleLabel,
+  roleLabels,
   url,
   expiresInDays,
 }: InvitationEmailProps) {
@@ -26,7 +26,11 @@ export function InvitationEmail({
       <Text style={textStyle}>
         {inviterName} vous invite à créer un compte sur HoopersClub, le site de votre club.
       </Text>
-      {roleLabel && <Text style={textStyle}>Rôle prévu : {roleLabel}.</Text>}
+      {roleLabels.length > 0 && (
+        <Text style={textStyle}>
+          {roleLabels.length > 1 ? 'Rôles prévus' : 'Rôle prévu'} : {roleLabels.join(', ')}.
+        </Text>
+      )}
       <Button
         href={url}
         style={{

@@ -282,7 +282,8 @@ test.describe('users and roles', () => {
     await expect(page.getByText('Utilisateurs 1 à 1 sur 1')).toBeVisible();
     await page.getByRole('link', { name: 'Camille Cible' }).click();
 
-    await page.getByLabel('Attribuer un rôle').selectOption({ label: `Éditeur · ${scope.name}` });
+    await page.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Éditeur' });
+    await page.getByLabel('Périmètre', { exact: true }).selectOption({ label: scope.name });
     await page.getByRole('button', { name: 'Attribuer' }).click();
     await expect(toasts(page, 'Le rôle a été attribué.', 'success')).toBeVisible();
     await expect(page.getByText(`Éditeur · ${scope.name}`, { exact: true })).toBeVisible();
@@ -307,7 +308,8 @@ test.describe('users and roles', () => {
     await page.goto('/admin/utilisateurs');
     await page.getByRole('link', { name: 'Camille Cible' }).click();
 
-    await page.getByLabel('Attribuer un rôle').selectOption({ label: `Membre · ${scope.name}` });
+    await page.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Membre' });
+    await page.getByLabel('Périmètre', { exact: true }).selectOption({ label: scope.name });
     await page.getByRole('button', { name: 'Attribuer' }).click();
     await expect(toasts(page, 'Le rôle a été attribué.', 'success')).toBeVisible();
     expect(await rolesOf(database, target.email)).toEqual([`member:${scope.name}`]);
@@ -387,7 +389,7 @@ test.describe('users and roles', () => {
     await page.goto(`/admin/utilisateurs/${admin.id}`);
 
     await expect(page.getByText('Vous ne pouvez pas modifier vos propres rôles.')).toBeVisible();
-    await expect(page.getByLabel('Attribuer un rôle')).toHaveCount(0);
+    await expect(page.getByLabel('Rôle', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Retirer le rôle/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Supprimer le compte/ })).toHaveCount(0);
 
@@ -433,31 +435,39 @@ test.describe('a manager limited to a scope', () => {
 
     // The roles offered are the ones of their scope, and there is no way to delete an account.
     await page.goto(`/admin/utilisateurs/${target.id}`);
-    const options = page.getByLabel('Attribuer un rôle').getByRole('option');
-    await expect(options).toHaveText([
+    const roles = page.getByLabel('Rôle', { exact: true });
+    await expect(roles.getByRole('option')).toHaveText([
       'Choisir un rôle…',
-      `Gestionnaire · ${own.name}`,
-      `Éditeur · ${own.name}`,
-      `Membre · ${own.name}`,
+      'Gestionnaire',
+      'Éditeur',
+      'Membre',
+    ]);
+    await roles.selectOption({ label: 'Éditeur' });
+    await expect(page.getByLabel('Périmètre', { exact: true }).getByRole('option')).toHaveText([
+      own.name,
     ]);
     await expect(page.getByRole('button', { name: /Supprimer le compte/ })).toHaveCount(0);
-    await page.getByLabel('Attribuer un rôle').selectOption({ label: `Éditeur · ${own.name}` });
     await page.getByRole('button', { name: 'Attribuer' }).click();
     await expect(toasts(page, 'Le rôle a été attribué.', 'success')).toBeVisible();
 
     // The same for invitations.
     await page.goto('/admin/invitations');
     await page.getByRole('button', { name: 'Créer une invitation' }).click();
-    await expect(page.getByLabel('Rôle').getByRole('option')).toHaveText([
-      'Lecteur (aucun rôle supplémentaire)',
-      `Gestionnaire · ${own.name}`,
-      `Éditeur · ${own.name}`,
-      `Membre · ${own.name}`,
+    await page.getByRole('button', { name: 'Ajouter un rôle' }).click();
+    await expect(page.getByLabel('Rôle 1', { exact: true }).getByRole('option')).toHaveText([
+      'Choisir un rôle…',
+      'Gestionnaire',
+      'Éditeur',
+      'Membre',
+    ]);
+    await page.getByLabel('Rôle 1', { exact: true }).selectOption({ label: 'Éditeur' });
+    await expect(page.getByLabel('Périmètre 1', { exact: true }).getByRole('option')).toHaveText([
+      own.name,
     ]);
 
     // A user who outranks them cannot be changed.
     await page.goto(`/admin/utilisateurs/${boss.id}`);
-    await expect(page.getByLabel('Attribuer un rôle')).toHaveCount(0);
+    await expect(page.getByLabel('Rôle', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/aucun rôle supplémentaire à cet utilisateur/)).toBeVisible();
     await expect(page.getByRole('button', { name: /Retirer le rôle/ })).toHaveCount(0);
 
@@ -502,13 +512,83 @@ test.describe('a manager limited to a scope', () => {
 test.describe('invitations', () => {
   const NEW_PASSWORD = 'an-invited-password-123';
 
-  async function invite(page: Page, email: string, role?: string) {
+  /**
+   * The row of a pending invitation. The list is oldest first and paged, and the demo data already
+   * fills the first page, so the invitation just made is on a later page: look through them.
+   */
+  async function invitationRow(page: Page, email: string) {
+    const row = page.getByRole('row', { name: new RegExp(email) });
+    for (let number = 1; number <= 10; number++) {
+      await page.goto(number === 1 ? '/admin/invitations' : `/admin/invitations?page=${number}`);
+      if ((await row.count()) > 0) return row;
+    }
+    throw new Error(`No invitation row for ${email}`);
+  }
+
+  /** Invites an address with the given roles, each chosen from the role and the scope selects. */
+  async function invite(page: Page, email: string, roles: { role: string; scope: string }[] = []) {
     await page.goto('/admin/invitations');
     await page.getByRole('button', { name: 'Créer une invitation' }).click();
     await page.getByLabel('Adresse email à inviter').fill(email);
-    if (role) await page.getByLabel('Rôle').selectOption({ label: role });
+    for (const [index, { role, scope }] of roles.entries()) {
+      await page.getByRole('button', { name: 'Ajouter un rôle' }).click();
+      await page.getByLabel(`Rôle ${index + 1}`, { exact: true }).selectOption({ label: role });
+      await page
+        .getByLabel(`Périmètre ${index + 1}`, { exact: true })
+        .selectOption({ label: scope });
+    }
     await page.getByRole('button', { name: 'Envoyer l’invitation', exact: true }).click();
   }
+
+  test('an invitation gives several roles, which can be edited until it is accepted', async ({
+    page,
+    browser,
+    baseURL,
+    database,
+    makeAccount,
+    emailFor,
+  }) => {
+    const admin = await makeAccount({
+      label: 'admin-several',
+      name: 'Alice Admin',
+      roles: [{ role: 'admin' }],
+    });
+    const invitee = emailFor('several');
+    await signIn(page, admin);
+
+    await invite(page, invitee, [
+      { role: 'Éditeur', scope: 'Global' },
+      { role: 'Membre', scope: 'Global' },
+    ]);
+    await expect(toasts(page, `L’invitation a été envoyée à ${invitee}.`, 'success')).toBeVisible();
+    const row = await invitationRow(page, invitee);
+    await expect(row).toContainText('Éditeur · global');
+    await expect(row).toContainText('Membre · global');
+    const link = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
+
+    // The roles are edited with the same link, and no new email is needed.
+    await row.getByRole('button', { name: /Modifier les rôles/ }).click();
+    await page.getByRole('button', { name: 'Retirer le rôle 1' }).click();
+    await page.getByRole('button', { name: 'Enregistrer les rôles' }).click();
+    await expect(
+      toasts(page, 'Les rôles de l’invitation ont été modifiés.', 'success'),
+    ).toBeVisible();
+    await expect(row).not.toContainText('Éditeur · global');
+    await expect(row).toContainText('Membre · global');
+
+    const guest = await browser.newContext({ baseURL: baseURL!, locale: 'fr-FR' });
+    const guestPage = await guest.newPage();
+    await guestPage.goto(link);
+    await expect(guestPage.getByText('Rôle prévu : Membre · global.')).toBeVisible();
+    await guestPage.getByLabel('Votre nom').fill('Alex Invité');
+    await guestPage.getByLabel('Mot de passe', { exact: true }).fill(NEW_PASSWORD);
+    await guestPage.getByLabel('Confirmer le mot de passe').fill(NEW_PASSWORD);
+    await guestPage.getByRole('button', { name: 'Créer mon compte' }).click();
+    // A member has no administration: the account page is outside it.
+    await expect(guestPage).toHaveURL(/\/compte$/);
+    expect(await rolesOf(database, invitee)).toEqual(['member']);
+    await guest.close();
+  });
 
   test('an invited person creates an account with the invited role, and the link works once', async ({
     page,
@@ -526,9 +606,9 @@ test.describe('invitations', () => {
     const invitee = emailFor('invite');
     await signIn(page, admin);
 
-    await invite(page, invitee, 'Éditeur · global');
+    await invite(page, invitee, [{ role: 'Éditeur', scope: 'Global' }]);
     await expect(toasts(page, `L’invitation a été envoyée à ${invitee}.`, 'success')).toBeVisible();
-    await expect(page.getByRole('row', { name: new RegExp(invitee) })).toContainText('En attente');
+    await expect(await invitationRow(page, invitee)).toContainText('En attente');
     const link = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
 
     // The invited person has their own browser, with no session.
@@ -594,8 +674,7 @@ test.describe('invitations', () => {
     const guestPage = await guest.newPage();
     expect((await guestPage.goto(oldLink))?.status()).toBe(404);
 
-    await page.reload();
-    const row = page.getByRole('row', { name: new RegExp(invitee) });
+    const row = await invitationRow(page, invitee);
     await expect(row).toContainText('Expirée');
     await clearEmails(invitee);
     await row.getByRole('button', { name: `Renvoyer l’invitation à ${invitee}` }).click();
@@ -625,6 +704,8 @@ test.describe('invitations', () => {
     await invite(page, invitee);
     const link = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
 
+    // The invitation is on a later page of the list: open that page first.
+    await invitationRow(page, invitee);
     await page.getByRole('button', { name: `Annuler l’invitation à ${invitee}` }).click();
     await expect(page.getByRole('alertdialog')).toContainText(
       `Annuler l’invitation à ${invitee} ?`,

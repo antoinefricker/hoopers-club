@@ -54,7 +54,7 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 ### 003 Access module and admin shell
 
 - `packages/core/access`: effective rank, scope inheritance, assignment rules and rights checks.
-- Invite-only sign-up: an invitation carries a role and an optional scope, and accepting it creates the role assignment.
+- Invite-only sign-up: an invitation carries any number of role and scope pairs (plan 020), and accepting it creates one role assignment for each.
 - The admin layout and navigation, and route guards.
 - Admin screens for users, invitations, role assignments and scopes.
 - The seed grants the first account the global `admin` role.

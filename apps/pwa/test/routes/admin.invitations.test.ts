@@ -3,6 +3,7 @@ import {
   createInvitation,
   resendInvitation,
   revokeInvitation,
+  updateInvitationAssignments,
 } from '@hoopers-club/core/access/mutations.server';
 import { listInvitations, listScopes } from '@hoopers-club/core/access/queries.server';
 import type { Assignment } from '@hoopers-club/core/access/types';
@@ -25,6 +26,7 @@ vi.mock('@hoopers-club/core/access/mutations.server', () => ({
   createInvitation: vi.fn(),
   resendInvitation: vi.fn(),
   revokeInvitation: vi.fn(),
+  updateInvitationAssignments: vi.fn(),
 }));
 
 const db = { marker: 'db' };
@@ -41,16 +43,18 @@ function signedInAs(...assignments: Assignment[]) {
 const created = (overrides = {}) => ({
   id: 'inv-1',
   email: 'coach@club.example',
-  role: null,
-  scopeId: null,
+  assignments: [],
   expiresAt: new Date('2026-12-08T10:00:00Z'),
   token: 'secret-token',
   ...overrides,
 });
 
-function post(fields: Record<string, string>) {
+/** A form post; a field given as a list is sent once per value, as repeated `assignment`s are. */
+function post(fields: Record<string, string | string[]>) {
   const body = new FormData();
-  for (const [name, value] of Object.entries(fields)) body.set(name, value);
+  for (const [name, value] of Object.entries(fields)) {
+    for (const each of Array.isArray(value) ? value : [value]) body.append(name, each);
+  }
   return {
     request: new Request('http://localhost:5173/admin/invitations', { method: 'POST', body }),
   } as never;
@@ -76,9 +80,10 @@ describe('invitations loader', () => {
         {
           id: 'inv-1',
           email: 'coach@club.example',
-          role: 'editor',
-          scopeId: S1,
-          scopeLabel: 'Partenaires',
+          assignments: [
+            { role: 'editor', scopeId: S1, scopeLabel: 'Partenaires' },
+            { role: 'member', scopeId: null, scopeLabel: null },
+          ],
           invitedBy: 'x',
           inviterName: 'Camille',
           expiresAt: new Date('2026-12-08T10:00:00Z'),
@@ -97,16 +102,20 @@ describe('invitations loader', () => {
     expect(data.invitations).toEqual([
       expect.objectContaining({
         email: 'coach@club.example',
-        roleLabel: 'Éditeur · Partenaires',
+        assignments: [
+          { value: `editor:${S1}`, label: 'Éditeur · Partenaires' },
+          { value: 'member:global', label: 'Membre · global' },
+        ],
         inviterName: 'Camille',
       }),
     ]);
     // A global manager may invite up to manager, but not admin.
-    expect(data.options.map((option) => option.value)).not.toContain('admin:global');
-    expect(data.options.map((option) => option.value)).toContain('manager:global');
-    expect(data.options.find((option) => option.value === `editor:${S1}`)?.label).toBe(
-      'Éditeur · Partenaires',
-    );
+    expect(data.options.map((option) => option.role)).not.toContain('admin');
+    expect(data.options.map((option) => option.role)).toContain('manager');
+    expect(data.options.find((option) => option.role === 'editor')?.scopes).toEqual([
+      { value: 'global', label: 'Global' },
+      { value: S1, label: 'Partenaires' },
+    ]);
   });
 
   it('lets the guard through', async () => {
@@ -124,14 +133,11 @@ describe('invitations action', () => {
   it('creates an invitation as the signed-in user and emails the link with the token', async () => {
     vi.mocked(createInvitation).mockResolvedValue(created() as never);
 
-    const result = await action(
-      post({ intent: 'create', email: 'coach@club.example', assignment: '' }),
-    );
+    const result = await action(post({ intent: 'create', email: 'coach@club.example' }));
 
     expect(createInvitation).toHaveBeenCalledWith(db, 'me', {
       email: 'coach@club.example',
-      role: null,
-      scopeId: null,
+      assignments: [],
     });
     expect(sendMail).toHaveBeenCalledTimes(1);
     const message = vi.mocked(sendMail).mock.calls[0]![0];
@@ -146,23 +152,28 @@ describe('invitations action', () => {
     });
   });
 
-  it('passes the chosen role and scope, and names the role in the email', async () => {
-    vi.mocked(createInvitation).mockResolvedValue(
-      created({ role: 'editor', scopeId: S1 }) as never,
-    );
+  it('passes every chosen pair, and names the roles in the email', async () => {
+    const assignments = [
+      { role: 'editor', scopeId: S1 },
+      { role: 'manager', scopeId: null },
+    ];
+    vi.mocked(createInvitation).mockResolvedValue(created({ assignments }) as never);
 
     await action(
-      post({ intent: 'create', email: 'coach@club.example', assignment: `editor:${S1}` }),
+      post({
+        intent: 'create',
+        email: 'coach@club.example',
+        assignment: [`editor:${S1}`, 'manager:global'],
+      }),
     );
 
     expect(createInvitation).toHaveBeenCalledWith(db, 'me', {
       email: 'coach@club.example',
-      role: 'editor',
-      scopeId: S1,
+      assignments,
     });
-    expect(JSON.stringify(vi.mocked(sendMail).mock.calls[0]![0].react.props)).toContain(
-      'Éditeur · Partenaires',
-    );
+    const props = JSON.stringify(vi.mocked(sendMail).mock.calls[0]![0].react.props);
+    expect(props).toContain('Éditeur · Partenaires');
+    expect(props).toContain('Gestionnaire · global');
   });
 
   it.each([
@@ -231,6 +242,60 @@ describe('invitations action', () => {
       ok: true,
       message: 'L’invitation a été renvoyée à coach@club.example.',
     });
+  });
+
+  it('replaces the roles of an invitation, and sends no email', async () => {
+    vi.mocked(updateInvitationAssignments).mockResolvedValue([] as never);
+
+    const result = await action(
+      post({ intent: 'update', id: 'inv-1', assignment: [`editor:${S1}`, 'manager:global'] }),
+    );
+
+    expect(updateInvitationAssignments).toHaveBeenCalledWith(db, 'me', 'inv-1', {
+      assignments: [
+        { role: 'editor', scopeId: S1 },
+        { role: 'manager', scopeId: null },
+      ],
+    });
+    expect(sendMail).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, message: 'Les rôles de l’invitation ont été modifiés.' });
+  });
+
+  it('empties an invitation when no assignment is posted', async () => {
+    vi.mocked(updateInvitationAssignments).mockResolvedValue([] as never);
+
+    await action(post({ intent: 'update', id: 'inv-1' }));
+
+    expect(updateInvitationAssignments).toHaveBeenCalledWith(db, 'me', 'inv-1', {
+      assignments: [],
+    });
+  });
+
+  it.each([
+    ['a malformed value', 'editor'],
+    ['an admin on a scope', `admin:${S1}`],
+    ['the implicit viewer role', 'viewer:global'],
+  ])('refuses %s when editing, without changing anything', async (_label, assignment) => {
+    const result = (await action(post({ intent: 'update', id: 'inv-1', assignment }))) as {
+      init: { status: number };
+    };
+
+    expect(result.init.status).toBe(400);
+    expect(updateInvitationAssignments).not.toHaveBeenCalled();
+  });
+
+  it('answers an expired invitation with its French message', async () => {
+    vi.mocked(updateInvitationAssignments).mockRejectedValue(new AccessError('invitation_expired'));
+
+    const result = (await action(post({ intent: 'update', id: 'inv-1' }))) as {
+      init: { status: number };
+      data: { message: string };
+    };
+
+    expect(result.init.status).toBe(400);
+    expect(result.data.message).toBe(
+      'Cette invitation a expiré : renvoyez-la avant de modifier ses rôles.',
+    );
   });
 
   it('cancels an invitation', async () => {

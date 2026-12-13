@@ -43,6 +43,7 @@ const messages: Record<AccessErrorCode, string> = {
   last_admin: 'Impossible de retirer le dernier administrateur.',
   invitation_not_found: "Cette invitation n'existe plus.",
   invitation_invalid: "Ce lien d'invitation n'est plus valable.",
+  invitation_expired: 'Cette invitation a expiré : renvoyez-la avant de modifier ses rôles.',
   invitation_pending: 'Cette adresse a déjà une invitation en attente : renvoyez-la ou annulez-la.',
   email_in_use: 'Cette adresse email appartient déjà à un compte.',
 };

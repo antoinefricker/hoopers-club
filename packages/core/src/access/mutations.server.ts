@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { type Database, schema } from '@hoopers-club/db';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 
 import {
   AccessError,
@@ -14,22 +14,37 @@ import {
   type Executor,
   getActor,
   getAssignments,
+  getInvitationAssignments,
   senderCanStillInvite,
 } from './queries.server';
 import {
   canAssign,
   canDeleteUser,
-  canInvite,
+  canInviteWith,
   canManageInvitation,
   canManageScopes,
   canRevoke,
 } from './rules';
-import { acceptInvitationSchema, invitationSchema, scopeInputSchema } from './schemas';
+import {
+  acceptInvitationSchema,
+  invitationSchema,
+  scopeInputSchema,
+  updateInvitationAssignmentsSchema,
+} from './schemas';
 import { generateToken, hashToken } from './tokens';
 import type { Actor, Assignment } from './types';
 
-const { user, account, roleAssignments, scopes, invitations, images, layoutBlockTypes, pages } =
-  schema;
+const {
+  user,
+  account,
+  roleAssignments,
+  scopes,
+  invitations,
+  invitationAssignments,
+  images,
+  layoutBlockTypes,
+  pages,
+} = schema;
 
 export const INVITATION_VALIDITY_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -146,9 +161,10 @@ export async function deleteScope(db: Database, actorId: string, scopeId: string
       ).length,
       invitations: (
         await tx
-          .select({ id: invitations.id })
+          .selectDistinct({ id: invitations.id })
           .from(invitations)
-          .where(and(eq(invitations.scopeId, scopeId), isNull(invitations.acceptedAt)))
+          .innerJoin(invitationAssignments, eq(invitationAssignments.invitationId, invitations.id))
+          .where(and(eq(invitationAssignments.scopeId, scopeId), isNull(invitations.acceptedAt)))
       ).length,
       images: (await tx.select({ id: images.id }).from(images).where(eq(images.scopeId, scopeId)))
         .length,
@@ -166,9 +182,21 @@ export async function deleteScope(db: Database, actorId: string, scopeId: string
     }
 
     try {
+      // Their assignments go with them (cascade).
       await tx
         .delete(invitations)
-        .where(and(eq(invitations.scopeId, scopeId), isNotNull(invitations.acceptedAt)));
+        .where(
+          and(
+            isNotNull(invitations.acceptedAt),
+            inArray(
+              invitations.id,
+              tx
+                .select({ id: invitationAssignments.invitationId })
+                .from(invitationAssignments)
+                .where(eq(invitationAssignments.scopeId, scopeId)),
+            ),
+          ),
+        );
       await tx.delete(scopes).where(eq(scopes.id, scopeId));
     } catch (error) {
       // Something started using the scope after the check.
@@ -290,8 +318,8 @@ export async function deleteUser(db: Database, actorId: string, targetId: string
 export type CreatedInvitation = {
   id: string;
   email: string;
-  role: Assignment['role'] | null;
-  scopeId: string | null;
+  /** What the invitation gives. Empty means a plain viewer. */
+  assignments: Assignment[];
   expiresAt: Date;
   /** The secret of the link. It is shown once: only its hash is stored. */
   token: string;
@@ -300,14 +328,14 @@ export type CreatedInvitation = {
 const expiryFrom = (now: Date) => new Date(now.getTime() + INVITATION_VALIDITY_DAYS * DAY_MS);
 
 /**
- * Invites an address to create an account, with at most one role (no role means a plain user).
- * The actor must be allowed to give that role: see `canInvite`. An address that already has an
- * account or a pending invitation is refused.
+ * Invites an address to create an account, with any number of role and scope pairs (none means a
+ * plain viewer). The actor must be allowed to give every one of them, or nothing is written: see
+ * `canInviteWith`. An address that already has an account or a pending invitation is refused.
  */
 export async function createInvitation(
   db: Database,
   actorId: string,
-  input: { email: string; role: Assignment['role'] | null; scopeId: string | null },
+  input: { email: string; assignments: Assignment[] },
   now = new Date(),
 ): Promise<CreatedInvitation> {
   const parsed = invitationSchema.parse(input);
@@ -315,19 +343,9 @@ export async function createInvitation(
 
   return db.transaction(async (tx) => {
     const actor = await requireActor(tx, actorId);
-    const decision = canInvite(
-      actor,
-      parsed.role === null ? null : { role: parsed.role, scopeId: parsed.scopeId },
-    );
+    const decision = canInviteWith(actor, parsed.assignments);
     if (!decision.allowed) throw new AccessError(decision.reason);
-
-    if (parsed.scopeId !== null) {
-      const [scope] = await tx
-        .select({ id: scopes.id })
-        .from(scopes)
-        .where(eq(scopes.id, parsed.scopeId));
-      if (!scope) throw new AccessError('scope_not_found');
-    }
+    await requireScopes(tx, parsed.assignments);
 
     const [existing] = await tx
       .select({ id: user.id })
@@ -341,17 +359,15 @@ export async function createInvitation(
         .values({
           email: parsed.email,
           tokenHash: hashToken(token),
-          role: parsed.role,
-          scopeId: parsed.scopeId,
           invitedBy: actorId,
           expiresAt: expiryFrom(now),
         })
         .returning();
+      await insertInvitationAssignments(tx, created!.id, parsed.assignments);
       return {
         id: created!.id,
         email: created!.email,
-        role: created!.role,
-        scopeId: created!.scopeId,
+        assignments: parsed.assignments,
         expiresAt: created!.expiresAt,
         token,
       };
@@ -364,6 +380,27 @@ export async function createInvitation(
   });
 }
 
+/** Refuses a set of assignments that names a scope which does not exist. */
+async function requireScopes(tx: Transaction, assignments: readonly Assignment[]) {
+  const scopeIds = [
+    ...new Set(assignments.flatMap(({ scopeId }) => (scopeId === null ? [] : [scopeId]))),
+  ];
+  if (scopeIds.length === 0) return;
+  const found = await tx.select({ id: scopes.id }).from(scopes).where(inArray(scopes.id, scopeIds));
+  if (found.length !== scopeIds.length) throw new AccessError('scope_not_found');
+}
+
+async function insertInvitationAssignments(
+  tx: Transaction,
+  invitationId: string,
+  assignments: readonly Assignment[],
+) {
+  if (assignments.length === 0) return;
+  await tx
+    .insert(invitationAssignments)
+    .values(assignments.map(({ role, scopeId }) => ({ invitationId, role, scopeId })));
+}
+
 /** Loads a pending invitation the actor may manage, locked until the end of the transaction. */
 async function loadManagedInvitation(tx: Transaction, actorId: string, invitationId: string) {
   const actor = await requireActor(tx, actorId);
@@ -374,9 +411,10 @@ async function loadManagedInvitation(tx: Transaction, actorId: string, invitatio
     .for('update');
   if (!invitation) throw new AccessError('invitation_not_found');
 
-  const decision = canManageInvitation(actor, invitation);
+  const assignments = await getInvitationAssignments(tx, invitation.id);
+  const decision = canManageInvitation(actor, { invitedBy: invitation.invitedBy, assignments });
   if (!decision.allowed) throw new AccessError(decision.reason);
-  return invitation;
+  return { ...invitation, assignments, actor };
 }
 
 /**
@@ -401,11 +439,42 @@ export async function resendInvitation(
     return {
       id: updated!.id,
       email: updated!.email,
-      role: updated!.role,
-      scopeId: updated!.scopeId,
+      assignments: invitation.assignments,
       expiresAt: updated!.expiresAt,
       token,
     };
+  });
+}
+
+/**
+ * Replaces the assignments of a pending invitation. The link and the expiry stay as they are and
+ * no email is sent. The actor must be allowed to manage the invitation as it stands and to give
+ * every new assignment (an empty set makes it a plain viewer invitation); one refusal changes
+ * nothing. An expired invitation must be resent first.
+ */
+export async function updateInvitationAssignments(
+  db: Database,
+  actorId: string,
+  invitationId: string,
+  input: { assignments: Assignment[] },
+  now = new Date(),
+): Promise<Assignment[]> {
+  const { assignments } = updateInvitationAssignmentsSchema.parse(input);
+
+  return db.transaction(async (tx) => {
+    const invitation = await loadManagedInvitation(tx, actorId, invitationId);
+    if (invitation.expiresAt.getTime() <= now.getTime()) {
+      throw new AccessError('invitation_expired');
+    }
+    const decision = canInviteWith(invitation.actor, assignments);
+    if (!decision.allowed) throw new AccessError(decision.reason);
+    await requireScopes(tx, assignments);
+
+    await tx
+      .delete(invitationAssignments)
+      .where(eq(invitationAssignments.invitationId, invitation.id));
+    await insertInvitationAssignments(tx, invitation.id, assignments);
+    return assignments;
   });
 }
 
@@ -422,7 +491,7 @@ export type PasswordHasher = (password: string) => Promise<string>;
 
 /**
  * Accepts an invitation: in one transaction, creates the account (email already verified, with a
- * password), gives it the invited role and marks the invitation used. The link works once and
+ * password), gives it the invited roles and marks the invitation used. The link works once and
  * only until it expires. It is refused, with one answer for every reason, when the link is
  * unknown, used, expired or revoked, and when its sender can no longer grant the role.
  * Returns the new user, so that the caller can sign them in.
@@ -446,7 +515,10 @@ export async function acceptInvitation(
     if (!invitation || invitation.expiresAt.getTime() <= now.getTime()) {
       throw new AccessError('invitation_invalid');
     }
-    if (!(await senderCanStillInvite(tx, invitation))) throw new AccessError('invitation_invalid');
+    const assignments = await getInvitationAssignments(tx, invitation.id);
+    if (!(await senderCanStillInvite(tx, { invitedBy: invitation.invitedBy, assignments }))) {
+      throw new AccessError('invitation_invalid');
+    }
 
     const [existing] = await tx
       .select({ id: user.id })
@@ -465,13 +537,15 @@ export async function acceptInvitation(
       userId,
       password: passwordHash,
     });
-    if (invitation.role !== null) {
-      await tx.insert(roleAssignments).values({
-        userId,
-        role: invitation.role,
-        scopeId: invitation.scopeId,
-        createdBy: invitation.invitedBy,
-      });
+    if (assignments.length > 0) {
+      await tx.insert(roleAssignments).values(
+        assignments.map(({ role, scopeId }) => ({
+          userId,
+          role,
+          scopeId,
+          createdBy: invitation.invitedBy,
+        })),
+      );
     }
     await tx.update(invitations).set({ acceptedAt: now }).where(eq(invitations.id, invitation.id));
     return { userId, email: invitation.email };

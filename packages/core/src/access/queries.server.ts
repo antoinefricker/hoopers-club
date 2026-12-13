@@ -1,11 +1,20 @@
 import { type Database, schema } from '@hoopers-club/db';
 import { and, asc, count, eq, ilike, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 
-import { canInvite, canManageInvitation } from './rules';
+import { canInviteWith, canManageInvitation, roleRank } from './rules';
 import { hashToken } from './tokens';
 import type { Actor, Assignment } from './types';
 
-const { user, roleAssignments, scopes, invitations, images, layoutBlockTypes, pages } = schema;
+const {
+  user,
+  roleAssignments,
+  scopes,
+  invitations,
+  invitationAssignments,
+  images,
+  layoutBlockTypes,
+  pages,
+} = schema;
 
 /** What the queries need from the database: a client or a transaction. */
 export type Executor = Pick<Database, 'select' | 'insert' | 'update' | 'delete' | 'execute'>;
@@ -181,7 +190,8 @@ function scopeSummaries(db: Executor, where: SQL | undefined) {
     })
     .from(scopes)
     .leftJoin(roleAssignments, eq(roleAssignments.scopeId, scopes.id))
-    .leftJoin(invitations, eq(invitations.scopeId, scopes.id))
+    .leftJoin(invitationAssignments, eq(invitationAssignments.scopeId, scopes.id))
+    .leftJoin(invitations, eq(invitations.id, invitationAssignments.invitationId))
     .leftJoin(images, eq(images.scopeId, scopes.id))
     .leftJoin(layoutBlockTypes, eq(layoutBlockTypes.scopeId, scopes.id))
     .leftJoin(pages, eq(pages.scopeId, scopes.id))
@@ -226,12 +236,14 @@ export async function countAdmins(db: Executor): Promise<number> {
   return counted?.total ?? 0;
 }
 
+/** One role an invitation gives, with the label of its scope for display. */
+export type InvitationAssignmentDetails = Assignment & { scopeLabel: string | null };
+
 export type InvitationSummary = {
   id: string;
   email: string;
-  role: Assignment['role'] | null;
-  scopeId: string | null;
-  scopeLabel: string | null;
+  /** What the invitation gives, highest role first. Empty means a plain viewer. */
+  assignments: InvitationAssignmentDetails[];
   invitedBy: string | null;
   inviterName: string | null;
   expiresAt: Date;
@@ -243,17 +255,59 @@ export type InvitationSummary = {
 const invitationColumns = {
   id: invitations.id,
   email: invitations.email,
-  role: invitations.role,
-  scopeId: invitations.scopeId,
-  scopeLabel: scopes.label,
   invitedBy: invitations.invitedBy,
   inviterName: user.name,
   expiresAt: invitations.expiresAt,
   createdAt: invitations.createdAt,
 };
 
-function withStatus(row: Omit<InvitationSummary, 'status'>, now: Date): InvitationSummary {
-  return { ...row, status: row.expiresAt.getTime() > now.getTime() ? 'pending' : 'expired' };
+/** The assignments of invitations, by invitation id: highest role first, then by scope label. */
+async function invitationAssignmentsOf(db: Executor, invitationIds: string[]) {
+  const byInvitation = new Map<string, InvitationAssignmentDetails[]>();
+  if (invitationIds.length === 0) return byInvitation;
+
+  const rows = await db
+    .select({
+      invitationId: invitationAssignments.invitationId,
+      role: invitationAssignments.role,
+      scopeId: invitationAssignments.scopeId,
+      scopeLabel: scopes.label,
+    })
+    .from(invitationAssignments)
+    .leftJoin(scopes, eq(scopes.id, invitationAssignments.scopeId))
+    .where(inArray(invitationAssignments.invitationId, invitationIds));
+  rows.sort(
+    (a, b) =>
+      roleRank(b.role) - roleRank(a.role) ||
+      (a.scopeLabel ?? '').localeCompare(b.scopeLabel ?? '', 'fr'),
+  );
+  for (const { invitationId, ...assignment } of rows) {
+    byInvitation.set(invitationId, [...(byInvitation.get(invitationId) ?? []), assignment]);
+  }
+  return byInvitation;
+}
+
+/** The assignments an invitation gives, without the display details. */
+export async function getInvitationAssignments(
+  db: Executor,
+  invitationId: string,
+): Promise<Assignment[]> {
+  const found = (await invitationAssignmentsOf(db, [invitationId])).get(invitationId) ?? [];
+  return found.map(({ role, scopeId }) => ({ role, scopeId }));
+}
+
+type InvitationRow = Omit<InvitationSummary, 'status' | 'assignments'>;
+
+function withStatus(
+  row: InvitationRow,
+  assignments: InvitationAssignmentDetails[],
+  now: Date,
+): InvitationSummary {
+  return {
+    ...row,
+    assignments,
+    status: row.expiresAt.getTime() > now.getTime() ? 'pending' : 'expired',
+  };
 }
 
 export type ListInvitationsOptions = {
@@ -291,16 +345,25 @@ export async function listInvitations(
   const rows = await db
     .select(invitationColumns)
     .from(invitations)
-    .leftJoin(scopes, eq(scopes.id, invitations.scopeId))
     .leftJoin(user, eq(user.id, invitations.invitedBy))
     .where(isNull(invitations.acceptedAt))
     .orderBy(asc(invitations.createdAt));
+  const assignmentsById = await invitationAssignmentsOf(
+    db,
+    rows.map((row) => row.id),
+  );
 
-  const manageable = rows.filter((row) => canManageInvitation(actor, row).allowed);
+  const manageable = rows.filter(
+    (row) =>
+      canManageInvitation(actor, {
+        invitedBy: row.invitedBy,
+        assignments: assignmentsById.get(row.id) ?? [],
+      }).allowed,
+  );
   return {
     invitations: manageable
       .slice((page - 1) * pageSize, page * pageSize)
-      .map((row) => withStatus(row, now)),
+      .map((row) => withStatus(row, assignmentsById.get(row.id) ?? [], now)),
     total: manageable.length,
     page,
     pageSize,
@@ -319,24 +382,21 @@ export async function findInvitationByToken(
   const [row] = await db
     .select(invitationColumns)
     .from(invitations)
-    .leftJoin(scopes, eq(scopes.id, invitations.scopeId))
     .leftJoin(user, eq(user.id, invitations.invitedBy))
     .where(and(eq(invitations.tokenHash, hashToken(token)), isNull(invitations.acceptedAt)));
   if (!row || row.expiresAt.getTime() <= now.getTime()) return null;
-  if (!(await senderCanStillInvite(db, row))) return null;
-  return withStatus(row, now);
+  const assignments = (await invitationAssignmentsOf(db, [row.id])).get(row.id) ?? [];
+  if (!(await senderCanStillInvite(db, { invitedBy: row.invitedBy, assignments }))) return null;
+  return withStatus(row, assignments, now);
 }
 
-/** Whether the person who sent an invitation may still grant what it offers. */
+/** Whether the person who sent an invitation may still grant everything it offers. */
 export async function senderCanStillInvite(
   db: Executor,
-  invitation: { invitedBy: string | null; role: Assignment['role'] | null; scopeId: string | null },
+  invitation: { invitedBy: string | null; assignments: readonly Assignment[] },
 ): Promise<boolean> {
   if (invitation.invitedBy === null) return false;
   const sender = await getActor(db, invitation.invitedBy);
   if (!sender) return false;
-  return canInvite(
-    sender,
-    invitation.role === null ? null : { role: invitation.role, scopeId: invitation.scopeId },
-  ).allowed;
+  return canInviteWith(sender, invitation.assignments).allowed;
 }

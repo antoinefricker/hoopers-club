@@ -14,10 +14,12 @@ import {
   INVITATION_VALIDITY_DAYS,
   resendInvitation,
   revokeInvitation,
+  updateInvitationAssignments,
 } from './mutations.server';
 import {
   findInvitationByToken,
   getAssignments,
+  getInvitationAssignments,
   type InvitationSummary,
   listInvitations,
 } from './queries.server';
@@ -72,12 +74,12 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
     throw new Error('The operation succeeded, but it should have been refused');
   }
 
-  const invite = (
-    actor: string,
-    name: string,
-    role: Assignment['role'] | null = null,
-    scopeId: string | null = null,
-  ) => createInvitation(db, actor, { email: email(name), role, scopeId });
+  const invite = (actor: string, name: string, assignments: Assignment[] = []) =>
+    createInvitation(db, actor, { email: email(name), assignments });
+
+  async function assignmentsOf(id: string) {
+    return getInvitationAssignments(db, id);
+  }
 
   const accept = (token: string, name = 'Camille', now?: Date) =>
     acceptInvitation(db, { token, name, password }, fakeHash, now);
@@ -111,8 +113,7 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
         admin,
         {
           email: `  ${label('Camille').toUpperCase()}@Hoopers-Club.LOCAL `,
-          role: null,
-          scopeId: null,
+          assignments: [],
         },
         now,
       );
@@ -122,8 +123,6 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
         email: `${label('camille')}@hoopers-club.local`,
         tokenHash: hashToken(created.token),
         invitedBy: admin,
-        role: null,
-        scopeId: null,
         acceptedAt: null,
       });
       expect(JSON.stringify(row)).not.toContain(created.token);
@@ -135,21 +134,21 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       const admin = await createUser('r-admin', [global('admin')]);
       const scopeId = await createTestScope('r-scope');
 
-      const scoped = await invite(admin, 'r-scoped', 'editor', scopeId);
-      const manager = await invite(admin, 'r-global', 'manager');
+      const scoped = await invite(admin, 'r-scoped', [on('editor', scopeId)]);
+      const manager = await invite(admin, 'r-global', [global('manager')]);
 
-      expect(scoped).toMatchObject({ role: 'editor', scopeId });
-      expect(manager).toMatchObject({ role: 'manager', scopeId: null });
+      expect(scoped.assignments).toEqual([on('editor', scopeId)]);
+      expect(manager.assignments).toEqual([global('manager')]);
     });
 
     it('can carry the member role, and the invitee holds it once accepted', async () => {
       const admin = await createUser('mem-admin', [global('admin')]);
       const scopeId = await createTestScope('mem-scope');
 
-      const created = await invite(admin, 'mem-one', 'member', scopeId);
+      const created = await invite(admin, 'mem-one', [on('member', scopeId)]);
       const result = await accept(created.token);
 
-      expect(created).toMatchObject({ role: 'member', scopeId });
+      expect(created.assignments).toEqual([on('member', scopeId)]);
       expect(await getAssignments(db, result.userId)).toEqual([on('member', scopeId)]);
     });
 
@@ -161,9 +160,9 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       const manager = await createUser('f-manager', [global('manager')]);
 
       expect(await codeOf(invite(editor, 'f-1'))).toBe('insufficient_role');
-      expect(await codeOf(invite(scoped, 'f-2', 'editor', scopeB))).toBe('out_of_scope');
-      expect(await codeOf(invite(scoped, 'f-3', 'editor'))).toBe('out_of_scope');
-      expect(await codeOf(invite(manager, 'f-4', 'admin'))).toBe('out_of_scope');
+      expect(await codeOf(invite(scoped, 'f-2', [on('editor', scopeB)]))).toBe('out_of_scope');
+      expect(await codeOf(invite(scoped, 'f-3', [global('editor')]))).toBe('out_of_scope');
+      expect(await codeOf(invite(manager, 'f-4', [global('admin')]))).toBe('out_of_scope');
       expect(await codeOf(invite('nobody', 'f-5'))).toBe('user_not_found');
       expect(
         await db
@@ -176,26 +175,17 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
     it('rejects an invalid invitation', async () => {
       const admin = await createUser('v-admin', [global('admin')]);
       const scopeId = await createTestScope('v-scope');
+      const rejected = (value: { email: string; assignments: unknown[] }) =>
+        expect(createInvitation(db, admin, value as never)).rejects.toBeInstanceOf(ZodError);
 
-      await expect(
-        createInvitation(db, admin, { email: 'not-an-email', role: null, scopeId: null }),
-      ).rejects.toBeInstanceOf(ZodError);
-      await expect(
-        createInvitation(db, admin, { email: email('v-1'), role: null, scopeId }),
-      ).rejects.toBeInstanceOf(ZodError);
-      await expect(
-        createInvitation(db, admin, { email: email('v-2'), role: 'admin', scopeId }),
-      ).rejects.toBeInstanceOf(ZodError);
-      await expect(
-        createInvitation(db, admin, {
-          email: email('v-3'),
-          role: 'viewer' as never,
-          scopeId: null,
-        }),
-      ).rejects.toBeInstanceOf(ZodError);
-      await expect(
-        createInvitation(db, admin, { email: email('v-4'), role: 'user' as never, scopeId: null }),
-      ).rejects.toBeInstanceOf(ZodError);
+      await rejected({ email: 'not-an-email', assignments: [] });
+      await rejected({ email: email('v-1'), assignments: [{ role: 'admin', scopeId }] });
+      await rejected({ email: email('v-2'), assignments: [{ role: 'viewer', scopeId: null }] });
+      await rejected({ email: email('v-3'), assignments: [{ role: 'user', scopeId: null }] });
+      await rejected({
+        email: email('v-4'),
+        assignments: [on('editor', scopeId), on('editor', scopeId)],
+      });
     });
 
     it('refuses an unknown scope, an existing account and a pending invitation', async () => {
@@ -203,9 +193,13 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       await createUser('x-existing');
       await invite(admin, 'x-pending');
 
-      expect(await codeOf(invite(admin, 'x-new', 'editor', randomUUID()))).toBe('scope_not_found');
+      expect(await codeOf(invite(admin, 'x-new', [on('editor', randomUUID())]))).toBe(
+        'scope_not_found',
+      );
       expect(await codeOf(invite(admin, 'x-existing'))).toBe('email_in_use');
-      expect(await codeOf(invite(admin, 'x-pending', 'editor'))).toBe('invitation_pending');
+      expect(await codeOf(invite(admin, 'x-pending', [global('editor')]))).toBe(
+        'invitation_pending',
+      );
     });
 
     it('allows a new invitation once the previous one was accepted or revoked', async () => {
@@ -227,7 +221,7 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       const original = await createInvitation(
         db,
         admin,
-        { email: email('s-one'), role: null, scopeId: null },
+        { email: email('s-one'), assignments: [] },
         new Date('2026-12-01T10:00:00Z'),
       );
       const later = new Date('2026-12-05T10:00:00Z');
@@ -249,7 +243,7 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       const created = await createInvitation(
         db,
         admin,
-        { email: email('e-one'), role: null, scopeId: null },
+        { email: email('e-one'), assignments: [] },
         new Date('2026-01-01T00:00:00Z'),
       );
       expect(await codeOf(accept(created.token))).toBe('invitation_invalid');
@@ -286,9 +280,9 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       const admin = await createUser('p-admin', [global('admin')]);
       const scoped = await createUser('p-scoped', [on('manager', scopeA)]);
       const editor = await createUser('p-editor', [global('editor')]);
-      const own = await invite(scoped, 'p-own', 'editor', scopeA);
-      const onScope = await invite(admin, 'p-onscope', 'editor', scopeA);
-      const elsewhere = await invite(admin, 'p-else', 'editor', scopeB);
+      const own = await invite(scoped, 'p-own', [on('editor', scopeA)]);
+      const onScope = await invite(admin, 'p-onscope', [on('editor', scopeA)]);
+      const elsewhere = await invite(admin, 'p-else', [on('editor', scopeB)]);
       const plain = await invite(admin, 'p-plain');
 
       await resendInvitation(db, scoped, own.id);
@@ -298,6 +292,224 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       expect(await codeOf(revokeInvitation(db, editor, own.id))).toBe('insufficient_role');
       expect(await rowOf(elsewhere.id)).toBeDefined();
       expect(await rowOf(plain.id)).toBeDefined();
+    });
+  });
+
+  describe('several assignments', () => {
+    it('stores every pair, returns them, and the invitee holds all of them once accepted', async () => {
+      const admin = await createUser('sv-admin', [global('admin')]);
+      const scopeA = await createTestScope('sv-a');
+      const scopeB = await createTestScope('sv-b');
+      const pairs = [on('editor', scopeA), on('member', scopeB), global('manager')];
+
+      const created = await invite(admin, 'sv-one', pairs);
+      const result = await accept(created.token);
+
+      expect(created.assignments).toEqual(pairs);
+      expect(await assignmentsOf(created.id)).toHaveLength(3);
+      const held = await getAssignments(db, result.userId);
+      expect(held).toHaveLength(3);
+      expect(held).toEqual(expect.arrayContaining(pairs));
+      const rows = await db
+        .select()
+        .from(roleAssignments)
+        .where(eq(roleAssignments.userId, result.userId));
+      expect(rows.every((row) => row.createdBy === admin)).toBe(true);
+    });
+
+    it('refuses the whole invitation when one assignment is refused, and writes nothing', async () => {
+      const scopeA = await createTestScope('sw-a');
+      const scopeB = await createTestScope('sw-b');
+      const scoped = await createUser('sw-scoped', [on('manager', scopeA)]);
+
+      expect(
+        await codeOf(invite(scoped, 'sw-one', [on('editor', scopeA), on('editor', scopeB)])),
+      ).toBe('out_of_scope');
+
+      expect(
+        await db
+          .select()
+          .from(invitations)
+          .where(eq(invitations.email, email('sw-one'))),
+      ).toEqual([]);
+    });
+
+    it('refuses an unknown scope among several, and writes nothing', async () => {
+      const admin = await createUser('su-admin', [global('admin')]);
+      const scopeA = await createTestScope('su-a');
+
+      expect(
+        await codeOf(invite(admin, 'su-one', [on('editor', scopeA), on('editor', randomUUID())])),
+      ).toBe('scope_not_found');
+      expect(
+        await db
+          .select()
+          .from(invitations)
+          .where(eq(invitations.email, email('su-one'))),
+      ).toEqual([]);
+    });
+
+    it('is refused at acceptance when the sender lost the right to one of the assignments', async () => {
+      const scopeA = await createTestScope('sx-a');
+      const scopeB = await createTestScope('sx-b');
+      const sender = await createUser('sx-sender', [on('manager', scopeA), on('manager', scopeB)]);
+      const created = await invite(sender, 'sx-one', [on('editor', scopeA), on('editor', scopeB)]);
+
+      await db
+        .delete(roleAssignments)
+        .where(and(eq(roleAssignments.userId, sender), eq(roleAssignments.scopeId, scopeB)));
+
+      expect(await findInvitationByToken(db, created.token)).toBeNull();
+      expect(await codeOf(accept(created.token))).toBe('invitation_invalid');
+    });
+
+    it('is reached by a scoped manager through any of its scopes', async () => {
+      const scopeA = await createTestScope('sy-a');
+      const scopeB = await createTestScope('sy-b');
+      const admin = await createUser('sy-admin', [global('admin')]);
+      const scoped = await createUser('sy-scoped', [on('manager', scopeA), on('manager', scopeB)]);
+      const other = await createUser('sy-other', [on('manager', scopeA)]);
+      const created = await invite(admin, 'sy-one', [on('editor', scopeB), on('member', scopeA)]);
+
+      await resendInvitation(db, scoped, created.id);
+      // `other` reaches scope A but may not give what scope B asks for.
+      expect(await codeOf(revokeInvitation(db, other, created.id))).toBe('out_of_scope');
+    });
+  });
+
+  describe('updateInvitationAssignments', () => {
+    it('replaces the assignments and keeps the link, the expiry and the sender', async () => {
+      const admin = await createUser('ua-admin', [global('admin')]);
+      const scopeA = await createTestScope('ua-a');
+      const scopeB = await createTestScope('ua-b');
+      const created = await invite(admin, 'ua-one', [on('editor', scopeA)]);
+
+      await updateInvitationAssignments(db, admin, created.id, {
+        assignments: [on('member', scopeB), global('manager')],
+      });
+
+      const stored = await assignmentsOf(created.id);
+      expect(stored).toHaveLength(2);
+      expect(stored).toEqual(expect.arrayContaining([on('member', scopeB), global('manager')]));
+      const row = await rowOf(created.id);
+      expect(row).toMatchObject({ tokenHash: hashToken(created.token), invitedBy: admin });
+      expect(row!.expiresAt.getTime()).toBe(created.expiresAt.getTime());
+      const result = await accept(created.token);
+      expect(await getAssignments(db, result.userId)).toHaveLength(2);
+    });
+
+    it('can empty an invitation, which makes it a plain viewer one', async () => {
+      const admin = await createUser('ub-admin', [global('admin')]);
+      const created = await invite(admin, 'ub-one', [global('manager')]);
+
+      await updateInvitationAssignments(db, admin, created.id, { assignments: [] });
+
+      expect(await assignmentsOf(created.id)).toEqual([]);
+      const result = await accept(created.token);
+      expect(await getAssignments(db, result.userId)).toEqual([]);
+    });
+
+    it('refuses an assignment the actor may not give, and keeps the old set', async () => {
+      const scopeA = await createTestScope('uc-a');
+      const scopeB = await createTestScope('uc-b');
+      const scoped = await createUser('uc-scoped', [on('manager', scopeA)]);
+      const created = await invite(scoped, 'uc-one', [on('editor', scopeA)]);
+
+      expect(
+        await codeOf(
+          updateInvitationAssignments(db, scoped, created.id, {
+            assignments: [on('editor', scopeA), on('editor', scopeB)],
+          }),
+        ),
+      ).toBe('out_of_scope');
+      expect(await assignmentsOf(created.id)).toEqual([on('editor', scopeA)]);
+    });
+
+    it('refuses an unknown scope, and keeps the old set', async () => {
+      const admin = await createUser('ud-admin', [global('admin')]);
+      const created = await invite(admin, 'ud-one', [global('editor')]);
+
+      expect(
+        await codeOf(
+          updateInvitationAssignments(db, admin, created.id, {
+            assignments: [on('editor', randomUUID())],
+          }),
+        ),
+      ).toBe('scope_not_found');
+      expect(await assignmentsOf(created.id)).toEqual([global('editor')]);
+    });
+
+    it('refuses an invitation the actor cannot manage', async () => {
+      const scopeA = await createTestScope('ue-a');
+      const scopeB = await createTestScope('ue-b');
+      const admin = await createUser('ue-admin', [global('admin')]);
+      const scoped = await createUser('ue-scoped', [on('manager', scopeA)]);
+      const editor = await createUser('ue-editor', [global('editor')]);
+      const elsewhere = await invite(admin, 'ue-else', [on('editor', scopeB)]);
+      const own = await invite(scoped, 'ue-own', [on('editor', scopeA)]);
+
+      expect(
+        await codeOf(updateInvitationAssignments(db, scoped, elsewhere.id, { assignments: [] })),
+      ).toBe('out_of_scope');
+      expect(
+        await codeOf(updateInvitationAssignments(db, editor, own.id, { assignments: [] })),
+      ).toBe('insufficient_role');
+      expect(await assignmentsOf(elsewhere.id)).toEqual([on('editor', scopeB)]);
+    });
+
+    it('refuses an expired, an accepted and an unknown invitation', async () => {
+      const admin = await createUser('uf-admin', [global('admin')]);
+      const expired = await createInvitation(
+        db,
+        admin,
+        { email: email('uf-expired'), assignments: [global('editor')] },
+        new Date('2026-01-01T00:00:00Z'),
+      );
+      const done = await invite(admin, 'uf-done');
+      await accept(done.token);
+
+      expect(
+        await codeOf(updateInvitationAssignments(db, admin, expired.id, { assignments: [] })),
+      ).toBe('invitation_expired');
+      expect(await assignmentsOf(expired.id)).toEqual([global('editor')]);
+      expect(
+        await codeOf(updateInvitationAssignments(db, admin, done.id, { assignments: [] })),
+      ).toBe('invitation_not_found');
+      expect(
+        await codeOf(updateInvitationAssignments(db, admin, randomUUID(), { assignments: [] })),
+      ).toBe('invitation_not_found');
+    });
+
+    it('rejects an invalid set', async () => {
+      const admin = await createUser('ug-admin', [global('admin')]);
+      const created = await invite(admin, 'ug-one', [global('editor')]);
+
+      await expect(
+        updateInvitationAssignments(db, admin, created.id, {
+          assignments: [global('manager'), global('manager')],
+        }),
+      ).rejects.toBeInstanceOf(ZodError);
+      expect(await assignmentsOf(created.id)).toEqual([global('editor')]);
+    });
+
+    it('follows an acceptance or an edit, whichever comes first, when both run at once', async () => {
+      const admin = await createUser('uh-admin', [global('admin')]);
+      const created = await invite(admin, 'uh-one', [global('editor')]);
+
+      const [edit, acceptance] = await Promise.allSettled([
+        updateInvitationAssignments(db, admin, created.id, { assignments: [global('manager')] }),
+        accept(created.token),
+      ]);
+
+      expect(acceptance.status).toBe('fulfilled');
+      const held = await getAssignments(
+        db,
+        (acceptance as PromiseFulfilledResult<{ userId: string }>).value.userId,
+      );
+      // Either the edit landed first and the invitee is a manager, or the acceptance did and the
+      // edit was refused: never a mix.
+      if (edit.status === 'fulfilled') expect(held).toEqual([global('manager')]);
+      else expect(held).toEqual([global('editor')]);
     });
   });
 
@@ -311,25 +523,25 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       const mine = await createInvitation(
         db,
         scoped,
-        { email: email('l-mine'), role: 'editor', scopeId: scopeA },
+        { email: email('l-mine'), assignments: [on('editor', scopeA)] },
         now,
       );
       await createInvitation(
         db,
         admin,
-        { email: email('l-onscope'), role: 'editor', scopeId: scopeA },
+        { email: email('l-onscope'), assignments: [on('editor', scopeA)] },
         now,
       );
       await createInvitation(
         db,
         admin,
-        { email: email('l-other'), role: 'editor', scopeId: scopeB },
+        { email: email('l-other'), assignments: [on('editor', scopeB)] },
         now,
       );
       await createInvitation(
         db,
         admin,
-        { email: email('l-expired'), role: null, scopeId: null },
+        { email: email('l-expired'), assignments: [] },
         new Date('2026-01-01T00:00:00Z'),
       );
       const done = await invite(admin, 'l-done');
@@ -355,8 +567,7 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
         [email('l-mine'), email('l-onscope')].sort(),
       );
       expect(forAdmin.find((item) => item.id === mine.id)).toMatchObject({
-        role: 'editor',
-        scopeLabel: `Libellé ${label('l-a')}`,
+        assignments: [{ ...on('editor', scopeA), scopeLabel: `Libellé ${label('l-a')}` }],
         inviterName: scoped,
         status: 'pending',
       });
@@ -376,14 +587,14 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
         await createInvitation(
           db,
           scoped,
-          { email: email(name), role: 'editor', scopeId: scopeA },
+          { email: email(name), assignments: [on('editor', scopeA)] },
           new Date(now.getTime() + index * 1000),
         );
       }
       await createInvitation(
         db,
         admin,
-        { email: email('pg-elsewhere'), role: 'editor', scopeId: scopeB },
+        { email: email('pg-elsewhere'), assignments: [on('editor', scopeB)] },
         now,
       );
 
@@ -400,12 +611,11 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
     it('describes a valid link, and gives one answer for every invalid one', async () => {
       const admin = await createUser('t-admin', [global('admin')]);
       const scopeId = await createTestScope('t-scope');
-      const created = await invite(admin, 't-one', 'editor', scopeId);
+      const created = await invite(admin, 't-one', [on('editor', scopeId)]);
 
       expect(await findInvitationByToken(db, created.token)).toMatchObject({
         email: email('t-one'),
-        role: 'editor',
-        scopeLabel: `Libellé ${label('t-scope')}`,
+        assignments: [{ ...on('editor', scopeId), scopeLabel: `Libellé ${label('t-scope')}` }],
         inviterName: admin,
       });
       expect(await findInvitationByToken(db, 'never-existed')).toBeNull();
@@ -421,7 +631,7 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
     it('creates a verified account with a password and the invited role, then marks it used', async () => {
       const admin = await createUser('a-admin', [global('admin')]);
       const scopeId = await createTestScope('a-scope');
-      const created = await invite(admin, 'a-one', 'editor', scopeId);
+      const created = await invite(admin, 'a-one', [on('editor', scopeId)]);
 
       const result = await accept(created.token, '  Camille  ');
 
@@ -469,7 +679,7 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       const created = await createInvitation(
         db,
         admin,
-        { email: email('z-one'), role: null, scopeId: null },
+        { email: email('z-one'), assignments: [] },
         new Date('2026-12-01T00:00:00Z'),
       );
 
@@ -486,8 +696,8 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       const scopeId = await createTestScope('d-scope');
       const admin = await createUser('d-admin', [global('admin')]);
       const sender = await createUser('d-sender', [on('manager', scopeId)]);
-      const lowered = await invite(sender, 'd-lowered', 'editor', scopeId);
-      const deleted = await invite(sender, 'd-deleted', 'editor', scopeId);
+      const lowered = await invite(sender, 'd-lowered', [on('editor', scopeId)]);
+      const deleted = await invite(sender, 'd-deleted', [on('editor', scopeId)]);
 
       await db
         .delete(roleAssignments)
@@ -549,7 +759,7 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
 
     it('creates one account when the same link is accepted twice at once', async () => {
       const admin = await createUser('q-admin', [global('admin')]);
-      const created = await invite(admin, 'q-one', 'editor');
+      const created = await invite(admin, 'q-one', [global('editor')]);
 
       const results = await Promise.allSettled([
         accept(created.token, 'A'),

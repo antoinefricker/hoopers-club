@@ -15,9 +15,11 @@ import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
-import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
+
+import type { AssignmentChoice } from '../access/assignment-choices';
+import { AssignmentsField } from '../access/assignments-field';
 
 /** What an action answers: a message to show, as a success or as an error. */
 export type UserActionData = { ok: boolean; message: string } | undefined;
@@ -26,8 +28,8 @@ export type UserPageProps = {
   user: { id: string; name: string; email: string; createdAt: Date | string };
   /** The roles of the user, with whether the signed-in user may take each one back. */
   assignments: { id: string; value: string; label: string; canRevoke: boolean }[];
-  /** The roles the signed-in user may give to this user. */
-  options: { value: string; label: string }[];
+  /** The roles, and the scopes of each, the signed-in user may give to this user. */
+  options: AssignmentChoice[];
   canDelete: boolean;
   isSelf: boolean;
   result: UserActionData;
@@ -87,19 +89,10 @@ export function UserPage({ user, assignments, options, canDelete, isSelf, result
         {options.length > 0 ? (
           <Form method="post" className="flex flex-wrap items-end gap-3">
             <input type="hidden" name="intent" value="assign" />
-            <div className="grid gap-2">
-              <Label htmlFor="assign-role">Attribuer un rôle</Label>
-              <NativeSelect id="assign-role" name="assignment" required defaultValue="">
-                <NativeSelectOption value="" disabled>
-                  Choisir un rôle…
-                </NativeSelectOption>
-                {options.map((option) => (
-                  <NativeSelectOption key={option.value} value={option.value}>
-                    {option.label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </div>
+            <fieldset className="grid gap-2">
+              <legend className="text-sm leading-none font-medium">Attribuer un rôle</legend>
+              <AssignmentsField choices={options} single />
+            </fieldset>
             <Button type="submit">Attribuer</Button>
           </Form>
         ) : (

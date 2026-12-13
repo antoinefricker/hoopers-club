@@ -10,6 +10,86 @@
     "roles": [{ "role": "editor", "scope": "2026-sm1" }]
   },
   {
+    "name": "Léa Martin",
+    "email": "joueur-01@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-sf1" }]
+  },
+  {
+    "name": "Chloé Bernard",
+    "email": "joueur-02@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-sf1" }]
+  },
+  {
+    "name": "Emma Petit",
+    "email": "joueur-03@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-sf1" }]
+  },
+  {
+    "name": "Inès Moreau",
+    "email": "joueur-04@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-sf1" }]
+  },
+  {
+    "name": "Jade Fournier",
+    "email": "joueur-05@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-sf1" }]
+  },
+  {
+    "name": "Manon Girard",
+    "email": "joueur-06@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-sf1" }]
+  },
+  {
+    "name": "Lucas Robert",
+    "email": "joueur-16@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-sm1" }]
+  },
+  {
+    "name": "Hugo Richard",
+    "email": "joueur-17@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-sm1" }]
+  },
+  {
+    "name": "Nathan Durand",
+    "email": "joueur-18@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-sm1" }]
+  },
+  {
+    "name": "Théo Lambert",
+    "email": "joueur-19@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-sm1" }]
+  },
+  {
+    "name": "Maxime Faure",
+    "email": "joueur-20@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-sm1" }]
+  },
+  {
+    "name": "Antoine Rousseau",
+    "email": "joueur-21@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-sm1" }]
+  },
+  {
+    "name": "Claire Dubois",
+    "email": "parent-01@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-u13-m" }]
+  },
+  {
+    "name": "Marc Lefèvre",
+    "email": "parent-02@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-u13-m" }]
+  },
+  {
+    "name": "Nadia Benali",
+    "email": "parent-03@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-u13-m" }]
+  },
+  {
+    "name": "Olivier Marchand",
+    "email": "parent-04@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-u13-m" }]
+  },
+  {
     "name": "Sophie Klein",
     "email": "resp-jeunes@hoopers-club.local",
     "roles": [{ "role": "manager", "scope": "2026-u13-m" }]
