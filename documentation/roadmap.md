@@ -100,7 +100,8 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 - The same layout embedding as pages: `LayoutEditor` in the post form, the layout saved in the post's transaction, `LayoutView` on the public post, and an end-to-end test (see `documentation/layouts.md`).
 - Adds the post as a target of the menu items (plan 010 built the menus without it): the `post_id` column of `menu_items`, the choice in the editor, the visibility rule, and the blog feed as a built-in route (`BUILT_IN_ROUTES` in `packages/core/src/menus/rules.ts`).
 - Adds its demo content and its export to the demo seed (plan 016).
-- Schema: `posts`, `categories` and `tags`.
+- Any number of categories and tags per post, managed by global managers; the feed filters are search parameters, and the sitemap also lists the public pages. The `notify_subscribers` column is left to plan 012. The detailed scope is in [plan 009](plans/009-posts-12-2026.md).
+- Schema: `posts`, `categories`, `tags` and `post_tags`.
 
 ### 010 Menus
 
@@ -118,7 +119,7 @@ Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Emai
 
 - The service worker with `vite-plugin-pwa`, subscriptions, the `notifySubscribers` toggle and the worker job that sends on publication.
 - Adds its demo content and its export to the demo seed (plan 016).
-- Schema: `push_subscriptions`.
+- Schema: `push_subscriptions`, and the `notify_subscribers` column of `posts` (plan 009 leaves it out).
 
 ### 013 Observability and hardening
 
