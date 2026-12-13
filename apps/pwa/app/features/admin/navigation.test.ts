@@ -18,6 +18,7 @@ describe('adminPermissions', () => {
       {
         pages: boolean;
         posts: boolean;
+        taxonomy: boolean;
         media: boolean;
         users: boolean;
         invitations: boolean;
@@ -35,6 +36,7 @@ describe('adminPermissions', () => {
       {
         pages: true,
         posts: true,
+        taxonomy: false,
         media: true,
         users: false,
         invitations: false,
@@ -51,6 +53,7 @@ describe('adminPermissions', () => {
       {
         pages: true,
         posts: true,
+        taxonomy: false,
         media: true,
         users: false,
         invitations: false,
@@ -67,6 +70,7 @@ describe('adminPermissions', () => {
       {
         pages: true,
         posts: true,
+        taxonomy: true,
         media: true,
         users: true,
         invitations: true,
@@ -83,6 +87,7 @@ describe('adminPermissions', () => {
       {
         pages: true,
         posts: true,
+        taxonomy: false,
         media: true,
         users: true,
         invitations: true,
@@ -99,6 +104,7 @@ describe('adminPermissions', () => {
       {
         pages: true,
         posts: true,
+        taxonomy: true,
         media: true,
         users: true,
         invitations: true,
@@ -129,6 +135,7 @@ describe('adminNavigation', () => {
       'Tableau de bord',
       'Pages',
       'Articles',
+      'Catégories et étiquettes',
       'Médias',
       'Menus',
       'Utilisateurs',
@@ -141,6 +148,7 @@ describe('adminNavigation', () => {
       'Tableau de bord',
       'Pages',
       'Articles',
+      'Catégories et étiquettes',
       'Médias',
       'Types de blocs',
       'En-tête du site',
@@ -156,6 +164,7 @@ describe('adminNavigation', () => {
     const items = adminNavigation({
       pages: true,
       posts: true,
+      taxonomy: true,
       media: true,
       users: true,
       invitations: true,
@@ -170,6 +179,7 @@ describe('adminNavigation', () => {
       '/admin',
       '/admin/pages',
       '/admin/articles',
+      '/admin/categories',
       '/admin/medias',
       '/admin/types-de-blocs',
       '/admin/entete',
@@ -185,6 +195,7 @@ describe('adminNavigation', () => {
     const items = adminNavigation({
       pages: false,
       posts: false,
+      taxonomy: false,
       media: false,
       users: false,
       invitations: false,
@@ -202,6 +213,7 @@ describe('adminNavigation', () => {
     const items = adminNavigation({
       pages: true,
       posts: true,
+      taxonomy: true,
       media: true,
       users: true,
       invitations: true,
@@ -215,6 +227,7 @@ describe('adminNavigation', () => {
     expect(items.filter((item) => item.section === 'Contenus').map((item) => item.label)).toEqual([
       'Pages',
       'Articles',
+      'Catégories et étiquettes',
       'Médias',
       'Types de blocs',
       'En-tête du site',

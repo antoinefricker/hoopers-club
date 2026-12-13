@@ -34,6 +34,7 @@ function renderAdmin(permissions: Parameters<typeof adminNavigation>[0], path = 
 const none = {
   pages: false,
   posts: false,
+  taxonomy: false,
   media: false,
   users: false,
   invitations: false,
@@ -57,6 +58,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: false,
       posts: false,
+      taxonomy: false,
       media: false,
       users: true,
       invitations: false,
@@ -89,6 +91,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: false,
       posts: false,
+      taxonomy: false,
       media: false,
       users: true,
       invitations: true,
@@ -114,6 +117,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: true,
       posts: true,
+      taxonomy: true,
       media: true,
       users: false,
       invitations: false,
@@ -136,6 +140,7 @@ describe('AdminLayout', () => {
       {
         pages: true,
         posts: true,
+        taxonomy: true,
         media: true,
         users: true,
         invitations: true,
@@ -161,6 +166,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: true,
       posts: true,
+      taxonomy: true,
       media: true,
       users: true,
       invitations: true,
@@ -183,6 +189,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: false,
       posts: false,
+      taxonomy: false,
       media: false,
       users: true,
       invitations: false,
@@ -207,6 +214,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: true,
       posts: true,
+      taxonomy: true,
       media: true,
       users: true,
       invitations: false,
@@ -225,6 +233,7 @@ describe('AdminLayout', () => {
     ).toEqual([
       'Pages',
       'Articles',
+      'Catégories et étiquettes',
       'Médias',
       'Types de blocs',
       'En-tête du site',
@@ -238,6 +247,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: false,
       posts: false,
+      taxonomy: false,
       media: false,
       users: true,
       invitations: false,
@@ -255,6 +265,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: true,
       posts: true,
+      taxonomy: true,
       media: true,
       users: true,
       invitations: true,

@@ -10,6 +10,7 @@ import {
   PanelTop,
   Shapes,
   Signpost,
+  Tags,
   Users,
 } from 'lucide-react';
 
@@ -20,6 +21,7 @@ export const adminIcons = {
   dashboard: LayoutDashboard,
   pages: FileText,
   posts: Newspaper,
+  taxonomy: Tags,
   media: Images,
   users: Users,
   invitations: Mail,

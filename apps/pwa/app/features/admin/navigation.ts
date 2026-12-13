@@ -7,6 +7,7 @@ import {
 import type { Actor } from '@hoopers-club/core/access/types';
 import { canManageBlockTypeRules } from '@hoopers-club/core/layouts/rules';
 import { canManageMenus } from '@hoopers-club/core/menus/rules';
+import { canManageTaxonomy } from '@hoopers-club/core/posts/rules';
 import { canManageRedirects } from '@hoopers-club/core/redirects/rules';
 import { canManageSiteSettings } from '@hoopers-club/core/site/rules';
 
@@ -14,6 +15,7 @@ import { canManageSiteSettings } from '@hoopers-club/core/site/rules';
 export type AdminPermissions = {
   pages: boolean;
   posts: boolean;
+  taxonomy: boolean;
   media: boolean;
   users: boolean;
   invitations: boolean;
@@ -29,6 +31,7 @@ export type AdminNavItem = {
     | 'dashboard'
     | 'pages'
     | 'posts'
+    | 'taxonomy'
     | 'media'
     | 'users'
     | 'invitations'
@@ -56,6 +59,7 @@ export function adminPermissions(actor: Actor): AdminPermissions {
   return {
     pages: atLeast(highestRole(actor.assignments), 'editor'),
     posts: atLeast(highestRole(actor.assignments), 'editor'),
+    taxonomy: canManageTaxonomy(actor),
     media: atLeast(highestRole(actor.assignments), 'editor'),
     users: manager,
     invitations: manager,
@@ -96,6 +100,15 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
       section: CONTENT_SECTION,
       to: '/admin/articles',
       description: 'Écrire et publier les articles du blog, avec leurs catégories et étiquettes.',
+    });
+  }
+  if (permissions.taxonomy) {
+    items.push({
+      key: 'taxonomy',
+      label: 'Catégories et étiquettes',
+      section: CONTENT_SECTION,
+      to: '/admin/categories',
+      description: 'Créer, renommer et supprimer les catégories et les étiquettes des articles.',
     });
   }
   if (permissions.media) {
