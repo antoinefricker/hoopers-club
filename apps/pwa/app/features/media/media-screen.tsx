@@ -34,7 +34,7 @@ import { formatDate } from '~/lib/format-date';
 
 import { RoleBadge } from '../access/role-badge';
 import { ScopeBadge } from '../scopes/scope-badge';
-import { formatDimensions, formatFileSize } from './format';
+import { formatDimensions, formatFileSize, truncateAtWord } from './format';
 import {
   DEFAULT_MIN_ROLE,
   VISIBILITY_FILTER_OPTIONS,
@@ -193,11 +193,21 @@ export function MediaScreen({
         <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
           {images.map((image) => (
             <li key={image.id} className="grid content-start gap-2 rounded-lg border p-3">
+              {/* Above the picture: the role on the left, and the actions in the top right corner. */}
+              <div className="flex items-center justify-between gap-2">
+                <RoleBadge level={image.minRole} label={visibilityLabel(image.minRole)} />
+                {(image.canEdit || image.canDelete) && (
+                  <div className="flex gap-1">
+                    {image.canEdit && (
+                      <EditDialog image={image} visibilityOptions={visibilityOptions} />
+                    )}
+                    {image.canDelete && <DeleteDialog image={image} />}
+                  </div>
+                )}
+              </div>
               <ImageWithInfo image={image} />
               <div className="grid gap-1">
-                {/* The role and the scope are always on two lines, one badge each. */}
                 <div className="grid justify-items-start gap-1">
-                  <RoleBadge level={image.minRole} label={visibilityLabel(image.minRole)} />
                   {/* An image without a scope has no badge, but keeps the line, so cards stay aligned. */}
                   {image.scopeLabel !== null ? (
                     <ScopeBadge label={image.scopeLabel} />
@@ -214,14 +224,6 @@ export function MediaScreen({
                     </p>
                   )}
               </div>
-              {(image.canEdit || image.canDelete) && (
-                <div className="flex gap-2">
-                  {image.canEdit && (
-                    <EditDialog image={image} visibilityOptions={visibilityOptions} />
-                  )}
-                  {image.canDelete && <DeleteDialog image={image} />}
-                </div>
-              )}
             </li>
           ))}
         </ul>
@@ -261,7 +263,7 @@ function ScopeSelect({
 }
 
 /**
- * The picture of an image. Hovering it slides down, from its top edge, a panel with everything the
+ * The picture of an image. Hovering it slides up, from its bottom edge, a panel with everything the
  * library knows about the image: the card does not repeat it, so the panel stays in the page for
  * screen readers, and only its position hides it for the others.
  */
@@ -278,9 +280,11 @@ function ImageWithInfo({ image }: { image: MediaItem }) {
       />
       <div
         data-slot="image-info"
-        className="pointer-events-none absolute inset-x-0 top-0 grid -translate-y-full gap-1 bg-foreground/90 p-3 text-left text-xs text-background transition-transform duration-200 ease-out group-hover/picture:translate-y-0"
+        className="pointer-events-none absolute inset-x-0 bottom-0 grid translate-y-full gap-1 bg-foreground/90 p-3 text-left text-xs text-background transition-transform duration-200 ease-out group-hover/picture:translate-y-0"
       >
-        {image.altText && <p className="break-words italic opacity-70">{image.altText}</p>}
+        {image.altText && (
+          <p className="break-words italic opacity-70">{truncateAtWord(image.altText)}</p>
+        )}
         <hr className="my-1 border-background/30" />
         <p>
           {formatDimensions(image.width, image.height)} · {formatFileSize(image.sizeBytes)}

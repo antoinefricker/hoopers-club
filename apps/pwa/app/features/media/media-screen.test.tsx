@@ -111,18 +111,39 @@ describe('MediaScreen', () => {
     expect(within(card).getByText('Partenaires')).toBeInTheDocument();
   });
 
-  it('stacks the role badge and the scope badge, one per line', () => {
+  it('puts the edit and delete buttons in the top right corner, above the picture', () => {
+    renderScreen({ images: [item({ canEdit: true, canDelete: true })] });
+
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
+    const picture = screen.getByRole('img', { name: 'Les joueurs du tournoi' });
+    const header = card.querySelector('[data-role]')?.parentElement as HTMLElement;
+    const edit = within(card).getByRole('button', { name: /Modifier l’image/ });
+    const remove = within(card).getByRole('button', { name: /Supprimer l’image/ });
+
+    // The role is on the left, and the buttons on the right, on the same row, above the picture.
+    expect(header).toHaveClass('flex', 'justify-between');
+    expect(header).toContainElement(edit);
+    expect(header).toContainElement(remove);
+    expect(header.compareDocumentPosition(picture) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.lastElementChild).not.toContainElement(edit);
+  });
+
+  it('shows the role badge above the picture and the scope badge under it', () => {
     renderScreen({ images: [item({ scopeId: 's1', scopeLabel: 'Partenaires' })] });
 
-    const card = screen.getByRole('img', { name: 'Les joueurs du tournoi' }).closest('li');
-    const role = card?.querySelector('[data-role]') as HTMLElement;
-    const scope = within(card as HTMLElement)
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
+    const role = card.querySelector('[data-role]') as HTMLElement;
+    const picture = screen.getByRole('img', { name: 'Les joueurs du tournoi' });
+    const scope = within(card)
       .getByText('Partenaires')
-      .closest('[data-slot="badge"]');
+      .closest('[data-slot="badge"]') as HTMLElement;
 
-    expect(role.parentElement).toBe(scope?.parentElement);
-    expect(role.parentElement).toHaveClass('grid', 'justify-items-start');
-    expect(role.parentElement).not.toHaveClass('flex-wrap');
+    expect(role.compareDocumentPosition(picture) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(picture.compareDocumentPosition(scope) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('shows no scope badge for an image without scope, but keeps the height of its line', () => {
@@ -137,7 +158,6 @@ describe('MediaScreen', () => {
     const space = card.querySelector('[data-slot="scope-badge-space"]');
     expect(space).toHaveClass('h-6');
     expect(space).toHaveAttribute('aria-hidden', 'true');
-    expect(card.querySelector('[data-role]')?.parentElement).toBe(space?.parentElement);
   });
 
   it('shows the name of the scope of an image that has one', () => {
@@ -149,7 +169,7 @@ describe('MediaScreen', () => {
     expect(within(card).getByText('Partenaires')).not.toHaveClass('sr-only');
   });
 
-  it('has a panel with everything about an image, that slides down from the top of its picture', () => {
+  it('has a panel with everything about an image, that slides up from the bottom of its picture', () => {
     renderScreen({ images: [item({ usage: { blocks: 2, publicBlocks: 1 } })] });
 
     const card = screen
@@ -170,8 +190,8 @@ describe('MediaScreen', () => {
     // The alternative text is in italics, a little faded, and a rule separates it from the technical details.
     expect(within(panel).getByText('Les joueurs du tournoi')).toHaveClass('italic', 'opacity-70');
     expect(panel.querySelector('hr')).toBeInTheDocument();
-    // It waits above the picture, and comes down when the picture is hovered.
-    expect(panel).toHaveClass('-translate-y-full', 'group-hover/picture:translate-y-0');
+    // It waits below the picture, and comes up when the picture is hovered.
+    expect(panel).toHaveClass('bottom-0', 'translate-y-full', 'group-hover/picture:translate-y-0');
   });
 
   it('keeps the details out of the card, and only in the panel', () => {
@@ -186,6 +206,18 @@ describe('MediaScreen', () => {
     }
     // It is the only place that says them, so screen readers can reach it.
     expect(panel).not.toHaveAttribute('aria-hidden');
+  });
+
+  it('cuts a long alternative text in the panel, at the end of a word, and keeps it whole on the picture', () => {
+    const alt = `${'mot '.repeat(60)}fin de la phrase`;
+    renderScreen({ images: [item({ altText: alt })] });
+
+    const panel = document.querySelector('[data-slot="image-info"]') as HTMLElement;
+    const shown = panel.querySelector('.italic')?.textContent as string;
+    expect(shown.endsWith('…')).toBe(true);
+    expect(shown.length).toBeLessThan(alt.length);
+    expect(alt.startsWith(shown.slice(0, -1))).toBe(true);
+    expect(screen.getByRole('img', { name: alt })).toBeInTheDocument();
   });
 
   it('says an image is not used, and skips an empty alternative text, in the panel', () => {
