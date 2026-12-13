@@ -1,11 +1,13 @@
 // Data reads of the menus: the editor's view, with the state of every page, and the public view,
 // filtered for the person who looks.
 import { schema } from '@hoopers-club/db';
-import { eq } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 
 import { type Executor } from '../access/queries.server';
 import type { Actor } from '../access/types';
 import { loadPageIndex } from '../pages/queries.server';
+import { toPostRecord } from '../posts/queries.server';
+import type { PostRecord } from '../posts/types';
 import { MenuError } from './errors';
 import {
   buildMenuTree,
@@ -22,11 +24,15 @@ import {
   type MenuKey,
   type MenuTarget,
   type MenuTreeNode,
+  type PostChoice,
   type PublicMenuItem,
   type RouteKey,
 } from './types';
 
-const { menus, menuItems } = schema;
+const { menus, menuItems, posts } = schema;
+
+/** How many of the most recent posts the editor offers besides the ones its items use. */
+const RECENT_POST_CHOICES = 50;
 
 /** Whether `key` is one of the two menus. */
 export function isMenuKey(key: unknown): key is MenuKey {
@@ -38,6 +44,8 @@ function targetOf(row: typeof menuItems.$inferSelect): MenuTarget {
   switch (row.targetType) {
     case 'page':
       return { type: 'page', pageId: row.pageId };
+    case 'post':
+      return { type: 'post', postId: row.postId };
     case 'url':
       return { type: 'url', url: row.url! };
     case 'route':
@@ -68,6 +76,29 @@ export async function loadMenu(
   return { id: menu.id, version: menu.version, items: rows.map(toMenuItemNode) };
 }
 
+/** The posts with these ids, by id. A post that does not exist is not in the map. */
+async function loadPostRecords(
+  db: Executor,
+  ids: readonly string[],
+): Promise<Map<string, PostRecord>> {
+  const found = new Map<string, PostRecord>();
+  if (ids.length === 0) return found;
+  const rows = await db
+    .select()
+    .from(posts)
+    .where(inArray(posts.id, [...ids]));
+  for (const row of rows) found.set(row.id, toPostRecord(row));
+  return found;
+}
+
+const postIdsOf = (items: readonly MenuItemNode[]): string[] => [
+  ...new Set(
+    items.flatMap(({ target }) =>
+      target.type === 'post' && target.postId !== null ? [target.postId] : [],
+    ),
+  ),
+];
+
 /** The tree flattened: each root item, then its children. */
 function inTreeOrder(tree: readonly MenuTreeNode[]): MenuItemNode[] {
   return tree.flatMap(({ item, children }) => [item, ...children.map((child) => child.item)]);
@@ -89,8 +120,18 @@ export async function getMenuForEditing(
   if (!menu) throw new MenuError('not_found');
 
   const index = await loadPageIndex(db);
+  const used = await loadPostRecords(db, postIdsOf(menu.items));
   const items: EditorMenuItem[] = inTreeOrder(buildMenuTree(menu.items)).map((item) => {
-    if (item.target.type !== 'page') return { ...item, state: null, page: null };
+    if (item.target.type === 'post') {
+      const post = item.target.postId === null ? undefined : used.get(item.target.postId);
+      return {
+        ...item,
+        state: pageStateOf(post ?? null, now),
+        page: null,
+        post: post ? { title: post.title, slug: post.slug, minRole: post.minRole } : null,
+      };
+    }
+    if (item.target.type !== 'page') return { ...item, state: null, page: null, post: null };
     const page = item.target.pageId === null ? undefined : index.byId.get(item.target.pageId);
     return {
       ...item,
@@ -98,6 +139,7 @@ export async function getMenuForEditing(
       page: page
         ? { title: page.title, path: page.path, minRole: index.effectiveOf(page.id).minRole }
         : null,
+      post: null,
     };
   });
 
@@ -109,14 +151,36 @@ export async function getMenuForEditing(
     minRole: index.effectiveOf(page.id).minRole,
     state: pageStateOf(page, now),
   }));
-  return { key, version: menu.version, items, pages };
+
+  // The posts the items use, then the most recent ones the editor may add.
+  const recent = await db
+    .select()
+    .from(posts)
+    .orderBy(desc(posts.createdAt), desc(posts.id))
+    .limit(RECENT_POST_CHOICES);
+  const choices = new Map(used);
+  for (const row of recent) if (!choices.has(row.id)) choices.set(row.id, toPostRecord(row));
+  const postChoices: PostChoice[] = [...choices.values()].map((post) => ({
+    id: post.id,
+    title: post.title,
+    slug: post.slug,
+    minRole: post.minRole,
+    state: pageStateOf(post, now),
+  }));
+  return { key, version: menu.version, items, pages, posts: postChoices };
 }
 
 /** Where an item goes. The home page has an empty path and is `/`. */
-export function hrefOf(target: MenuTarget, pagePath: string | null): string | null {
+export function hrefOf(
+  target: MenuTarget,
+  pagePath: string | null,
+  postSlug: string | null = null,
+): string | null {
   switch (target.type) {
     case 'page':
       return `/${pagePath ?? ''}`;
+    case 'post':
+      return `/blog/${postSlug ?? ''}`;
     case 'url':
       return target.url;
     case 'route':
@@ -140,15 +204,22 @@ export async function getMenuForViewer(
   if (!menu || menu.items.length === 0) return [];
 
   const pages = await loadPageIndex(db);
+  const postsById = await loadPostRecords(db, postIdsOf(menu.items));
   const toPublic = ({ item, children }: MenuTreeNode): PublicMenuItem => {
     const pageId = item.target.type === 'page' ? item.target.pageId : null;
     return {
       id: item.id,
       label: item.label,
-      href: hrefOf(item.target, pageId === null ? null : (pages.byId.get(pageId)?.path ?? null)),
+      href: hrefOf(
+        item.target,
+        pageId === null ? null : (pages.byId.get(pageId)?.path ?? null),
+        item.target.type === 'post' && item.target.postId !== null
+          ? (postsById.get(item.target.postId)?.slug ?? null)
+          : null,
+      ),
       external: item.target.type === 'url',
       children: children.map(toPublic),
     };
   };
-  return visibleMenuTree(menu.items, { pages, viewer, now }).map(toPublic);
+  return visibleMenuTree(menu.items, { pages, posts: postsById, viewer, now }).map(toPublic);
 }

@@ -7,6 +7,7 @@ const messages: Record<MenuErrorCode, string> = {
   invalid_tree:
     'Ce menu n’est pas valide : il peut avoir deux niveaux au plus et 50 éléments au plus.',
   unknown_page: 'Une des pages choisies n’existe plus : choisissez-en une autre.',
+  unknown_post: 'Un des articles choisis n’existe plus : choisissez-en un autre.',
   version_conflict:
     'Ce menu a été modifié par une autre personne. Rechargez la page pour voir ses changements ; vos modifications ne sont pas enregistrées.',
 };

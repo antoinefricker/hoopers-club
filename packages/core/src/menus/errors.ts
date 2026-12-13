@@ -12,6 +12,8 @@ export type MenuErrorCode =
   | 'invalid_tree'
   /** An item points to a page that does not exist. */
   | 'unknown_page'
+  /** An item points to a post that does not exist. */
+  | 'unknown_post'
   /** The menu was saved by someone else since the editor loaded it. */
   | 'version_conflict';
 

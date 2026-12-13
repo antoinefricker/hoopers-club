@@ -12,7 +12,7 @@ import { saveMenu } from './mutations.server';
 import { getMenuForEditing, getMenuForViewer, hrefOf } from './queries.server';
 import type { MenuItemNode, MenuKey, MenuTarget } from './types';
 
-const { user, roleAssignments, scopes, pages, layouts, menus, menuItems } = schema;
+const { user, roleAssignments, scopes, pages, posts, layouts, menus, menuItems } = schema;
 
 describe('hrefOf', () => {
   it('gives the path of a page, `/` for the home page, the address and the route path', () => {
@@ -23,6 +23,8 @@ describe('hrefOf', () => {
     );
     expect(hrefOf({ type: 'route', route: 'login' }, null)).toBe('/auth/connexion');
     expect(hrefOf({ type: 'route', route: 'account' }, null)).toBe('/compte');
+    expect(hrefOf({ type: 'route', route: 'blog' }, null)).toBe('/blog');
+    expect(hrefOf({ type: 'post', postId: 'x' }, null, 'mon-article')).toBe('/blog/mon-article');
     expect(hrefOf({ type: 'none' }, null)).toBeNull();
   });
 });
@@ -76,6 +78,7 @@ describe.skipIf(!process.env.DATABASE_URL)('menus (database)', () => {
         await db.delete(menuItems);
         await db.update(menus).set({ updatedBy: null });
         await db.delete(pages).where(like(pages.slug, `%-${suffix}`));
+        await db.delete(posts).where(like(posts.slug, `%-${suffix}`));
         if (layoutIds.length > 0) await db.delete(layouts).where(inArray(layouts.id, layoutIds));
         await db.delete(user).where(like(user.id, `%-${suffix}`));
         await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
@@ -131,6 +134,25 @@ describe.skipIf(!process.env.DATABASE_URL)('menus (database)', () => {
       })
       .returning();
     return page!;
+  }
+
+  let postCounter = 0;
+  async function createPost(seed: PageSeed = {}) {
+    const [layout] = await db.insert(layouts).values({ contentType: 'post' }).returning();
+    layoutIds.push(layout!.id);
+    const [post] = await db
+      .insert(posts)
+      .values({
+        layoutId: layout!.id,
+        slug: label(`post-${++postCounter}`),
+        title: `Article ${postCounter}`,
+        publicationStatus: seed.status ?? 'published',
+        publicationStartDate: seed.start ?? new Date(Date.now() - 86_400_000),
+        publicationEndDate: seed.end ?? null,
+        minRole: seed.minRole ?? 'public',
+      })
+      .returning();
+    return post!;
   }
 
   async function versionOf(key: MenuKey) {
@@ -438,6 +460,133 @@ describe.skipIf(!process.env.DATABASE_URL)('menus (database)', () => {
       expect(await errorCodeOf(attempt)).toBe('unknown_page');
       expect(await storedLabels('main')).toEqual(['Gardé']);
       expect(await versionOf('main')).toBe(2);
+    });
+  });
+
+  describe('post items', () => {
+    it('saves a post item and the blog route, and reads them back', async () => {
+      const actor = await createUser('post-save', global('manager'));
+      const post = await createPost();
+      await saveMenu(db, actor, 'main', {
+        version: 1,
+        items: [
+          node('Article', { type: 'post', postId: post.id }, null, 0),
+          node('Blog', { type: 'route', route: 'blog' }, null, 1),
+        ],
+      });
+
+      const menu = await getMenuForEditing(
+        db,
+        { userId: actor, assignments: [global('manager')] },
+        'main',
+      );
+      expect(menu.items.map((item) => item.target)).toEqual([
+        { type: 'post', postId: post.id },
+        { type: 'route', route: 'blog' },
+      ]);
+      expect(menu.items[0]).toMatchObject({
+        state: 'ok',
+        post: { title: post.title, slug: post.slug, minRole: 'public' },
+        page: null,
+      });
+      expect(menu.items[1]).toMatchObject({ state: null, post: null });
+      expect(menu.posts.map((choice) => choice.id)).toContain(post.id);
+    });
+
+    it('clears the post column when the item changes its type', async () => {
+      const actor = await createUser('post-clear', global('manager'));
+      const post = await createPost();
+      const item = node('Article', { type: 'post', postId: post.id });
+      await saveMenu(db, actor, 'main', { version: 1, items: [item] });
+      await saveMenu(db, actor, 'main', {
+        version: 2,
+        items: [{ ...item, target: { type: 'url', url: 'https://example.com' } }],
+      });
+      const [row] = await db.select().from(menuItems).where(eq(menuItems.id, item.id));
+      expect(row).toMatchObject({ targetType: 'url', postId: null });
+    });
+
+    it('refuses a post that does not exist and leaves the stored menu as it was', async () => {
+      const actor = await createUser('post-ghost', global('manager'));
+      const kept = node('Gardé', { type: 'url', url: 'https://example.com' });
+      await saveMenu(db, actor, 'main', { version: 1, items: [kept] });
+
+      const attempt = saveMenu(db, actor, 'main', {
+        version: 2,
+        items: [kept, node('Fantôme', { type: 'post', postId: randomUUID() })],
+      });
+
+      expect(await errorCodeOf(attempt)).toBe('unknown_post');
+      expect(await storedLabels('main')).toEqual(['Gardé']);
+    });
+
+    it('flags the state of every post item, and a deleted post as broken', async () => {
+      const actor = await createUser('post-states', global('manager'));
+      const open = await createPost();
+      const draft = await createPost({ status: 'draft' });
+      const over = await createPost({ end: new Date(Date.now() - 3_600_000) });
+      const gone = await createPost();
+      const items = [
+        node('ok', { type: 'post', postId: open.id }, null, 0),
+        node('draft', { type: 'post', postId: draft.id }, null, 1),
+        node('expired', { type: 'post', postId: over.id }, null, 2),
+        node('deleted', { type: 'post', postId: gone.id }, null, 3),
+      ];
+      await saveMenu(db, actor, 'main', { version: 1, items });
+      await db.delete(posts).where(eq(posts.id, gone.id));
+
+      const menu = await getMenuForEditing(
+        db,
+        { userId: actor, assignments: [global('manager')] },
+        'main',
+      );
+
+      expect(menu.items.map((item) => [item.label, item.state])).toEqual([
+        ['ok', 'ok'],
+        ['draft', 'draft'],
+        ['expired', 'expired'],
+        ['deleted', 'deleted'],
+      ]);
+      expect(menu.items[3]!.target).toEqual({ type: 'post', postId: null });
+      expect(menu.items[3]!.post).toBeNull();
+      expect(menu.posts.map((choice) => choice.id)).not.toContain(gone.id);
+      const choices = new Map(menu.posts.map((choice) => [choice.id, choice.state]));
+      expect([choices.get(open.id), choices.get(draft.id), choices.get(over.id)]).toEqual([
+        'ok',
+        'draft',
+        'expired',
+      ]);
+    });
+
+    it('shows each viewer the posts they could read, with the blog link', async () => {
+      const actor = await createUser('post-shown', global('manager'));
+      const open = await createPost();
+      const members = await createPost({ minRole: 'member' });
+      const draft = await createPost({ status: 'draft' });
+      const gone = await createPost();
+      await saveMenu(db, actor, 'main', {
+        version: 1,
+        items: [
+          node('Blog', { type: 'route', route: 'blog' }, null, 0),
+          node('Ouvert', { type: 'post', postId: open.id }, null, 1),
+          node('Membres', { type: 'post', postId: members.id }, null, 2),
+          node('Brouillon', { type: 'post', postId: draft.id }, null, 3),
+          node('Supprimé', { type: 'post', postId: gone.id }, null, 4),
+        ],
+      });
+      await db.delete(posts).where(eq(posts.id, gone.id));
+
+      const visitor = await getMenuForViewer(db, null, 'main');
+      expect(visitor.map((item) => [item.label, item.href])).toEqual([
+        ['Blog', '/blog'],
+        ['Ouvert', `/blog/${open.slug}`],
+      ]);
+      const member = { userId: 'member', assignments: [global('member')] };
+      expect((await getMenuForViewer(db, member, 'main')).map((item) => item.label)).toEqual([
+        'Blog',
+        'Ouvert',
+        'Membres',
+      ]);
     });
   });
 

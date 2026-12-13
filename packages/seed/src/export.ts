@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { variantKey } from '@hoopers-club/core/media/process.server';
 import type { Bucket, ImageStorage } from '@hoopers-club/core/media/storage.server';
+import type { RouteKey } from '@hoopers-club/core/menus/types';
 import { type Database, schema } from '@hoopers-club/db';
 import { DEMO_ACCOUNTS, LOCAL_ADMIN_EMAIL } from '@hoopers-club/db/seed-admin';
 import { asc } from 'drizzle-orm';
@@ -240,10 +241,15 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
             throw new Error(`The menu item "${item.label}" points to a page that was deleted.`);
           }
           target = { type: 'page', page: pagePath };
+        } else if (item.targetType === 'post') {
+          // Posts join the seed in the seed section of plan 009.
+          throw new Error(
+            `The menu item "${item.label}" points to a post, which is not exported yet.`,
+          );
         } else if (item.targetType === 'url') {
           target = { type: 'url', url: item.url! };
         } else if (item.targetType === 'route') {
-          target = { type: 'route', route: item.route as 'login' | 'account' };
+          target = { type: 'route', route: item.route as RouteKey };
         } else {
           target = { type: 'none' };
         }

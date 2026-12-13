@@ -4,6 +4,7 @@ import type { Actor, Assignment } from '../access/types';
 import { isPubliclyVisible } from '../pages/rules';
 import { indexPages } from '../pages/tree';
 import type { PageRecord } from '../pages/types';
+import type { PostNode } from '../posts/types';
 import {
   buildMenuTree,
   BUILT_IN_ROUTES,
@@ -224,10 +225,43 @@ const pages = indexPages([
   page('child', { parentId: 'parent', path: 'parent/child' }),
 ]);
 
-const visitor: VisibilityContext = { pages, viewer: null, now: NOW };
-const viewer: VisibilityContext = { pages, viewer: actorWith(), now: NOW };
-const member: VisibilityContext = { pages, viewer: actorWith(global('member')), now: NOW };
-const editor: VisibilityContext = { pages, viewer: actorWith(global('editor')), now: NOW };
+function post(id: string, override: Partial<PostNode> = {}): PostNode {
+  return {
+    id,
+    slug: id,
+    scopeId: null,
+    minRole: 'public',
+    publicationStatus: 'published',
+    publicationStartDate: new Date(NOW.getTime() - DAY),
+    publicationEndDate: null,
+    createdBy: null,
+    ...override,
+  };
+}
+
+const posts = new Map(
+  [
+    post('open'),
+    post('draft', { publicationStatus: 'draft', publicationStartDate: null }),
+    post('withdrawn', { publicationStatus: 'withdrawn' }),
+    post('upcoming', { publicationStartDate: new Date(NOW.getTime() + DAY) }),
+    post('expired', { publicationEndDate: new Date(NOW.getTime() - DAY) }),
+    post('members', { minRole: 'member' }),
+    post('scoped', { minRole: 'member', scopeId: SCOPE }),
+  ].map((entry) => [entry.id, entry]),
+);
+
+const visitor: VisibilityContext = { pages, posts, viewer: null, now: NOW };
+const viewer: VisibilityContext = { pages, posts, viewer: actorWith(), now: NOW };
+const member: VisibilityContext = { pages, posts, viewer: actorWith(global('member')), now: NOW };
+const editor: VisibilityContext = { pages, posts, viewer: actorWith(global('editor')), now: NOW };
+const scopedMember: VisibilityContext = {
+  pages,
+  posts,
+  viewer: actorWith(scoped('member')),
+  now: NOW,
+};
+const toPost = (postId: string | null): MenuTarget => ({ type: 'post', postId });
 
 const toPage = (pageId: string | null): MenuTarget => ({ type: 'page', pageId });
 
@@ -260,6 +294,41 @@ describe('isTargetVisible', () => {
   it('hides a page that was deleted or does not exist', () => {
     expect(isTargetVisible(toPage(null), editor)).toBe(false);
     expect(isTargetVisible(toPage('ghost'), editor)).toBe(false);
+  });
+
+  it('shows a public post to everyone', () => {
+    expect(isTargetVisible(toPost('open'), visitor)).toBe(true);
+    expect(isTargetVisible(toPost('open'), viewer)).toBe(true);
+  });
+
+  it.each(['draft', 'withdrawn', 'upcoming', 'expired'])(
+    'hides the post %s, even from an editor',
+    (id) => {
+      expect(isTargetVisible(toPost(id), visitor)).toBe(false);
+      expect(isTargetVisible(toPost(id), editor)).toBe(false);
+    },
+  );
+
+  it('shows a restricted post to the viewers who have its role, on its scope', () => {
+    expect(isTargetVisible(toPost('members'), visitor)).toBe(false);
+    expect(isTargetVisible(toPost('members'), viewer)).toBe(false);
+    expect(isTargetVisible(toPost('members'), member)).toBe(true);
+    expect(isTargetVisible(toPost('scoped'), member)).toBe(true);
+    expect(isTargetVisible(toPost('scoped'), scopedMember)).toBe(true);
+    expect(isTargetVisible(toPost('members'), scopedMember)).toBe(false);
+  });
+
+  it('hides a post that was deleted, does not exist, or is not loaded', () => {
+    expect(isTargetVisible(toPost(null), editor)).toBe(false);
+    expect(isTargetVisible(toPost('ghost'), editor)).toBe(false);
+    expect(isTargetVisible(toPost('open'), { pages, viewer: null, now: NOW })).toBe(false);
+  });
+
+  it('shows the blog route to everyone', () => {
+    const blog: MenuTarget = { type: 'route', route: 'blog' };
+    expect(BUILT_IN_ROUTES.blog).toEqual({ path: '/blog', label: 'Blog', audience: 'everyone' });
+    expect(isTargetVisible(blog, visitor)).toBe(true);
+    expect(isTargetVisible(blog, member)).toBe(true);
   });
 
   it('always shows an external URL', () => {
