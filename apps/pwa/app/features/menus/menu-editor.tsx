@@ -54,7 +54,6 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
-import { useActionToast } from '~/hooks/use-action-toast';
 
 import type { PublicationState } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
@@ -75,8 +74,6 @@ export type MenuActionData = { ok: boolean; message: string } | undefined;
 
 type MenuEditorProps = {
   menu: MenuForEditing;
-  /** What the action answers to the last save. */
-  result: MenuActionData;
   /** Tells the host whether there are unsaved changes, so that it can guard against leaving. */
   onDirtyChange?(dirty: boolean): void;
 };
@@ -396,8 +393,7 @@ function ItemRow({
  * sideways (or with the arrows left and right) to change their level. A bad item is flagged and the
  * form is not sent until it is fixed.
  */
-export function MenuEditor({ menu, result, onDirtyChange }: MenuEditorProps): ReactElement {
-  useActionToast(result);
+export function MenuEditor({ menu, onDirtyChange }: MenuEditorProps): ReactElement {
   const [state, dispatch] = useReducer(treeReducer, menu, initialTreeState);
   const navigation = useNavigation();
   const saving = navigation.state === 'submitting';

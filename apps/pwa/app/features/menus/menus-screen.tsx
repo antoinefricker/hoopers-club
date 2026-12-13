@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '~/components/ui/alert-dialog';
 import { Button } from '~/components/ui/button';
+import { useActionToast } from '~/hooks/use-action-toast';
 
 import { type MenuActionData, MenuEditor } from './menu-editor';
 
@@ -29,6 +30,9 @@ type MenusScreenProps = {
 
 /** The administration screen of the menus: a choice of menu and the editor of the chosen one. */
 export function MenusScreen({ menu, result }: MenusScreenProps): ReactElement {
+  // Told here and not in the editor: the editor is made again after a save that worked, and a new
+  // editor would show the same answer a second time.
+  useActionToast(result);
   const [dirty, setDirty] = useState(false);
   const onDirtyChange = useCallback((next: boolean) => setDirty(next), []);
 
@@ -88,12 +92,7 @@ export function MenusScreen({ menu, result }: MenusScreenProps): ReactElement {
         n’apparaît que pour les personnes qui peuvent ouvrir sa page.
       </p>
 
-      <MenuEditor
-        key={`${menu.key}-${epoch}`}
-        menu={menu}
-        result={result}
-        onDirtyChange={onDirtyChange}
-      />
+      <MenuEditor key={`${menu.key}-${epoch}`} menu={menu} onDirtyChange={onDirtyChange} />
 
       <AlertDialog open={blocker.state === 'blocked'}>
         <AlertDialogContent>

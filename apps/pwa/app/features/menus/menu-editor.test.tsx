@@ -5,7 +5,7 @@ import { createRoutesStub } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { findToast } from '../../../test/toast';
-import { type MenuActionData, MenuEditor } from './menu-editor';
+import { MenuEditor } from './menu-editor';
 
 const page = (id: string, state: PageChoice['state'] = 'ok'): PageChoice => ({
   id,
@@ -67,15 +67,13 @@ type Saved = { menu: string; tree: { version: number; items: Record<string, unkn
 
 function renderEditor(
   value: MenuForEditing = menu(),
-  options: { result?: MenuActionData; onDirtyChange?(dirty: boolean): void } = {},
+  options: { onDirtyChange?(dirty: boolean): void } = {},
 ) {
   const submissions: Saved[] = [];
   const Stub = createRoutesStub([
     {
       path: '/admin/menus',
-      Component: () => (
-        <MenuEditor menu={value} result={options.result} onDirtyChange={options.onDirtyChange} />
-      ),
+      Component: () => <MenuEditor menu={value} onDirtyChange={options.onDirtyChange} />,
       action: async ({ request }) => {
         const form = await request.formData();
         submissions.push({
@@ -605,20 +603,6 @@ describe('MenuEditor', () => {
       expect(submissions).toEqual([]);
       expect(screen.getByText('Saisissez un libellé.')).toBeInTheDocument();
       expect(screen.getByText('Choisissez une page.')).toBeInTheDocument();
-    });
-
-    it('shows the answer of the last save in a success toast', async () => {
-      renderEditor(menu(), { result: { ok: true, message: 'Le menu a été enregistré.' } });
-      const toast = await findToast();
-      expect(toast).toHaveTextContent('Le menu a été enregistré.');
-      expect(toast).toHaveAttribute('data-type', 'success');
-    });
-
-    it('shows a refusal in an error toast', async () => {
-      renderEditor(menu(), { result: { ok: false, message: 'Ce menu a été modifié.' } });
-      const toast = await findToast();
-      expect(toast).toHaveTextContent('Ce menu a été modifié.');
-      expect(toast).toHaveAttribute('data-type', 'error');
     });
   });
 
