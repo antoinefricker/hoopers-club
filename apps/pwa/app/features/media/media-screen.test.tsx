@@ -474,6 +474,22 @@ describe('MediaScreen', () => {
     expect(row).toContainElement(within(row as HTMLElement).getByLabelText('Périmètre'));
   });
 
+  it('shows the 320px variant of the image at the top of the edit form', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    await person.click(screen.getByRole('button', { name: /Modifier l’image/ }));
+    const dialog = await screen.findByRole('dialog');
+    const preview = dialog.querySelector('[data-slot="edit-preview"]') as HTMLElement;
+
+    expect(preview).toHaveAttribute('src', item().src);
+    expect(preview).toHaveAttribute('alt', '');
+    expect(preview).toHaveClass('max-w-[320px]');
+    // It comes before the first field of the form.
+    const alt = within(dialog).getByLabelText('Texte alternatif');
+    expect(preview.compareDocumentPosition(alt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('opens the upload and edit dialogs 540px wide', async () => {
     const person = userEvent.setup();
     renderScreen();

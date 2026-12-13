@@ -506,6 +506,15 @@ function EditDialog({
             <DialogTitle>Modifier l’image</DialogTitle>
             <DialogDescription>{image.filename}</DialogDescription>
           </DialogHeader>
+          {/* The 320px variant, the one the card shows. It is decorative: the field below says what it shows. */}
+          <img
+            data-slot="edit-preview"
+            src={image.src}
+            alt=""
+            width={image.width}
+            height={image.height}
+            className="mx-auto h-auto w-full max-w-[320px] rounded-md bg-muted"
+          />
           <div className="grid gap-2">
             <Label htmlFor={`alt-${image.id}`}>Texte alternatif</Label>
             <Textarea
