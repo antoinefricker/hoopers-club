@@ -66,24 +66,34 @@ describe.skipIf(!process.env.DATABASE_URL)('access schema', () => {
       [userId, role, scopeId, createdBy ?? null],
     );
 
-  const invite = (
+  const addInvitationAssignment = (invitationId: string, role: string, scopeId: string | null) =>
+    pool.query(
+      'insert into invitation_assignments (invitation_id, role, scope_id) values ($1, $2, $3)',
+      [invitationId, role, scopeId],
+    );
+
+  /** Creates an invitation with at most one assignment, and returns its id. */
+  async function invite(
     email: string,
     role: string | null,
     scopeId: string | null,
     options: { accepted?: boolean; tokenHash?: string; invitedBy?: string } = {},
-  ) =>
-    pool.query(
-      `insert into invitations (email, token_hash, role, scope_id, invited_by, expires_at, accepted_at)
-       values ($1, $2, $3, $4, $5, now() + interval '7 days', $6)`,
+  ) {
+    const result = await pool.query(
+      `insert into invitations (email, token_hash, invited_by, expires_at, accepted_at)
+       values ($1, $2, $3, now() + interval '7 days', $4)
+       returning id`,
       [
         `${email}-${suffix}@hoopers-club.local`,
         options.tokenHash ?? randomUUID(),
-        role,
-        scopeId,
         options.invitedBy ?? null,
         options.accepted ? new Date() : null,
       ],
     );
+    const id = result.rows[0].id as string;
+    if (role !== null) await addInvitationAssignment(id, role, scopeId);
+    return id;
+  }
 
   afterAll(async () => {
     await pool.query('delete from invitations where email like $1', [`%-${suffix}@%`]);
@@ -220,7 +230,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access schema', () => {
         pool.query('delete from scopes where id = $1', [scopeId]),
       );
 
-      expect(constraint).toBe('invitations_scope_id_scopes_id_fk');
+      expect(constraint).toBe('invitation_assignments_scope_id_scopes_id_fk');
     });
   });
 
@@ -343,20 +353,46 @@ describe.skipIf(!process.env.DATABASE_URL)('access schema', () => {
       }
     });
 
-    it('refuses a scope without a role', async () => {
-      const scopeId = await createScope('no-role');
-
-      expect(await constraintOf(invite('no-role', null, scopeId))).toBe(
-        'invitations_scope_needs_role',
-      );
-    });
-
     it('refuses an admin on a scope', async () => {
       const scopeId = await createScope('admin-scope');
 
       expect(await constraintOf(invite('admin-scope', 'admin', scopeId))).toBe(
-        'invitations_admin_is_global',
+        'invitation_assignments_admin_is_global',
       );
+    });
+
+    it('holds several assignments, and the same pair only once', async () => {
+      const scopeId = await createScope('several');
+      const otherScopeId = await createScope('several-other');
+      const id = await invite('several', 'editor', scopeId);
+      await addInvitationAssignment(id, 'editor', otherScopeId);
+      await addInvitationAssignment(id, 'member', scopeId);
+      await addInvitationAssignment(id, 'manager', null);
+
+      expect(await constraintOf(addInvitationAssignment(id, 'editor', scopeId))).toBe(
+        'invitation_assignments_invitation_role_scope_unique',
+      );
+      expect(await constraintOf(addInvitationAssignment(id, 'manager', null))).toBe(
+        'invitation_assignments_invitation_role_scope_unique',
+      );
+      const rows = await pool.query(
+        'select count(*)::int as total from invitation_assignments where invitation_id = $1',
+        [id],
+      );
+      expect(rows.rows[0].total).toBe(4);
+    });
+
+    it('deletes its assignments with the invitation', async () => {
+      const scopeId = await createScope('cascade');
+      const id = await invite('cascade', 'editor', scopeId);
+
+      await pool.query('delete from invitations where id = $1', [id]);
+
+      const rows = await pool.query(
+        'select count(*)::int as total from invitation_assignments where invitation_id = $1',
+        [id],
+      );
+      expect(rows.rows[0].total).toBe(0);
     });
 
     it('refuses a second pending invitation for an address', async () => {
@@ -380,6 +416,18 @@ describe.skipIf(!process.env.DATABASE_URL)('access schema', () => {
       expect(await constraintOf(invite('token-b', null, null, { tokenHash }))).toBe(
         'invitations_token_hash_unique',
       );
+    });
+
+    it('copies the role of existing invitations before the old columns are dropped', () => {
+      const file = readdirSync(MIGRATIONS_DIR).find((name) =>
+        name.endsWith('_invitation_assignments.sql'),
+      );
+      const sql = readFileSync(join(MIGRATIONS_DIR, file!), 'utf8');
+
+      const copy = sql.indexOf('INSERT INTO "invitation_assignments"');
+      expect(copy).toBeGreaterThan(-1);
+      expect(copy).toBeLessThan(sql.indexOf('ALTER TABLE "invitations" DROP COLUMN "role"'));
+      expect(copy).toBeLessThan(sql.indexOf('ALTER TABLE "invitations" DROP COLUMN "scope_id"'));
     });
 
     it('keeps the invitation when the inviter is deleted', async () => {

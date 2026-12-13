@@ -87,8 +87,9 @@ export const roleAssignments = pgTable(
 );
 
 /**
- * An invitation to create an account. It carries at most one assignment (no role means a plain
- * user). Only a hash of the token is stored, so a database leak does not leak working links.
+ * An invitation to create an account. Its assignments are in `invitation_assignments` (none means
+ * a plain viewer). Only a hash of the token is stored, so a database leak does not leak working
+ * links.
  */
 export const invitations = pgTable(
   'invitations',
@@ -97,33 +98,62 @@ export const invitations = pgTable(
     // Stored in lower case.
     email: text('email').notNull(),
     tokenHash: text('token_hash').notNull().unique(),
-    role: role('role'),
-    scopeId: uuid('scope_id').references(() => scopes.id, { onDelete: 'restrict' }),
     invitedBy: text('invited_by').references(() => user.id, { onDelete: 'set null' }),
     expiresAt: timestamptz('expires_at').notNull(),
     acceptedAt: timestamptz('accepted_at'),
     createdAt: timestamptz('created_at').defaultNow().notNull(),
   },
   (table) => [
-    // A scope needs a role, and an admin is global, like an assignment.
-    check(
-      'invitations_scope_needs_role',
-      sql`${table.scopeId} IS NULL OR ${table.role} IS NOT NULL`,
-    ),
-    check(
-      'invitations_admin_is_global',
-      sql`${table.role} IS DISTINCT FROM 'admin' OR ${table.scopeId} IS NULL`,
-    ),
     // An address has at most one pending invitation.
     uniqueIndex('invitations_pending_email_unique')
       .on(table.email)
       .where(sql`${table.acceptedAt} IS NULL`),
-    index('invitations_scope_id_idx').on(table.scopeId),
+  ],
+);
+
+/**
+ * A role an invitation gives, on one scope or globally (`scope_id` null). Accepting the invitation
+ * turns each row into a role assignment. An `admin` is always global.
+ */
+export const invitationAssignments = pgTable(
+  'invitation_assignments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    invitationId: uuid('invitation_id')
+      .notNull()
+      .references(() => invitations.id, { onDelete: 'cascade' }),
+    role: role('role').notNull(),
+    // A scope in use cannot be deleted: the administration lists what blocks it.
+    scopeId: uuid('scope_id').references(() => scopes.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    // The same role on the same scope (or globally) is given once.
+    unique('invitation_assignments_invitation_role_scope_unique')
+      .on(table.invitationId, table.role, table.scopeId)
+      .nullsNotDistinct(),
+    check(
+      'invitation_assignments_admin_is_global',
+      sql`${table.role} <> 'admin' OR ${table.scopeId} IS NULL`,
+    ),
+    index('invitation_assignments_invitation_id_idx').on(table.invitationId),
+    index('invitation_assignments_scope_id_idx').on(table.scopeId),
   ],
 );
 
 export const scopesRelations = relations(scopes, ({ many }) => ({
   assignments: many(roleAssignments),
+}));
+
+export const invitationsRelations = relations(invitations, ({ many }) => ({
+  assignments: many(invitationAssignments),
+}));
+
+export const invitationAssignmentsRelations = relations(invitationAssignments, ({ one }) => ({
+  invitation: one(invitations, {
+    fields: [invitationAssignments.invitationId],
+    references: [invitations.id],
+  }),
+  scope: one(scopes, { fields: [invitationAssignments.scopeId], references: [scopes.id] }),
 }));
 
 export const roleAssignmentsRelations = relations(roleAssignments, ({ one }) => ({
