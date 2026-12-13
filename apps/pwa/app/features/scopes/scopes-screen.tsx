@@ -1,9 +1,10 @@
-import type { ScopeSummary } from '@hoopers-club/core/access/queries.server';
+import type { ScopesPage, ScopeSummary } from '@hoopers-club/core/access/queries.server';
 import { slugifyScopeName } from '@hoopers-club/core/access/slug';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Form, Link } from 'react-router';
 
+import { Pagination } from '~/components/pagination';
 import { SearchInput } from '~/components/search-input';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
@@ -44,18 +45,20 @@ import { useActionToast } from '~/hooks/use-action-toast';
 export type ScopesActionData =
   { ok: boolean; message: string; intent?: 'create' | 'rename' | 'delete' } | undefined;
 
+type ScopeRowData = Pick<
+  ScopeSummary,
+  | 'id'
+  | 'name'
+  | 'label'
+  | 'assignmentCount'
+  | 'invitationCount'
+  | 'imageCount'
+  | 'blockTypeRuleCount'
+  | 'pageCount'
+>;
+
 type ScopesScreenProps = {
-  scopes: Pick<
-    ScopeSummary,
-    | 'id'
-    | 'name'
-    | 'label'
-    | 'assignmentCount'
-    | 'invitationCount'
-    | 'imageCount'
-    | 'blockTypeRuleCount'
-    | 'pageCount'
-  >[];
+  page: Omit<ScopesPage, 'scopes'> & { scopes: ScopeRowData[] };
   /** The search, as typed. */
   query?: string;
   result: ScopesActionData;
@@ -65,7 +68,17 @@ type ScopesScreenProps = {
 // rest of the table.
 const COUNTER_COLUMN = 'w-[90px] min-w-[90px] max-w-[90px]';
 
-export function ScopesScreen({ scopes, query = '', result }: ScopesScreenProps) {
+/** The link to another page of the same search. The search and the page live in the URL. */
+export function scopesPageUrl(query: string, page: number): string {
+  const params = new URLSearchParams();
+  if (query) params.set('q', query);
+  if (page > 1) params.set('page', String(page));
+  const search = params.toString();
+  return search ? `/admin/perimetres?${search}` : '/admin/perimetres';
+}
+
+export function ScopesScreen({ page, query = '', result }: ScopesScreenProps) {
+  const { scopes } = page;
   // A failed creation is told inside the dialog: the page behind it cannot be read.
   useActionToast(result?.ok === false && result.intent === 'create' ? null : result);
   // The form closes once a scope is created, and its fields are made again the next time it opens.
@@ -171,11 +184,19 @@ export function ScopesScreen({ scopes, query = '', result }: ScopesScreenProps) 
           </TableBody>
         </Table>
       )}
+
+      <Pagination
+        page={page.page}
+        pageSize={page.pageSize}
+        total={page.total}
+        itemsLabel="Périmètres"
+        hrefFor={(target) => scopesPageUrl(query, target)}
+      />
     </div>
   );
 }
 
-function ScopeRow({ scope }: { scope: ScopesScreenProps['scopes'][number] }) {
+function ScopeRow({ scope }: { scope: ScopeRowData }) {
   const inUse =
     scope.assignmentCount +
       scope.invitationCount +

@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hoopers-club/db';
-import { and, asc, count, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, ilike, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 
 import { canInvite, canManageInvitation } from './rules';
 import { hashToken } from './tokens';
@@ -142,24 +142,30 @@ export type ScopeSummary = {
   pageCount: number;
 };
 
-export type ListScopesOptions = {
+export type ListScopesPageOptions = {
   /** Keeps the scopes whose label or identifier contains this text, whatever the case. */
   query?: string;
+  /** The page, from 1. */
+  page?: number;
+  pageSize?: number;
 };
 
-/**
- * Scopes ordered by label, with how many assignments, pending invitations, images, block type rules
- * and pages use each. A search keeps the scopes whose label or identifier contains it.
- */
-export async function listScopes(
-  db: Executor,
-  options: ListScopesOptions = {},
-): Promise<ScopeSummary[]> {
-  const query = options.query?.trim();
-  const where = query
-    ? or(ilike(scopes.label, likePattern(query)), ilike(scopes.name, likePattern(query)))
-    : undefined;
+export type ScopesPage = {
+  scopes: ScopeSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
 
+function scopesMatching(query: string | undefined) {
+  const text = query?.trim();
+  return text
+    ? or(ilike(scopes.label, likePattern(text)), ilike(scopes.name, likePattern(text)))
+    : undefined;
+}
+
+/** The scopes with their counters, ordered by label, as a query that can still be paged. */
+function scopeSummaries(db: Executor, where: SQL | undefined) {
   // Joins keep the column names qualified, which a correlated subquery written in `sql` would not.
   return db
     .select({
@@ -181,7 +187,34 @@ export async function listScopes(
     .leftJoin(pages, eq(pages.scopeId, scopes.id))
     .where(where)
     .groupBy(scopes.id)
-    .orderBy(sql`lower(${scopes.label})`);
+    .orderBy(sql`lower(${scopes.label})`, asc(scopes.id));
+}
+
+/**
+ * Every scope ordered by label, with how many assignments, pending invitations, images, block type
+ * rules and pages use each.
+ */
+export async function listScopes(db: Executor): Promise<ScopeSummary[]> {
+  return scopeSummaries(db, undefined);
+}
+
+/**
+ * The same scopes as `listScopes`, filtered by a search on the label or the identifier and paged
+ * (20 by default), with the total found.
+ */
+export async function listScopesPage(
+  db: Executor,
+  options: ListScopesPageOptions = {},
+): Promise<ScopesPage> {
+  const pageSize = Math.max(1, Math.floor(options.pageSize ?? DEFAULT_PAGE_SIZE));
+  const page = Math.max(1, Math.floor(options.page ?? 1));
+  const where = scopesMatching(options.query);
+
+  const [counted] = await db.select({ total: count() }).from(scopes).where(where);
+  const rows = await scopeSummaries(db, where)
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  return { scopes: rows, total: counted?.total ?? 0, page, pageSize };
 }
 
 /** How many global admins exist. */

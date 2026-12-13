@@ -1,5 +1,5 @@
 import { createScope, deleteScope, renameScope } from '@hoopers-club/core/access/mutations.server';
-import { listScopes } from '@hoopers-club/core/access/queries.server';
+import { listScopesPage } from '@hoopers-club/core/access/queries.server';
 import { data } from 'react-router';
 
 import { actionErrorMessage } from '~/features/access/access-errors';
@@ -16,8 +16,11 @@ export function meta(_args: Route.MetaArgs) {
 // Scopes are managed globally, by an admin. The mutations check it again.
 export async function loader({ request }: Route.LoaderArgs) {
   await requireRole(request, 'admin');
-  const query = new URL(request.url).searchParams.get('q')?.trim() ?? '';
-  return { scopes: await listScopes(database.db, { query }), query };
+  const params = new URL(request.url).searchParams;
+  const query = params.get('q')?.trim() ?? '';
+  const requested = Number.parseInt(params.get('page') ?? '1', 10);
+  const page = Number.isFinite(requested) && requested > 0 ? requested : 1;
+  return { page: await listScopesPage(database.db, { query, page }), query };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -71,5 +74,5 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function Scopes({ loaderData, actionData }: Route.ComponentProps) {
-  return <ScopesScreen scopes={loaderData.scopes} query={loaderData.query} result={actionData} />;
+  return <ScopesScreen page={loaderData.page} query={loaderData.query} result={actionData} />;
 }

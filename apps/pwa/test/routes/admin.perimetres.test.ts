@@ -1,6 +1,6 @@
 import { AccessError } from '@hoopers-club/core/access/errors';
 import { createScope, deleteScope, renameScope } from '@hoopers-club/core/access/mutations.server';
-import { listScopes } from '@hoopers-club/core/access/queries.server';
+import { listScopesPage } from '@hoopers-club/core/access/queries.server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { requireRole } from '~/lib/session.server';
@@ -9,7 +9,7 @@ import { action, loader } from '../../app/routes/admin.perimetres';
 
 vi.mock('~/lib/session.server', () => ({ requireRole: vi.fn() }));
 vi.mock('~/lib/db.server', () => ({ database: { db: { marker: 'db' } } }));
-vi.mock('@hoopers-club/core/access/queries.server', () => ({ listScopes: vi.fn() }));
+vi.mock('@hoopers-club/core/access/queries.server', () => ({ listScopesPage: vi.fn() }));
 vi.mock('@hoopers-club/core/access/mutations.server', () => ({
   createScope: vi.fn(),
   renameScope: vi.fn(),
@@ -34,30 +34,41 @@ beforeEach(() => {
 });
 
 describe('scopes loader', () => {
-  it('requires an admin and lists the scopes', async () => {
-    vi.mocked(listScopes).mockResolvedValue([
-      { id: 's1', name: 'partenaires', label: 'Partenaires' },
-    ] as never);
+  const found = {
+    scopes: [{ id: 's1', name: 'partenaires', label: 'Partenaires' }],
+    total: 1,
+    page: 1,
+    pageSize: 20,
+  };
+
+  it('requires an admin and lists the first page of the scopes', async () => {
+    vi.mocked(listScopesPage).mockResolvedValue(found as never);
     const request = new Request('http://localhost:5173/admin/perimetres');
 
     const data = await loader({ request } as never);
 
     expect(requireRole).toHaveBeenCalledWith(request, 'admin');
-    expect(listScopes).toHaveBeenCalledWith(expect.anything(), { query: '' });
-    expect(data).toEqual({
-      scopes: [{ id: 's1', name: 'partenaires', label: 'Partenaires' }],
-      query: '',
-    });
+    expect(listScopesPage).toHaveBeenCalledWith(expect.anything(), { query: '', page: 1 });
+    expect(data).toEqual({ page: found, query: '' });
   });
 
-  it('passes the trimmed search on to the query and returns it', async () => {
-    vi.mocked(listScopes).mockResolvedValue([] as never);
-    const request = new Request('http://localhost:5173/admin/perimetres?q=%20jeunes%20');
+  it('passes the trimmed search and the page on to the query and returns the search', async () => {
+    vi.mocked(listScopesPage).mockResolvedValue(found as never);
+    const request = new Request('http://localhost:5173/admin/perimetres?q=%20jeunes%20&page=3');
 
     const data = await loader({ request } as never);
 
-    expect(listScopes).toHaveBeenCalledWith(expect.anything(), { query: 'jeunes' });
+    expect(listScopesPage).toHaveBeenCalledWith(expect.anything(), { query: 'jeunes', page: 3 });
     expect(data).toMatchObject({ query: 'jeunes' });
+  });
+
+  it.each(['0', '-2', 'abc', ''])('reads page=%j as the first page', async (value) => {
+    vi.mocked(listScopesPage).mockResolvedValue(found as never);
+    const request = new Request(`http://localhost:5173/admin/perimetres?page=${value}`);
+
+    await loader({ request } as never);
+
+    expect(listScopesPage).toHaveBeenCalledWith(expect.anything(), { query: '', page: 1 });
   });
 
   it('lets the redirect of a visitor, or the 403 of anyone else, through', async () => {
