@@ -1,6 +1,6 @@
 # Plan 021 — Redirects administration
 
-Status: planned
+Status: done
 
 Source: the request for an administration section, reserved to admins, that lists the redirects stored by the pages module, creates them, edits them and deletes them. Today they are only visible in the database.
 
@@ -64,7 +64,7 @@ Nothing is deleted from the backlog by this plan.
 ## 2. Route and navigation
 
 - `apps/pwa/app/routes/admin.redirections.tsx`: loader (`requireRole 'admin'`, `q` and `page` parsed as in `admin.perimetres.tsx`), action with intents `create`, `update` and `delete`, errors mapped through a new `redirectErrorMessage` (French sentences, in `features/redirects/redirect-errors.ts`, next to the existing `actionErrorMessage` pattern).
-- `features/admin/navigation.ts`: `redirects` permission and item, with the matching cases added to `navigation.test.ts` and `admin-layout.test.tsx`. The dashboard lists it automatically from the navigation.
+- `features/admin/navigation.ts`: `redirects` permission and item, with the matching cases added to `navigation.test.ts` and `admin-layout.test.tsx`. The dashboard leaves it out (`HIDDEN_KEYS`), like the other admin-only configuration sections: it stays in the menu.
 - Register the route in the router config if routes are listed explicitly.
 
 ## 3. Screen `apps/pwa/app/features/redirects/`

@@ -1,21 +1,21 @@
 # Plans
 
-| Index | Plan                                                                                              | Status  |
-| ----- | ------------------------------------------------------------------------------------------------- | ------- |
-| 001   | [Monorepo scaffold](001-monorepo-scaffold-11-2026.md)                                             | Done    |
-| 002   | [Authentication](002-authentication-11-2026.md)                                                   | Done    |
-| 003   | [Access module and admin shell](003-access-module-11-2026.md)                                     | Done    |
-| 004   | [Member role](004-member-role-12-2026.md)                                                         | Done    |
-| 005   | [Rename the user role to viewer](005-rename-user-role-12-2026.md)                                 | Done    |
-| 006   | [Media library](006-media-library-12-2026.md)                                                     | Done    |
-| 007   | [Layouts](007-layouts-12-2026.md)                                                                 | Done    |
-| 008   | [Pages](008-pages-12-2026.md)                                                                     | Done    |
-| 014   | [Scope slugs and display labels](014-scope-slugs-12-2026.md)                                      | Done    |
-| 015   | [Site header](015-site-header-12-2026.md)                                                         | Done    |
-| 010   | [Menus](010-menus-12-2026.md)                                                                     | Done    |
-| 016   | [Demo seed](016-demo-seed-12-2026.md)                                                             | Done    |
-| 017   | [Page tree drag and drop](017-page-drag-and-drop-12-2026.md)                                      | Done    |
-| 018   | [Menu item drag and drop](018-menu-drag-and-drop-12-2026.md)                                      | Done    |
-| 019   | [Toast feedback](019-toast-feedback-12-2026.md)                                                   | Done    |
-| 020   | [Role/scope pairs: invitations and user assignments](020-multi-assignment-invitations-12-2026.md) | Done    |
-| 021   | [Redirects administration](021-redirects-admin-12-2026.md)                                        | Planned |
+| Index | Plan                                                                                              | Status |
+| ----- | ------------------------------------------------------------------------------------------------- | ------ |
+| 001   | [Monorepo scaffold](001-monorepo-scaffold-11-2026.md)                                             | Done   |
+| 002   | [Authentication](002-authentication-11-2026.md)                                                   | Done   |
+| 003   | [Access module and admin shell](003-access-module-11-2026.md)                                     | Done   |
+| 004   | [Member role](004-member-role-12-2026.md)                                                         | Done   |
+| 005   | [Rename the user role to viewer](005-rename-user-role-12-2026.md)                                 | Done   |
+| 006   | [Media library](006-media-library-12-2026.md)                                                     | Done   |
+| 007   | [Layouts](007-layouts-12-2026.md)                                                                 | Done   |
+| 008   | [Pages](008-pages-12-2026.md)                                                                     | Done   |
+| 014   | [Scope slugs and display labels](014-scope-slugs-12-2026.md)                                      | Done   |
+| 015   | [Site header](015-site-header-12-2026.md)                                                         | Done   |
+| 010   | [Menus](010-menus-12-2026.md)                                                                     | Done   |
+| 016   | [Demo seed](016-demo-seed-12-2026.md)                                                             | Done   |
+| 017   | [Page tree drag and drop](017-page-drag-and-drop-12-2026.md)                                      | Done   |
+| 018   | [Menu item drag and drop](018-menu-drag-and-drop-12-2026.md)                                      | Done   |
+| 019   | [Toast feedback](019-toast-feedback-12-2026.md)                                                   | Done   |
+| 020   | [Role/scope pairs: invitations and user assignments](020-multi-assignment-invitations-12-2026.md) | Done   |
+| 021   | [Redirects administration](021-redirects-admin-12-2026.md)                                        | Done   |
