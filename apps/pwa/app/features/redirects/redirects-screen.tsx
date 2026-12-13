@@ -107,6 +107,7 @@ export function RedirectsScreen({ page, query = '', result }: RedirectsScreenPro
             <TableRow>
               <TableHead>Ancienne adresse</TableHead>
               <TableHead>Page cible</TableHead>
+              <TableHead>Nouvelle adresse</TableHead>
               <TableHead className="w-[120px] min-w-[120px] max-w-[120px]">Créée le</TableHead>
               <TableHead className="w-px text-right">
                 <span className="sr-only">Actions</span>
@@ -179,7 +180,6 @@ function RedirectRow({
         >
           {redirect.page.title}
         </Link>
-        <div className="font-mono text-sm text-muted-foreground">/{redirect.page.path}</div>
         {redirect.page.isDraft && (
           <div className="text-sm text-warning-text">
             Cette page est un brouillon : la redirection ne mène nulle part tant qu’elle n’est pas
@@ -187,6 +187,7 @@ function RedirectRow({
           </div>
         )}
       </TableCell>
+      <TableCell className="font-mono text-sm">/{redirect.page.path}</TableCell>
       <TableCell>{formatDate(redirect.createdAt)}</TableCell>
       <TableCell className="w-px">
         <div className="flex justify-end gap-2">

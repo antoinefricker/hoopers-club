@@ -78,11 +78,12 @@ describe('redirectsPageUrl', () => {
 });
 
 describe('RedirectsScreen', () => {
-  it('lists the redirects with their target, date and an invisible actions header', () => {
+  it('lists the redirects with their new address, target page, date and an invisible actions header', () => {
     renderScreen();
 
     const rows = screen.getAllByRole('row');
     expect(within(rows[1]!).getByText('/ancien/equipes')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('/equipes')).toBeInTheDocument();
     expect(within(rows[1]!).getByRole('link', { name: 'Équipes' })).toHaveAttribute(
       'href',
       '/admin/pages/p1',
