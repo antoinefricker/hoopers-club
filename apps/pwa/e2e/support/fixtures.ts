@@ -95,6 +95,25 @@ async function deletePagesOf(database: Database, runId: string) {
   }
 }
 
+/**
+ * Deletes the posts whose title carries the run id, with their layouts, then the categories and
+ * the tags whose label carries it. The links to posts and tags go with them, and a menu item that
+ * pointed to a post only loses its target.
+ */
+async function deletePostsOf(database: Database, runId: string) {
+  const { rows } = await database.pool.query(
+    'delete from posts where title like $1 returning layout_id',
+    [`%${runId}%`],
+  );
+  if (rows.length > 0) {
+    await database.pool.query('delete from layouts where id = any($1)', [
+      rows.map((row) => row.layout_id as string),
+    ]);
+  }
+  await database.pool.query('delete from categories where label like $1', [`%${runId}%`]);
+  await database.pool.query('delete from tags where label like $1', [`%${runId}%`]);
+}
+
 /** Deletes the images whose alternative text carries the run id: rows first, then the files. */
 async function deleteImagesOf(database: Database, runId: string) {
   // The header of the site keeps its images alive, so it lets go of the ones of this test first.
@@ -158,7 +177,8 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
     await provide(runId);
 
-    // Pages first: they hold their layouts, and the images that their blocks use.
+    // Posts and pages first: they hold their layouts, and the images that their blocks use.
+    await deletePostsOf(database, runId);
     await deletePagesOf(database, runId);
     // Images next: a scope cannot be deleted while an image is on it.
     await deleteImagesOf(database, runId);

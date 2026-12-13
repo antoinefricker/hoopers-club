@@ -15,7 +15,7 @@ const test = base.extend({
 // The tests share the rate limit counters, so they run one after the other.
 test.describe.configure({ mode: 'serial' });
 
-const { pages, accounts } = DEMO;
+const { pages, accounts, posts } = DEMO;
 
 test.describe('the demo set', () => {
   // The production build enforces the sign-in rate limit, which the other specs clear through
@@ -53,6 +53,27 @@ test.describe('the demo set', () => {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
     }
+  });
+
+  test('a visitor reads the demo blog, without the posts that are not public', async ({ page }) => {
+    await page.goto('/blog');
+    await expect(page.getByRole('link', { name: posts.published.title })).toBeVisible();
+    await expect(page.getByRole('link', { name: posts.withMenu.title })).toBeVisible();
+    for (const hidden of [
+      posts.members,
+      posts.draft,
+      posts.withdrawn,
+      posts.scheduled,
+      posts.expired,
+    ]) {
+      await expect(page.getByRole('link', { name: hidden.title })).toHaveCount(0);
+    }
+    for (const hidden of [posts.draft, posts.withdrawn, posts.scheduled, posts.expired]) {
+      expect((await page.goto(`/blog/${hidden.slug}`))?.status(), hidden.slug).toBe(404);
+    }
+    // The post for members needs an account: a visitor is sent to the login page.
+    await page.goto(`/blog/${posts.members.slug}`);
+    await expect(page).toHaveURL(/\/auth\/connexion/);
   });
 
   test('an old address leads to the page that was moved', async ({ page }) => {

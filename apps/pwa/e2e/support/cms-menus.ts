@@ -14,7 +14,9 @@ export type MenuItemRow = {
   /** The id of a page. */
   page?: string;
   url?: string;
-  route?: 'login' | 'account';
+  /** The id of a post. */
+  post?: string;
+  route?: 'login' | 'account' | 'blog';
   children?: Omit<MenuItemRow, 'children'>[];
 };
 
@@ -33,10 +35,18 @@ export async function setMenu(
   await pool.query('delete from menu_items where menu_id = $1', [menuId]);
 
   const insert = async (row: MenuItemRow, parentId: string | null, position: number) => {
-    const type = row.page ? 'page' : row.url ? 'url' : row.route ? 'route' : 'none';
+    const type = row.page
+      ? 'page'
+      : row.post
+        ? 'post'
+        : row.url
+          ? 'url'
+          : row.route
+            ? 'route'
+            : 'none';
     const result = await pool.query(
-      `insert into menu_items (menu_id, parent_id, position, label, target_type, page_id, url, route)
-       values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+      `insert into menu_items (menu_id, parent_id, position, label, target_type, page_id, post_id, url, route)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
       [
         menuId,
         parentId,
@@ -44,6 +54,7 @@ export async function setMenu(
         row.label,
         type,
         row.page ?? null,
+        row.post ?? null,
         row.url ?? null,
         row.route ?? null,
       ],
