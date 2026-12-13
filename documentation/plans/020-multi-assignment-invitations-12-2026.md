@@ -1,6 +1,6 @@
 # Plan 020 — Role/scope pairs: several assignments on an invitation, and one pair on the user page
 
-Status: draft, waiting for review
+Status: implemented, waiting for review of the pull request
 
 Source: `documentation/kickoff.md` (Access module: "an invitation sent by email fixes the invitee's role (one role, with an optional scope; more can be given afterwards)") and plans 003 (Access module) and 004 (Member role), whose single-assignment invitation this plan replaces.
 
@@ -99,7 +99,7 @@ Done when: an admin can give `editor` on a chosen scope to a user from two selec
 
 Commit: `docs: describe invitations with several assignments`
 
-- `packages/seed`: `invitations.json` carries `assignments: [{ role, scope }]`; update `files.ts`, `read.ts`, `import.ts`, `export.ts` and their tests, and the demo data.
+- `packages/seed`: `invitations.json` carries `roles: [{ role, scope }]`, like `accounts.json`; update `files.ts`, `read.ts`, `import.ts`, `export.ts` and their tests, and the demo data.
 - `documentation/kickoff.md`: the invitation sentence in the Access module, and `roadmap.md` where it describes the invitation. Plans 003 and 004 are history and keep their wording.
 - `README.md` only if a Makefile target changes (none expected).
 

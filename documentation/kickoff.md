@@ -194,12 +194,13 @@ The rules live in `packages/core/access/rules.ts`, as pure functions that return
 
 ### Invitations
 
-An invitation is the only way to create an account after the seed. It holds an email address (lower case), at most one role with an optional scope (no role means a plain viewer), the person who sent it and an expiry of 7 days. Only a hash of its token is stored.
+An invitation is the only way to create an account after the seed. It holds an email address (lower case), any number of `{role, scope}` pairs up to 10, the same pair at most once (no pair means a plain viewer), the person who sent it and an expiry of 7 days. The pairs are stored in `invitation_assignments`. Only a hash of its token is stored.
 
-- Who may invite: a manager or admin, for a role they could give. A global manager manages every invitation except those that give a role above theirs; a scoped manager manages the ones they sent and the ones on their scopes. An address has at most one pending invitation (an expired one still holds it: it is resent or cancelled), and an address that already has an account cannot be invited.
+- Who may invite: a manager or admin, for roles they could all give: one refused pair refuses the whole invitation. A global manager manages every invitation except those that give a role above theirs; a scoped manager manages the ones they sent and the ones with a pair on one of their scopes. An address has at most one pending invitation (an expired one still holds it: it is resent or cancelled), and an address that already has an account cannot be invited.
 - Resending gives the invitation a new link and expiry and kills the old link. Cancelling deletes it.
-- The invitee opens `/auth/invitation/<token>`, chooses a name and a password, and the account is created with a verified email, the invited role and a session, in one transaction. The password is hashed with Better Auth's own function, passed to `packages/core`, which never imports Better Auth.
-- The link works once. A link that is unknown, used, expired or cancelled shows the same page (404). It is also refused when its sender no longer exists or can no longer give the role, so an invitation never outlives the authority of the person who sent it.
+- Editing replaces the pairs of a pending invitation, for a person who may manage it and give every new pair. The link and the expiry stay the same and no email is sent; an expired invitation must be resent first.
+- The invitee opens `/auth/invitation/<token>`, chooses a name and a password, and the account is created with a verified email, one role assignment per invited pair and a session, in one transaction. The password is hashed with Better Auth's own function, passed to `packages/core`, which never imports Better Auth.
+- The link works once. A link that is unknown, used, expired or cancelled shows the same page (404). It is also refused when its sender no longer exists or can no longer give every role, so an invitation never outlives the authority of the person who sent it.
 - The invitation page is rate limited per client (60 views and 10 attempts per 5 minutes), with the counters in the `rate_limit` table.
 - Accepted and expired invitations are purged by the worker 30 days after they expire.
 
@@ -240,7 +241,7 @@ Better Auth handles identity and sessions only; roles and scopes stay in our tab
 
 The Access module also requires the following features:
 
-- invite-only account creation: an invitation sent by email fixes the invitee's role (one role, with an optional scope; more can be given afterwards)
+- invite-only account creation: an invitation sent by email fixes the invitee's roles (any number of role and scope pairs, which can be edited until it is accepted)
 - user authentication via OAuth (Google first), a one-time password sent by email, or email and password
 - password change handling via email (reset link) and from the account page
 - editing of account information from the account page: name, email address (two confirmations) and password; roles are read-only

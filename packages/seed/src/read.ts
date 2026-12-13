@@ -112,7 +112,8 @@ function checkReferences(data: SeedData, files: SeedFiles) {
     for (const role of account.roles) scope(role.scope, `accounts.json (${account.email})`);
   }
   for (const invitation of data['invitations.json']) {
-    scope(invitation.scope, `invitations.json (${invitation.email})`);
+    for (const role of invitation.roles)
+      scope(role.scope, `invitations.json (${invitation.email})`);
   }
 
   const paths = new Set<string>();

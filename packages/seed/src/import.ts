@@ -181,8 +181,10 @@ export async function runImport(
   for (const invitation of data['invitations.json']) {
     await createInvitation(db, admin.id, {
       email: invitation.email,
-      role: invitation.role,
-      scopeId: scopeOf(invitation.scope),
+      assignments: invitation.roles.map((role) => ({
+        role: role.role,
+        scopeId: scopeOf(role.scope),
+      })),
     });
   }
 

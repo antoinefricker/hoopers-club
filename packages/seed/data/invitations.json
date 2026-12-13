@@ -1,1 +1,9 @@
-[{ "email": "nouveau-coach@hoopers-club.local", "role": "editor", "scope": "2026-u13-m" }]
+[
+  {
+    "email": "nouveau-coach@hoopers-club.local",
+    "roles": [
+      { "role": "editor", "scope": "2026-u13-m" },
+      { "role": "member", "scope": null }
+    ]
+  }
+]

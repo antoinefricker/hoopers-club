@@ -52,12 +52,12 @@ Outside production the seed also creates one demo account per other level, to tr
 
 The demo content adds three accounts with a role on one scope (a team), and one pending invitation:
 
-| Account                            | Role                                      |
-| ---------------------------------- | ----------------------------------------- |
-| `coach-sm1@hoopers-club.local`     | Editor on the scope `2026-sm1`            |
-| `coach-sf1@hoopers-club.local`     | Editor on the scope `2026-sf1`            |
-| `resp-jeunes@hoopers-club.local`   | Manager on the scope `2026-u13-m`         |
-| `nouveau-coach@hoopers-club.local` | Pending invitation (editor, `2026-u13-m`) |
+| Account                            | Role                                                |
+| ---------------------------------- | --------------------------------------------------- |
+| `coach-sm1@hoopers-club.local`     | Editor on the scope `2026-sm1`                      |
+| `coach-sf1@hoopers-club.local`     | Editor on the scope `2026-sf1`                      |
+| `resp-jeunes@hoopers-club.local`   | Manager on the scope `2026-u13-m`                   |
+| `nouveau-coach@hoopers-club.local` | Pending invitation (editor on `2026-u13-m`, member) |
 
 An existing local database keeps the passwords it already has: run `make db-reset` to get these ones.
 
@@ -95,12 +95,12 @@ A **scope** is a named group of content, created by an admin. It has a label, th
 The administration lives at `/admin` (for `editor` and above; the navigation shows what your role allows):
 
 - **Utilisateurs** (`/admin/utilisateurs`): search, give or take back roles, and (admin only) delete an account.
-- **Invitations** (`/admin/invitations`): invite an address with an optional role. The link is valid 7 days and works once.
+- **Invitations** (`/admin/invitations`): invite an address with any number of roles, each on a scope or global, and edit them until the invitation is accepted. The link is valid 7 days and works once.
 - **Périmètres** (`/admin/perimetres`, admin only): create, rename and delete scopes, with their label and their identifier.
 - **En-tête du site** (`/admin/entete`, admin only): the title, the colours and the banner and logo of the header of the public site, with a live preview.
 - **Menus** (`/admin/menus`, global managers and admins): the main menu in the header and the footer menu, as a tree of at most two levels whose items point to a page, an address or a built-in page. A visitor only sees the items they could follow. See [the menus](documentation/menus.md).
 
-To invite someone locally, sign in as the first account, open **Invitations**, enter an address and a role, then open the email in Mailpit and follow its link. The invitee chooses a name and a password and is signed in.
+To invite someone locally, sign in as the first account, open **Invitations**, enter an address and one or more roles, then open the email in Mailpit and follow its link. The invitee chooses a name and a password and is signed in.
 
 #### Google sign-in
 
