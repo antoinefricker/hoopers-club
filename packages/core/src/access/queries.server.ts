@@ -142,11 +142,24 @@ export type ScopeSummary = {
   pageCount: number;
 };
 
+export type ListScopesOptions = {
+  /** Keeps the scopes whose label or identifier contains this text, whatever the case. */
+  query?: string;
+};
+
 /**
  * Scopes ordered by label, with how many assignments, pending invitations, images, block type rules
- * and pages use each.
+ * and pages use each. A search keeps the scopes whose label or identifier contains it.
  */
-export async function listScopes(db: Executor): Promise<ScopeSummary[]> {
+export async function listScopes(
+  db: Executor,
+  options: ListScopesOptions = {},
+): Promise<ScopeSummary[]> {
+  const query = options.query?.trim();
+  const where = query
+    ? or(ilike(scopes.label, likePattern(query)), ilike(scopes.name, likePattern(query)))
+    : undefined;
+
   // Joins keep the column names qualified, which a correlated subquery written in `sql` would not.
   return db
     .select({
@@ -166,6 +179,7 @@ export async function listScopes(db: Executor): Promise<ScopeSummary[]> {
     .leftJoin(images, eq(images.scopeId, scopes.id))
     .leftJoin(layoutBlockTypes, eq(layoutBlockTypes.scopeId, scopes.id))
     .leftJoin(pages, eq(pages.scopeId, scopes.id))
+    .where(where)
     .groupBy(scopes.id)
     .orderBy(sql`lower(${scopes.label})`);
 }

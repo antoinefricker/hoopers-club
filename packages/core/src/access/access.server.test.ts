@@ -218,6 +218,18 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
       });
     });
 
+    it('finds scopes by a part of their label or identifier, whatever the case', async () => {
+      const scopeId = await createTestScope('searchable');
+
+      const byLabel = await listScopes(db, { query: shown('searchable').toUpperCase() });
+      const byName = await listScopes(db, { query: ` ${label('searchable')} ` });
+      const none = await listScopes(db, { query: `absent-${suffix}` });
+
+      expect(byLabel.map((scope) => scope.id)).toEqual([scopeId]);
+      expect(byName.map((scope) => scope.id)).toEqual([scopeId]);
+      expect(none).toEqual([]);
+    });
+
     it('counts the images that use a scope', async () => {
       const scopeId = await createTestScope('with-images');
       for (const name of ['a', 'b']) {

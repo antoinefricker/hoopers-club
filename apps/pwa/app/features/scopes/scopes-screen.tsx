@@ -2,8 +2,9 @@ import type { ScopeSummary } from '@hoopers-club/core/access/queries.server';
 import { slugifyScopeName } from '@hoopers-club/core/access/slug';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { Form } from 'react-router';
+import { Form, Link } from 'react-router';
 
+import { SearchInput } from '~/components/search-input';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   AlertDialog,
@@ -55,6 +56,8 @@ type ScopesScreenProps = {
     | 'blockTypeRuleCount'
     | 'pageCount'
   >[];
+  /** The search, as typed. */
+  query?: string;
   result: ScopesActionData;
 };
 
@@ -62,7 +65,7 @@ type ScopesScreenProps = {
 // rest of the table.
 const COUNTER_COLUMN = 'w-[90px] min-w-[90px] max-w-[90px]';
 
-export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
+export function ScopesScreen({ scopes, query = '', result }: ScopesScreenProps) {
   // A failed creation is told inside the dialog: the page behind it cannot be read.
   useActionToast(result?.ok === false && result.intent === 'create' ? null : result);
   // The form closes once a scope is created, and its fields are made again the next time it opens.
@@ -124,8 +127,27 @@ export function ScopesScreen({ scopes, result }: ScopesScreenProps) {
         </Dialog>
       </div>
 
+      <Form method="get" role="search" replace className="flex flex-wrap items-end gap-3">
+        <SearchInput
+          name="q"
+          defaultValue={query}
+          placeholder="Rechercher par libellé ou par identifiant"
+          aria-label="Rechercher par libellé ou par identifiant"
+          className="w-80"
+        />
+        {query && (
+          <Button asChild variant="outline">
+            <Link to="/admin/perimetres">Effacer la recherche</Link>
+          </Button>
+        )}
+      </Form>
+
       {scopes.length === 0 ? (
-        <p>Aucun périmètre pour le moment.</p>
+        <p>
+          {query
+            ? 'Aucun périmètre ne correspond à cette recherche.'
+            : 'Aucun périmètre pour le moment.'}
+        </p>
       ) : (
         <Table>
           <TableHeader>

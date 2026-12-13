@@ -43,7 +43,21 @@ describe('scopes loader', () => {
     const data = await loader({ request } as never);
 
     expect(requireRole).toHaveBeenCalledWith(request, 'admin');
-    expect(data).toEqual({ scopes: [{ id: 's1', name: 'partenaires', label: 'Partenaires' }] });
+    expect(listScopes).toHaveBeenCalledWith(expect.anything(), { query: '' });
+    expect(data).toEqual({
+      scopes: [{ id: 's1', name: 'partenaires', label: 'Partenaires' }],
+      query: '',
+    });
+  });
+
+  it('passes the trimmed search on to the query and returns it', async () => {
+    vi.mocked(listScopes).mockResolvedValue([] as never);
+    const request = new Request('http://localhost:5173/admin/perimetres?q=%20jeunes%20');
+
+    const data = await loader({ request } as never);
+
+    expect(listScopes).toHaveBeenCalledWith(expect.anything(), { query: 'jeunes' });
+    expect(data).toMatchObject({ query: 'jeunes' });
   });
 
   it('lets the redirect of a visitor, or the 403 of anyone else, through', async () => {

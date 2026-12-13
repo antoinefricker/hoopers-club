@@ -64,6 +64,7 @@ function renderScreen(
   options: {
     result?: ScopesActionData;
     list?: typeof scopes;
+    query?: string;
     /** What the action answers; with several, one per submission, the last one repeating. */
     answer?: ScopesActionData | ScopesActionData[];
   } = {},
@@ -74,7 +75,13 @@ function renderScreen(
       path: '/admin/perimetres',
       Component: () => {
         const answered = useActionData() as ScopesActionData;
-        return <ScopesScreen scopes={options.list ?? scopes} result={answered ?? options.result} />;
+        return (
+          <ScopesScreen
+            scopes={options.list ?? scopes}
+            query={options.query}
+            result={answered ?? options.result}
+          />
+        );
       },
       action: async ({ request }) => {
         submissions.push(Object.fromEntries(await request.formData()) as Record<string, string>);
@@ -94,6 +101,32 @@ async function openCreateForm(person: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('ScopesScreen', () => {
+  it('shows the search with the typed text, and a way to clear it', () => {
+    renderScreen({ query: 'part' });
+
+    expect(
+      screen.getByRole('searchbox', { name: 'Rechercher par libellé ou par identifiant' }),
+    ).toHaveValue('part');
+    expect(screen.getByRole('link', { name: 'Effacer la recherche' })).toHaveAttribute(
+      'href',
+      '/admin/perimetres',
+    );
+  });
+
+  it('does not offer to clear a search that is empty', () => {
+    renderScreen();
+
+    expect(screen.queryByRole('link', { name: 'Effacer la recherche' })).not.toBeInTheDocument();
+  });
+
+  it('says that nothing matches the search, when it finds no scope', () => {
+    renderScreen({ list: [], query: 'zzz' });
+
+    expect(
+      screen.getByText('Aucun périmètre ne correspond à cette recherche.'),
+    ).toBeInTheDocument();
+  });
+
   it('lists the scopes by label, with their identifier and what uses each', () => {
     renderScreen();
 

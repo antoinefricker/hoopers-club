@@ -16,7 +16,8 @@ export function meta(_args: Route.MetaArgs) {
 // Scopes are managed globally, by an admin. The mutations check it again.
 export async function loader({ request }: Route.LoaderArgs) {
   await requireRole(request, 'admin');
-  return { scopes: await listScopes(database.db) };
+  const query = new URL(request.url).searchParams.get('q')?.trim() ?? '';
+  return { scopes: await listScopes(database.db, { query }), query };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -70,5 +71,5 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function Scopes({ loaderData, actionData }: Route.ComponentProps) {
-  return <ScopesScreen scopes={loaderData.scopes} result={actionData} />;
+  return <ScopesScreen scopes={loaderData.scopes} query={loaderData.query} result={actionData} />;
 }
