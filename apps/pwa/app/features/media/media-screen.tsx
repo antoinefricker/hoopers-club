@@ -33,6 +33,8 @@ import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select'
 import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
+import { RoleBadge } from '../access/role-badge';
+import { ScopeBadge } from '../scopes/scope-badge';
 import { formatDimensions, formatFileSize } from './format';
 import {
   DEFAULT_MIN_ROLE,
@@ -211,10 +213,9 @@ export function MediaScreen({
                   Ajoutée le {formatDate(image.createdAt)}
                 </p>
                 <div className="flex flex-wrap gap-1">
-                  <Badge variant={image.minRole === 'public' ? 'default' : 'secondary'}>
-                    {visibilityLabel(image.minRole)}
-                  </Badge>
-                  <Badge variant="outline">{image.scopeLabel ?? 'Aucun périmètre'}</Badge>
+                  <RoleBadge level={image.minRole} label={visibilityLabel(image.minRole)} />
+                  {/* An image without a scope has no scope badge. */}
+                  {image.scopeLabel !== null && <ScopeBadge label={image.scopeLabel} />}
                   {image.usage.blocks > 0 && (
                     <Badge variant="outline">
                       Utilisée dans {image.usage.blocks} {image.usage.blocks > 1 ? 'blocs' : 'bloc'}

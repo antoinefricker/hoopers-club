@@ -110,11 +110,19 @@ describe('MediaScreen', () => {
     expect(within(card).getByText('Partenaires')).toBeInTheDocument();
   });
 
-  it('says "Aucun périmètre" for an image without scope', () => {
+  it('shows no scope badge for an image without scope', () => {
     renderScreen();
 
     const card = screen.getByText('tournoi.png').closest('li') as HTMLElement;
-    expect(within(card).getByText('Aucun périmètre')).toBeInTheDocument();
+    expect(within(card).queryByText('Aucun périmètre')).not.toBeInTheDocument();
+    expect(card.querySelector('.lucide-bookmark, .lucide-bookmark-off')).toBeNull();
+  });
+
+  it('shows the name of the scope of an image that has one', () => {
+    renderScreen({ images: [item({ scopeId: 's1', scopeLabel: 'Partenaires' })] });
+
+    const card = screen.getByText('tournoi.png').closest('li') as HTMLElement;
+    expect(within(card).getByText('Partenaires')).not.toHaveClass('sr-only');
   });
 
   it('says so when the library is empty, and when a search finds nothing', () => {
