@@ -130,21 +130,12 @@ describe('ScopesScreen', () => {
     );
   });
 
-  it('shows the search with the typed text, and a way to clear it', () => {
+  it('shows the search with the typed text, with no button to clear it', () => {
     renderScreen({ query: 'part' });
 
     expect(
       screen.getByRole('searchbox', { name: 'Rechercher par libellé ou par identifiant' }),
     ).toHaveValue('part');
-    expect(screen.getByRole('link', { name: 'Effacer la recherche' })).toHaveAttribute(
-      'href',
-      '/admin/perimetres',
-    );
-  });
-
-  it('does not offer to clear a search that is empty', () => {
-    renderScreen();
-
     expect(screen.queryByRole('link', { name: 'Effacer la recherche' })).not.toBeInTheDocument();
   });
 

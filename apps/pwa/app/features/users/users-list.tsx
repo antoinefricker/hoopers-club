@@ -4,7 +4,6 @@ import { Form, Link } from 'react-router';
 import { Pagination } from '~/components/pagination';
 import { SearchInput } from '~/components/search-input';
 import { Badge } from '~/components/ui/badge';
-import { Button } from '~/components/ui/button';
 import {
   Table,
   TableBody,
@@ -57,11 +56,6 @@ export function UsersList({ page, query, deleted, inviteOptions }: UsersListProp
           aria-label="Rechercher par nom ou par adresse email"
           className="w-80"
         />
-        {query && (
-          <Button asChild variant="outline">
-            <Link to="/admin/utilisateurs">Effacer la recherche</Link>
-          </Button>
-        )}
       </Form>
 
       {page.users.length === 0 ? (

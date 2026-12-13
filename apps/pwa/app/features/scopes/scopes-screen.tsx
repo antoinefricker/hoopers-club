@@ -2,7 +2,7 @@ import type { ScopesPage, ScopeSummary } from '@hoopers-club/core/access/queries
 import { slugifyScopeName } from '@hoopers-club/core/access/slug';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { Form, Link } from 'react-router';
+import { Form } from 'react-router';
 
 import { Pagination } from '~/components/pagination';
 import { SearchInput } from '~/components/search-input';
@@ -148,11 +148,6 @@ export function ScopesScreen({ page, query = '', result }: ScopesScreenProps) {
           aria-label="Rechercher par libellé ou par identifiant"
           className="w-80"
         />
-        {query && (
-          <Button asChild variant="outline">
-            <Link to="/admin/perimetres">Effacer la recherche</Link>
-          </Button>
-        )}
       </Form>
 
       {scopes.length === 0 ? (
