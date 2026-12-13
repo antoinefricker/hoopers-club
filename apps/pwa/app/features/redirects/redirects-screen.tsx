@@ -3,7 +3,7 @@ import type {
   RedirectSummary,
   RedirectTarget,
 } from '@hoopers-club/core/redirects/types';
-import { Link as LinkIcon, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CircleHelp, Link as LinkIcon, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { Form, Link, useFetcher } from 'react-router';
 
@@ -79,13 +79,11 @@ export function RedirectsScreen({ page, query = '', result }: RedirectsScreenPro
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h1 className="text-3xl font-bold">Redirections</h1>
-        <RedirectDialog result={result} />
+        <div className="flex flex-wrap items-center gap-2">
+          <HelpDialog />
+          <RedirectDialog result={result} />
+        </div>
       </div>
-
-      <p className="max-w-prose text-sm text-muted-foreground">
-        Une redirection renvoie une ancienne adresse vers une page. Elles sont créées quand une page
-        publiée change d’adresse, et vous pouvez en ajouter, les modifier ou les supprimer ici.
-      </p>
 
       <Form method="get" role="search" replace className="flex flex-wrap items-end gap-3">
         <SearchInput
@@ -131,6 +129,36 @@ export function RedirectsScreen({ page, query = '', result }: RedirectsScreenPro
         hrefFor={(target) => redirectsPageUrl(query, target)}
       />
     </div>
+  );
+}
+
+/** What a redirect is, in a dialog opened by the help button. */
+function HelpDialog() {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="icon" title="Aide" aria-label="Aide sur les redirections">
+          <CircleHelp aria-hidden="true" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Les redirections</DialogTitle>
+          <DialogDescription>
+            Une redirection renvoie une ancienne adresse vers une page. Elles sont créées quand une
+            page publiée change d’adresse, et vous pouvez en ajouter, les modifier ou les supprimer
+            ici.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              Fermer
+            </Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -92,6 +92,19 @@ describe('RedirectsScreen', () => {
     expect(screen.getByText('Actions')).toHaveClass('sr-only');
   });
 
+  it('explains what a redirect is in a dialog opened by the help button', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    expect(screen.queryByText(/Une redirection renvoie/)).not.toBeInTheDocument();
+    await person.click(screen.getByRole('button', { name: 'Aide sur les redirections' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Une redirection renvoie une ancienne adresse vers une page.');
+    await person.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('offers a link that opens the old address in a new tab', () => {
     renderScreen();
 
