@@ -10,15 +10,24 @@ const routesDirectory = fileURLToPath(new URL('../../app/routes', import.meta.ur
 /** The first path segment of every flat route file: `admin.pages._index.tsx` is `admin`. */
 const topLevelSegments = new Set(
   readdirSync(routesDirectory)
-    .map((file) => file.split('.')[0]!)
-    // Pathless layouts (`_public`) are not part of an address.
-    .filter((segment) => !segment.startsWith('_')),
+    // The public routes live under the pathless `_public` layout: `_public.blog._index.tsx` is `blog`.
+    .map((file) => file.replace(/^_public\.(?!tsx$)/, '').split('.')[0]!)
+    // Pathless layouts and the index and splat of the public site are not named routes.
+    .filter((segment) => !segment.startsWith('_') && segment !== '$'),
 );
 
 /** Reserved for what comes later: no route yet, and no page may take them in the meantime. */
-const NOT_BUILT_YET = ['blog', 'sitemap', 'rss'];
+const NOT_BUILT_YET = ['sitemap', 'rss'];
 
 describe('reserved page slugs', () => {
+  it('keep "blog" reserved now that it is a public route', () => {
+    // It lives under the pathless `_public` layout, so the scan above skips it.
+    expect(RESERVED_SLUGS as readonly string[]).toContain('blog');
+    expect(readdirSync(routesDirectory)).toEqual(
+      expect.arrayContaining(['_public.blog._index.tsx', '_public.blog.$slug.tsx']),
+    );
+  });
+
   it('are routes of the application, or names kept for a coming one', () => {
     for (const slug of RESERVED_SLUGS) {
       const first = slug.split('.')[0]!;
