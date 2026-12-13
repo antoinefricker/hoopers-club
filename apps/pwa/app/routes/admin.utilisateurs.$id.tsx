@@ -11,6 +11,7 @@ import { assignmentSchema } from '@hoopers-club/core/access/schemas';
 import { data, redirect } from 'react-router';
 
 import { actionErrorMessage } from '~/features/access/access-errors';
+import { buildAssignmentChoices } from '~/features/access/assignment-choices';
 import { assignmentLabel, assignmentValue, parseAssignmentValue } from '~/features/access/roles';
 import { UserPage } from '~/features/users/user-page';
 import { database } from '~/lib/db.server';
@@ -36,20 +37,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const held = new Set(target.assignments.map(assignmentValue));
 
   // The screen offers what the rules allow, and the mutations check it again.
-  const options = assignableAssignments(
-    actor,
-    scopes.map((scope) => scope.id),
-  )
-    .filter(
+  const options = buildAssignmentChoices(
+    assignableAssignments(
+      actor,
+      scopes.map((scope) => scope.id),
+    ).filter(
       (option) => !held.has(assignmentValue(option)) && canAssign(actor, target, option).allowed,
-    )
-    .map((option) => ({
-      value: assignmentValue(option),
-      label: assignmentLabel(
-        option,
-        option.scopeId ? (scopeLabel.get(option.scopeId) ?? null) : null,
-      ),
-    }));
+    ),
+    scopeLabel,
+  );
 
   return {
     user: { id: user.id, name: user.name, email: user.email, createdAt: user.createdAt },
