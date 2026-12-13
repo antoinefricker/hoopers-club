@@ -67,6 +67,15 @@ describe.skipIf(!hasDatabase)('import and export on a database', () => {
     }
   });
 
+  it('imports an invitation as expired when the file says so, and the others as valid', async () => {
+    const rows = await database.db.select().from(schema.invitations);
+    const expiry = (email: string) =>
+      rows.find((invitation) => invitation.email === email)!.expiresAt.getTime();
+
+    expect(expiry('ancien-coach@hoopers-club.local')).toBeLessThan(Date.now());
+    expect(expiry('nouveau-coach@hoopers-club.local')).toBeGreaterThan(Date.now());
+  });
+
   it('exports the same bytes twice', async () => {
     const again = await buildExport(database.db, {
       readOriginal: readFromMemory(storage),

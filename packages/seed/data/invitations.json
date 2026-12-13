@@ -1,9 +1,56 @@
 [
   {
+    "email": "ancien-coach@hoopers-club.local",
+    "roles": [{ "role": "editor", "scope": "2026-sf1" }],
+    "expired": true
+  },
+  { "email": "joueur-07@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sf1" }] },
+  { "email": "joueur-08@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sf1" }] },
+  { "email": "joueur-09@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sf1" }] },
+  { "email": "joueur-10@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sf1" }] },
+  { "email": "joueur-11@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sf1" }] },
+  { "email": "joueur-12@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sf1" }] },
+  { "email": "joueur-13@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sf1" }] },
+  { "email": "joueur-14@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sf1" }] },
+  { "email": "joueur-15@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sf1" }] },
+  { "email": "joueur-22@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sm1" }] },
+  { "email": "joueur-23@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sm1" }] },
+  { "email": "joueur-24@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sm1" }] },
+  { "email": "joueur-25@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sm1" }] },
+  { "email": "joueur-26@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sm1" }] },
+  { "email": "joueur-27@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sm1" }] },
+  { "email": "joueur-28@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sm1" }] },
+  { "email": "joueur-29@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sm1" }] },
+  { "email": "joueur-30@hoopers-club.local", "roles": [{ "role": "member", "scope": "2026-sm1" }] },
+  {
     "email": "nouveau-coach@hoopers-club.local",
     "roles": [
       { "role": "editor", "scope": "2026-u13-m" },
       { "role": "member", "scope": null }
     ]
+  },
+  {
+    "email": "parent-05@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-u13-m" }]
+  },
+  {
+    "email": "parent-06@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-u13-m" }]
+  },
+  {
+    "email": "parent-07@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-u13-m" }]
+  },
+  {
+    "email": "parent-08@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-u13-m" }]
+  },
+  {
+    "email": "parent-09@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-u13-m" }]
+  },
+  {
+    "email": "parent-10@hoopers-club.local",
+    "roles": [{ "role": "member", "scope": "2026-u13-m" }]
   }
 ]

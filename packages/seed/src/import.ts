@@ -177,15 +177,22 @@ export async function runImport(
       .values({ fromPath: redirect.from, pageId: pageId.get(redirect.page)! });
   }
 
-  // Invitations, last: they expire 7 days after the import.
+  // Invitations, last: they expire 7 days after the import, except the ones that are made expired
+  // by creating them in the past.
+  const longAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   for (const invitation of data['invitations.json']) {
-    await createInvitation(db, admin.id, {
-      email: invitation.email,
-      assignments: invitation.roles.map((role) => ({
-        role: role.role,
-        scopeId: scopeOf(role.scope),
-      })),
-    });
+    await createInvitation(
+      db,
+      admin.id,
+      {
+        email: invitation.email,
+        assignments: invitation.roles.map((role) => ({
+          role: role.role,
+          scopeId: scopeOf(role.scope),
+        })),
+      },
+      invitation.expired ? longAgo : undefined,
+    );
   }
 
   return { status: 'imported', pages: pageCount, images: data['images.json'].length };

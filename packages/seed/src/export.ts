@@ -137,7 +137,7 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
     ),
   );
 
-  // Pending invitations. The token is not exported: only its hash is stored.
+  // Pending invitations, expired ones included. The token is not exported: only its hash is stored.
   const invitationRows = await db.select().from(schema.invitations);
   const invitationRoleRows = await db.select().from(schema.invitationAssignments);
   files.set(
@@ -151,6 +151,7 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
             .filter((row) => row.invitationId === invitation.id)
             .map((row) => ({ role: row.role, scope: scopeOf(row.scopeId) }))
             .sort((a, b) => byText(`${a.role}/${a.scope}`, `${b.role}/${b.scope}`)),
+          ...(invitation.expiresAt.getTime() <= Date.now() ? { expired: true as const } : {}),
         }))
         .sort((a, b) => byText(a.email, b.email)),
     ),

@@ -34,7 +34,12 @@ export const accountsFileSchema = z.array(
 
 /** Like an account, an invitation lists its roles: none means a plain viewer. */
 export const invitationsFileSchema = z.array(
-  z.strictObject({ email: z.email(), roles: z.array(assignment) }),
+  z.strictObject({
+    email: z.email(),
+    roles: z.array(assignment),
+    /** True for an invitation whose link is past its date. Left out when it is still valid. */
+    expired: z.literal(true).optional(),
+  }),
 );
 
 export const imagesFileSchema = z.array(
