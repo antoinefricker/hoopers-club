@@ -65,7 +65,10 @@ describe('InviteDialog', () => {
 
   it('posts one assignment per chosen pair, and none for a plain viewer', async () => {
     const person = userEvent.setup();
-    const submissions = renderDialog(() => ({ ok: true, message: 'Envoyée.' }));
+    const submissions = renderDialog(() =>
+      // A failure is shown in the dialog: a success would leave a toast for the next test.
+      data({ ok: false, message: 'Échec.' }, { status: 400 }),
+    );
     await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
     await person.type(await screen.findByLabelText('Adresse email à inviter'), 'new@club.example');
     await person.click(screen.getByRole('button', { name: 'Envoyer l’invitation' }));
@@ -78,7 +81,10 @@ describe('InviteDialog', () => {
 
   it('posts several assignments', async () => {
     const person = userEvent.setup();
-    const submissions = renderDialog(() => ({ ok: true, message: 'Envoyée.' }));
+    const submissions = renderDialog(() =>
+      // A failure is shown in the dialog: a success would leave a toast for the next test.
+      data({ ok: false, message: 'Échec.' }, { status: 400 }),
+    );
     await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
     await person.type(await screen.findByLabelText('Adresse email à inviter'), 'new@club.example');
     await person.click(screen.getByRole('button', { name: 'Ajouter un rôle' }));

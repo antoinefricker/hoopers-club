@@ -512,6 +512,19 @@ test.describe('a manager limited to a scope', () => {
 test.describe('invitations', () => {
   const NEW_PASSWORD = 'an-invited-password-123';
 
+  /**
+   * The row of a pending invitation. The list is oldest first and paged, and the demo data already
+   * fills the first page, so the invitation just made is on a later page: look through them.
+   */
+  async function invitationRow(page: Page, email: string) {
+    const row = page.getByRole('row', { name: new RegExp(email) });
+    for (let number = 1; number <= 10; number++) {
+      await page.goto(number === 1 ? '/admin/invitations' : `/admin/invitations?page=${number}`);
+      if ((await row.count()) > 0) return row;
+    }
+    throw new Error(`No invitation row for ${email}`);
+  }
+
   /** Invites an address with the given roles, each chosen from the role and the scope selects. */
   async function invite(page: Page, email: string, roles: { role: string; scope: string }[] = []) {
     await page.goto('/admin/invitations');
@@ -548,7 +561,7 @@ test.describe('invitations', () => {
       { role: 'Membre', scope: 'Global' },
     ]);
     await expect(toasts(page, `L’invitation a été envoyée à ${invitee}.`, 'success')).toBeVisible();
-    const row = page.getByRole('row', { name: new RegExp(invitee) });
+    const row = await invitationRow(page, invitee);
     await expect(row).toContainText('Éditeur · global');
     await expect(row).toContainText('Membre · global');
     const link = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
@@ -595,7 +608,7 @@ test.describe('invitations', () => {
 
     await invite(page, invitee, [{ role: 'Éditeur', scope: 'Global' }]);
     await expect(toasts(page, `L’invitation a été envoyée à ${invitee}.`, 'success')).toBeVisible();
-    await expect(page.getByRole('row', { name: new RegExp(invitee) })).toContainText('En attente');
+    await expect(await invitationRow(page, invitee)).toContainText('En attente');
     const link = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
 
     // The invited person has their own browser, with no session.
@@ -661,8 +674,7 @@ test.describe('invitations', () => {
     const guestPage = await guest.newPage();
     expect((await guestPage.goto(oldLink))?.status()).toBe(404);
 
-    await page.reload();
-    const row = page.getByRole('row', { name: new RegExp(invitee) });
+    const row = await invitationRow(page, invitee);
     await expect(row).toContainText('Expirée');
     await clearEmails(invitee);
     await row.getByRole('button', { name: `Renvoyer l’invitation à ${invitee}` }).click();
@@ -692,6 +704,8 @@ test.describe('invitations', () => {
     await invite(page, invitee);
     const link = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
 
+    // The invitation is on a later page of the list: open that page first.
+    await invitationRow(page, invitee);
     await page.getByRole('button', { name: `Annuler l’invitation à ${invitee}` }).click();
     await expect(page.getByRole('alertdialog')).toContainText(
       `Annuler l’invitation à ${invitee} ?`,
