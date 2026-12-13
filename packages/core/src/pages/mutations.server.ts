@@ -49,7 +49,7 @@ type Transactional = Executor & Pick<Database, 'transaction'>;
 /** The key of the lock that serialises every write to the page tree. */
 const PAGE_TREE_LOCK = 7_008_001;
 
-async function lockPageTree(tx: Executor) {
+export async function lockPageTree(tx: Executor) {
   await tx.execute(sql`select pg_advisory_xact_lock(${PAGE_TREE_LOCK})`);
 }
 
