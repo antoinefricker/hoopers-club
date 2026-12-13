@@ -355,11 +355,9 @@ function ItemRow({
           )}
           {!expanded && <span className="break-all">{targetSummary(target, page)}</span>}
           {problems?.target && <p className="text-sm text-destructive">{problems.target}</p>}
-          {pageState && pageState !== 'ok' && !problems?.target && (
+          {pageState === 'deleted' && !problems?.target && (
             <p className="text-sm text-muted-foreground">
-              {pageState === 'deleted'
-                ? 'Cette page n’existe plus : choisissez-en une autre ou supprimez l’élément.'
-                : 'Cet élément n’est pas affiché sur le site tant que la page n’est pas publiée.'}
+              Cette page n’existe plus : choisissez-en une autre ou supprimez l’élément.
             </p>
           )}
         </div>
