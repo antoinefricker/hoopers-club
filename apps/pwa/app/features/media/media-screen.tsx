@@ -504,7 +504,8 @@ function EditDialog({
           <input type="hidden" name="id" value={image.id} />
           <DialogHeader>
             <DialogTitle>Modifier l’image</DialogTitle>
-            <DialogDescription>{image.filename}</DialogDescription>
+            {/* The name of the file is not shown, but screen readers still hear it. */}
+            <DialogDescription className="sr-only">{image.filename}</DialogDescription>
           </DialogHeader>
           {/* The 320px variant, the one the card shows. It is decorative: the field below says what it shows. */}
           <img

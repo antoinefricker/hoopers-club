@@ -474,6 +474,18 @@ describe('MediaScreen', () => {
     expect(row).toContainElement(within(row as HTMLElement).getByLabelText('Périmètre'));
   });
 
+  it('does not show the title of the image in the edit form, but keeps the title of the dialog', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    await person.click(screen.getByRole('button', { name: /Modifier l’image/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Modifier l’image' });
+    expect(within(dialog).getByText('Modifier l’image')).not.toHaveClass('sr-only');
+    // The file name stays in the page for screen readers, and is not drawn.
+    expect(within(dialog).getByText('tournoi.png')).toHaveClass('sr-only');
+  });
+
   it('shows the 320px variant of the image at the top of the edit form', async () => {
     const person = userEvent.setup();
     renderScreen();
