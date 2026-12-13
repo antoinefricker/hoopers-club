@@ -447,6 +447,7 @@ test.describe('a manager limited to a scope', () => {
 
     // The same for invitations.
     await page.goto('/admin/invitations');
+    await page.getByRole('button', { name: 'Créer une invitation' }).click();
     await expect(page.getByLabel('Rôle').getByRole('option')).toHaveText([
       'Lecteur (aucun rôle supplémentaire)',
       `Gestionnaire · ${own.name}`,
