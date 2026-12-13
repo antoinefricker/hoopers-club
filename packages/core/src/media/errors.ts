@@ -27,6 +27,8 @@ export type MediaErrorCode =
   | 'used_by_lower_block'
   /** A page uses the image as its SEO image, which must stay public. */
   | 'used_by_page'
+  /** A post uses the image as its SEO image, which must stay public. */
+  | 'used_by_post'
   /** The header of the site uses the image as its banner or its logo, which must stay public. */
   | 'used_by_site'
   /** A rule refused the action; `reason` says which one. */
@@ -45,6 +47,8 @@ export class MediaError extends Error {
     readonly pages?: number,
     /** For `in_use`: whether the header of the site uses it as its banner or its logo. */
     readonly site?: boolean,
+    /** For `in_use` and `used_by_post`: how many posts use it as their SEO image. */
+    readonly posts?: number,
   ) {
     super(`Media operation refused: ${code}${reason ? ` (${reason})` : ''}`);
     this.name = 'MediaError';
