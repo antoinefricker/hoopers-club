@@ -421,6 +421,23 @@ describe('MediaScreen', () => {
     );
   });
 
+  it('writes the alternative text in a field of 3 lines, to edit an image and to upload one', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
+    const upload = within(await screen.findByRole('dialog')).getByLabelText('Texte alternatif');
+    expect(upload.tagName).toBe('TEXTAREA');
+    expect(upload).toHaveAttribute('rows', '3');
+    await person.keyboard('{Escape}');
+
+    await person.click(screen.getByRole('button', { name: /Modifier l’image/ }));
+    const edit = within(await screen.findByRole('dialog')).getByLabelText('Texte alternatif');
+    expect(edit.tagName).toBe('TEXTAREA');
+    expect(edit).toHaveAttribute('rows', '3');
+    expect(edit).toHaveValue('Les joueurs du tournoi');
+  });
+
   it('edits the alternative text only, for someone who cannot change the visibility', async () => {
     const person = userEvent.setup();
     const { submissions } = renderScreen();

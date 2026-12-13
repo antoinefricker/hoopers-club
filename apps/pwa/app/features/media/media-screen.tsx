@@ -29,6 +29,7 @@ import {
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
+import { Textarea } from '~/components/ui/textarea';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
@@ -413,7 +414,7 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
           </div>
           <div className="grid gap-2">
             <Label htmlFor="upload-alt">Texte alternatif</Label>
-            <Input id="upload-alt" name="altText" required maxLength={300} />
+            <Textarea id="upload-alt" name="altText" required maxLength={300} />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="upload-role">Visible par</Label>
@@ -493,7 +494,7 @@ function EditDialog({
           </DialogHeader>
           <div className="grid gap-2">
             <Label htmlFor={`alt-${image.id}`}>Texte alternatif</Label>
-            <Input
+            <Textarea
               id={`alt-${image.id}`}
               name="altText"
               defaultValue={image.altText}
