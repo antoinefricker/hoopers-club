@@ -397,7 +397,7 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
       <DialogTrigger asChild>
         <Button variant="accent">Téléverser des images</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[540px]">
         <form ref={formRef} onSubmit={onSubmit} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Téléverser des images</DialogTitle>
@@ -496,7 +496,7 @@ function EditDialog({
           <Pencil aria-hidden="true" />
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[540px]">
         <Form method="post" onSubmit={() => setOpen(false)} className="grid gap-4">
           <input type="hidden" name="intent" value="update" />
           <input type="hidden" name="id" value={image.id} />

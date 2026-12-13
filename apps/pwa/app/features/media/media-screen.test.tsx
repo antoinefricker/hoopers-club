@@ -455,6 +455,18 @@ describe('MediaScreen', () => {
     ).toBeInTheDocument();
   });
 
+  it('opens the upload and edit dialogs 540px wide', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
+    expect(await screen.findByRole('dialog')).toHaveClass('sm:max-w-[540px]');
+    await person.keyboard('{Escape}');
+
+    await person.click(screen.getByRole('button', { name: /Modifier l’image/ }));
+    expect(await screen.findByRole('dialog')).toHaveClass('sm:max-w-[540px]');
+  });
+
   it('edits the alternative text only, for someone who cannot change the visibility', async () => {
     const person = userEvent.setup();
     const { submissions } = renderScreen();
