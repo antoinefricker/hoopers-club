@@ -16,7 +16,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '~/components/ui/alert-dialog';
-import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import {
   Dialog,
@@ -196,23 +195,14 @@ export function MediaScreen({
             <li key={image.id} className="grid content-start gap-2 rounded-lg border p-3">
               <ImageWithInfo image={image} />
               <div className="grid gap-1">
-                <p className="truncate font-medium" title={image.filename}>
-                  {image.filename}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {formatDimensions(image.width, image.height)} · {formatFileSize(image.sizeBytes)}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Ajoutée le {formatDate(image.createdAt)}
-                </p>
-                <div className="flex flex-wrap gap-1">
+                {/* The role and the scope are always on two lines, one badge each. */}
+                <div className="grid justify-items-start gap-1">
                   <RoleBadge level={image.minRole} label={visibilityLabel(image.minRole)} />
-                  {/* An image without a scope has no scope badge. */}
-                  {image.scopeLabel !== null && <ScopeBadge label={image.scopeLabel} />}
-                  {image.usage.blocks > 0 && (
-                    <Badge variant="outline">
-                      Utilisée dans {image.usage.blocks} {image.usage.blocks > 1 ? 'blocs' : 'bloc'}
-                    </Badge>
+                  {/* An image without a scope has no badge, but keeps the line, so cards stay aligned. */}
+                  {image.scopeLabel !== null ? (
+                    <ScopeBadge label={image.scopeLabel} />
+                  ) : (
+                    <span data-slot="scope-badge-space" aria-hidden="true" className="h-6" />
                   )}
                 </div>
                 {image.minRole === 'public' &&
@@ -272,8 +262,8 @@ function ScopeSelect({
 
 /**
  * The picture of an image. Hovering it slides down, from its top edge, a panel with everything the
- * library knows about the image. The card already says the same in text, so the panel is only a
- * shortcut for the mouse and is hidden from screen readers.
+ * library knows about the image: the card does not repeat it, so the panel stays in the page for
+ * screen readers, and only its position hides it for the others.
  */
 function ImageWithInfo({ image }: { image: MediaItem }) {
   return (
@@ -288,10 +278,8 @@ function ImageWithInfo({ image }: { image: MediaItem }) {
       />
       <div
         data-slot="image-info"
-        aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 grid -translate-y-full gap-1 bg-foreground/90 p-3 text-left text-xs text-background transition-transform duration-200 ease-out group-hover/picture:translate-y-0"
       >
-        <h3 className="text-sm font-semibold break-words">{image.filename}</h3>
         {image.altText && <p className="break-words italic opacity-70">{image.altText}</p>}
         <hr className="my-1 border-background/30" />
         <p>

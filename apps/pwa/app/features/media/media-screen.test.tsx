@@ -97,12 +97,13 @@ describe('MediaScreen', () => {
       images: [item({ minRole: 'public', scopeId: 's1', scopeLabel: 'Partenaires' })],
     });
 
-    const card = screen.getByTitle('tournoi.png').closest('li') as HTMLElement;
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
     expect(within(card).getByRole('img', { name: 'Les joueurs du tournoi' })).toHaveAttribute(
       'src',
       '/medias/img-1/320',
     );
-    expect(within(card).getByTitle('tournoi.png')).toBeInTheDocument();
     expect(card).toHaveTextContent(/1600 × 900 px/);
     expect(card).toHaveTextContent(/2,5\s+Mo/);
     expect(card).toHaveTextContent('05/12/2026');
@@ -110,30 +111,55 @@ describe('MediaScreen', () => {
     expect(within(card).getByText('Partenaires')).toBeInTheDocument();
   });
 
-  it('shows no scope badge for an image without scope', () => {
+  it('stacks the role badge and the scope badge, one per line', () => {
+    renderScreen({ images: [item({ scopeId: 's1', scopeLabel: 'Partenaires' })] });
+
+    const card = screen.getByRole('img', { name: 'Les joueurs du tournoi' }).closest('li');
+    const role = card?.querySelector('[data-role]') as HTMLElement;
+    const scope = within(card as HTMLElement)
+      .getByText('Partenaires')
+      .closest('[data-slot="badge"]');
+
+    expect(role.parentElement).toBe(scope?.parentElement);
+    expect(role.parentElement).toHaveClass('grid', 'justify-items-start');
+    expect(role.parentElement).not.toHaveClass('flex-wrap');
+  });
+
+  it('shows no scope badge for an image without scope, but keeps the height of its line', () => {
     renderScreen();
 
-    const card = screen.getByTitle('tournoi.png').closest('li') as HTMLElement;
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
     expect(within(card).queryByText('Aucun périmètre')).not.toBeInTheDocument();
     expect(card.querySelector('.lucide-bookmark, .lucide-bookmark-off')).toBeNull();
+    // An empty line as high as a badge (24px) takes its place, and says nothing to screen readers.
+    const space = card.querySelector('[data-slot="scope-badge-space"]');
+    expect(space).toHaveClass('h-6');
+    expect(space).toHaveAttribute('aria-hidden', 'true');
+    expect(card.querySelector('[data-role]')?.parentElement).toBe(space?.parentElement);
   });
 
   it('shows the name of the scope of an image that has one', () => {
     renderScreen({ images: [item({ scopeId: 's1', scopeLabel: 'Partenaires' })] });
 
-    const card = screen.getByTitle('tournoi.png').closest('li') as HTMLElement;
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
     expect(within(card).getByText('Partenaires')).not.toHaveClass('sr-only');
   });
 
   it('has a panel with everything about an image, that slides down from the top of its picture', () => {
     renderScreen({ images: [item({ usage: { blocks: 2, publicBlocks: 1 } })] });
 
-    const card = screen.getByTitle('tournoi.png').closest('li') as HTMLElement;
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
     const panel = card.querySelector('[data-slot="image-info"]') as HTMLElement;
 
-    // The title is a heading, a little bigger than the lines under it.
-    const heading = within(panel).getByRole('heading', { name: 'tournoi.png', hidden: true });
-    expect(heading).toHaveClass('text-sm', 'font-semibold');
+    // The panel does not repeat the title of the image.
+    expect(within(panel).queryByRole('heading')).not.toBeInTheDocument();
+    expect(panel).not.toHaveTextContent('tournoi.png');
     const lines = Array.from(panel.querySelectorAll('p')).map((line) => line.textContent);
     expect(lines).toEqual([
       'Les joueurs du tournoi',
@@ -148,11 +174,18 @@ describe('MediaScreen', () => {
     expect(panel).toHaveClass('-translate-y-full', 'group-hover/picture:translate-y-0');
   });
 
-  it('hides the panel from screen readers, since the card says the same', () => {
-    renderScreen();
+  it('keeps the details out of the card, and only in the panel', () => {
+    renderScreen({ images: [item({ usage: { blocks: 2, publicBlocks: 1 } })] });
 
-    const card = screen.getByTitle('tournoi.png').closest('li') as HTMLElement;
-    expect(card.querySelector('[data-slot="image-info"]')).toHaveAttribute('aria-hidden', 'true');
+    const card = screen.getByRole('img', { name: 'Les joueurs du tournoi' }).closest('li');
+    const panel = card?.querySelector('[data-slot="image-info"]') as HTMLElement;
+    // Nothing of the format, the weight, the date and the usage is outside the panel.
+    for (const text of ['1600 × 900 px', 'Ajoutée le', 'Utilisée dans']) {
+      expect(within(card as HTMLElement).getAllByText(new RegExp(text))).toHaveLength(1);
+      expect(within(panel).getAllByText(new RegExp(text))).toHaveLength(1);
+    }
+    // It is the only place that says them, so screen readers can reach it.
+    expect(panel).not.toHaveAttribute('aria-hidden');
   });
 
   it('says an image is not used, and skips an empty alternative text, in the panel', () => {
@@ -488,12 +521,8 @@ describe('MediaScreen', () => {
         ],
       });
 
-      expect(
-        screen.getByText('Utilisée dans 1 bloc', { selector: '[data-slot="badge"]' }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByText('Utilisée dans 3 blocs', { selector: '[data-slot="badge"]' }),
-      ).toBeInTheDocument();
+      expect(screen.getByText('Utilisée dans 1 bloc')).toBeInTheDocument();
+      expect(screen.getByText('Utilisée dans 3 blocs')).toBeInTheDocument();
     });
 
     it('warns about a public image that only restricted blocks use', () => {
