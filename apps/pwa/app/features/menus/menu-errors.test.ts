@@ -9,6 +9,7 @@ const CODES: MenuErrorCode[] = [
   'invalid_input',
   'invalid_tree',
   'unknown_page',
+  'unknown_post',
   'version_conflict',
 ];
 
@@ -28,7 +29,7 @@ describe('menuErrorStatus', () => {
     expect(menuErrorStatus('forbidden')).toBe(403);
     expect(menuErrorStatus('not_found')).toBe(404);
     expect(menuErrorStatus('version_conflict')).toBe(409);
-    for (const code of ['invalid_input', 'invalid_tree', 'unknown_page'] as const) {
+    for (const code of ['invalid_input', 'invalid_tree', 'unknown_page', 'unknown_post'] as const) {
       expect(menuErrorStatus(code)).toBe(422);
     }
   });

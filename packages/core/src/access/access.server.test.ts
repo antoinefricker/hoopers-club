@@ -492,6 +492,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         images: 0,
         blockTypeRules: 0,
         pages: 0,
+        posts: 0,
       });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
     });
@@ -514,6 +515,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         images: 0,
         blockTypeRules: 0,
         pages: 0,
+        posts: 0,
       });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
       expect(
@@ -540,6 +542,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         images: 2,
         blockTypeRules: 0,
         pages: 0,
+        posts: 0,
       });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
     });
@@ -560,6 +563,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         images: 0,
         blockTypeRules: 2,
         pages: 0,
+        posts: 0,
       });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
     });
@@ -592,6 +596,7 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
           images: 0,
           blockTypeRules: 0,
           pages: 1,
+          posts: 0,
         });
         expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);
       } finally {

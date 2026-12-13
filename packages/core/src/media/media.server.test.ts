@@ -15,10 +15,19 @@ import { deleteImage, updateImage, uploadImage } from './mutations.server';
 import { getImage, listImages } from './queries.server';
 import type { Bucket } from './storage.server';
 import type { Image } from './types';
-import { imageUsage, seoImageUsage, siteImageUsage } from './usage.server';
+import { imageUsage, postSeoImageUsage, seoImageUsage, siteImageUsage } from './usage.server';
 
-const { user, scopes, images, layouts, layoutBlocks, layoutBlockImages, pages, siteSettings } =
-  schema;
+const {
+  user,
+  scopes,
+  images,
+  layouts,
+  layoutBlocks,
+  layoutBlockImages,
+  pages,
+  posts,
+  siteSettings,
+} = schema;
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
@@ -56,7 +65,8 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       await cleanUpAfterTests(async () => {
         // The header keeps its images alive too.
         await setHeaderImages(headerBefore.headerImageId, headerBefore.headerLogoId);
-        // Pages and blocks keep their images alive, so they go first.
+        // Pages, posts and blocks keep their images alive, so they go first.
+        await db.delete(posts).where(like(posts.slug, `%-${suffix}`));
         if (pageIds.length > 0) await db.delete(pages).where(inArray(pages.id, pageIds));
         if (pageLayoutIds.length > 0) {
           await db.delete(layouts).where(inArray(layouts.id, pageLayoutIds));
@@ -904,6 +914,67 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       const updated = await updateImage(db, storage, editor, image.id, { altText: 'Nouveau' });
 
       expect(updated.altText).toBe('Nouveau');
+    });
+  });
+
+  async function useAsPostSeoImage(imageId: string) {
+    const [layout] = await db.insert(layouts).values({ contentType: 'post' }).returning();
+    pageLayoutIds.push(layout!.id);
+    const [post] = await db
+      .insert(posts)
+      .values({
+        layoutId: layout!.id,
+        slug: `seo-${randomUUID().slice(0, 8)}-${suffix}`,
+        title: 'Article',
+        seoImageId: imageId,
+      })
+      .returning();
+    return post!;
+  }
+
+  describe('images that posts use', () => {
+    it('counts the posts that use each image as their SEO image', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('post-count-editor', on('editor'));
+      const used = await upload(storage, editor, { name: 'post-count', minRole: 'public' });
+      const unused = await upload(storage, editor, { name: 'post-count-none', minRole: 'public' });
+      await useAsPostSeoImage(used.id);
+      await useAsPostSeoImage(used.id);
+
+      const usage = await postSeoImageUsage(db, [used.id, unused.id]);
+
+      expect(usage.get(used.id)).toBe(2);
+      expect(usage.has(unused.id)).toBe(false);
+      expect((await postSeoImageUsage(db, [])).size).toBe(0);
+    });
+
+    it('refuses to delete an image that a post uses, and deletes it once the post lets go', async () => {
+      const storage = createMemoryStorage();
+      const editor = await person('post-del-editor', on('editor'));
+      const image = await upload(storage, editor, { name: 'post-del', minRole: 'public' });
+      const post = await useAsPostSeoImage(image.id);
+
+      const error = await mediaErrorOf(deleteImage(db, storage, editor, image.id));
+
+      expect(error).toMatchObject({ code: 'in_use', blocks: 0, pages: 0, posts: 1 });
+      await db.update(posts).set({ seoImageId: null }).where(eq(posts.id, post.id));
+      await deleteImage(db, storage, editor, image.id);
+      expect(await getImage(db, image.id)).toBeNull();
+    });
+
+    it('refuses to restrict an image that a post uses, and keeps its files public', async () => {
+      const storage = createMemoryStorage();
+      const manager = await person('post-restrict-manager', on('manager'));
+      const image = await upload(storage, manager, { name: 'post-restrict', minRole: 'public' });
+      await useAsPostSeoImage(image.id);
+
+      const error = await mediaErrorOf(
+        updateImage(db, storage, manager, image.id, { minRole: 'viewer' }),
+      );
+
+      expect(error).toMatchObject({ code: 'used_by_post', posts: 1 });
+      expect((await getImage(db, image.id))?.minRole).toBe('public');
+      expect(whereAre(storage, image)).toEqual(['public', 'public', 'public', 'public']);
     });
   });
 

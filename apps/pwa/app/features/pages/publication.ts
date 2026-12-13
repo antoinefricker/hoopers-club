@@ -15,6 +15,15 @@ export const PUBLICATION_STATE_LABELS: Record<PublicationState, string> = {
   expired: 'Expirée',
 };
 
+/** The same labels for masculine content (an article): « Publié » rather than « Publiée ». */
+export const PUBLICATION_STATE_LABELS_MASCULINE: Record<PublicationState, string> = {
+  draft: 'Brouillon',
+  published: 'Publié',
+  withdrawn: 'Retiré',
+  scheduled: 'Programmé',
+  expired: 'Expiré',
+};
+
 type Publication = {
   publicationStatus: PublicationStatus;
   publicationStartDate: Date | string | null;

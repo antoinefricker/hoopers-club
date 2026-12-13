@@ -6,9 +6,11 @@ import {
   LayoutDashboard,
   ListTree,
   Mail,
+  Newspaper,
   PanelTop,
   Shapes,
   Signpost,
+  Tags,
   Users,
 } from 'lucide-react';
 
@@ -18,6 +20,8 @@ import type { AdminNavItem } from './navigation';
 export const adminIcons = {
   dashboard: LayoutDashboard,
   pages: FileText,
+  posts: Newspaper,
+  taxonomy: Tags,
   media: Images,
   users: Users,
   invitations: Mail,

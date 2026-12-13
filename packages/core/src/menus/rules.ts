@@ -5,6 +5,8 @@ import type { Actor } from '../access/types';
 import { canViewPage, isPubliclyVisible } from '../pages/rules';
 import type { PageIndex } from '../pages/tree';
 import type { PageNode } from '../pages/types';
+import { canViewPost } from '../posts/rules';
+import type { PostNode } from '../posts/types';
 import type {
   MenuItemNode,
   MenuTarget,
@@ -27,6 +29,7 @@ export const BUILT_IN_ROUTES: Record<
 > = {
   login: { path: '/auth/connexion', label: 'Connexion', audience: 'signed_out' },
   account: { path: '/compte', label: 'Mon compte', audience: 'signed_in' },
+  blog: { path: '/blog', label: 'Blog', audience: 'everyone' },
 };
 
 /** The menus are global, so only a manager or an admin holding the role globally edits them. */
@@ -132,12 +135,21 @@ export function pageStateOf(
   return 'ok';
 }
 
-/** What a viewer's visibility depends on: the pages, who looks (a visitor when null) and when. */
-export type VisibilityContext = { pages: PageIndex; viewer: Actor | null; now: Date };
+/**
+ * What a viewer's visibility depends on: the pages, the posts that items point to, who looks (a
+ * visitor when null) and when. A post that is not in `posts` does not exist.
+ */
+export type VisibilityContext = {
+  pages: PageIndex;
+  posts?: ReadonlyMap<string, PostNode>;
+  viewer: Actor | null;
+  now: Date;
+};
 
 /**
  * Whether the target alone is visible to the viewer. A page shows when it is publicly visible and
- * the viewer has the role it needs; a page that was deleted never shows. An editor who can open a
+ * the viewer has the role it needs; a post follows the same rules, and a page or a post that was
+ * deleted never shows. An editor who can open a
  * draft by its address still does not see it here: a menu is the site as visitors get it. A URL
  * always shows, a route follows its audience. A heading (`none`) has no target to check.
  */
@@ -151,6 +163,11 @@ export function isTargetVisible(target: MenuTarget, context: VisibilityContext):
       const { audience } = BUILT_IN_ROUTES[target.route];
       if (audience === 'everyone') return true;
       return audience === 'signed_in' ? context.viewer !== null : context.viewer === null;
+    }
+    case 'post': {
+      const post = target.postId === null ? undefined : context.posts?.get(target.postId);
+      if (!post) return false;
+      return isPubliclyVisible(post, context.now) && canViewPost(context.viewer, post);
     }
     case 'page': {
       const page = target.pageId === null ? undefined : context.pages.byId.get(target.pageId);

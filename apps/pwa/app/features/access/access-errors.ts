@@ -14,6 +14,7 @@ function describeBlockers({
   images,
   blockTypeRules,
   pages,
+  posts,
 }: ScopeBlockers) {
   const parts = [
     assignments > 0 ? plural(assignments, 'attribution de rôle', 'attributions de rôle') : null,
@@ -23,6 +24,7 @@ function describeBlockers({
       ? plural(blockTypeRules, 'règle de type de bloc', 'règles de types de blocs')
       : null,
     pages > 0 ? plural(pages, 'page', 'pages') : null,
+    posts > 0 ? plural(posts, 'article', 'articles') : null,
   ].filter((part): part is string => part !== null);
   // "A", "A et B", "A, B et C".
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}` : parts.join('');

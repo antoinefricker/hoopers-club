@@ -44,6 +44,7 @@ const {
   images,
   layoutBlockTypes,
   pages,
+  posts,
 } = schema;
 
 export const INVITATION_VALIDITY_DAYS = 7;
@@ -175,6 +176,8 @@ export async function deleteScope(db: Database, actorId: string, scopeId: string
           .where(eq(layoutBlockTypes.scopeId, scopeId))
       ).length,
       pages: (await tx.select({ id: pages.id }).from(pages).where(eq(pages.scopeId, scopeId)))
+        .length,
+      posts: (await tx.select({ id: posts.id }).from(posts).where(eq(posts.scopeId, scopeId)))
         .length,
     };
     if (Object.values(blockers).some((count) => count > 0)) {

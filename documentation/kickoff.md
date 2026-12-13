@@ -61,7 +61,7 @@ hoopers-club/
 │   │   │   │   ├── compte.tsx                ← account page of the signed-in user (editors and above are sent to admin.compte.tsx)
 │   │   │   │   ├── admin.tsx, admin._index.tsx, admin.utilisateurs._index.tsx, admin.utilisateurs.$id.tsx, admin.invitations.tsx, admin.perimetres.tsx, admin.compte.tsx
 │   │   │   │   ├── admin.pages._index.tsx, admin.pages.nouvelle.tsx, admin.pages.$id.tsx, admin.types-de-blocs.tsx
-│   │   │   │   ├── admin.*.tsx               ← later: posts, menus
+│   │   │   │   ├── admin.*.tsx               ← pages, articles, categories, menus, …
 │   │   │   │   ├── api.auth.$.ts             ← Better Auth handler
 │   │   │   │   ├── api.push.subscribe.ts     ← push subscription
 │   │   │   │   └── sitemap[.]xml.ts, rss[.]xml.ts, healthz.ts   ← resource routes
@@ -262,7 +262,7 @@ The Pages module allows pages to be created:
 
 Pages have the following information:
 
-- `publicationStartDate`: publication start date
+- `publicationStartDate`: publication start date; it is required when the post is published, and the creation form fills it with the current time
 - `publicationEndDate`: publication end date
 - `publicationStatus`: publication status (draft / published / withdrawn)
 - `scope`: `inherit` (default), `none` or a scope (see the Access module)
@@ -272,6 +272,8 @@ Pages have the following information:
 - `position`: order among siblings
 - `path`: derived, stored, unique full path (e.g. `club/teams/u13`); empty for the home page
 - `title`: title
+- `excerpt` (optional, 300 characters at most): the summary of the feed; when it is empty the feed shows a preview of the first public text of the layout, which is not stored
+- `categories` and `tags`: any number up to 3 categories and 10 tags per post, managed by global managers and admins, and used as filters of the feed
 - `seoTitle` (optional): recommended length 60 characters
 - `seoDescription`: recommended length 160 characters
 - `seoImage`: recommended size 1200 × 630 pixels, JPG or PNG format
@@ -308,7 +310,7 @@ Posts have the following information:
 
 ### URLs
 
-Posts live under `/blog`: the feed at `/blog` and a post at `/blog/:slug`. Visibility follows the Publication rules in the Pages module.
+Posts live under `/blog`: the feed at `/blog` and a post at `/blog/:slug`. Visibility follows the Publication rules in the Pages module. The feed filters are search parameters: `/blog?categorie=communiques&etiquette=u13&page=2`. The posts also feed `/rss.xml` and `/sitemap.xml`. The reference, with the rights, the queries and the public answers, is [posts.md](posts.md).
 
 ### Push notifications
 
@@ -325,9 +327,9 @@ The site has two fixed menus, `main` and `footer`, created by the migration (not
 
 A menu is a tree of items with at most two levels, in both menus. Each item has a French `label`, a `position` among its siblings, an optional parent, and at most one target:
 
-- `page` or `post` (posts come with their plan): stored by id, so renaming or moving content never breaks the link
+- `page` or `post`: stored by id, so renaming or moving content never breaks the link
 - `url`: an external URL, opened in a new tab with `rel="noopener noreferrer"`
-- `route`: a built-in route: the login page and the account page for now, each with its audience; the blog feed comes with the posts
+- `route`: a built-in route: the login page, the account page and the blog feed, each with its audience
 
 A parent item may have no target and then only acts as a heading. It is shown only if at least one of its children is visible.
 

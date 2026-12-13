@@ -20,12 +20,21 @@ erDiagram
     images |o--o{ pages : "SEO image of"
     user |o--o{ pages : "created by"
     pages ||--o{ redirects : "old paths of"
+    layouts ||--o| posts : "carried by"
+    scopes |o--o{ posts : "scopes"
+    images |o--o{ posts : "SEO image of"
+    user |o--o{ posts : "created by"
+    posts ||--o{ post_categories : "classified by"
+    categories ||--o{ post_categories : "classifies"
+    posts ||--o{ post_tags : "tagged by"
+    tags ||--o{ post_tags : "tags"
     images |o--o| site_settings : "banner of"
     images |o--o| site_settings : "logo of"
     user |o--o{ site_settings : "last saved by"
     menus ||--o{ menu_items : "contains"
     menu_items |o--o{ menu_items : "parent of"
     pages |o--o{ menu_items : "target of"
+    posts |o--o{ menu_items : "target of"
     user |o--o{ menus : "last saved by"
 
     user {
@@ -210,14 +219,59 @@ erDiagram
         text updated_by FK "set null on delete"
     }
 
+    posts {
+        uuid id PK
+        uuid layout_id FK UK "restrict on delete"
+        text slug UK
+        text title
+        text excerpt "optional summary of the feed, 300 characters at most"
+        publication_status publication_status "draft, published or withdrawn"
+        timestamptz publication_start_date "the publication date; required once published"
+        timestamptz publication_end_date
+        uuid scope_id FK "null means no scope; restrict on delete"
+        min_role min_role "public by default, never null"
+        text seo_title
+        text seo_description
+        uuid seo_image_id FK "a public image; restrict on delete"
+        integer version "goes up with every save"
+        text created_by FK "set null on delete"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    categories {
+        uuid id PK
+        text slug UK
+        text label "unique whatever its case"
+        timestamptz created_at
+    }
+
+    tags {
+        uuid id PK
+        text slug UK
+        text label "unique whatever its case"
+        timestamptz created_at
+    }
+
+    post_categories {
+        uuid post_id PK,FK "cascade on delete"
+        uuid category_id PK,FK "restrict on delete: a category in use cannot be deleted"
+    }
+
+    post_tags {
+        uuid post_id PK,FK "cascade on delete"
+        uuid tag_id PK,FK "cascade on delete"
+    }
+
     menu_items {
         uuid id PK
         uuid menu_id FK "cascade on delete"
         uuid parent_id FK "null for a root item; two levels at most, checked by core; cascade on delete"
         integer position "from 0; distinct among siblings, checked by core"
         text label "1 to 60 characters"
-        menu_target_type target_type "none (a heading), page, url or route"
+        menu_target_type target_type "none (a heading), page, post, url or route"
         uuid page_id FK "only for the page type; set null when the page is deleted, the type stays"
+        uuid post_id FK "only for the post type; set null when the post is deleted, the type stays"
         text url "only for the url type; http or https, 2048 characters at most"
-        text route "only for the route type; login or account"
+        text route "only for the route type; login, account or blog"
     }

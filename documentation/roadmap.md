@@ -28,7 +28,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 017 | Page tree drag and drop        | 008        | yes         |
 | 018 | Menu item drag and drop        | 010, 017   | yes         |
 | 011 | Infrastructure and deployment  | 010, 015   |             |
-| 009 | Posts                          | 007        |             |
+| 009 | Posts                          | 007        | yes         |
 | 012 | Push notifications             | 009        |             |
 | 013 | Observability and hardening    | 002        |             |
 | 014 | Scope slugs and display labels | 003        | yes         |
@@ -100,7 +100,8 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 - The same layout embedding as pages: `LayoutEditor` in the post form, the layout saved in the post's transaction, `LayoutView` on the public post, and an end-to-end test (see `documentation/layouts.md`).
 - Adds the post as a target of the menu items (plan 010 built the menus without it): the `post_id` column of `menu_items`, the choice in the editor, the visibility rule, and the blog feed as a built-in route (`BUILT_IN_ROUTES` in `packages/core/src/menus/rules.ts`).
 - Adds its demo content and its export to the demo seed (plan 016).
-- Schema: `posts`, `categories` and `tags`.
+- Any number of categories and tags per post, managed by global managers; the feed filters are search parameters, and the sitemap also lists the public pages. The `notify_subscribers` column is left to plan 012. The detailed scope is in [plan 009](plans/009-posts-12-2026.md), and the reference in [posts.md](posts.md).
+- Schema: `posts`, `categories`, `tags`, `post_categories` and `post_tags`.
 
 ### 010 Menus
 
@@ -112,13 +113,13 @@ pnpm and Turborepo workspace, shared configuration, Husky, Docker Compose servic
 
 ### 011 Infrastructure and deployment
 
-Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Email, Secret Manager), continuous deployment and the infrastructure targets of the Makefile. A staging environment comes first, production later. It comes after the menus rather than right after authentication, so until then everything is verified locally and in CI. This plan is also where the first real-environment checks happen: Google OAuth redirect URLs, email deliverability and secure cookies. It also settles what plan 006 left to it: how the CDN of the public image bucket is purged (or its cache lifetime shortened) when an image stops being public, and the request body limit of the proxy in front of the app, which must allow 10 MB uploads. It chooses the trusted proxy headers that give the client address, and the cache lifetime of public pages (the app sends no cache headers on them; restricted and unpublished pages are `private, no-store`). It also decides whether the menu tree is cached, which has to stay keyed by who looks (see the backlog). No schema.
+Dockerfiles, OpenTofu on Scaleway (managed Postgres, buckets, Transactional Email, Secret Manager), continuous deployment and the infrastructure targets of the Makefile. A staging environment comes first, production later. It comes after the menus rather than right after authentication, so until then everything is verified locally and in CI. This plan is also where the first real-environment checks happen: Google OAuth redirect URLs, email deliverability and secure cookies. It also settles what plan 006 left to it: how the CDN of the public image bucket is purged (or its cache lifetime shortened) when an image stops being public, and the request body limit of the proxy in front of the app, which must allow 10 MB uploads. It chooses the trusted proxy headers that give the client address, and the cache lifetime of public pages (the app sends no cache headers on them; restricted and unpublished pages are `private, no-store`). It also decides whether the menu tree is cached, which has to stay keyed by who looks (see the backlog). It also gives the site a configured public URL, so that the sitemap, the RSS feed and the share links stop using the origin of the request (see the backlog). No schema.
 
 ### 012 Push notifications
 
 - The service worker with `vite-plugin-pwa`, subscriptions, the `notifySubscribers` toggle and the worker job that sends on publication.
 - Adds its demo content and its export to the demo seed (plan 016).
-- Schema: `push_subscriptions`.
+- Schema: `push_subscriptions`, and the `notify_subscribers` column of `posts` (plan 009 leaves it out): this plan adds it, with the toggle in the post form.
 
 ### 013 Observability and hardening
 

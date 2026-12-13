@@ -4,6 +4,7 @@ import {
   type MenuTarget,
   type PageChoice,
   type PageState,
+  type PostChoice,
   ROUTE_KEYS,
   type RouteKey,
 } from '@hoopers-club/core/menus/types';
@@ -14,6 +15,7 @@ import {
   FileXIcon,
   FolderIcon,
   type LucideIcon,
+  NewspaperIcon,
   PencilIcon,
   PlusIcon,
   Trash2Icon,
@@ -81,6 +83,7 @@ type MenuEditorProps = {
 const TARGET_TYPES = [
   { value: 'none', label: 'Titre sans lien' },
   { value: 'page', label: 'Page du site' },
+  { value: 'post', label: 'Article' },
   { value: 'url', label: 'Adresse externe' },
   { value: 'route', label: 'Page intégrée' },
 ] as const;
@@ -89,6 +92,7 @@ const TARGET_TYPES = [
 const TARGET_ICONS: Record<MenuTarget['type'], LucideIcon> = {
   none: FolderIcon,
   page: FileTextIcon,
+  post: NewspaperIcon,
   url: ExternalLinkIcon,
   route: AppWindowIcon,
 };
@@ -108,13 +112,19 @@ const PUBLICATION_OF_PAGE: Record<
  * The publication status of the page an item points to, as a compact badge. Nothing is shown for an
  * item that does not point to a page, nor for a public page: only what keeps an item off the site.
  */
-function StatusBadge({ state }: { state: PageState | null }): ReactElement | null {
+function StatusBadge({
+  state,
+  deletedLabel,
+}: {
+  state: PageState | null;
+  deletedLabel: string;
+}): ReactElement | null {
   if (state === null || state === 'ok') return null;
   if (state === 'deleted') {
     return (
-      <Badge variant="destructive" title="Page supprimée" className="size-6 px-0">
+      <Badge variant="destructive" title={deletedLabel} className="size-6 px-0">
         <FileXIcon aria-hidden="true" />
-        <span className="sr-only">Page supprimée</span>
+        <span className="sr-only">{deletedLabel}</span>
       </Badge>
     );
   }
@@ -126,6 +136,8 @@ function emptyTarget(type: MenuTarget['type']): MenuTarget {
   switch (type) {
     case 'page':
       return { type: 'page', pageId: null };
+    case 'post':
+      return { type: 'post', postId: null };
     case 'url':
       return { type: 'url', url: '' };
     case 'route':
@@ -134,6 +146,8 @@ function emptyTarget(type: MenuTarget['type']): MenuTarget {
       return { type: 'none' };
   }
 }
+
+const postLabel = (post: PostChoice) => `${post.title} (/blog/${post.slug})`;
 
 const pageLabel = (page: PageChoice) =>
   `${'— '.repeat(Math.max(0, page.depth - 1))}${page.title} (/${page.path})`;
@@ -160,15 +174,22 @@ type ItemRowProps = {
   expanded: boolean;
   onToggle(): void;
   pages: PageChoice[];
+  posts: PostChoice[];
   problems: ItemProblems | undefined;
   dispatch(action: Parameters<typeof treeReducer>[1]): void;
 };
 
 /** What a link points to, in words: the title of the page, the address, or the built-in page. */
-function targetSummary(target: MenuTarget, page: PageChoice | null | undefined): string {
+function targetSummary(
+  target: MenuTarget,
+  page: PageChoice | null | undefined,
+  post: PostChoice | null | undefined,
+): string {
   switch (target.type) {
     case 'page':
       return page ? page.title : '';
+    case 'post':
+      return post ? post.title : '';
     case 'url':
       return target.url;
     case 'route':
@@ -191,14 +212,24 @@ function ItemRow({
   expanded,
   onToggle,
   pages,
+  posts,
   problems,
   dispatch,
 }: ItemRowProps): ReactElement {
   const row = useTreeRow(item.id);
   const { target } = item;
   const page = target.type === 'page' ? pages.find((choice) => choice.id === target.pageId) : null;
+  const post = target.type === 'post' ? posts.find((choice) => choice.id === target.postId) : null;
   const pageState: PageState | null =
-    target.type === 'page' ? (page ? page.state : 'deleted') : null;
+    target.type === 'page'
+      ? page
+        ? page.state
+        : 'deleted'
+      : target.type === 'post'
+        ? post
+          ? post.state
+          : 'deleted'
+        : null;
   const name = item.label.trim() || `élément ${path}`;
   const TargetIcon = TARGET_ICONS[target.type];
   const typeLabel = TARGET_TYPES.find((option) => option.value === target.type)?.label;
@@ -243,7 +274,10 @@ function ItemRow({
 
       <TableCell className="w-[30px] max-w-[30px] min-w-[30px] px-0 align-top">
         <div className="flex justify-center">
-          <StatusBadge state={pageState} />
+          <StatusBadge
+            state={pageState}
+            deletedLabel={target.type === 'post' ? 'Article supprimé' : 'Page supprimée'}
+          />
         </div>
       </TableCell>
 
@@ -312,6 +346,28 @@ function ItemRow({
               ))}
             </NativeSelect>
           )}
+          {expanded && target.type === 'post' && (
+            <NativeSelect
+              size="sm"
+              aria-label={`Article de l’élément ${path}`}
+              aria-invalid={problems?.target !== undefined}
+              value={target.postId && post ? target.postId : ''}
+              onChange={(event) =>
+                dispatch({
+                  type: 'update',
+                  id: item.id,
+                  target: { type: 'post', postId: event.target.value || null },
+                })
+              }
+            >
+              <option value="">Choisir un article…</option>
+              {posts.map((choice) => (
+                <option key={choice.id} value={choice.id}>
+                  {postLabel(choice)}
+                </option>
+              ))}
+            </NativeSelect>
+          )}
           {expanded && target.type === 'url' && (
             <Input
               type="url"
@@ -350,11 +406,13 @@ function ItemRow({
               ))}
             </NativeSelect>
           )}
-          {!expanded && <span className="break-all">{targetSummary(target, page)}</span>}
+          {!expanded && <span className="break-all">{targetSummary(target, page, post)}</span>}
           {problems?.target && <p className="text-sm text-destructive">{problems.target}</p>}
           {pageState === 'deleted' && !problems?.target && (
             <p className="text-sm text-muted-foreground">
-              Cette page n’existe plus : choisissez-en une autre ou supprimez l’élément.
+              {target.type === 'post'
+                ? 'Cet article n’existe plus : choisissez-en un autre ou supprimez l’élément.'
+                : 'Cette page n’existe plus : choisissez-en une autre ou supprimez l’élément.'}
             </p>
           )}
         </div>
@@ -482,6 +540,7 @@ export function MenuEditor({ menu, onDirtyChange }: MenuEditorProps): ReactEleme
                   expanded={expandedId === row.id && tree.drag?.activeId !== row.id}
                   onToggle={() => toggle(row.id)}
                   pages={menu.pages}
+                  posts={menu.posts}
                   problems={problems.get(row.id)}
                   dispatch={dispatch}
                 />

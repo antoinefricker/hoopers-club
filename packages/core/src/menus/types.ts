@@ -5,8 +5,8 @@ import type { Role } from '../access/types';
 export const MENU_KEYS = ['main', 'footer'] as const;
 export type MenuKey = (typeof MENU_KEYS)[number];
 
-/** The built-in routes an item can point to. Plan 009 adds the blog feed. */
-export const ROUTE_KEYS = ['login', 'account'] as const;
+/** The built-in routes an item can point to. */
+export const ROUTE_KEYS = ['login', 'account', 'blog'] as const;
 export type RouteKey = (typeof ROUTE_KEYS)[number];
 
 /** Who a built-in route is meant for: a visitor, a signed-in person or everyone. */
@@ -14,11 +14,13 @@ export type RouteAudience = 'signed_out' | 'signed_in' | 'everyone';
 
 /**
  * What an item points to. A `page` target with a null `pageId` is a page that was deleted: the
- * item keeps its type so it can be recognised as broken. `none` is a heading.
+ * item keeps its type so it can be recognised as broken; so does a `post` target with a null
+ * `postId`. `none` is a heading.
  */
 export type MenuTarget =
   | { type: 'none' }
   | { type: 'page'; pageId: string | null }
+  | { type: 'post'; postId: string | null }
   | { type: 'url'; url: string }
   | { type: 'route'; route: RouteKey };
 
@@ -41,10 +43,12 @@ export type MenuTreeNode = { item: MenuItemNode; children: MenuTreeNode[] };
  */
 export type PageState = 'ok' | 'draft' | 'withdrawn' | 'scheduled' | 'expired' | 'deleted';
 
-/** An item of the editor: the stored item, plus what the editor shows about its page. */
+/** An item of the editor: the stored item, plus what the editor shows about its page or post. */
 export type EditorMenuItem = MenuItemNode & {
-  /** Set for a page item, null for the other types. */
+  /** Set for a page or a post item, null for the other types. */
   state: PageState | null;
+  /** The post an item points to, or null when it has none (another type, or a deleted post). */
+  post: { title: string; slug: string; minRole: Role } | null;
   /** The page an item points to, or null when it has none (another type, or a deleted page). */
   page: { title: string; path: string; minRole: Role } | null;
 };
@@ -60,12 +64,24 @@ export type PageChoice = {
   state: PageState;
 };
 
+/** A post that an item can point to. */
+export type PostChoice = {
+  id: string;
+  title: string;
+  slug: string;
+  minRole: Role;
+  /** Whether the post is public now, so the editor can flag a choice that is not. */
+  state: PageState;
+};
+
 /** A menu as the editor reads it. `items` is flat, in tree order: a parent, then its children. */
 export type MenuForEditing = {
   key: MenuKey;
   version: number;
   items: EditorMenuItem[];
   pages: PageChoice[];
+  /** The posts the items point to, and the most recent ones. */
+  posts: PostChoice[];
 };
 
 /** An item of the public menu: what the site needs to draw and follow it. */

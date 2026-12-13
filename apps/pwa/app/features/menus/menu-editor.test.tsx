@@ -1,4 +1,9 @@
-import type { EditorMenuItem, MenuForEditing, PageChoice } from '@hoopers-club/core/menus/types';
+import type {
+  EditorMenuItem,
+  MenuForEditing,
+  PageChoice,
+  PostChoice,
+} from '@hoopers-club/core/menus/types';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
@@ -15,6 +20,16 @@ const page = (id: string, state: PageChoice['state'] = 'ok'): PageChoice => ({
   minRole: 'public',
   state,
 });
+
+const post = (id: string, state: PostChoice['state'] = 'ok'): PostChoice => ({
+  id,
+  title: `Article ${id}`,
+  slug: id,
+  minRole: 'public',
+  state,
+});
+
+const posts: PostChoice[] = [post('victoire'), post('brouillon', 'draft')];
 
 const pages: PageChoice[] = [
   page('accueil'),
@@ -35,6 +50,7 @@ function entry(id: string, label: string, overrides: Partial<EditorMenuItem> = {
     target: { type: 'none' },
     state: null,
     page: null,
+    post: null,
     ...overrides,
   };
 }
@@ -45,6 +61,7 @@ function menu(overrides: Partial<MenuForEditing> = {}): MenuForEditing {
     key: 'main',
     version: 3,
     pages,
+    posts,
     items: [
       entry('i1', 'Accueil', { target: { type: 'page', pageId: 'accueil' } }),
       entry('i2', 'Le club', { position: 1 }),
@@ -280,6 +297,78 @@ describe('MenuEditor', () => {
         .map((option) => option.textContent);
       expect(options.slice(0, 2)).toEqual(['Choisir une page…', 'Page accueil (/accueil)']);
       expect(options).toContain('— Histoire (/club/histoire)');
+    });
+  });
+
+  describe('post items', () => {
+    it('offers the Article type, and lists the posts with their address', async () => {
+      const person = userEvent.setup();
+      renderEditor();
+      await edit('1');
+
+      await person.click(screen.getByLabelText('Type de lien de l’élément 1'));
+      await person.click(screen.getByRole('option', { name: 'Article' }));
+
+      const options = within(screen.getByLabelText('Article de l’élément 1'))
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+      expect(options).toEqual([
+        'Choisir un article…',
+        'Article victoire (/blog/victoire)',
+        'Article brouillon (/blog/brouillon)',
+      ]);
+      expect(screen.queryByLabelText('Page de l’élément 1')).not.toBeInTheDocument();
+    });
+
+    it('asks to choose a post, then follows the state of the one that is chosen', async () => {
+      const person = userEvent.setup();
+      renderEditor(
+        menu({ items: [entry('a', 'Résultat', { target: { type: 'post', postId: null } })] }),
+      );
+      await edit('1');
+      const status = () => within(screen.getByRole('row', { name: /^Élément 1 :/ }));
+
+      expect(screen.getByText('Choisissez un article.')).toBeInTheDocument();
+      await person.selectOptions(screen.getByLabelText('Article de l’élément 1'), 'brouillon');
+      expect(status().getByText('Brouillon', { selector: '.sr-only' })).toBeInTheDocument();
+      await person.selectOptions(screen.getByLabelText('Article de l’élément 1'), 'victoire');
+      expect(status().queryByText('Brouillon', { selector: '.sr-only' })).toBeNull();
+    });
+
+    it('flags a post that was deleted', async () => {
+      renderEditor(
+        menu({
+          items: [
+            entry('a', 'Perdu', { target: { type: 'post', postId: null }, state: 'deleted' }),
+          ],
+        }),
+      );
+      await edit('1');
+
+      expect(screen.getByText('Article supprimé').closest('[data-slot=badge]')).toBeInTheDocument();
+      expect(screen.getByText('Choisissez un article.')).toBeInTheDocument();
+    });
+
+    it('shows the title of the post and the blog page by name', () => {
+      renderEditor(
+        menu({
+          items: [
+            entry('a', 'Lien', {
+              target: { type: 'post', postId: 'victoire' },
+              state: 'ok',
+              post: { title: 'Article victoire', slug: 'victoire', minRole: 'public' },
+            }),
+            entry('b', 'Blog', { position: 1, target: { type: 'route', route: 'blog' } }),
+          ],
+        }),
+      );
+
+      expect(
+        within(screen.getByRole('row', { name: /^Élément 1 :/ })).getByText('Article victoire'),
+      ).toBeVisible();
+      expect(
+        within(screen.getByRole('row', { name: /^Élément 2 :/ })).getAllByText('Blog').length,
+      ).toBeGreaterThan(0);
     });
   });
 

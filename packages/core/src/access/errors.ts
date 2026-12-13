@@ -29,6 +29,8 @@ export type ScopeBlockers = {
   blockTypeRules: number;
   /** Pages that carry the scope, or inherit it from one that does. */
   pages: number;
+  /** Posts that carry the scope. */
+  posts: number;
 };
 
 /**

@@ -28,6 +28,7 @@ describe('accessErrorMessage', () => {
         images: 0,
         blockTypeRules: 0,
         pages: 0,
+        posts: 0,
       }),
     );
 
@@ -45,6 +46,7 @@ describe('accessErrorMessage', () => {
           images: 0,
           blockTypeRules: 0,
           pages: 0,
+          posts: 0,
         }),
       ),
     ).toContain('Il reste 1 attribution de rôle :');
@@ -56,6 +58,7 @@ describe('accessErrorMessage', () => {
           images: 0,
           blockTypeRules: 0,
           pages: 0,
+          posts: 0,
         }),
       ),
     ).toContain('Il reste 3 invitations en attente :');
@@ -70,6 +73,7 @@ describe('accessErrorMessage', () => {
           images,
           blockTypeRules: 0,
           pages: 0,
+          posts: 0,
         }),
       );
 
@@ -83,6 +87,7 @@ describe('accessErrorMessage', () => {
           images: 2,
           blockTypeRules: 0,
           pages: 0,
+          posts: 0,
         }),
       ),
     ).toContain('Il reste 2 images :');
@@ -96,6 +101,7 @@ describe('accessErrorMessage', () => {
         images: 3,
         blockTypeRules: 0,
         pages: 0,
+        posts: 0,
       }),
     );
 
@@ -113,6 +119,7 @@ describe('accessErrorMessage', () => {
           images: 0,
           blockTypeRules,
           pages: 0,
+          posts: 0,
         }),
       );
 
@@ -126,6 +133,7 @@ describe('accessErrorMessage', () => {
           images: 2,
           blockTypeRules: 3,
           pages: 0,
+          posts: 0,
         }),
       ),
     ).toContain(

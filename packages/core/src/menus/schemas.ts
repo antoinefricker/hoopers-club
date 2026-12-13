@@ -29,6 +29,10 @@ export const menuTargetSchema = z.discriminatedUnion('type', [
     pageId: z.uuid({ error: 'Page invalide.' }).nullable(),
   }),
   z.strictObject({
+    type: z.literal('post'),
+    postId: z.uuid({ error: 'Article invalide.' }).nullable(),
+  }),
+  z.strictObject({
     type: z.literal('url'),
     url: z.string({ error: URL_MESSAGE }).trim().refine(isUrlTargetAllowed, { error: URL_MESSAGE }),
   }),

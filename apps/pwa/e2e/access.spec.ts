@@ -55,7 +55,7 @@ test.describe('who can enter the administration', () => {
     await expect(page.getByRole('heading', { name: 'Accès refusé' })).toBeVisible();
   });
 
-  test('an editor reaches the dashboard, the pages and the media library only', async ({
+  test('an editor reaches the dashboard, the pages, the posts and the media library only', async ({
     page,
     makeAccount,
   }) => {
@@ -68,6 +68,7 @@ test.describe('who can enter the administration', () => {
       'Tableau de bord',
       'Accéder au site',
       'Pages',
+      'Articles',
       'Médias',
     ]);
     await navigation.getByRole('link', { name: 'Accéder au site' }).click();
@@ -98,6 +99,8 @@ test.describe('who can enter the administration', () => {
       'Tableau de bord',
       'Accéder au site',
       'Pages',
+      'Articles',
+      'Catégories et étiquettes',
       'Médias',
       'Menus',
       'Utilisateurs',
@@ -119,6 +122,8 @@ test.describe('who can enter the administration', () => {
       'Tableau de bord',
       'Accéder au site',
       'Pages',
+      'Articles',
+      'Catégories et étiquettes',
       'Médias',
       'Types de blocs',
       'En-tête du site',

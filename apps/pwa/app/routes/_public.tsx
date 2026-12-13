@@ -37,6 +37,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
+// The feed of the blog, for the readers of feeds and the browsers that look for one.
+export const links: Route.LinksFunction = () => [
+  { rel: 'alternate', type: 'application/rss+xml', title: 'Blog', href: '/rss.xml' },
+];
+
 export default function PublicLayout({ loaderData }: Route.ComponentProps) {
   const { site, mainMenu, footerMenu } = loaderData;
   return (

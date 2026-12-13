@@ -26,7 +26,7 @@ import {
 import { altTextSchema, FILENAME_MAX_LENGTH, minRoleSchema } from './schemas';
 import type { Bucket, ImageStorage } from './storage.server';
 import type { Image, ImagePatch, UploadInput } from './types';
-import { imageUsage, seoImageUsage, siteImageUsage } from './usage.server';
+import { imageUsage, postSeoImageUsage, seoImageUsage, siteImageUsage } from './usage.server';
 
 const { images } = schema;
 
@@ -156,6 +156,10 @@ async function requireFitsBlocks(tx: Transaction, id: string, minRole: Role) {
   if (seoPages && minRole !== 'public') {
     throw new MediaError('used_by_page', undefined, undefined, seoPages);
   }
+  const seoPosts = (await postSeoImageUsage(tx, [id])).get(id);
+  if (seoPosts && minRole !== 'public') {
+    throw new MediaError('used_by_post', undefined, undefined, undefined, undefined, seoPosts);
+  }
   if (minRole !== 'public' && (await siteImageUsage(tx, [id])).has(id)) {
     throw new MediaError('used_by_site');
   }
@@ -278,9 +282,17 @@ export async function deleteImage(
     // foreign key is the last line of defence.
     const used = (await imageUsage(tx, [id])).get(id);
     const seoPages = (await seoImageUsage(tx, [id])).get(id);
+    const seoPosts = (await postSeoImageUsage(tx, [id])).get(id);
     const site = (await siteImageUsage(tx, [id])).has(id);
-    if (used || seoPages || site) {
-      throw new MediaError('in_use', undefined, used?.blocks ?? 0, seoPages ?? 0, site);
+    if (used || seoPages || seoPosts || site) {
+      throw new MediaError(
+        'in_use',
+        undefined,
+        used?.blocks ?? 0,
+        seoPages ?? 0,
+        site,
+        seoPosts ?? 0,
+      );
     }
     try {
       await tx.delete(images).where(eq(images.id, id));

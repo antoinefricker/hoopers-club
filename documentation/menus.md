@@ -7,8 +7,8 @@ Reference for the menus module: the two menus of the public site, who edits them
 Tables `menus` and `menu_items` (`packages/db/src/schema/menus.ts`, migration `0011_menus.sql`).
 
 - `menus` has exactly two rows, `main` and `footer`, **created by the migration** (not by the seed): a fresh install must work, and the seed only runs by hand. Both start empty. A menu has a `version` for optimistic concurrency, like pages.
-- `menu_items` holds the items of both menus: `parent_id` (null at the root), `position`, `label`, and the target as `target_type` (`none`, `page`, `url` or `route`) with a nullable `page_id`, `url` and `route`. Check constraints make sure that a column is filled only for its own type.
-- A page is stored by id, so renaming or moving it never breaks the link. When a page is deleted, `page_id` becomes null (`ON DELETE SET NULL`) and the item keeps its `page` type: that is how an item that points to a deleted page is recognised. Deleting a page is never blocked by a menu.
+- `menu_items` holds the items of both menus: `parent_id` (null at the root), `position`, `label`, and the target as `target_type` (`none`, `page`, `post`, `url` or `route`) with a nullable `page_id`, `post_id`, `url` and `route`. Check constraints make sure that a column is filled only for its own type.
+- A page is stored by id, so renaming or moving it never breaks the link. When a page is deleted, `page_id` becomes null (`ON DELETE SET NULL`) and the item keeps its `page` type: that is how an item that points to a deleted page is recognised. Deleting a page is never blocked by a menu. A post works the same way (`post_id`, `ON DELETE SET NULL`, migration `0013_posts.sql`): an item whose post was deleted keeps the type `post`, and the editor flags it « Article supprimé ».
 - Positions are not unique in the database; the rules in core check that siblings have distinct positions and that the tree is valid before a save.
 
 ## Rules
@@ -20,8 +20,9 @@ Tables `menus` and `menu_items` (`packages/db/src/schema/menus.ts`, migration `0
 - An item has at most one target:
   - `none`: a heading. It only makes sense with children.
   - `page`: a page of the site.
+  - `post`: a post, stored by id. It is visible when the post is publicly visible and the viewer has its rank (the same rule as the blog); its address is `/blog/:slug`. The editor offers the posts that items already use and the 50 most recent ones, and the post picker is not searchable yet (see the backlog).
   - `url`: `http` or `https` only, up to 2048 characters, checked with the standard `URL` parser. A `javascript:` or `data:` address is refused. It opens in a new tab with `rel="noopener noreferrer"`.
-  - `route`: one of the built-in routes (`BUILT_IN_ROUTES`): `login` (`/auth/connexion`, shown to visitors who are not signed in) and `account` (`/compte`, shown to signed-in people). Each has a French label and an audience, kept in core.
+  - `route`: one of the built-in routes (`BUILT_IN_ROUTES`): `login` (`/auth/connexion`, shown to visitors who are not signed in), `account` (`/compte`, shown to signed-in people) and `blog` (`/blog`, shown to everyone). Each has a French label and an audience, kept in core.
 
 ## Who can change a menu
 
@@ -29,9 +30,9 @@ Only a **global** `manager` or `admin` (`canManageMenus`): a menu is global, so 
 
 ## Saving
 
-The editor works on a local copy and sends the **whole tree** when the person clicks « Enregistrer » (`saveMenu(db, actorId, key, input)`), in one transaction: it locks the menu row, compares the `version`, validates the tree, checks that the pages exist, then creates, updates, moves and deletes the items and bumps the version. A tree that is refused changes nothing.
+The editor works on a local copy and sends the **whole tree** when the person clicks « Enregistrer » (`saveMenu(db, actorId, key, input)`), in one transaction: it locks the menu row, compares the `version`, validates the tree, checks that the pages and the posts exist, then creates, updates, moves and deletes the items and bumps the version. A tree that is refused changes nothing.
 
-Errors (`MenuError`, `errors.ts`) have a stable code, which the route maps to a French message (`menu-errors.ts`): `forbidden`, `not_found`, `invalid_input`, `invalid_tree`, `unknown_page` and `version_conflict`. After a conflict the editor keeps what the person typed and says that the menu was changed by someone else; reloading shows the stored menu.
+Errors (`MenuError`, `errors.ts`) have a stable code, which the route maps to a French message (`menu-errors.ts`): `forbidden`, `not_found`, `invalid_input`, `invalid_tree`, `unknown_page`, `unknown_post` and `version_conflict`. After a conflict the editor keeps what the person typed and says that the menu was changed by someone else; reloading shows the stored menu.
 
 ## Who sees which item
 

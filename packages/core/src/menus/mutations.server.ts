@@ -9,7 +9,7 @@ import { canManageMenus, validateTree } from './rules';
 import { type MenuItemInput, parseSaveMenuInput } from './schemas';
 import type { MenuForEditing } from './types';
 
-const { menus, menuItems, pages } = schema;
+const { menus, menuItems, pages, posts } = schema;
 
 /** The columns of an item, by type: a column that does not belong to the target is cleared. */
 function columnsOf(item: MenuItemInput) {
@@ -20,6 +20,7 @@ function columnsOf(item: MenuItemInput) {
     label: item.label,
     targetType: target.type,
     pageId: target.type === 'page' ? target.pageId : null,
+    postId: target.type === 'post' ? target.postId : null,
     url: target.type === 'url' ? target.url : null,
     route: target.type === 'route' ? target.route : null,
   };
@@ -36,6 +37,19 @@ async function requireExistingPages(db: Executor, items: readonly MenuItemInput[
   if (ids.length === 0) return;
   const found = await db.select({ id: pages.id }).from(pages).where(inArray(pages.id, ids));
   if (found.length !== ids.length) throw new MenuError('unknown_page');
+}
+
+async function requireExistingPosts(db: Executor, items: readonly MenuItemInput[]) {
+  const ids = [
+    ...new Set(
+      items.flatMap(({ target }) =>
+        target.type === 'post' && target.postId !== null ? [target.postId] : [],
+      ),
+    ),
+  ];
+  if (ids.length === 0) return;
+  const found = await db.select({ id: posts.id }).from(posts).where(inArray(posts.id, ids));
+  if (found.length !== ids.length) throw new MenuError('unknown_post');
 }
 
 /**
@@ -66,6 +80,7 @@ export async function saveMenu(
     const tree = validateTree(input.items);
     if (!tree.ok) throw new MenuError('invalid_tree', tree.problem);
     await requireExistingPages(tx, input.items);
+    await requireExistingPosts(tx, input.items);
 
     // An id belongs to one menu: an item of the other menu is not reused here.
     const ids = input.items.map((item) => item.id);

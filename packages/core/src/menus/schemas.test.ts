@@ -56,6 +56,21 @@ describe('menuTargetSchema', () => {
     });
   });
 
+  it('reads the blog route, a post, and a post that was deleted', () => {
+    expect(menuTargetSchema.parse({ type: 'route', route: 'blog' })).toEqual({
+      type: 'route',
+      route: 'blog',
+    });
+    expect(menuTargetSchema.parse({ type: 'post', postId: ID })).toEqual({
+      type: 'post',
+      postId: ID,
+    });
+    expect(menuTargetSchema.parse({ type: 'post', postId: null })).toEqual({
+      type: 'post',
+      postId: null,
+    });
+  });
+
   it('keeps a page that was deleted, as a page with no id', () => {
     expect(menuTargetSchema.parse({ type: 'page', pageId: null })).toEqual({
       type: 'page',
@@ -69,9 +84,11 @@ describe('menuTargetSchema', () => {
     { type: 'url', url: 'javascript:alert(1)' },
     { type: 'url', url: 'example.com' },
     { type: 'url', url: '' },
-    { type: 'route', route: 'blog' },
+    { type: 'route', route: 'forum' },
     { type: 'route' },
-    { type: 'post', postId: ID },
+    { type: 'post', postId: 'not-a-uuid' },
+    { type: 'post' },
+    { type: 'post', postId: ID, pageId: ID },
     { type: 'none', url: 'https://example.com' },
     { type: 'url', url: 'https://example.com', route: 'login' },
     {},

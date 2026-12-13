@@ -180,6 +180,9 @@ export function problemsOf(items: readonly DraftItem[]): Map<string, ItemProblem
     if (item.target.type === 'page' && item.target.pageId === null) {
       found.target = 'Choisissez une page.';
     }
+    if (item.target.type === 'post' && item.target.postId === null) {
+      found.target = 'Choisissez un article.';
+    }
     if (found.label || found.target) problems.set(item.id, found);
   }
   return problems;

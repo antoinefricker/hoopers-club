@@ -188,6 +188,7 @@ describe('scopes action', () => {
         images: 0,
         blockTypeRules: 0,
         pages: 0,
+        posts: 0,
       }),
     );
 

@@ -1,6 +1,6 @@
 // What the layouts do with the images of the library, read for the media module.
 //
-// It only reads `layout_block_images`, `layout_blocks`, `pages` and `site_settings`, so media never
+// It only reads `layout_block_images`, `layout_blocks`, `pages`, `posts` and `site_settings`, so media never
 // imports the layouts, pages or site modules: the tables are the contract between them.
 import { schema } from '@hoopers-club/db';
 import { count, eq, inArray } from 'drizzle-orm';
@@ -9,7 +9,7 @@ import type { Executor } from '../access/queries.server';
 import { roleRank } from '../access/rules';
 import type { Role } from '../access/types';
 
-const { layoutBlockImages, layoutBlocks, pages, siteSettings } = schema;
+const { layoutBlockImages, layoutBlocks, pages, posts, siteSettings } = schema;
 
 export type ImageUsage = {
   /** How many blocks use the image. */
@@ -74,6 +74,23 @@ export async function seoImageUsage(
     .where(inArray(pages.seoImageId, [...imageIds]))
     .groupBy(pages.seoImageId);
   for (const row of rows) usage.set(row.imageId!, row.pages);
+  return usage;
+}
+
+/** How many posts use each of the images as their SEO image: like pages, they must stay public. */
+export async function postSeoImageUsage(
+  db: Executor,
+  imageIds: readonly string[],
+): Promise<Map<string, number>> {
+  const usage = new Map<string, number>();
+  if (imageIds.length === 0) return usage;
+
+  const rows = await db
+    .select({ imageId: posts.seoImageId, posts: count() })
+    .from(posts)
+    .where(inArray(posts.seoImageId, [...imageIds]))
+    .groupBy(posts.seoImageId);
+  for (const row of rows) usage.set(row.imageId!, row.posts);
   return usage;
 }
 

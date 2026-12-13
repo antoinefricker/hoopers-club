@@ -27,8 +27,8 @@ export const DEMO = {
    * are left out until somebody signs in.
    */
   menus: {
-    main: ['Accueil', 'Le club', 'Nos équipes', 'Connexion'],
-    footer: ['Contact', 'Mentions légales', 'FFBB', 'Connexion'],
+    main: ['Accueil', 'Le club', 'Nos équipes', 'Blog', 'Connexion'],
+    footer: ['Dernière soirée', 'Contact', 'Mentions légales', 'FFBB', 'Connexion'],
   },
   /** What a member sees in the main menu besides the visitor's items. */
   memberMenuItems: ['Espace membres', 'Mon compte'],
@@ -46,6 +46,16 @@ export const DEMO = {
     withdrawn: { path: '/tournoi-de-noel-2025', title: 'Tournoi de Noël 2025' },
     scheduled: { path: '/tournoi-de-printemps', title: 'Tournoi de printemps' },
     expired: { path: '/stage-de-noel', title: 'Stage de Noël' },
+  },
+  /** The demo posts: the ones a visitor reads, and the ones that must stay hidden from them. */
+  posts: {
+    published: { slug: 'victoire-u13', title: 'Victoire des U13 face à Blainville' },
+    withMenu: { slug: 'soiree-conviviale', title: 'Une soirée conviviale réussie' },
+    members: { slug: 'informations-membres', title: 'Informations aux membres' },
+    draft: { slug: 'calendrier-saison-2027-2028', title: 'Calendrier de la saison 2027-2028' },
+    withdrawn: { slug: 'stage-de-noel-annule', title: 'Stage de Noël annulé' },
+    scheduled: { slug: 'tournoi-de-noel-2027', title: 'Tournoi de Noël 2027 : inscriptions' },
+    expired: { slug: 'tournoi-de-noel-2025', title: 'Retour sur le tournoi de Noël 2025' },
   },
   /** Blocks of the members page: a public one and one for managers and above. */
   blocks: {

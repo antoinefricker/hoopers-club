@@ -16,12 +16,14 @@ const entry = (id: string, label: string, position = 0): EditorMenuItem => ({
   target: { type: 'none' },
   state: null,
   page: null,
+  post: null,
 });
 
 const stored = (key: 'main' | 'footer', version: number, labels: string[]): MenuForEditing => ({
   key,
   version,
   pages: [],
+  posts: [],
   items: labels.map((text, index) => entry(`${key}-${index}`, text, index)),
 });
 

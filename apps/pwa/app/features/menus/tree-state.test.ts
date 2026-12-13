@@ -42,7 +42,7 @@ describe('initialTreeState', () => {
   it('starts clean from the loaded menu, keeping its version', () => {
     const state = initialTreeState({
       version: 7,
-      items: [{ ...item('a'), position: 0, state: null, page: null }],
+      items: [{ ...item('a'), position: 0, state: null, page: null, post: null }],
     });
 
     expect(state).toEqual({ items: [item('a')], baseVersion: 7, dirty: false });
@@ -228,7 +228,10 @@ describe('reset', () => {
       { type: 'remove', id: 'a' },
       {
         type: 'reset',
-        menu: { version: 9, items: [{ ...item('x'), position: 0, state: null, page: null }] },
+        menu: {
+          version: 9,
+          items: [{ ...item('x'), position: 0, state: null, page: null, post: null }],
+        },
       },
     );
 

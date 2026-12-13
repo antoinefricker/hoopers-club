@@ -33,6 +33,8 @@ function renderAdmin(permissions: Parameters<typeof adminNavigation>[0], path = 
 
 const none = {
   pages: false,
+  posts: false,
+  taxonomy: false,
   media: false,
   users: false,
   invitations: false,
@@ -55,6 +57,8 @@ describe('AdminLayout', () => {
   it('links to the account page under the user, outside the navigation', () => {
     renderAdmin({
       pages: false,
+      posts: false,
+      taxonomy: false,
       media: false,
       users: true,
       invitations: false,
@@ -86,6 +90,8 @@ describe('AdminLayout', () => {
   it('shows only the items it is given, in a labelled navigation', () => {
     renderAdmin({
       pages: false,
+      posts: false,
+      taxonomy: false,
       media: false,
       users: true,
       invitations: true,
@@ -110,6 +116,8 @@ describe('AdminLayout', () => {
   it('links to the media library for those who use it', () => {
     renderAdmin({
       pages: true,
+      posts: true,
+      taxonomy: true,
       media: true,
       users: false,
       invitations: false,
@@ -131,6 +139,8 @@ describe('AdminLayout', () => {
     renderAdmin(
       {
         pages: true,
+        posts: true,
+        taxonomy: true,
         media: true,
         users: true,
         invitations: true,
@@ -155,6 +165,8 @@ describe('AdminLayout', () => {
   it('marks the dashboard on the home of the administration', () => {
     renderAdmin({
       pages: true,
+      posts: true,
+      taxonomy: true,
       media: true,
       users: true,
       invitations: true,
@@ -176,6 +188,8 @@ describe('AdminLayout', () => {
     const person = userEvent.setup();
     renderAdmin({
       pages: false,
+      posts: false,
+      taxonomy: false,
       media: false,
       users: true,
       invitations: false,
@@ -196,9 +210,11 @@ describe('AdminLayout', () => {
     expect(screen.getByRole('link', { name: 'Utilisateurs' })).toHaveFocus();
   });
 
-  it('lists pages, media, block types, the site header and menus under a "Contenus" title', () => {
+  it('lists pages, posts, media, block types, the site header and menus under a "Contenus" title', () => {
     renderAdmin({
       pages: true,
+      posts: true,
+      taxonomy: true,
       media: true,
       users: true,
       invitations: false,
@@ -214,13 +230,24 @@ describe('AdminLayout', () => {
       within(section)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Pages', 'Médias', 'Types de blocs', 'En-tête du site', 'Menus', 'Redirections']);
+    ).toEqual([
+      'Pages',
+      'Articles',
+      'Catégories et étiquettes',
+      'Médias',
+      'Types de blocs',
+      'En-tête du site',
+      'Menus',
+      'Redirections',
+    ]);
     expect(within(section).queryByText('Utilisateurs')).not.toBeInTheDocument();
   });
 
   it('shows no "Contenus" title when the user reaches none of its items', () => {
     renderAdmin({
       pages: false,
+      posts: false,
+      taxonomy: false,
       media: false,
       users: true,
       invitations: false,
@@ -237,6 +264,8 @@ describe('AdminLayout', () => {
   it('lists users, invitations and scopes under an "Accès" title', () => {
     renderAdmin({
       pages: true,
+      posts: true,
+      taxonomy: true,
       media: true,
       users: true,
       invitations: true,
