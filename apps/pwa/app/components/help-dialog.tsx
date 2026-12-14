@@ -31,7 +31,7 @@ export function HelpDialog({ label, title, children }: HelpDialogProps) {
           <CircleHelp aria-hidden="true" />
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{children}</DialogDescription>
