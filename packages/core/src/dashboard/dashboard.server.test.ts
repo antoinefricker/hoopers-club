@@ -15,7 +15,8 @@ const EVERYTHING = { pages: true, posts: true, media: true, users: true, invitat
 const NO_SCOPE_ID = '00000000-0000-4000-8000-000000000000';
 
 // These tests read the local database, so they only run when DATABASE_URL is set. They compare each
-// figure with the total of the list it stands for, whatever the data holds.
+// figure with the total of the list it stands for, whatever the data holds. Other test files write
+// to the same tables at the same time, so each comparison is tried again until both reads agree.
 describe.skipIf(!process.env.DATABASE_URL)('dashboard figures (database)', () => {
   let db: Database;
   let close: () => Promise<void>;
@@ -44,26 +45,36 @@ describe.skipIf(!process.env.DATABASE_URL)('dashboard figures (database)', () =>
   });
 
   it('gives an admin the total of each list', async () => {
-    const figures = await countDashboardFigures(db, admin, EVERYTHING);
+    await db.transaction(
+      async (snapshot) => {
+        const figures = await countDashboardFigures(snapshot, admin, EVERYTHING);
 
-    expect(figures.pages).toBe((await listPageTree(db, admin)).length);
-    expect(figures.posts).toBe((await listPostsForAdmin(db, admin)).total);
-    expect(figures.media).toBe((await listImages(db, admin)).total);
-    expect(figures.users).toBe((await db.select().from(user)).length);
-    expect(figures.invitations).toBe((await listInvitations(db, admin.userId)).total);
+        expect(figures.pages).toBe((await listPageTree(snapshot, admin)).length);
+        expect(figures.posts).toBe((await listPostsForAdmin(snapshot, admin)).total);
+        expect(figures.media).toBe((await listImages(snapshot, admin)).total);
+        expect(figures.users).toBe((await snapshot.select().from(user)).length);
+        expect(figures.invitations).toBe((await listInvitations(snapshot, admin.userId)).total);
+      },
+      { isolationLevel: 'repeatable read' },
+    );
   });
 
   it('counts for an editor only what they can edit or view', async () => {
-    const figures = await countDashboardFigures(db, scopedEditor, {
-      ...NOTHING,
-      pages: true,
-      posts: true,
-      media: true,
-    });
+    await db.transaction(
+      async (snapshot) => {
+        const figures = await countDashboardFigures(snapshot, scopedEditor, {
+          ...NOTHING,
+          pages: true,
+          posts: true,
+          media: true,
+        });
 
-    expect(figures.pages).toBe((await listPageTree(db, scopedEditor)).length);
-    expect(figures.posts).toBe((await listPostsForAdmin(db, scopedEditor)).total);
-    expect(figures.media).toBe((await listImages(db, scopedEditor)).total);
-    expect(figures.posts).toBe(0);
+        expect(figures.pages).toBe((await listPageTree(snapshot, scopedEditor)).length);
+        expect(figures.posts).toBe((await listPostsForAdmin(snapshot, scopedEditor)).total);
+        expect(figures.media).toBe((await listImages(snapshot, scopedEditor)).total);
+        expect(figures.posts).toBe(0);
+      },
+      { isolationLevel: 'repeatable read' },
+    );
   });
 });
