@@ -45,7 +45,7 @@ function ImageField({
   onChange(image: PickedImage | null): void;
 }): ReactElement {
   return (
-    <div className="grid gap-2" role="group" aria-label={legend}>
+    <div className="grid min-w-0 content-start gap-2" role="group" aria-label={legend}>
       <span className="text-sm font-medium">{legend}</span>
       <input type="hidden" name={name} value={image?.id ?? ''} />
       {image ? (
@@ -227,13 +227,15 @@ export function SiteHeaderScreen({ values, result }: SiteHeaderScreenProps): Rea
           )}
         </div>
 
-        <ImageField
-          name="headerImageId"
-          legend="Image de fond"
-          image={banner}
-          onChange={setBanner}
-        />
-        <ImageField name="headerLogoId" legend="Logo" image={logo} onChange={setLogo} />
+        <div className="grid gap-6 sm:grid-cols-2">
+          <ImageField
+            name="headerImageId"
+            legend="Image de fond"
+            image={banner}
+            onChange={setBanner}
+          />
+          <ImageField name="headerLogoId" legend="Logo" image={logo} onChange={setLogo} />
+        </div>
 
         <div>
           <Button type="submit" variant="accent">
