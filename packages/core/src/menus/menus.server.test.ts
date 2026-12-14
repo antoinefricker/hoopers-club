@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { getActor } from '../access/queries.server';
 import type { Assignment } from '../access/types';
 import { cleanUpAfterTests } from '../test-cleanup';
+import { lockMenus } from '../test-site-settings-lock';
 import { MenuError, type MenuErrorCode } from './errors';
 import { saveMenu } from './mutations.server';
 import { getMenuForEditing, getMenuForViewer, hrefOf } from './queries.server';
@@ -41,12 +42,14 @@ describe.skipIf(!process.env.DATABASE_URL)('menus (database)', () => {
   // Created in a hook: the body of a skipped `describe` still runs, and `createDb` needs the URL.
   let db: Database;
   let close: () => Promise<void>;
-  // The two menus are shared with the application: they are put back as they were found. Only
-  // this file writes to them, so no lock is needed.
+  // The two menus are shared with the application: they are put back as they were found. The
+  // posts tests also add an item to one of them, so this file holds the menus lock while it runs.
+  let unlock: () => Promise<void>;
   let savedMenus: (typeof menus.$inferSelect)[];
   let savedItems: (typeof menuItems.$inferSelect)[];
   beforeAll(async () => {
     ({ db, close } = createDb());
+    unlock = await lockMenus(db);
     savedMenus = await db.select().from(menus);
     savedItems = await db.select().from(menuItems);
     await db.delete(menuItems);
@@ -85,6 +88,7 @@ describe.skipIf(!process.env.DATABASE_URL)('menus (database)', () => {
         await restoreMenus();
       });
     } finally {
+      await unlock();
       await close();
     }
   });
