@@ -77,14 +77,14 @@ describe('AdminLayout', () => {
     expect(within(navigation).queryByText('Mon compte')).not.toBeInTheDocument();
   });
 
-  it('links to the public site right under the dashboard', () => {
+  it('links to the public site in a new tab, right under the dashboard', () => {
     renderAdmin(none);
 
     const navigation = screen.getByRole('list', { name: 'Administration' });
-    expect(within(navigation).getByRole('link', { name: 'Accéder au site' })).toHaveAttribute(
-      'href',
-      '/',
-    );
+    const link = within(navigation).getByRole('link', { name: 'Accéder au site' });
+    expect(link).toHaveAttribute('href', '/');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
   });
 
   it('shows only the items it is given, in a labelled navigation', () => {

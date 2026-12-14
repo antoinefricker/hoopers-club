@@ -71,10 +71,12 @@ test.describe('who can enter the administration', () => {
       'Articles',
       'Médias',
     ]);
+    const popupPromise = page.waitForEvent('popup');
     await navigation.getByRole('link', { name: 'Accéder au site' }).click();
-    await expect(page).toHaveURL('/');
+    const site = await popupPromise;
+    await expect(site).toHaveURL('/');
     await expect(
-      page.getByRole('heading', { level: 1, name: DEMO.pages.home.title }),
+      site.getByRole('heading', { level: 1, name: DEMO.pages.home.title }),
     ).toBeVisible();
     await page.goto('/admin');
 
