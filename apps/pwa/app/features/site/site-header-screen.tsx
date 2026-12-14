@@ -123,9 +123,6 @@ export function SiteHeaderScreen({ values, result }: SiteHeaderScreenProps): Rea
   return (
     <div className="grid gap-6">
       <h1 className="text-3xl font-bold">Bannière</h1>
-      <p className="text-muted-foreground">
-        Le titre, la couleur et les images affichés en haut de toutes les pages publiques.
-      </p>
 
       <section aria-label="Aperçu de l’en-tête" className="grid gap-2">
         <h2 className="text-sm font-medium">Aperçu</h2>
