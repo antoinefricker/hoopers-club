@@ -235,9 +235,9 @@ describe('AdminLayout', () => {
       'Articles',
       'Catégories et étiquettes',
       'Médias',
-      'Types de blocs',
       'Bannière',
       'Menus',
+      'Types de blocs',
       'Redirections',
     ]);
     expect(within(section).queryByText('Utilisateurs')).not.toBeInTheDocument();

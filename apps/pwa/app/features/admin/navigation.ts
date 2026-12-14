@@ -74,7 +74,7 @@ export function adminPermissions(actor: Actor): AdminPermissions {
 const CONTENT_SECTION = 'Contenus';
 const ACCESS_SECTION = 'Accès';
 
-/** The navigation items for these permissions, in display order: the content sections (pages, media, block types, site header, menus, redirects) are grouped under "Contenus" and the access ones (users, invitations, scopes) under "Accès". */
+/** The navigation items for these permissions, in display order: the content sections (pages, posts, taxonomy, media, site banner, menus, block types, redirects) are grouped under "Contenus" and the access ones (users, invitations, scopes) under "Accès". */
 export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
   const items: AdminNavItem[] = [
     {
@@ -120,15 +120,6 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
       description: 'Téléverser des images et choisir qui peut les voir.',
     });
   }
-  if (permissions.blockTypes) {
-    items.push({
-      key: 'blockTypes',
-      label: 'Types de blocs',
-      section: CONTENT_SECTION,
-      to: '/admin/types-de-blocs',
-      description: 'Choisir les types de blocs que l’on peut ajouter aux pages et aux articles.',
-    });
-  }
   if (permissions.siteHeader) {
     items.push({
       key: 'siteHeader',
@@ -145,6 +136,15 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
       section: CONTENT_SECTION,
       to: '/admin/menus',
       description: 'Choisir les liens du menu principal et du pied de page du site.',
+    });
+  }
+  if (permissions.blockTypes) {
+    items.push({
+      key: 'blockTypes',
+      label: 'Types de blocs',
+      section: CONTENT_SECTION,
+      to: '/admin/types-de-blocs',
+      description: 'Choisir les types de blocs que l’on peut ajouter aux pages et aux articles.',
     });
   }
   if (permissions.redirects) {
