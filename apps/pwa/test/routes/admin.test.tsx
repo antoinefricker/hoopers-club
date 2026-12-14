@@ -114,16 +114,17 @@ describe('dashboard', () => {
       '/admin/articles',
       '/admin/categories',
       '/admin/medias',
+      '/admin/menus',
       '/admin/utilisateurs',
       '/admin/invitations',
     ]);
-    expect(within(links[5]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
+    expect(within(links[6]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
     // The cards are grouped under the titles of the menu.
     expect(screen.getByRole('heading', { level: 2, name: 'Contenus' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Accès' })).toBeInTheDocument();
   });
 
-  it('leaves the other sections of an admin to the menu', async () => {
+  it('offers an admin the banner and the menus, and leaves the other sections to the menu', async () => {
     signedInAs([{ role: 'admin', scopeId: null }]);
 
     await renderDashboard();
@@ -134,6 +135,8 @@ describe('dashboard', () => {
       '/admin/articles',
       '/admin/categories',
       '/admin/medias',
+      '/admin/entete',
+      '/admin/menus',
       '/admin/utilisateurs',
       '/admin/invitations',
     ]);

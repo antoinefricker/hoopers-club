@@ -31,8 +31,6 @@ const siteCard = {
 const HIDDEN_KEYS = new Set<AdminNavItem['key']>([
   'dashboard',
   'blockTypes',
-  'siteHeader',
-  'menus',
   'scopes',
   'redirects',
 ]);
