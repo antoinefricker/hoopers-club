@@ -1,3 +1,4 @@
+import { countDashboardFigures } from '@hoopers-club/core/dashboard/queries.server';
 import { render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { createRoutesStub } from 'react-router';
@@ -9,6 +10,8 @@ import { loader as adminLoader } from '../../app/routes/admin';
 import Dashboard, { loader as dashboardLoader } from '../../app/routes/admin._index';
 
 vi.mock('~/lib/session.server', () => ({ requireRole: vi.fn() }));
+vi.mock('~/lib/db.server', () => ({ database: { db: {} } }));
+vi.mock('@hoopers-club/core/dashboard/queries.server', () => ({ countDashboardFigures: vi.fn() }));
 
 const request = new Request('http://localhost:5173/admin');
 // Loaders only read the request, so the rest of the route arguments can stay empty.
@@ -28,6 +31,7 @@ function signedInAs(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(countDashboardFigures).mockResolvedValue({});
 });
 
 describe('admin layout loader', () => {
@@ -100,6 +104,46 @@ describe('dashboard', () => {
     ]);
     expect(screen.getByRole('heading', { name: 'Accéder au site' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Médias' })).toBeInTheDocument();
+  });
+
+  it('asks for the figures of the sections the person can open', async () => {
+    signedInAs([{ role: 'editor', scopeId: null }]);
+
+    await dashboardLoader(args);
+
+    expect(countDashboardFigures).toHaveBeenCalledWith(
+      {},
+      { userId: 'u1', assignments: [{ role: 'editor', scopeId: null }] },
+      expect.objectContaining({
+        pages: true,
+        posts: true,
+        media: true,
+        users: false,
+        invitations: false,
+      }),
+    );
+  });
+
+  it('shows how many there are on the cards that have a figure', async () => {
+    signedInAs([{ role: 'manager', scopeId: null }]);
+    vi.mocked(countDashboardFigures).mockResolvedValue({
+      pages: 1,
+      posts: 12,
+      media: 0,
+      users: 34,
+      invitations: 2,
+    });
+
+    await renderDashboard();
+
+    const card = (name: string) => screen.getByRole('heading', { name }).closest('a')!;
+    expect(card('Pages')).toHaveTextContent('1 page');
+    expect(card('Articles')).toHaveTextContent('12 articles');
+    expect(card('Médias')).toHaveTextContent('0 média');
+    expect(card('Utilisateurs')).toHaveTextContent('34 utilisateurs');
+    expect(card('Invitations')).toHaveTextContent('2 invitations en attente');
+    // The cards that do not count stay as they were.
+    expect(card('Catégories et étiquettes')).not.toHaveTextContent(/\d/);
   });
 
   it('lists what a manager can manage', async () => {
