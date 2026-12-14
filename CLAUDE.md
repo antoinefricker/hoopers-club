@@ -80,6 +80,14 @@ The source of truth for the stack, architecture, access model and module specifi
   - In a dialog the page is not in the address: give `Pagination` an `onPageChange` instead of `hrefFor`, and keep the page in the state of the dialog.
   - The page is the `page` search parameter, counted from 1 and left out for the first page. Anything that is not a positive integer means the first page. Keep the search and the filters in the address of each page.
   - The page size is set by the query in `packages/core` (20 by default, 24 for images), never in the screen. The loader passes `page` and returns `page`, `pageSize` and `total` to the screen.
+- Help text (the introduction of a screen):
+  - What a screen is for, and how what it manages works, goes in a help dialog opened by a help button. Do not write it as a paragraph under the title.
+  - Use the shared `HelpDialog` component (`apps/pwa/app/components/help-dialog.tsx`), not a custom dialog. It gives the « ? » button (`title="Aide"`), the title, the text and a « Fermer » button.
+  - Place the button in the header row of the screen, on the right of the title and before the primary actions (see `redirects-screen.tsx` and `menus-screen.tsx`).
+  - The `label` of the button is « Aide sur … » followed by the subject (« Aide sur les menus »). The `title` of the dialog names the subject (« Les menus »).
+  - The text is one short paragraph in plain French: what the thing is and when it shows or changes. It is never the only place that says something needed to finish a task.
+  - Keep an inline text, and not a help dialog, for what the person must read now: the state of the page (draft), the next step after an action, an error, and a hint tied to one field.
+  - In a test, open the dialog with the button by its name, check the text, and close it with « Fermer ».
 - Feedback (toasts and inline alerts):
   - What a toast is for: it tells the result of something the person just did (saved, created, deleted, refused). The `Toaster` (`apps/pwa/app/components/ui/sonner.tsx`, built on `sonner`) is mounted once in `app/root.tsx`. Never mount another one.
   - Status colours: green (`success`) when the action worked, red (`error`) when it failed. Use `info` and `warning` only for what is neither, and never to say a result.
