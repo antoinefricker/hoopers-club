@@ -149,82 +149,84 @@ export function SiteHeaderScreen({ values, result }: SiteHeaderScreenProps): Rea
           />
         </div>
 
-        <div className="grid gap-2">
-          <Label htmlFor={`${ids}-color-text`}>Couleur de l’en-tête</Label>
-          <div className="flex items-center gap-3">
-            <input
-              type="color"
-              aria-label="Choisir la couleur de l’en-tête"
-              value={shownColor}
-              className="h-9 w-14 cursor-pointer rounded-md border bg-transparent p-1"
-              onChange={(event) => setColorText(normalizeHexColor(event.target.value) ?? '')}
-            />
-            <Input
-              id={`${ids}-color-text`}
-              name="headerColor"
-              value={colorText}
-              className="w-36 font-mono"
-              spellCheck={false}
-              autoComplete="off"
-              aria-invalid={colorError !== null}
-              aria-describedby={colorError ? `${ids}-color-error` : undefined}
-              onChange={(event) => setColorText(event.target.value)}
-            />
-          </div>
-          {colorError && (
-            <p id={`${ids}-color-error`} className="text-sm text-destructive">
-              {colorError}
-            </p>
-          )}
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor={`${ids}-text-color`}>Couleur du texte</Label>
-          <div className="flex items-center gap-3">
-            <input
-              type="color"
-              aria-label="Choisir la couleur du texte"
-              value={shownTextColor}
-              className="h-9 w-14 cursor-pointer rounded-md border bg-transparent p-1"
-              onChange={(event) => setTextColorText(normalizeHexColor(event.target.value) ?? '')}
-            />
-            <Input
-              id={`${ids}-text-color`}
-              name="headerTextColor"
-              value={textColorText}
-              placeholder="Automatique"
-              className="w-36 font-mono"
-              spellCheck={false}
-              autoComplete="off"
-              aria-invalid={textColorError !== null}
-              aria-describedby={`${ids}-text-color-help`}
-              onChange={(event) => setTextColorText(event.target.value)}
-            />
-            {!automaticText && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setTextColorText('')}
-              >
-                Automatique
-              </Button>
+        <div className="grid gap-6 sm:grid-cols-2">
+          <div className="grid min-w-0 content-start gap-2">
+            <Label htmlFor={`${ids}-color-text`}>Couleur de l’en-tête</Label>
+            <div className="flex items-center gap-3">
+              <input
+                type="color"
+                aria-label="Choisir la couleur de l’en-tête"
+                value={shownColor}
+                className="h-9 w-14 cursor-pointer rounded-md border bg-transparent p-1"
+                onChange={(event) => setColorText(normalizeHexColor(event.target.value) ?? '')}
+              />
+              <Input
+                id={`${ids}-color-text`}
+                name="headerColor"
+                value={colorText}
+                className="w-36 font-mono"
+                spellCheck={false}
+                autoComplete="off"
+                aria-invalid={colorError !== null}
+                aria-describedby={colorError ? `${ids}-color-error` : undefined}
+                onChange={(event) => setColorText(event.target.value)}
+              />
+            </div>
+            {colorError && (
+              <p id={`${ids}-color-error`} className="text-sm text-destructive">
+                {colorError}
+              </p>
             )}
           </div>
-          <p id={`${ids}-text-color-help`} className="text-sm text-muted-foreground">
-            {automaticText
-              ? `Automatique : le texte est ${shownTextColor === '#ffffff' ? 'blanc' : 'noir'}, le plus lisible sur la couleur de l’en-tête.`
-              : 'Laissez vide pour un texte blanc ou noir choisi automatiquement.'}
-          </p>
-          {textColorError && <p className="text-sm text-destructive">{textColorError}</p>}
-          {lowContrast && !textColorError && (
-            <p role="note" className="text-sm text-amber-700 dark:text-amber-400">
-              Contraste faible (
-              {contrastRatio(shownTextColor, shownColor).toFixed(1).replace('.', ',')}
-              :1) : ce texte risque d’être difficile à lire. Un contraste d’au moins{' '}
-              {String(MIN_TEXT_CONTRAST).replace('.', ',')}:1 est recommandé.
+
+          <div className="grid min-w-0 content-start gap-2">
+            <Label htmlFor={`${ids}-text-color`}>Couleur du texte</Label>
+            <div className="flex items-center gap-3">
+              <input
+                type="color"
+                aria-label="Choisir la couleur du texte"
+                value={shownTextColor}
+                className="h-9 w-14 cursor-pointer rounded-md border bg-transparent p-1"
+                onChange={(event) => setTextColorText(normalizeHexColor(event.target.value) ?? '')}
+              />
+              <Input
+                id={`${ids}-text-color`}
+                name="headerTextColor"
+                value={textColorText}
+                placeholder="Automatique"
+                className="w-36 font-mono"
+                spellCheck={false}
+                autoComplete="off"
+                aria-invalid={textColorError !== null}
+                aria-describedby={`${ids}-text-color-help`}
+                onChange={(event) => setTextColorText(event.target.value)}
+              />
+              {!automaticText && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setTextColorText('')}
+                >
+                  Automatique
+                </Button>
+              )}
+            </div>
+            <p id={`${ids}-text-color-help`} className="text-sm text-muted-foreground">
+              {automaticText
+                ? `Automatique : le texte est ${shownTextColor === '#ffffff' ? 'blanc' : 'noir'}, le plus lisible sur la couleur de l’en-tête.`
+                : 'Laissez vide pour un texte blanc ou noir choisi automatiquement.'}
             </p>
-          )}
+            {textColorError && <p className="text-sm text-destructive">{textColorError}</p>}
+            {lowContrast && !textColorError && (
+              <p role="note" className="text-sm text-amber-700 dark:text-amber-400">
+                Contraste faible (
+                {contrastRatio(shownTextColor, shownColor).toFixed(1).replace('.', ',')}
+                :1) : ce texte risque d’être difficile à lire. Un contraste d’au moins{' '}
+                {String(MIN_TEXT_CONTRAST).replace('.', ',')}:1 est recommandé.
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2">
