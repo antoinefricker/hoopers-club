@@ -10,6 +10,7 @@ import { type FormEvent, type ReactElement, useId, useState } from 'react';
 import { Form } from 'react-router';
 
 import { Button } from '~/components/ui/button';
+import { Callout } from '~/components/ui/callout';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { useActionToast } from '~/hooks/use-action-toast';
@@ -124,8 +125,11 @@ export function SiteHeaderScreen({ values, result }: SiteHeaderScreenProps): Rea
     <div className="grid gap-6">
       <h1 className="text-3xl font-bold">Bannière</h1>
 
-      <section aria-label="Aperçu de l’en-tête" className="grid gap-2">
-        <h2 className="text-sm font-medium">Aperçu</h2>
+      <Callout
+        role="region"
+        aria-label="Aperçu de l’en-tête"
+        title={<h2 className="text-xl font-semibold">Aperçu</h2>}
+      >
         <div className="overflow-hidden rounded-md border">
           <SiteHeader
             title={title.trim() === '' ? 'Titre du site' : title.trim().replace(/\s+/g, ' ')}
@@ -135,116 +139,120 @@ export function SiteHeaderScreen({ values, result }: SiteHeaderScreenProps): Rea
             logoSrc={logo?.src ?? null}
           />
         </div>
-      </section>
+      </Callout>
 
-      <Form method="post" className="grid gap-6" onSubmit={submit} noValidate>
-        <div className="grid gap-2">
-          <Label htmlFor={`${ids}-title`}>Titre du site</Label>
-          <Input
-            id={`${ids}-title`}
-            name="title"
-            value={title}
-            maxLength={80}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-        </div>
-
-        <div className="grid gap-6 sm:grid-cols-2">
-          <div className="grid min-w-0 content-start gap-2">
-            <Label htmlFor={`${ids}-color-text`}>Couleur de l’en-tête</Label>
-            <div className="flex items-center gap-3">
-              <input
-                type="color"
-                aria-label="Choisir la couleur de l’en-tête"
-                value={shownColor}
-                className="h-9 w-14 cursor-pointer rounded-md border bg-transparent p-1"
-                onChange={(event) => setColorText(normalizeHexColor(event.target.value) ?? '')}
-              />
-              <Input
-                id={`${ids}-color-text`}
-                name="headerColor"
-                value={colorText}
-                className="w-36 font-mono"
-                spellCheck={false}
-                autoComplete="off"
-                aria-invalid={colorError !== null}
-                aria-describedby={colorError ? `${ids}-color-error` : undefined}
-                onChange={(event) => setColorText(event.target.value)}
-              />
-            </div>
-            {colorError && (
-              <p id={`${ids}-color-error`} className="text-sm text-destructive">
-                {colorError}
-              </p>
-            )}
+      <Callout>
+        <Form method="post" className="grid gap-6" onSubmit={submit} noValidate>
+          <div className="grid gap-2">
+            <Label htmlFor={`${ids}-title`}>Titre du site</Label>
+            <Input
+              id={`${ids}-title`}
+              name="title"
+              value={title}
+              maxLength={80}
+              onChange={(event) => setTitle(event.target.value)}
+            />
           </div>
 
-          <div className="grid min-w-0 content-start gap-2">
-            <Label htmlFor={`${ids}-text-color`}>Couleur du texte</Label>
-            <div className="flex items-center gap-3">
-              <input
-                type="color"
-                aria-label="Choisir la couleur du texte"
-                value={shownTextColor}
-                className="h-9 w-14 cursor-pointer rounded-md border bg-transparent p-1"
-                onChange={(event) => setTextColorText(normalizeHexColor(event.target.value) ?? '')}
-              />
-              <Input
-                id={`${ids}-text-color`}
-                name="headerTextColor"
-                value={textColorText}
-                placeholder="Automatique"
-                className="w-36 font-mono"
-                spellCheck={false}
-                autoComplete="off"
-                aria-invalid={textColorError !== null}
-                aria-describedby={`${ids}-text-color-help`}
-                onChange={(event) => setTextColorText(event.target.value)}
-              />
-              {!automaticText && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setTextColorText('')}
-                >
-                  Automatique
-                </Button>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div className="grid min-w-0 content-start gap-2">
+              <Label htmlFor={`${ids}-color-text`}>Couleur de l’en-tête</Label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="color"
+                  aria-label="Choisir la couleur de l’en-tête"
+                  value={shownColor}
+                  className="h-9 w-14 cursor-pointer rounded-md border bg-transparent p-1"
+                  onChange={(event) => setColorText(normalizeHexColor(event.target.value) ?? '')}
+                />
+                <Input
+                  id={`${ids}-color-text`}
+                  name="headerColor"
+                  value={colorText}
+                  className="w-36 font-mono"
+                  spellCheck={false}
+                  autoComplete="off"
+                  aria-invalid={colorError !== null}
+                  aria-describedby={colorError ? `${ids}-color-error` : undefined}
+                  onChange={(event) => setColorText(event.target.value)}
+                />
+              </div>
+              {colorError && (
+                <p id={`${ids}-color-error`} className="text-sm text-destructive">
+                  {colorError}
+                </p>
               )}
             </div>
-            <p id={`${ids}-text-color-help`} className="text-sm text-muted-foreground">
-              {automaticText
-                ? `Automatique : le texte est ${shownTextColor === '#ffffff' ? 'blanc' : 'noir'}, le plus lisible sur la couleur de l’en-tête.`
-                : 'Laissez vide pour un texte blanc ou noir choisi automatiquement.'}
-            </p>
-            {textColorError && <p className="text-sm text-destructive">{textColorError}</p>}
-            {lowContrast && !textColorError && (
-              <p role="note" className="text-sm text-amber-700 dark:text-amber-400">
-                Contraste faible (
-                {contrastRatio(shownTextColor, shownColor).toFixed(1).replace('.', ',')}
-                :1) : ce texte risque d’être difficile à lire. Un contraste d’au moins{' '}
-                {String(MIN_TEXT_CONTRAST).replace('.', ',')}:1 est recommandé.
+
+            <div className="grid min-w-0 content-start gap-2">
+              <Label htmlFor={`${ids}-text-color`}>Couleur du texte</Label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="color"
+                  aria-label="Choisir la couleur du texte"
+                  value={shownTextColor}
+                  className="h-9 w-14 cursor-pointer rounded-md border bg-transparent p-1"
+                  onChange={(event) =>
+                    setTextColorText(normalizeHexColor(event.target.value) ?? '')
+                  }
+                />
+                <Input
+                  id={`${ids}-text-color`}
+                  name="headerTextColor"
+                  value={textColorText}
+                  placeholder="Automatique"
+                  className="w-36 font-mono"
+                  spellCheck={false}
+                  autoComplete="off"
+                  aria-invalid={textColorError !== null}
+                  aria-describedby={`${ids}-text-color-help`}
+                  onChange={(event) => setTextColorText(event.target.value)}
+                />
+                {!automaticText && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setTextColorText('')}
+                  >
+                    Automatique
+                  </Button>
+                )}
+              </div>
+              <p id={`${ids}-text-color-help`} className="text-sm text-muted-foreground">
+                {automaticText
+                  ? `Automatique : le texte est ${shownTextColor === '#ffffff' ? 'blanc' : 'noir'}, le plus lisible sur la couleur de l’en-tête.`
+                  : 'Laissez vide pour un texte blanc ou noir choisi automatiquement.'}
               </p>
-            )}
+              {textColorError && <p className="text-sm text-destructive">{textColorError}</p>}
+              {lowContrast && !textColorError && (
+                <p role="note" className="text-sm text-amber-700 dark:text-amber-400">
+                  Contraste faible (
+                  {contrastRatio(shownTextColor, shownColor).toFixed(1).replace('.', ',')}
+                  :1) : ce texte risque d’être difficile à lire. Un contraste d’au moins{' '}
+                  {String(MIN_TEXT_CONTRAST).replace('.', ',')}:1 est recommandé.
+                </p>
+              )}
+            </div>
           </div>
-        </div>
 
-        <div className="grid gap-6 sm:grid-cols-2">
-          <ImageField
-            name="headerImageId"
-            legend="Image de fond"
-            image={banner}
-            onChange={setBanner}
-          />
-          <ImageField name="headerLogoId" legend="Logo" image={logo} onChange={setLogo} />
-        </div>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <ImageField
+              name="headerImageId"
+              legend="Image de fond"
+              image={banner}
+              onChange={setBanner}
+            />
+            <ImageField name="headerLogoId" legend="Logo" image={logo} onChange={setLogo} />
+          </div>
 
-        <div>
-          <Button type="submit" variant="accent">
-            Enregistrer
-          </Button>
-        </div>
-      </Form>
+          <div>
+            <Button type="submit" variant="accent">
+              Enregistrer
+            </Button>
+          </div>
+        </Form>
+      </Callout>
     </div>
   );
 }
