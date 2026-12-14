@@ -2,6 +2,7 @@ import type { MenuForEditing, MenuKey } from '@hoopers-club/core/menus/types';
 import { type ReactElement, useCallback, useState } from 'react';
 import { Link, useBlocker } from 'react-router';
 
+import { HelpDialog } from '~/components/help-dialog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -74,23 +75,25 @@ export function MenusScreen({ menu, result }: MenusScreenProps): ReactElement {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-3xl font-bold">Menus</h1>
-        <nav aria-label="Choix du menu" className="flex gap-2">
-          {MENU_TABS.map((tab) => (
-            <Button key={tab.key} asChild variant={tab.key === menu.key ? 'accent' : 'outline'}>
-              <Link
-                to={`?menu=${tab.param}`}
-                aria-current={tab.key === menu.key ? 'page' : undefined}
-              >
-                {tab.label}
-              </Link>
-            </Button>
-          ))}
-        </nav>
+        <div className="flex flex-wrap items-center gap-2">
+          <HelpDialog label="Aide sur les menus" title="Les menus">
+            Les liens affichés dans l’en-tête et en bas de toutes les pages publiques. Un lien
+            n’apparaît que pour les personnes qui peuvent ouvrir sa page.
+          </HelpDialog>
+          <nav aria-label="Choix du menu" className="flex gap-2">
+            {MENU_TABS.map((tab) => (
+              <Button key={tab.key} asChild variant={tab.key === menu.key ? 'accent' : 'outline'}>
+                <Link
+                  to={`?menu=${tab.param}`}
+                  aria-current={tab.key === menu.key ? 'page' : undefined}
+                >
+                  {tab.label}
+                </Link>
+              </Button>
+            ))}
+          </nav>
+        </div>
       </div>
-      <p className="text-muted-foreground">
-        Les liens affichés dans l’en-tête et en bas de toutes les pages publiques. Un lien
-        n’apparaît que pour les personnes qui peuvent ouvrir sa page.
-      </p>
 
       <MenuEditor key={`${menu.key}-${epoch}`} menu={menu} onDirtyChange={onDirtyChange} />
 
