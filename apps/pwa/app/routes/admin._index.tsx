@@ -1,9 +1,12 @@
+import { countDashboardFigures } from '@hoopers-club/core/dashboard/queries.server';
 import type { LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { Card, CardDescription, CardTitle } from '~/components/ui/card';
+import { figureText, isFigure } from '~/features/admin/figures';
 import { adminIcons, siteIcon } from '~/features/admin/icons';
 import { adminNavigation, type AdminNavItem, adminPermissions } from '~/features/admin/navigation';
+import { database } from '~/lib/db.server';
 import { requireRole } from '~/lib/session.server';
 
 import type { Route } from './+types/admin._index';
@@ -14,7 +17,9 @@ export function meta(_args: Route.MetaArgs) {
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { actor } = await requireRole(request, 'editor');
-  return { permissions: adminPermissions(actor) };
+  const permissions = adminPermissions(actor);
+  const figures = await countDashboardFigures(database.db, actor, permissions);
+  return { permissions, figures };
 }
 
 // Every editor sees this card first, alone on its row, whatever the sections they manage.
@@ -31,8 +36,6 @@ const siteCard = {
 const HIDDEN_KEYS = new Set<AdminNavItem['key']>([
   'dashboard',
   'blockTypes',
-  'siteHeader',
-  'menus',
   'scopes',
   'redirects',
 ]);
@@ -40,6 +43,8 @@ const HIDDEN_KEYS = new Set<AdminNavItem['key']>([
 type DashboardCard = Pick<AdminNavItem, 'label' | 'to' | 'description'> & {
   key: string;
   icon: LucideIcon;
+  /** How many there are, as a short phrase, for the sections that count. */
+  figure?: string;
 };
 
 function DashboardLink({ item }: { item: DashboardCard }) {
@@ -57,6 +62,7 @@ function DashboardLink({ item }: { item: DashboardCard }) {
             {item.label}
           </CardTitle>
           <CardDescription>{item.description}</CardDescription>
+          {item.figure ? <p className="text-sm font-medium">{item.figure}</p> : null}
         </div>
       </Card>
     </Link>
@@ -66,7 +72,15 @@ function DashboardLink({ item }: { item: DashboardCard }) {
 export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const sections = adminNavigation(loaderData.permissions)
     .filter((item) => !HIDDEN_KEYS.has(item.key))
-    .map((item) => ({ ...item, icon: adminIcons[item.key] }));
+    .map((item) => {
+      const total = isFigure(item.key) ? loaderData.figures[item.key] : undefined;
+      return {
+        ...item,
+        icon: adminIcons[item.key],
+        figure:
+          total === undefined || !isFigure(item.key) ? undefined : figureText(item.key, total),
+      };
+    });
   // Same hierarchy as the menu: items grouped under the title of their section.
   const groups = [...new Set(sections.map((item) => item.section))].map((section) => ({
     section,

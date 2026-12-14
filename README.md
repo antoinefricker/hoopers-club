@@ -104,7 +104,7 @@ The administration lives at `/admin` (for `editor` and above; the navigation sho
 - **Utilisateurs** (`/admin/utilisateurs`): search, give or take back roles, and (admin only) delete an account.
 - **Invitations** (`/admin/invitations`): invite an address with any number of roles, each on a scope or global, and edit them until the invitation is accepted. The link is valid 7 days and works once.
 - **Périmètres** (`/admin/perimetres`, admin only): create, rename and delete scopes, with their label and their identifier.
-- **En-tête du site** (`/admin/entete`, admin only): the title, the colours and the banner and logo of the header of the public site, with a live preview.
+- **Bannière** (`/admin/entete`, admin only): the title, the colours and the banner and logo of the header of the public site, with a live preview.
 - **Menus** (`/admin/menus`, global managers and admins): the main menu in the header and the footer menu, as a tree of at most two levels whose items point to a page, an address or a built-in page. A visitor only sees the items they could follow. See [the menus](documentation/menus.md).
 
 To invite someone locally, sign in as the first account, open **Invitations**, enter an address and one or more roles, then open the email in Mailpit and follow its link. The invitee chooses a name and a password and is signed in.

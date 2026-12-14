@@ -71,10 +71,12 @@ test.describe('who can enter the administration', () => {
       'Articles',
       'Médias',
     ]);
+    const popupPromise = page.waitForEvent('popup');
     await navigation.getByRole('link', { name: 'Accéder au site' }).click();
-    await expect(page).toHaveURL('/');
+    const site = await popupPromise;
+    await expect(site).toHaveURL('/');
     await expect(
-      page.getByRole('heading', { level: 1, name: DEMO.pages.home.title }),
+      site.getByRole('heading', { level: 1, name: DEMO.pages.home.title }),
     ).toBeVisible();
     await page.goto('/admin');
 
@@ -125,9 +127,9 @@ test.describe('who can enter the administration', () => {
       'Articles',
       'Catégories et étiquettes',
       'Médias',
-      'Types de blocs',
-      'En-tête du site',
+      'Bannière',
       'Menus',
+      'Types de blocs',
       'Redirections',
       'Utilisateurs',
       'Invitations',

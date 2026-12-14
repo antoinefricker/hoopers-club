@@ -1,5 +1,5 @@
 import type { EditorMenuItem, MenuForEditing } from '@hoopers-club/core/menus/types';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRoutesStub, Link, useActionData, useLoaderData } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -84,6 +84,20 @@ describe('MenusScreen', () => {
     expect(footer).toHaveAttribute('href', '/admin/menus?menu=pied-de-page');
     expect(main).toHaveAttribute('aria-current', 'page');
     expect(footer).not.toHaveAttribute('aria-current');
+  });
+
+  it('explains the menus in a dialog opened by the help button', async () => {
+    const person = userEvent.setup();
+    renderScreen({ menus, answer: () => undefined });
+
+    await screen.findByRole('heading', { name: 'Menus' });
+    expect(screen.queryByText(/Les liens affichés dans l’en-tête/)).not.toBeInTheDocument();
+    await person.click(screen.getByRole('button', { name: 'Aide sur les menus' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Les liens affichés dans l’en-tête et en bas');
+    await person.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('shows the other menu when it is chosen', async () => {

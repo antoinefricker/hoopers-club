@@ -71,7 +71,7 @@ test.describe('site header', () => {
     await upload(page, { ...closed, visibility: 'Éditeurs +' });
 
     await page.goto('/admin/entete');
-    await expect(page.getByRole('heading', { level: 1, name: 'En-tête du site' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Bannière' })).toBeVisible();
     await page.getByLabel('Titre du site').fill(title);
     await page.getByLabel('Couleur de l’en-tête', { exact: true }).fill('#112233');
     // The preview follows the colour and the text colour follows the preview.
@@ -262,7 +262,7 @@ test.describe('site header', () => {
     await signIn(page, manager);
 
     await page.goto('/admin');
-    await expect(page.getByRole('link', { name: 'En-tête du site' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Bannière' })).toHaveCount(0);
 
     const response = await page.goto('/admin/entete');
     expect(response?.status()).toBe(403);

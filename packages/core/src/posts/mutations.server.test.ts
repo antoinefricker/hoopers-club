@@ -8,6 +8,7 @@ import { deleteScope } from '../access/mutations.server';
 import type { Actor, Assignment, Role } from '../access/types';
 import { LayoutError } from '../layouts/errors';
 import { cleanUpAfterTests } from '../test-cleanup';
+import { lockMenus } from '../test-site-settings-lock';
 import { PostError, TaxonomyError } from './errors';
 import {
   createCategory,
@@ -541,27 +542,36 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
           { id: randomUUID(), type: 'markdown', minRole: 'public', data: { markdown: 'x' } },
         ],
       });
-      const [menu] = await db.select().from(menus).where(eq(menus.key, 'main'));
-      const [item] = await db
-        .insert(menuItems)
-        .values({
-          menuId: menu!.id,
-          label: label('d-item'),
-          targetType: 'post',
-          postId: post.id,
-          position: 0,
-        })
-        .returning();
+      // The menus are shared with the menus tests, which empty them: wait for them to be free.
+      const unlock = await lockMenus(db);
+      try {
+        const [menu] = await db.select().from(menus).where(eq(menus.key, 'main'));
+        const [item] = await db
+          .insert(menuItems)
+          .values({
+            menuId: menu!.id,
+            label: label('d-item'),
+            targetType: 'post',
+            postId: post.id,
+            position: 0,
+          })
+          .returning();
 
-      await deletePost(db, admin, post.id);
+        await deletePost(db, admin, post.id);
 
-      expect(await db.select().from(posts).where(eq(posts.id, post.id))).toHaveLength(0);
-      expect(await db.select().from(layouts).where(eq(layouts.id, post.layoutId))).toHaveLength(0);
-      expect(
-        await db.select().from(postCategories).where(eq(postCategories.postId, post.id)),
-      ).toHaveLength(0);
-      const [kept] = await db.select().from(menuItems).where(eq(menuItems.id, item!.id));
-      expect(kept!.postId).toBeNull();
+        expect(await db.select().from(posts).where(eq(posts.id, post.id))).toHaveLength(0);
+        expect(await db.select().from(layouts).where(eq(layouts.id, post.layoutId))).toHaveLength(
+          0,
+        );
+        expect(
+          await db.select().from(postCategories).where(eq(postCategories.postId, post.id)),
+        ).toHaveLength(0);
+        const [kept] = await db.select().from(menuItems).where(eq(menuItems.id, item!.id));
+        expect(kept!.postId).toBeNull();
+      } finally {
+        await db.delete(menuItems).where(like(menuItems.label, `%-${suffix}`));
+        await unlock();
+      }
     });
 
     it('lets a manager of the scope delete, and an editor only their own draft', async () => {

@@ -60,13 +60,13 @@ function NavItem({ item }: { item: AdminNavItem }) {
   );
 }
 
-/** The way back to the public site, listed right under the dashboard. */
+/** The public site, listed right under the dashboard and opened in a new tab. */
 function SiteItem() {
   const Icon = siteIcon;
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild>
-        <Link to="/">
+        <Link to="/" target="_blank" rel="noopener noreferrer">
           <Icon aria-hidden="true" />
           Accéder au site
         </Link>

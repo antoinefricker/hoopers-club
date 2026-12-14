@@ -234,6 +234,14 @@ function editableBy(actor: Actor): SQL | null | undefined {
 
 // ---- Administration --------------------------------------------------------------------------
 
+/** How many posts the actor can edit: the total `listPostsForAdmin` gives, without the rows. */
+export async function countPostsForAdmin(db: Executor, actor: Actor): Promise<number> {
+  const editable = editableBy(actor);
+  if (editable === null) return 0;
+  const [counted] = await db.select({ total: count() }).from(posts).where(editable);
+  return counted?.total ?? 0;
+}
+
 export type ListPostsForAdminOptions = {
   /** Matches the title or the slug, partially and whatever the case. */
   query?: string;

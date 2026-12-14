@@ -13,7 +13,7 @@ import { requireRole } from '~/lib/session.server';
 import type { Route } from './+types/admin.entete';
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: 'En-tête du site – Administration – HoopersClub' }];
+  return [{ title: 'Bannière – Administration – HoopersClub' }];
 }
 
 /** Only a global admin changes the header. A scoped admin is refused like any other rank. */
