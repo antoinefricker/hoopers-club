@@ -132,7 +132,7 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
   if (permissions.siteHeader) {
     items.push({
       key: 'siteHeader',
-      label: 'En-tête du site',
+      label: 'Bannière',
       section: CONTENT_SECTION,
       to: '/admin/entete',
       description: 'Choisir le titre, la couleur et les images affichés en haut du site.',

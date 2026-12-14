@@ -126,7 +126,7 @@ test.describe('who can enter the administration', () => {
       'Catégories et étiquettes',
       'Médias',
       'Types de blocs',
-      'En-tête du site',
+      'Bannière',
       'Menus',
       'Redirections',
       'Utilisateurs',

@@ -236,7 +236,7 @@ describe('AdminLayout', () => {
       'Catégories et étiquettes',
       'Médias',
       'Types de blocs',
-      'En-tête du site',
+      'Bannière',
       'Menus',
       'Redirections',
     ]);

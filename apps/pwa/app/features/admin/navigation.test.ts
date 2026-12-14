@@ -151,7 +151,7 @@ describe('adminNavigation', () => {
       'Catégories et étiquettes',
       'Médias',
       'Types de blocs',
-      'En-tête du site',
+      'Bannière',
       'Menus',
       'Redirections',
       'Utilisateurs',
@@ -230,7 +230,7 @@ describe('adminNavigation', () => {
       'Catégories et étiquettes',
       'Médias',
       'Types de blocs',
-      'En-tête du site',
+      'Bannière',
       'Menus',
       'Redirections',
     ]);
