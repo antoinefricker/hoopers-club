@@ -6,8 +6,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { findToast } from '../../../test/toast';
 import type { AssignmentChoice } from '../access/assignment-choices';
 import {
+  type InvitationFilters,
   type InvitationRow,
   type InvitationsActionData,
+  invitationsPageUrl,
   InvitationsScreen,
 } from './invitations-screen';
 
@@ -53,6 +55,7 @@ function renderScreen(
     options?: typeof options;
     total?: number;
     page?: number;
+    filters?: InvitationFilters;
   } = {},
 ) {
   const submissions: Record<string, string>[] = [];
@@ -62,6 +65,8 @@ function renderScreen(
       Component: () => (
         <InvitationsScreen
           invitations={overrides.invitations ?? rows}
+          filters={overrides.filters ?? { query: '', role: '', scope: '' }}
+          scopes={[{ id: 'scope-1', label: 'Partenaires' }]}
           options={overrides.options ?? options}
           total={overrides.total ?? (overrides.invitations ?? rows).length}
           page={overrides.page ?? 1}
@@ -100,6 +105,34 @@ describe('InvitationsScreen', () => {
 
     expect(screen.getByText('Aucune invitation en attente.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('offers a search on the email and the role and scope filters, with the current values', () => {
+    renderScreen({ filters: { query: 'coach', role: 'editor', scope: 'scope-1' } });
+
+    const search = screen.getByRole('search');
+    expect(
+      within(search).getByRole('searchbox', { name: 'Rechercher par adresse email' }),
+    ).toHaveValue('coach');
+    expect(within(search).getByRole('combobox', { name: 'Rôle' })).toHaveValue('editor');
+    expect(within(search).getByRole('combobox', { name: 'Périmètre' })).toHaveValue('scope-1');
+    expect(within(search).getByRole('option', { name: 'Global' })).toBeInTheDocument();
+    expect(within(search).getByRole('option', { name: 'Partenaires' })).toBeInTheDocument();
+  });
+
+  it('says that nothing matches when a search or a filter gives no result', () => {
+    renderScreen({ invitations: [], filters: { query: '', role: 'editor', scope: '' } });
+
+    expect(
+      screen.getByText('Aucune invitation ne correspond à cette recherche.'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the search and the filters in the link of a page', () => {
+    expect(invitationsPageUrl({ query: 'coach', role: 'editor', scope: 'global' }, 2)).toBe(
+      '/admin/invitations?q=coach&role=editor&perimetre=global&page=2',
+    );
+    expect(invitationsPageUrl({ query: '', role: '', scope: '' }, 1)).toBe('/admin/invitations');
   });
 
   it('shows the answer of an action', async () => {

@@ -1,7 +1,9 @@
+import { ASSIGNABLE_ROLES } from '@hoopers-club/core/access/types';
 import { Send, X } from 'lucide-react';
 import { Form } from 'react-router';
 
 import { Pagination } from '~/components/pagination';
+import { SearchInput } from '~/components/search-input';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -14,6 +16,8 @@ import {
 } from '~/components/ui/alert-dialog';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
+import { Label } from '~/components/ui/label';
+import { NativeSelect } from '~/components/ui/native-select';
 import {
   Table,
   TableBody,
@@ -26,6 +30,7 @@ import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
 import type { AssignmentChoice } from '../access/assignment-choices';
+import { ROLE_LABELS } from '../access/roles';
 import { EditInvitationDialog } from './edit-invitation-dialog';
 import { InviteDialog } from './invite-dialog';
 
@@ -42,8 +47,20 @@ export type InvitationRow = {
   status: 'pending' | 'expired';
 };
 
+/** The search and the filters of the list, as they are in the address. */
+export type InvitationFilters = {
+  query: string;
+  /** An assignable role, or '' for every role. */
+  role: string;
+  /** A scope id, `global`, or '' for every scope. */
+  scope: string;
+};
+
 type InvitationsScreenProps = {
   invitations: InvitationRow[];
+  filters: InvitationFilters;
+  /** The scopes offered by the scope filter. */
+  scopes: { id: string; label: string }[];
   /** The roles and scopes the signed-in user may invite with. */
   options: AssignmentChoice[];
   /** How many invitations the user may manage, over all the pages. */
@@ -54,13 +71,21 @@ type InvitationsScreenProps = {
   result: InvitationsActionData;
 };
 
-/** The address of a page of the list: the first page has no parameter. */
-export function invitationsPageUrl(page: number): string {
-  return page > 1 ? `/admin/invitations?page=${page}` : '/admin/invitations';
+/** The address of a page of the list. The search, the filters and the page live in the URL. */
+export function invitationsPageUrl(filters: InvitationFilters, page: number): string {
+  const params = new URLSearchParams();
+  if (filters.query) params.set('q', filters.query);
+  if (filters.role) params.set('role', filters.role);
+  if (filters.scope) params.set('perimetre', filters.scope);
+  if (page > 1) params.set('page', String(page));
+  const search = params.toString();
+  return search ? `/admin/invitations?${search}` : '/admin/invitations';
 }
 
 export function InvitationsScreen({
   invitations,
+  filters,
+  scopes,
   options,
   total,
   page,
@@ -68,6 +93,7 @@ export function InvitationsScreen({
   result,
 }: InvitationsScreenProps) {
   useActionToast(result);
+  const filtered = filters.query !== '' || filters.role !== '' || filters.scope !== '';
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -75,8 +101,59 @@ export function InvitationsScreen({
         <InviteDialog options={options} />
       </div>
 
+      <Form method="get" role="search" replace className="flex flex-wrap items-end gap-3">
+        <div className="grid gap-2">
+          <Label htmlFor="invitations-search">Recherche</Label>
+          <SearchInput
+            id="invitations-search"
+            name="q"
+            defaultValue={filters.query}
+            placeholder="Rechercher par adresse email"
+            aria-label="Rechercher par adresse email"
+            className="w-80"
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="invitations-role">Rôle</Label>
+          <NativeSelect
+            id="invitations-role"
+            name="role"
+            defaultValue={filters.role}
+            onChange={(event) => event.currentTarget.form?.requestSubmit()}
+          >
+            <option value="">Tous les rôles</option>
+            {ASSIGNABLE_ROLES.map((role) => (
+              <option key={role} value={role}>
+                {ROLE_LABELS[role]}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="invitations-scope">Périmètre</Label>
+          <NativeSelect
+            id="invitations-scope"
+            name="perimetre"
+            defaultValue={filters.scope}
+            onChange={(event) => event.currentTarget.form?.requestSubmit()}
+          >
+            <option value="">Tous les périmètres</option>
+            <option value="global">Global</option>
+            {scopes.map((scope) => (
+              <option key={scope.id} value={scope.id}>
+                {scope.label}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      </Form>
+
       {invitations.length === 0 ? (
-        <p>Aucune invitation en attente.</p>
+        <p>
+          {filtered
+            ? 'Aucune invitation ne correspond à cette recherche.'
+            : 'Aucune invitation en attente.'}
+        </p>
       ) : (
         <Table>
           <TableHeader>
@@ -133,11 +210,11 @@ export function InvitationsScreen({
                       <Button
                         type="submit"
                         variant="outline"
-                        size="sm"
+                        size="icon-sm"
+                        title="Renvoyer l’invitation"
                         aria-label={`Renvoyer l’invitation à ${invitation.email}`}
                       >
                         <Send aria-hidden="true" />
-                        Renvoyer
                       </Button>
                     </Form>
                     <RevokeDialog invitation={invitation} />
@@ -154,7 +231,7 @@ export function InvitationsScreen({
         pageSize={pageSize}
         total={total}
         itemsLabel="Invitations"
-        hrefFor={invitationsPageUrl}
+        hrefFor={(target) => invitationsPageUrl(filters, target)}
       />
     </div>
   );
@@ -166,11 +243,11 @@ function RevokeDialog({ invitation }: { invitation: InvitationRow }) {
       <AlertDialogTrigger asChild>
         <Button
           variant="destructive"
-          size="sm"
+          size="icon-sm"
+          title="Annuler l’invitation"
           aria-label={`Annuler l’invitation à ${invitation.email}`}
         >
           <X aria-hidden="true" />
-          Annuler
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>

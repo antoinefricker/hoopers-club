@@ -348,6 +348,12 @@ function withStatus(
 }
 
 export type ListInvitationsOptions = {
+  /** Matches the email, partially and whatever the case. */
+  query?: string;
+  /** Keeps the invitations that give this role. */
+  role?: AssignableRole;
+  /** Keeps the invitations that give a role on this scope id, or a global one with `'global'`. */
+  scope?: string;
   /** 1-based. */
   page?: number;
   pageSize?: number;
@@ -378,25 +384,41 @@ export async function listInvitations(
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const actor = await getActor(db, actorId);
   if (!actor) return { invitations: [], total: 0, page, pageSize };
+  const query = options.query?.trim();
+  const { role, scope } = options;
 
   const rows = await db
     .select(invitationColumns)
     .from(invitations)
     .leftJoin(user, eq(user.id, invitations.invitedBy))
-    .where(isNull(invitations.acceptedAt))
+    .where(
+      and(
+        isNull(invitations.acceptedAt),
+        query ? ilike(invitations.email, likePattern(query)) : undefined,
+      ),
+    )
     .orderBy(asc(invitations.createdAt));
   const assignmentsById = await invitationAssignmentsOf(
     db,
     rows.map((row) => row.id),
   );
 
-  const manageable = rows.filter(
-    (row) =>
-      canManageInvitation(actor, {
-        invitedBy: row.invitedBy,
-        assignments: assignmentsById.get(row.id) ?? [],
-      }).allowed,
-  );
+  // The role and the scope must be met by the same assignment.
+  const matchesFilters = (assignments: readonly Assignment[]) =>
+    !(role || scope) ||
+    assignments.some(
+      (assignment) =>
+        (!role || assignment.role === role) &&
+        (!scope ||
+          (scope === 'global' ? assignment.scopeId === null : assignment.scopeId === scope)),
+    );
+  const manageable = rows.filter((row) => {
+    const assignments = assignmentsById.get(row.id) ?? [];
+    return (
+      matchesFilters(assignments) &&
+      canManageInvitation(actor, { invitedBy: row.invitedBy, assignments }).allowed
+    );
+  });
   return {
     invitations: manageable
       .slice((page - 1) * pageSize, page * pageSize)

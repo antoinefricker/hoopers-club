@@ -38,11 +38,11 @@ export function EditInvitationDialog({ invitation, choices }: EditInvitationDial
       <DialogTrigger asChild>
         <Button
           variant="outline"
-          size="sm"
+          size="icon-sm"
+          title="Modifier les rôles"
           aria-label={`Modifier les rôles de l’invitation à ${invitation.email}`}
         >
           <Pencil aria-hidden="true" />
-          Modifier
         </Button>
       </DialogTrigger>
       <DialogContent>

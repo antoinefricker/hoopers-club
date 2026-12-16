@@ -8,6 +8,7 @@ import {
 } from '@hoopers-club/core/access/mutations.server';
 import { listInvitations, listScopes } from '@hoopers-club/core/access/queries.server';
 import { invitationAssignmentsSchema } from '@hoopers-club/core/access/schemas';
+import { ASSIGNABLE_ROLES } from '@hoopers-club/core/access/types';
 import { data } from 'react-router';
 
 import { InvitationEmail, invitationEmailSubject } from '~/emails/invitation-email';
@@ -30,10 +31,24 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { actor } = await requireRole(request, 'manager');
   const scopes = await listScopes(database.db);
 
-  const requested = Number.parseInt(new URL(request.url).searchParams.get('page') ?? '1', 10);
+  const params = new URL(request.url).searchParams;
+  const requested = Number.parseInt(params.get('page') ?? '1', 10);
   const page = Number.isFinite(requested) && requested > 0 ? requested : 1;
-  const listed = await listInvitations(database.db, actor.userId, { page });
+  const query = params.get('q')?.trim() ?? '';
+
+  // A role or a scope that does not exist is ignored: the list is simply not filtered by it.
+  const requestedRole = params.get('role');
+  const role = ASSIGNABLE_ROLES.find((assignable) => assignable === requestedRole);
+  const requestedScope = params.get('perimetre');
+  const scope =
+    requestedScope === 'global' || scopes.some((item) => item.id === requestedScope)
+      ? (requestedScope ?? undefined)
+      : undefined;
+
+  const listed = await listInvitations(database.db, actor.userId, { query, role, scope, page });
   return {
+    filters: { query, role: role ?? '', scope: scope ?? '' },
+    scopes: scopes.map(({ id, label }) => ({ id, label })),
     total: listed.total,
     page: listed.page,
     pageSize: listed.pageSize,

@@ -22,6 +22,7 @@ import {
   getInvitationAssignments,
   type InvitationSummary,
   listInvitations,
+  type ListInvitationsOptions,
 } from './queries.server';
 import { hashToken } from './tokens';
 import type { Assignment } from './types';
@@ -153,8 +154,8 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
     });
 
     it('refuses what the rules refuse', async () => {
-      const scopeA = await createTestScope('f-a');
-      const scopeB = await createTestScope('f-b');
+      const scopeA = await createTestScope('flt-a');
+      const scopeB = await createTestScope('flt-b');
       const scoped = await createUser('f-scoped', [on('manager', scopeA)]);
       const editor = await createUser('f-editor', [global('editor')]);
       const manager = await createUser('f-manager', [global('manager')]);
@@ -604,6 +605,42 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       expect(first).toMatchObject({ total: 3, page: 1, pageSize: 2 });
       expect(first.invitations.map((item) => item.email)).toEqual([email('pg-1'), email('pg-2')]);
       expect(second.invitations.map((item) => item.email)).toEqual([email('pg-3')]);
+    });
+
+    it('filters by email, by role and by scope, the role and the scope on the same assignment', async () => {
+      const scopeA = await createTestScope('f-a');
+      const scopeB = await createTestScope('f-b');
+      const admin = await createUser('f-admin', [global('admin')]);
+      const now = new Date('2026-12-10T00:00:00Z');
+      const make = (name: string, assignments: Assignment[]) =>
+        createInvitation(db, admin, { email: email(name), assignments }, now);
+      await make('f-editor-a', [on('editor', scopeA)]);
+      await make('f-editor-b', [on('editor', scopeB)]);
+      await make('f-member-a', [on('member', scopeA), on('editor', scopeB)]);
+      await make('f-global', [global('member')]);
+      const emails = async (filters: ListInvitationsOptions) =>
+        (await listInvitations(db, admin, { now, pageSize: 1000, ...filters })).invitations
+          .map((item) => item.email)
+          .filter(
+            (value) => value.startsWith('f-') && value.endsWith(`-${suffix}@hoopers-club.local`),
+          )
+          .sort();
+
+      expect(await emails({ query: ' F-EDITOR ' })).toEqual(
+        [email('f-editor-a'), email('f-editor-b')].sort(),
+      );
+      expect(await emails({ role: 'editor' })).toEqual(
+        [email('f-editor-a'), email('f-editor-b'), email('f-member-a')].sort(),
+      );
+      expect(await emails({ scope: scopeA })).toEqual(
+        [email('f-editor-a'), email('f-member-a')].sort(),
+      );
+      expect(await emails({ scope: 'global' })).toEqual([email('f-global')]);
+      // Editor on scope A is held by one invitation only: member-a is editor on B, member on A.
+      expect(await emails({ role: 'editor', scope: scopeA })).toEqual([email('f-editor-a')]);
+      expect(await emails({ query: 'f-editor', role: 'editor', scope: scopeB })).toEqual([
+        email('f-editor-b'),
+      ]);
     });
   });
 
