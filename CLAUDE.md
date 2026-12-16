@@ -77,6 +77,11 @@ The source of truth for the stack, architecture, access model and module specifi
   - Use the shared `SearchInput` component (`apps/pwa/app/components/search-input.tsx`). It sends its form by itself once the typing stops: after 500ms from 3 letters, after 1000ms before that. Enter still sends it at once.
 - Date fields:
   - A date or date-time field (`type="date"`, `datetime-local`, `time`) is 180px wide, on every screen. The shared `Input` (`apps/pwa/app/components/ui/input.tsx`) sets it from its `type`, so use `Input` and do not set another width on the field.
+- Content edit forms (pages and posts): keep `page-form.tsx` and `post-form.tsx` (`apps/pwa/app/features/`) in line. A change to the layout of one is made to the other in the same change, and so is its test.
+  - The three settings panels are tabs inside one `Callout`: the content itself (« Page » or « Article »), « Publication et accès » and « Référencement et partage ». The « Contenu » layout editor and the save button stay below the tabs.
+  - A form that edits an existing item opens with every tab closed; a new item opens on the first tab, which holds the required fields.
+  - Hidden panels stay mounted (`forceMount`, hidden by `data-[state=inactive]:hidden`), so all their fields are posted. A field the browser refuses opens its tab.
+  - In « Publication et accès », the first row is the status (2/12), then the scope (3/12, from the 7th column) and « Visible par » (3/12), on a 12-column grid. The second row is the start and end dates (2/12 each). The notice for someone who cannot publish stays below the dates.
 - Pagination of a list:
   - Use the shared `Pagination` component (`apps/pwa/app/components/pagination.tsx`), not a custom one.
   - In a dialog the page is not in the address: give `Pagination` an `onPageChange` instead of `hrefFor`, and keep the page in the state of the dialog.
