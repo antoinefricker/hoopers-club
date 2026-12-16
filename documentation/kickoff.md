@@ -206,7 +206,7 @@ An invitation is the only way to create an account after the seed. It holds an e
 
 ### Users
 
-Managers and admins reach the users screen. It lists every user (name, email, roles) ordered by name, 20 per page, with a search on name or email (partial, case-insensitive) kept in the URL. A manager sees every user but can only give or take back roles inside their own scopes. Only an `admin` deletes an account, never their own and never the last admin, after typing the account's email. Deleting removes the account, its sessions, its credentials and its assignments for good; the invitations it sent and, in later plans, its content are kept, with the author cleared.
+Managers and admins reach the users screen. It lists every user (name, email, roles) ordered by name, 20 per page, with a search on name or email (partial, case-insensitive) and two filters, by role (`role`) and by scope or global (`perimetre`), all kept in the URL. A role and a scope together must be met by the same assignment, and an unknown value is ignored. A manager sees every user but can only give or take back roles inside their own scopes. Only an `admin` deletes an account, never their own and never the last admin, after typing the account's email. Deleting removes the account, its sessions, its credentials and its assignments for good; the invitations it sent and, in later plans, its content are kept, with the author cleared.
 
 ### Account page
 

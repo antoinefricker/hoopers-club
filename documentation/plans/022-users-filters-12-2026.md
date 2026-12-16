@@ -1,6 +1,6 @@
 # Plan 022 — Users list filters by role and scope
 
-Status: todo
+Status: done
 
 Source: the request to add filters by role and by scope to the Users screen (`/admin/utilisateurs`), next to the existing search.
 

@@ -20,4 +20,4 @@
 | 019   | [Toast feedback](019-toast-feedback-12-2026.md)                                                   | Done   |
 | 020   | [Role/scope pairs: invitations and user assignments](020-multi-assignment-invitations-12-2026.md) | Done   |
 | 021   | [Redirects administration](021-redirects-admin-12-2026.md)                                        | Done   |
-| 022   | [Users list filters](022-users-filters-12-2026.md)                                                | Todo   |
+| 022   | [Users list filters](022-users-filters-12-2026.md)                                                | Done   |
