@@ -239,14 +239,15 @@ function PageRow({
             disabled={item.path === ''}
             label={`Déplacer la page ${item.title} par glisser-déposer`}
           />
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="font-medium">{item.title}</span>
-              </TooltipTrigger>
-              <TooltipContent>{publicPath(item.path)}</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <div>
+            <Link
+              to={`/admin/pages/${item.id}`}
+              className="font-medium underline underline-offset-4"
+            >
+              {item.title}
+            </Link>
+            <p className="text-xs text-muted-foreground">{publicPath(item.path)}</p>
+          </div>
           {/* The sub-pages folded away while the page is moved are counted. */}
           {folded > 0 && <span className="text-sm text-muted-foreground">(+ {folded})</span>}
         </div>

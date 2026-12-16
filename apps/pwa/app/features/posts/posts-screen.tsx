@@ -177,7 +177,7 @@ export function PostsScreen({
                   >
                     {post.title}
                   </Link>
-                  <p className="text-sm text-muted-foreground">/blog/{post.slug}</p>
+                  <p className="text-xs text-muted-foreground">/blog/{post.slug}</p>
                 </TableCell>
                 <TableCell>
                   <PublicationBadge masculine state={publicationState(post, now)} />

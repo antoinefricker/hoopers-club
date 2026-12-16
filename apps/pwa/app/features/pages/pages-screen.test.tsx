@@ -131,12 +131,10 @@ describe('PagesScreen', () => {
     expect(within(row('U13')).queryByText('(hérité)')).not.toBeInTheDocument();
   });
 
-  it('shows the address of a page in a tooltip over its title, not in the row', async () => {
+  it('shows the address of a page under its title', () => {
     renderScreen({ items: [item({ title: 'Équipes', path: 'club/equipes' })] });
 
-    expect(within(row('Équipes')).queryByText('/club/equipes')).not.toBeInTheDocument();
-    await userEvent.hover(within(row('Équipes')).getByText('Équipes'));
-    expect((await screen.findAllByText('/club/equipes')).length).toBeGreaterThan(0);
+    expect(within(row('Équipes')).getByText('/club/equipes')).toBeInTheDocument();
   });
 
   it('shows the publication dates in a tooltip over the status badge, not in the row', async () => {
@@ -155,15 +153,23 @@ describe('PagesScreen', () => {
     expect((await screen.findAllByText(/^Du .* au /)).length).toBeGreaterThan(0);
   });
 
-  it('shows the home page as "/" in the tooltip', async () => {
+  it('shows the home page as "/" under its title', () => {
     renderScreen({ items: [item({ title: 'Accueil', path: '' })] });
 
     const home = row('Accueil');
-    await userEvent.hover(within(home).getByText('Accueil'));
-    expect((await screen.findAllByText('/')).length).toBeGreaterThan(0);
+    expect(within(home).getByText('/')).toBeInTheDocument();
     expect(within(home).getByRole('link', { name: 'Voir la page Accueil' })).toHaveAttribute(
       'href',
       '/',
+    );
+  });
+
+  it('makes the title of a page a link to its form', () => {
+    renderScreen();
+
+    expect(screen.getByRole('link', { name: 'Le club' })).toHaveAttribute(
+      'href',
+      '/admin/pages/p1',
     );
   });
 
