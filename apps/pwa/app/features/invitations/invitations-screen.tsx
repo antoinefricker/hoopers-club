@@ -133,11 +133,11 @@ export function InvitationsScreen({
                       <Button
                         type="submit"
                         variant="outline"
-                        size="sm"
+                        size="icon-sm"
+                        title="Renvoyer l’invitation"
                         aria-label={`Renvoyer l’invitation à ${invitation.email}`}
                       >
                         <Send aria-hidden="true" />
-                        Renvoyer
                       </Button>
                     </Form>
                     <RevokeDialog invitation={invitation} />
@@ -166,11 +166,11 @@ function RevokeDialog({ invitation }: { invitation: InvitationRow }) {
       <AlertDialogTrigger asChild>
         <Button
           variant="destructive"
-          size="sm"
+          size="icon-sm"
+          title="Annuler l’invitation"
           aria-label={`Annuler l’invitation à ${invitation.email}`}
         >
           <X aria-hidden="true" />
-          Annuler
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
