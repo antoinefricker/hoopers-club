@@ -75,6 +75,8 @@ The source of truth for the stack, architecture, access model and module specifi
   - A numeric column (a counter) is 90px wide, set on its header (`w-[90px] min-w-[90px] max-w-[90px]`), so that the text columns get the rest of the table.
   - The search field of a list has no validation: no search button. Its label is visible only when the field is shown next to other fields that have a label (filters, for example), so that the row is aligned; alone, it has no visible label. It always keeps an `aria-label` for screen readers.
   - Use the shared `SearchInput` component (`apps/pwa/app/components/search-input.tsx`). It sends its form by itself once the typing stops: after 500ms from 3 letters, after 1000ms before that. Enter still sends it at once.
+- Date fields:
+  - A date or date-time field (`type="date"`, `datetime-local`, `time`) is 180px wide, on every screen. The shared `Input` (`apps/pwa/app/components/ui/input.tsx`) sets it from its `type`, so use `Input` and do not set another width on the field.
 - Pagination of a list:
   - Use the shared `Pagination` component (`apps/pwa/app/components/pagination.tsx`), not a custom one.
   - In a dialog the page is not in the address: give `Pagination` an `onPageChange` instead of `hrefFor`, and keep the page in the state of the dialog.
