@@ -395,10 +395,8 @@ function DeleteDialog({ redirect }: { redirect: RedirectSummary }) {
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-4">
             <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button type="submit" variant="destructive">
-                Supprimer
-              </Button>
+            <AlertDialogAction type="submit" variant="destructive">
+              Supprimer
             </AlertDialogAction>
           </AlertDialogFooter>
         </Form>

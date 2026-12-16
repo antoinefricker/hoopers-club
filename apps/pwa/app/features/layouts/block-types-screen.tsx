@@ -204,10 +204,8 @@ function RuleRow({ rule }: { rule: BlockTypeRuleSummary }) {
               </AlertDialogHeader>
               <AlertDialogFooter className="mt-4">
                 <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
-                <AlertDialogAction asChild>
-                  <Button type="submit" variant="destructive">
-                    Supprimer la règle
-                  </Button>
+                <AlertDialogAction type="submit" variant="destructive">
+                  Supprimer la règle
                 </AlertDialogAction>
               </AlertDialogFooter>
             </Form>

@@ -261,10 +261,8 @@ function DeletePost({ id, title }: { id: string; title: string }) {
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-4">
             <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button type="submit" variant="destructive">
-                Supprimer l’article
-              </Button>
+            <AlertDialogAction type="submit" variant="destructive">
+              Supprimer l’article
             </AlertDialogAction>
           </AlertDialogFooter>
         </Form>
