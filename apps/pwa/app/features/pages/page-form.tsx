@@ -33,6 +33,7 @@ import { Callout } from '~/components/ui/callout';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect } from '~/components/ui/native-select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
@@ -107,6 +108,20 @@ const STATUS_OPTIONS: { value: PublicationStatus; label: string }[] = [
   { value: 'withdrawn', label: 'Retirée' },
 ];
 
+type PageTab = 'page' | 'publication' | 'seo';
+
+const TABS: { value: PageTab; label: string }[] = [
+  { value: 'page', label: 'Page' },
+  { value: 'publication', label: 'Publication et accès' },
+  { value: 'seo', label: 'Référencement et partage' },
+];
+
+/**
+ * Panels stay mounted when hidden: their fields are still submitted, and the inputs that hold
+ * their own value keep it while another tab is open.
+ */
+const tabContent = 'mt-4 data-[state=inactive]:hidden';
+
 const textarea =
   'min-h-20 w-full rounded-lg border border-input bg-transparent p-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50';
 
@@ -149,6 +164,8 @@ export function PageForm({
       ? (parentOptions[0]?.id ?? '')
       : values.parentId,
   );
+  // A page that exists opens with every panel closed; a new page starts on its required fields.
+  const [tab, setTab] = useState<PageTab | ''>(mode === 'edit' ? '' : 'page');
   const [home, setHome] = useState(isHome);
   const [scope, setScope] = useState(values.scope);
   const [seoTitle, setSeoTitle] = useState(values.seoTitle);
@@ -184,6 +201,13 @@ export function PageForm({
     values.publicationStatus !== 'draft' &&
     (slug !== values.slug || moved);
 
+  // A field the browser refuses may sit in a hidden panel: open that panel so it can be reached.
+  function revealInvalid(event: FormEvent<HTMLFormElement>) {
+    const panel =
+      event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('[data-tab]') : null;
+    if (panel?.dataset.tab) setTab(panel.dataset.tab as PageTab);
+  }
+
   function track(event: FormEvent<HTMLFormElement>) {
     // The layout editor reports its own changes, and its inputs would mark the page too.
     if (event.target instanceof HTMLElement && event.target.closest('[data-layout-editor]')) return;
@@ -195,7 +219,7 @@ export function PageForm({
     role !== '' && !roles.includes(role as Role) ? [...roles, role as Role] : roles;
 
   return (
-    <Form method="post" onChange={track} className="grid gap-6">
+    <Form method="post" onChange={track} onInvalidCapture={revealInvalid} className="grid gap-6">
       <input type="hidden" name="intent" value="save" />
       <input type="hidden" name="expectedVersion" value={values.version} />
 
@@ -215,311 +239,315 @@ export function PageForm({
         </div>
       </div>
 
-      <Callout
-        title={
-          <h2 id="page-general" className="text-xl font-semibold">
-            Page
-          </h2>
-        }
-      >
-        <div className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="page-title">Titre</Label>
-            <Input
-              id="page-title"
-              name="title"
-              required
-              maxLength={MAX_TITLE_LENGTH}
-              value={title}
-              onChange={(event) => {
-                setTitle(event.target.value);
-                if (!slugTouched) setSlug(suggestSlug(event.target.value));
-              }}
-            />
-          </div>
+      <Callout>
+        <Tabs value={tab} onValueChange={(value) => setTab(value as PageTab)}>
+          <TabsList variant="line" aria-label="Réglages de la page">
+            {TABS.map((item) => (
+              <TabsTrigger key={item.value} value={item.value}>
+                {item.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
 
-          {mode === 'create' && canCreateHome && (
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={home}
-                onChange={(event) => {
-                  setHome(event.target.checked);
-                  if (event.target.checked) {
-                    setSlug('');
-                    setParentId('');
-                  }
-                }}
-              />
-              Cette page est la page d’accueil du site
-            </label>
-          )}
-
-          <div className="grid gap-2">
-            <Label htmlFor="page-slug">Adresse</Label>
-            <Input
-              id="page-slug"
-              name="slug"
-              required={!home}
-              disabled={home}
-              maxLength={MAX_SLUG_LENGTH}
-              value={slug}
-              aria-describedby="page-slug-hint"
-              onChange={(event) => {
-                setSlugTouched(true);
-                setSlug(event.target.value);
-              }}
-            />
-            {home && <input type="hidden" name="slug" value="" />}
-            <p id="page-slug-hint" className="text-xs text-muted-foreground">
-              {home
-                ? 'La page d’accueil est à l’adresse « / ».'
-                : 'Lettres minuscules, chiffres et tirets. Elle suit l’adresse de la page parente.'}
-            </p>
-            {addressWillChange && (
-              <p role="status" className="text-sm text-muted-foreground">
-                Les anciennes adresses seront redirigées.
-              </p>
-            )}
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="page-parent">Page parente</Label>
-            <NativeSelect
-              id="page-parent"
-              name="parentId"
-              disabled={home}
-              value={home ? '' : parentId}
-              onChange={(event) => setParentId(event.target.value)}
-              className="w-full max-w-md"
-            >
-              {(canBeRoot || parentId === '') && <option value="">Aucune (premier niveau)</option>}
-              {parentOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {'— '.repeat(option.depth - 1)}
-                  {option.title}
-                </option>
-              ))}
-            </NativeSelect>
-            {home && <input type="hidden" name="parentId" value="" />}
-            {scopeWillChange && (
-              <p role="status" className="text-sm text-muted-foreground">
-                Le périmètre hérité de cette page va changer.
-              </p>
-            )}
-          </div>
-        </div>
-      </Callout>
-
-      <Callout
-        title={
-          <h2 id="page-publication" className="text-xl font-semibold">
-            Publication et accès
-          </h2>
-        }
-      >
-        <div className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-4">
-            <div className="grid content-start gap-2">
-              <Label htmlFor="page-status">État</Label>
-              <NativeSelect
-                id="page-status"
-                name={canPublish ? 'publicationStatus' : undefined}
-                defaultValue={values.publicationStatus}
-                disabled={!canPublish}
-                className="w-full"
-              >
-                {STATUS_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </NativeSelect>
-              {!canPublish && (
-                <input type="hidden" name="publicationStatus" value={values.publicationStatus} />
-              )}
-            </div>
-            <div className="grid content-start gap-2 sm:col-start-3">
-              <Label htmlFor="page-start">Publier à partir du</Label>
-              <Input
-                id="page-start"
-                type="datetime-local"
-                name={canPublish ? 'publicationStartDate' : undefined}
-                defaultValue={values.publicationStartDate}
-                disabled={!canPublish}
-              />
-              {!canPublish && (
-                <input
-                  type="hidden"
-                  name="publicationStartDate"
-                  value={values.publicationStartDate}
+          <TabsContent value="page" forceMount data-tab="page" className={tabContent}>
+            <div className="grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="page-title">Titre</Label>
+                <Input
+                  id="page-title"
+                  name="title"
+                  required
+                  maxLength={MAX_TITLE_LENGTH}
+                  value={title}
+                  onChange={(event) => {
+                    setTitle(event.target.value);
+                    if (!slugTouched) setSlug(suggestSlug(event.target.value));
+                  }}
                 />
-              )}
-              <p className="text-xs text-muted-foreground">Dates et heures de Paris.</p>
-            </div>
-            <div className="grid content-start gap-2">
-              <Label htmlFor="page-end">Retirer à partir du</Label>
-              <Input
-                id="page-end"
-                type="datetime-local"
-                name={canPublish ? 'publicationEndDate' : undefined}
-                defaultValue={values.publicationEndDate}
-                disabled={!canPublish}
-              />
-              {!canPublish && (
-                <input type="hidden" name="publicationEndDate" value={values.publicationEndDate} />
-              )}
-            </div>
-          </div>
-          {!canPublish && (
-            <p className="text-xs text-muted-foreground">
-              Seul un gestionnaire peut publier ou retirer une page.
-            </p>
-          )}
+              </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid content-start gap-2">
-              <Label htmlFor="page-scope">Périmètre</Label>
-              {scopeChoices ? (
+              {mode === 'create' && canCreateHome && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={home}
+                    onChange={(event) => {
+                      setHome(event.target.checked);
+                      if (event.target.checked) {
+                        setSlug('');
+                        setParentId('');
+                      }
+                    }}
+                  />
+                  Cette page est la page d’accueil du site
+                </label>
+              )}
+
+              <div className="grid gap-2">
+                <Label htmlFor="page-slug">Adresse</Label>
+                <Input
+                  id="page-slug"
+                  name="slug"
+                  required={!home}
+                  disabled={home}
+                  maxLength={MAX_SLUG_LENGTH}
+                  value={slug}
+                  aria-describedby="page-slug-hint"
+                  onChange={(event) => {
+                    setSlugTouched(true);
+                    setSlug(event.target.value);
+                  }}
+                />
+                {home && <input type="hidden" name="slug" value="" />}
+                <p id="page-slug-hint" className="text-xs text-muted-foreground">
+                  {home
+                    ? 'La page d’accueil est à l’adresse « / ».'
+                    : 'Lettres minuscules, chiffres et tirets. Elle suit l’adresse de la page parente.'}
+                </p>
+                {addressWillChange && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Les anciennes adresses seront redirigées.
+                  </p>
+                )}
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="page-parent">Page parente</Label>
                 <NativeSelect
-                  id="page-scope"
-                  name="scope"
-                  value={scope}
-                  onChange={(event) => setScope(event.target.value)}
-                  className="w-full"
+                  id="page-parent"
+                  name="parentId"
+                  disabled={home}
+                  value={home ? '' : parentId}
+                  onChange={(event) => setParentId(event.target.value)}
+                  className="w-full max-w-md"
                 >
-                  {scopeChoices.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.value === 'inherit'
-                        ? `Hériter du parent (${scopeLabel(inheritedScope, scopeLabels)})`
-                        : option.label}
+                  {(canBeRoot || parentId === '') && (
+                    <option value="">Aucune (premier niveau)</option>
+                  )}
+                  {parentOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {'— '.repeat(option.depth - 1)}
+                      {option.title}
                     </option>
                   ))}
                 </NativeSelect>
-              ) : (
-                <>
-                  <NativeSelect id="page-scope" disabled className="w-full">
-                    <option>
-                      {scope === 'inherit'
-                        ? `Hérité : ${scopeLabel(inheritedScope, scopeLabels)}`
-                        : scope === 'none'
-                          ? 'Aucun périmètre'
-                          : scopeLabel(scope, scopeLabels)}
-                    </option>
-                  </NativeSelect>
-                  <input type="hidden" name="scope" value={scope} />
-                  <p className="text-xs text-muted-foreground">
-                    Seul un gestionnaire peut changer le périmètre d’une page.
+                {home && <input type="hidden" name="parentId" value="" />}
+                {scopeWillChange && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Le périmètre hérité de cette page va changer.
                   </p>
-                </>
-              )}
-            </div>
-
-            <div className="grid content-start gap-2">
-              <Label htmlFor="page-role">Visible par</Label>
-              <NativeSelect
-                id="page-role"
-                name="minRole"
-                defaultValue={values.minRole}
-                className="w-full"
-              >
-                <option value="">Hériter du parent ({audienceLabel(inheritedRole)})</option>
-                {roleOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option === 'public' ? 'Public' : `${ROLE_LABELS[option]} et plus`}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-          </div>
-        </div>
-      </Callout>
-
-      <Callout
-        title={
-          <h2 id="page-seo" className="text-xl font-semibold">
-            Référencement et partage
-          </h2>
-        }
-      >
-        <div className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="page-seo-title">Titre pour les moteurs de recherche</Label>
-            <Input
-              id="page-seo-title"
-              name="seoTitle"
-              maxLength={MAX_SEO_TITLE_LENGTH}
-              value={seoTitle}
-              onChange={(event) => setSeoTitle(event.target.value)}
-              aria-describedby="page-seo-title-count"
-            />
-            <p id="page-seo-title-count" className="text-xs text-muted-foreground">
-              {seoTitle.length} caractères sur {RECOMMENDED_SEO_TITLE_LENGTH} recommandés. À défaut,
-              le titre de la page est utilisé.
-            </p>
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="page-seo-description">Description</Label>
-            <textarea
-              id="page-seo-description"
-              name="seoDescription"
-              rows={3}
-              maxLength={MAX_SEO_DESCRIPTION_LENGTH}
-              value={seoDescription}
-              onChange={(event) => setSeoDescription(event.target.value)}
-              aria-describedby="page-seo-description-count"
-              className={textarea}
-            />
-            <p id="page-seo-description-count" className="text-xs text-muted-foreground">
-              {seoDescription.length} caractères sur {RECOMMENDED_SEO_DESCRIPTION_LENGTH}{' '}
-              recommandés.
-            </p>
-          </div>
-
-          <div className="grid gap-2">
-            <span className="text-sm font-medium">Image de partage</span>
-            <input type="hidden" name="seoImageId" value={seoImage?.id ?? ''} />
-            {seoImage ? (
-              <div className="flex items-center gap-3">
-                <img
-                  src={seoImage.src}
-                  alt=""
-                  width={96}
-                  height={72}
-                  className="aspect-4/3 w-24 rounded-md bg-muted object-cover"
-                />
-                <span className="text-sm">{seoImage.altText}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSeoImage(null);
-                    setFieldsDirty(true);
-                  }}
-                >
-                  Retirer l’image
-                </Button>
+                )}
               </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">Aucune image choisie.</p>
-            )}
-            <div>
-              <ImagePicker
-                publicOnly
-                label={seoImage ? 'Changer l’image' : 'Choisir une image'}
-                blockMinRole="public"
-                takenIds={[]}
-                room={1}
-                onPick={(images) => {
-                  setSeoImage(images[0] ?? null);
-                  setFieldsDirty(true);
-                }}
-              />
             </div>
-          </div>
-        </div>
+          </TabsContent>
+
+          <TabsContent value="publication" forceMount data-tab="publication" className={tabContent}>
+            <div className="grid gap-4">
+              <div className="grid gap-4 sm:grid-cols-4">
+                <div className="grid content-start gap-2">
+                  <Label htmlFor="page-status">État</Label>
+                  <NativeSelect
+                    id="page-status"
+                    name={canPublish ? 'publicationStatus' : undefined}
+                    defaultValue={values.publicationStatus}
+                    disabled={!canPublish}
+                    className="w-full"
+                  >
+                    {STATUS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  {!canPublish && (
+                    <input
+                      type="hidden"
+                      name="publicationStatus"
+                      value={values.publicationStatus}
+                    />
+                  )}
+                </div>
+                <div className="grid content-start gap-2 sm:col-start-3">
+                  <Label htmlFor="page-start">Publier à partir du</Label>
+                  <Input
+                    id="page-start"
+                    type="datetime-local"
+                    name={canPublish ? 'publicationStartDate' : undefined}
+                    defaultValue={values.publicationStartDate}
+                    disabled={!canPublish}
+                  />
+                  {!canPublish && (
+                    <input
+                      type="hidden"
+                      name="publicationStartDate"
+                      value={values.publicationStartDate}
+                    />
+                  )}
+                  <p className="text-xs text-muted-foreground">Dates et heures de Paris.</p>
+                </div>
+                <div className="grid content-start gap-2">
+                  <Label htmlFor="page-end">Retirer à partir du</Label>
+                  <Input
+                    id="page-end"
+                    type="datetime-local"
+                    name={canPublish ? 'publicationEndDate' : undefined}
+                    defaultValue={values.publicationEndDate}
+                    disabled={!canPublish}
+                  />
+                  {!canPublish && (
+                    <input
+                      type="hidden"
+                      name="publicationEndDate"
+                      value={values.publicationEndDate}
+                    />
+                  )}
+                </div>
+              </div>
+              {!canPublish && (
+                <p className="text-xs text-muted-foreground">
+                  Seul un gestionnaire peut publier ou retirer une page.
+                </p>
+              )}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid content-start gap-2">
+                  <Label htmlFor="page-scope">Périmètre</Label>
+                  {scopeChoices ? (
+                    <NativeSelect
+                      id="page-scope"
+                      name="scope"
+                      value={scope}
+                      onChange={(event) => setScope(event.target.value)}
+                      className="w-full"
+                    >
+                      {scopeChoices.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.value === 'inherit'
+                            ? `Hériter du parent (${scopeLabel(inheritedScope, scopeLabels)})`
+                            : option.label}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  ) : (
+                    <>
+                      <NativeSelect id="page-scope" disabled className="w-full">
+                        <option>
+                          {scope === 'inherit'
+                            ? `Hérité : ${scopeLabel(inheritedScope, scopeLabels)}`
+                            : scope === 'none'
+                              ? 'Aucun périmètre'
+                              : scopeLabel(scope, scopeLabels)}
+                        </option>
+                      </NativeSelect>
+                      <input type="hidden" name="scope" value={scope} />
+                      <p className="text-xs text-muted-foreground">
+                        Seul un gestionnaire peut changer le périmètre d’une page.
+                      </p>
+                    </>
+                  )}
+                </div>
+
+                <div className="grid content-start gap-2">
+                  <Label htmlFor="page-role">Visible par</Label>
+                  <NativeSelect
+                    id="page-role"
+                    name="minRole"
+                    defaultValue={values.minRole}
+                    className="w-full"
+                  >
+                    <option value="">Hériter du parent ({audienceLabel(inheritedRole)})</option>
+                    {roleOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option === 'public' ? 'Public' : `${ROLE_LABELS[option]} et plus`}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="seo" forceMount data-tab="seo" className={tabContent}>
+            <div className="grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="page-seo-title">Titre pour les moteurs de recherche</Label>
+                <Input
+                  id="page-seo-title"
+                  name="seoTitle"
+                  maxLength={MAX_SEO_TITLE_LENGTH}
+                  value={seoTitle}
+                  onChange={(event) => setSeoTitle(event.target.value)}
+                  aria-describedby="page-seo-title-count"
+                />
+                <p id="page-seo-title-count" className="text-xs text-muted-foreground">
+                  {seoTitle.length} caractères sur {RECOMMENDED_SEO_TITLE_LENGTH} recommandés. À
+                  défaut, le titre de la page est utilisé.
+                </p>
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="page-seo-description">Description</Label>
+                <textarea
+                  id="page-seo-description"
+                  name="seoDescription"
+                  rows={3}
+                  maxLength={MAX_SEO_DESCRIPTION_LENGTH}
+                  value={seoDescription}
+                  onChange={(event) => setSeoDescription(event.target.value)}
+                  aria-describedby="page-seo-description-count"
+                  className={textarea}
+                />
+                <p id="page-seo-description-count" className="text-xs text-muted-foreground">
+                  {seoDescription.length} caractères sur {RECOMMENDED_SEO_DESCRIPTION_LENGTH}{' '}
+                  recommandés.
+                </p>
+              </div>
+
+              <div className="grid gap-2">
+                <span className="text-sm font-medium">Image de partage</span>
+                <input type="hidden" name="seoImageId" value={seoImage?.id ?? ''} />
+                {seoImage ? (
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={seoImage.src}
+                      alt=""
+                      width={96}
+                      height={72}
+                      className="aspect-4/3 w-24 rounded-md bg-muted object-cover"
+                    />
+                    <span className="text-sm">{seoImage.altText}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSeoImage(null);
+                        setFieldsDirty(true);
+                      }}
+                    >
+                      Retirer l’image
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Aucune image choisie.</p>
+                )}
+                <div>
+                  <ImagePicker
+                    publicOnly
+                    label={seoImage ? 'Changer l’image' : 'Choisir une image'}
+                    blockMinRole="public"
+                    takenIds={[]}
+                    room={1}
+                    onPick={(images) => {
+                      setSeoImage(images[0] ?? null);
+                      setFieldsDirty(true);
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+        </Tabs>
       </Callout>
 
       <section className="grid gap-4" aria-labelledby="page-content" data-layout-editor>
