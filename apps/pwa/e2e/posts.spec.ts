@@ -1,5 +1,5 @@
 import { setMenu } from './support/cms-menus';
-import { addBlock, blockCards, savePage } from './support/cms-pages';
+import { addBlock, blockCards, openTab, savePage } from './support/cms-pages';
 import { daysFromNow, hoursAgo, insertPost, insertTaxonomy } from './support/cms-posts';
 import { expect, test } from './support/fixtures';
 import { signIn, signInWithPassword } from './support/pages';
@@ -34,11 +34,13 @@ test.describe('writing and publishing a post', () => {
     await page.getByLabel('Titre', { exact: true }).fill(title);
     // The address follows the title until it is edited.
     await expect(page.getByLabel('Adresse', { exact: true })).toHaveValue(slug);
-    await page.getByLabel('Titre pour les moteurs de recherche').fill(`SEO ${runId}`);
     await page.getByRole('checkbox', { name: matchs }).check();
     await page.getByRole('checkbox', { name: club }).check();
     await page.getByRole('checkbox', { name: tag }).check();
+    await openTab(page, 'Référencement et partage');
+    await page.getByLabel('Titre pour les moteurs de recherche').fill(`SEO ${runId}`);
     // An editor does not publish.
+    await openTab(page, 'Publication et accès');
     await expect(page.getByLabel('État')).toBeDisabled();
     await addBlock(page, 'Texte');
     await blockCards(page).nth(0).getByLabel('Texte', { exact: true }).fill(`Bravo ${runId}`);
@@ -58,6 +60,8 @@ test.describe('writing and publishing a post', () => {
     const managerPage = await managerContext.newPage();
     await signIn(managerPage, manager);
     await managerPage.goto(editUrl);
+    // An existing post opens with every tab closed.
+    await openTab(managerPage, 'Publication et accès');
     await expect(managerPage.getByLabel('État')).toBeEnabled();
     await managerPage.getByLabel('État').selectOption('published');
     await savePage(managerPage);
@@ -303,10 +307,12 @@ test.describe('the administration', () => {
     await other.goto(editUrl);
 
     // Both have loaded the same version: the first save wins, the second is refused.
+    await openTab(page, 'Article');
     await page.getByLabel('Extrait').fill('Premier changement');
     await savePage(page);
     await expect(toasts(page, 'L’article a été enregistré.', 'success').first()).toBeVisible();
 
+    await openTab(other, 'Article');
     await other.getByLabel('Extrait').fill('Second changement');
     await savePage(other);
     await expect(toasts(other, /modifié par une autre personne/, 'error').first()).toBeVisible();

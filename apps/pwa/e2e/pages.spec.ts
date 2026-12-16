@@ -5,6 +5,7 @@ import {
   dragBlock,
   dragPage,
   insertPage,
+  openTab,
   pageTitles,
   savePage,
 } from './support/cms-pages';
@@ -37,9 +38,11 @@ test.describe('building and publishing a page', () => {
     await page.getByLabel('Titre', { exact: true }).fill(title);
     // The address follows the title until it is edited.
     await expect(page.getByLabel('Adresse', { exact: true })).toHaveValue(slug);
+    await openTab(page, 'Référencement et partage');
     await page.getByLabel('Titre pour les moteurs de recherche').fill(`SEO ${runId}`);
     await page.getByLabel('Description', { exact: true }).fill('Toutes les équipes du club');
     // An editor does not publish.
+    await openTab(page, 'Publication et accès');
     await expect(page.getByLabel('État')).toBeDisabled();
 
     await addBlock(page, 'Texte');
@@ -72,6 +75,8 @@ test.describe('building and publishing a page', () => {
     const managerPage = await managerContext.newPage();
     await signIn(managerPage, manager);
     await managerPage.goto(editUrl);
+    // An existing page opens with every tab closed.
+    await openTab(managerPage, 'Publication et accès');
     await expect(managerPage.getByLabel('État')).toBeEnabled();
     await managerPage.getByLabel('État').selectOption('published');
     await savePage(managerPage);
@@ -230,6 +235,7 @@ test.describe('publication and redirects', () => {
     await signIn(page, manager);
 
     await page.goto(`/admin/pages/${id}`);
+    await openTab(page, 'Page');
     await page.getByLabel('Adresse', { exact: true }).fill(newSlug);
     await expect(page.getByText('Les anciennes adresses seront redirigées.')).toBeVisible();
     await savePage(page);
@@ -368,6 +374,7 @@ test.describe('scopes and ranks', () => {
     await editorPage.goto(editUrl);
     await expect(editorPage.getByText('Bloc réservé')).toBeVisible();
     await expect(editorPage.getByText(`Secret ${runId}`)).toHaveCount(0);
+    await openTab(editorPage, 'Référencement et partage');
     await editorPage.getByLabel('Titre pour les moteurs de recherche').fill(`Titre ${runId}`);
     await savePage(editorPage);
     await expect(toasts(editorPage, 'La page a été enregistrée.', 'success').first()).toBeVisible();
@@ -404,10 +411,12 @@ test.describe('editing together', () => {
     await signIn(second, editor);
     await second.goto(`/admin/pages/${id}`);
 
+    await openTab(page, 'Référencement et partage');
     await page.getByLabel('Titre pour les moteurs de recherche').fill(`Premier ${runId}`);
     await savePage(page);
     await expect(toasts(page, 'La page a été enregistrée.', 'success').first()).toBeVisible();
 
+    await openTab(second, 'Référencement et partage');
     await second.getByLabel('Titre pour les moteurs de recherche').fill(`Second ${runId}`);
     await savePage(second);
     await expect(toasts(second, 'modifiée par une autre personne', 'error')).toBeVisible();
