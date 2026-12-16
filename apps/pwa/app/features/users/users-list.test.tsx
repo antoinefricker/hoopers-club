@@ -5,7 +5,7 @@ import { createRoutesStub, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { findToast } from '../../../test/toast';
-import { UsersList, usersPageUrl } from './users-list';
+import { type UserFilters, UsersList, usersPageUrl } from './users-list';
 
 const S1 = '11111111-1111-4111-8111-111111111111';
 
@@ -21,7 +21,7 @@ type Page = Parameters<typeof UsersList>[0]['page'];
 
 function renderList(
   page: Partial<Page> = {},
-  options: { query?: string; deleted?: boolean } = {},
+  options: { query?: string; role?: string; scope?: string; deleted?: boolean } = {},
   url = '/admin/utilisateurs',
 ) {
   const full: Page = { users: [user(1)], total: 1, page: 1, pageSize: 20, ...page };
@@ -36,7 +36,12 @@ function renderList(
         <>
           <UsersList
             page={full}
-            query={options.query ?? ''}
+            filters={{
+              query: options.query ?? '',
+              role: options.role ?? '',
+              scope: options.scope ?? '',
+            }}
+            scopes={[{ id: S1, label: 'Partenaires' }]}
             deleted={options.deleted ?? false}
             inviteOptions={[
               {
@@ -56,14 +61,23 @@ function renderList(
 }
 
 describe('usersPageUrl', () => {
+  const filters = (query = '', role = '', scope = ''): UserFilters => ({
+    query,
+    role,
+    scope,
+  });
+
   it.each([
-    ['', 1, '/admin/utilisateurs'],
-    ['', 3, '/admin/utilisateurs?page=3'],
-    ['camille', 1, '/admin/utilisateurs?q=camille'],
-    ['camille', 2, '/admin/utilisateurs?q=camille&page=2'],
-    ['a b&c', 2, '/admin/utilisateurs?q=a+b%26c&page=2'],
-  ])('builds the link for %j, page %i', (query, page, expected) => {
-    expect(usersPageUrl(query, page)).toBe(expected);
+    [filters(), 1, '/admin/utilisateurs'],
+    [filters(), 3, '/admin/utilisateurs?page=3'],
+    [filters('camille'), 1, '/admin/utilisateurs?q=camille'],
+    [filters('camille'), 2, '/admin/utilisateurs?q=camille&page=2'],
+    [filters('a b&c'), 2, '/admin/utilisateurs?q=a+b%26c&page=2'],
+    [filters('', 'editor'), 1, '/admin/utilisateurs?role=editor'],
+    [filters('', '', 'global'), 1, '/admin/utilisateurs?perimetre=global'],
+    [filters('x', 'member', S1), 2, `/admin/utilisateurs?q=x&role=member&perimetre=${S1}&page=2`],
+  ])('builds the link for %j, page %i', (given, page, expected) => {
+    expect(usersPageUrl(given, page)).toBe(expected);
   });
 });
 
@@ -152,6 +166,55 @@ describe('UsersList', () => {
       'href',
       '/admin/utilisateurs?q=camille&page=3',
     );
+  });
+
+  it('offers the roles and the scopes as filters, with the current ones selected', () => {
+    renderList({}, { role: 'editor', scope: S1 });
+
+    const role = screen.getByLabelText('Rôle');
+    expect(
+      within(role)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Tous les rôles', 'Administrateur', 'Gestionnaire', 'Éditeur', 'Membre']);
+    expect(role).toHaveValue('editor');
+    const scope = screen.getByLabelText('Périmètre');
+    expect(
+      within(scope)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Tous les périmètres', 'Global', 'Partenaires']);
+    expect(scope).toHaveValue(S1);
+  });
+
+  it('sends the form when a filter changes, so that the filter lives in the URL', async () => {
+    const person = userEvent.setup();
+    renderList();
+    const params = () =>
+      new URLSearchParams(screen.getByTestId('where').textContent?.split('?')[1] ?? '');
+
+    await person.selectOptions(screen.getByLabelText('Rôle'), 'manager');
+    await waitFor(() => expect(params().get('role')).toBe('manager'));
+    await person.selectOptions(screen.getByLabelText('Périmètre'), 'global');
+
+    await waitFor(() => expect(params().get('perimetre')).toBe('global'));
+    expect(params().get('role')).toBe('manager');
+  });
+
+  it('keeps the filters in the pagination links', () => {
+    renderList({ total: 45, page: 1, pageSize: 20 }, { role: 'editor', scope: 'global' });
+
+    const nav = screen.getByRole('navigation', { name: 'Pagination' });
+    expect(within(nav).getByRole('link', { name: 'Page 2' })).toHaveAttribute(
+      'href',
+      '/admin/utilisateurs?role=editor&perimetre=global&page=2',
+    );
+  });
+
+  it('says so when no user matches the filters', () => {
+    renderList({ users: [], total: 0 }, { query: 'camille', role: 'editor' });
+
+    expect(screen.getByText('Aucun utilisateur ne correspond à ces filtres.')).toBeInTheDocument();
   });
 
   it('confirms that an account was deleted in a toast, once, and clears the address', async () => {

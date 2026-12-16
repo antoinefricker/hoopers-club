@@ -79,8 +79,16 @@ describe('users list loader', () => {
     const data = await listLoader({ request } as never);
 
     expect(requireRole).toHaveBeenCalledWith(request, 'manager');
-    expect(listUsers).toHaveBeenCalledWith(db, { query: 'camille', page: 2 });
-    expect(data).toMatchObject({ query: 'camille', deleted: false });
+    expect(listUsers).toHaveBeenCalledWith(db, {
+      query: 'camille',
+      role: undefined,
+      scope: undefined,
+      page: 2,
+    });
+    expect(data).toMatchObject({
+      filters: { query: 'camille', role: '', scope: '' },
+      deleted: false,
+    });
   });
 
   it.each(['', '?page=0', '?page=-3', '?page=abc', '?page=1.5x'])(
@@ -93,8 +101,60 @@ describe('users list loader', () => {
 
       expect(listUsers).toHaveBeenCalledWith(db, {
         query: '',
-        page: search === '?page=1.5x' ? 1 : 1,
+        role: undefined,
+        scope: undefined,
+        page: 1,
       });
+    },
+  );
+
+  it('filters by the role and the scope of the URL', async () => {
+    signedInAs('me', global('manager'));
+    vi.mocked(listScopes).mockResolvedValue([{ id: S1, label: 'Partenaires' }] as never);
+    vi.mocked(listUsers).mockResolvedValue({ users: [], total: 0, page: 1, pageSize: 20 });
+
+    const data = await listLoader({
+      request: get(`/admin/utilisateurs?role=editor&perimetre=${S1}`),
+    } as never);
+
+    expect(listUsers).toHaveBeenCalledWith(db, {
+      query: '',
+      role: 'editor',
+      scope: S1,
+      page: 1,
+    });
+    expect(data).toMatchObject({
+      filters: { query: '', role: 'editor', scope: S1 },
+      scopes: [{ id: S1, label: 'Partenaires' }],
+    });
+  });
+
+  it('filters by the global scope', async () => {
+    signedInAs('me', global('manager'));
+    vi.mocked(listScopes).mockResolvedValue([]);
+    vi.mocked(listUsers).mockResolvedValue({ users: [], total: 0, page: 1, pageSize: 20 });
+
+    await listLoader({ request: get('/admin/utilisateurs?perimetre=global') } as never);
+
+    expect(listUsers).toHaveBeenCalledWith(db, expect.objectContaining({ scope: 'global' }));
+  });
+
+  it.each(['?role=viewer', '?role=nope', `?perimetre=${S2}`, '?perimetre=nope'])(
+    'ignores the filter of %j, since it matches nothing that exists',
+    async (search) => {
+      signedInAs('me', global('manager'));
+      vi.mocked(listScopes).mockResolvedValue([{ id: S1, label: 'Partenaires' }] as never);
+      vi.mocked(listUsers).mockResolvedValue({ users: [], total: 0, page: 1, pageSize: 20 });
+
+      const data = await listLoader({ request: get(`/admin/utilisateurs${search}`) } as never);
+
+      expect(listUsers).toHaveBeenCalledWith(db, {
+        query: '',
+        role: undefined,
+        scope: undefined,
+        page: 1,
+      });
+      expect(data).toMatchObject({ filters: { role: '', scope: '' } });
     },
   );
 
