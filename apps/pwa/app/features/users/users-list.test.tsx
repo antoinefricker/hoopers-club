@@ -211,20 +211,10 @@ describe('UsersList', () => {
     );
   });
 
-  it('says so when no user matches the filters, and offers to reset them', () => {
+  it('says so when no user matches the filters', () => {
     renderList({ users: [], total: 0 }, { query: 'camille', role: 'editor' });
 
     expect(screen.getByText('Aucun utilisateur ne correspond à ces filtres.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Réinitialiser' })).toHaveAttribute(
-      'href',
-      '/admin/utilisateurs?q=camille',
-    );
-  });
-
-  it('shows no reset link when no filter is set', () => {
-    renderList({}, { query: 'camille' });
-
-    expect(screen.queryByRole('link', { name: 'Réinitialiser' })).not.toBeInTheDocument();
   });
 
   it('confirms that an account was deleted in a toast, once, and clears the address', async () => {

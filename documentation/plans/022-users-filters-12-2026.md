@@ -36,7 +36,7 @@ Read in `documentation/backlog.md` before starting: no item concerns the users l
 - **Implemented as an `EXISTS` subquery** on `role_assignments`, shared by the count and the page query, so `total` and the pages stay right and a user with several matching assignments is never listed twice.
 - **The scope filter has a « Global » choice** (`scope_id IS NULL`), next to the scopes sorted by label. The option value is the scope id, or `global`, as in `assignmentValue`. The role options are `ASSIGNABLE_ROLES` with the labels of `ROLE_LABELS`. The first option of each select is « Tous les rôles » and « Tous les périmètres ».
 - **Address**: `?role=editor&perimetre=<scopeId|global>`, next to `q` and `page` (French parameter names as in the posts list: `statut`, `categorie`). Anything invalid (unknown role, unknown scope id) is ignored, so the list is simply not filtered. Changing a filter drops `page`.
-- **The filters send the form by themselves** on change, like the posts list does, and the empty state says « Aucun utilisateur ne correspond à ces filtres. » when a filter or a search is set. A « Réinitialiser » link shows when a filter is set.
+- **The filters send the form by themselves** on change, like the posts list does, and the empty state says « Aucun utilisateur ne correspond à ces filtres. » when a filter or a search is set.
 
 ## 1. Domain query `packages/core/src/access/queries.server.ts`
 
@@ -53,8 +53,8 @@ Read in `documentation/backlog.md` before starting: no item concerns the users l
 
 - Two `NativeSelect` filters beside the `SearchInput`, with visible labels « Rôle » and « Périmètre ».
 - `usersPageUrl` keeps `role` and `perimetre` in the links of the pagination.
-- Empty state and « Réinitialiser » as above.
-- Tests in `users-list.test.tsx`: the selects show the right options, the current filter is selected, pagination links keep the filters, empty state with a filter, reset link.
+- Empty state as above.
+- Tests in `users-list.test.tsx`: the selects show the right options, the current filter is selected, pagination links keep the filters, empty state with a filter.
 
 ## 4. Documentation
 

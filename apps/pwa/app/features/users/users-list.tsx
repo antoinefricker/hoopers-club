@@ -109,14 +109,6 @@ export function UsersList({ page, filters, scopes, deleted, inviteOptions }: Use
             ))}
           </NativeSelect>
         </div>
-        {filtered && (
-          <Link
-            to={usersPageUrl({ ...filters, role: '', scope: '' }, 1)}
-            className="pb-2 text-sm underline underline-offset-4"
-          >
-            Réinitialiser
-          </Link>
-        )}
       </Form>
 
       {page.users.length === 0 ? (
