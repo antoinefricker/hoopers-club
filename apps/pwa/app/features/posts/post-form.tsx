@@ -346,8 +346,8 @@ export function PostForm({
           }
         >
           <div className="grid gap-4">
-            <div className="grid gap-4 sm:grid-cols-4">
-              <div className="grid content-start gap-2">
+            <div className="grid gap-4 sm:grid-cols-12">
+              <div className="grid content-start gap-2 sm:col-span-2">
                 <Label htmlFor="post-status">État</Label>
                 <NativeSelect
                   id="post-status"
@@ -366,49 +366,7 @@ export function PostForm({
                   <input type="hidden" name="publicationStatus" value={values.publicationStatus} />
                 )}
               </div>
-              <div className="grid content-start gap-2 sm:col-start-3">
-                <Label htmlFor="post-start">Publier à partir du</Label>
-                <Input
-                  id="post-start"
-                  type="datetime-local"
-                  name={canPublish ? 'publicationStartDate' : undefined}
-                  defaultValue={values.publicationStartDate}
-                  disabled={!canPublish}
-                />
-                {!canPublish && (
-                  <input
-                    type="hidden"
-                    name="publicationStartDate"
-                    value={values.publicationStartDate}
-                  />
-                )}
-              </div>
-              <div className="grid content-start gap-2">
-                <Label htmlFor="post-end">Retirer à partir du</Label>
-                <Input
-                  id="post-end"
-                  type="datetime-local"
-                  name={canPublish ? 'publicationEndDate' : undefined}
-                  defaultValue={values.publicationEndDate}
-                  disabled={!canPublish}
-                />
-                {!canPublish && (
-                  <input
-                    type="hidden"
-                    name="publicationEndDate"
-                    value={values.publicationEndDate}
-                  />
-                )}
-              </div>
-            </div>
-            {!canPublish && (
-              <p className="text-xs text-muted-foreground">
-                Seul un gestionnaire peut publier ou retirer un article.
-              </p>
-            )}
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="grid content-start gap-2">
+              <div className="grid content-start gap-2 sm:col-span-3 sm:col-start-7">
                 <Label htmlFor="post-scope">Périmètre</Label>
                 {scopeLocked ? (
                   <>
@@ -439,8 +397,7 @@ export function PostForm({
                   </NativeSelect>
                 )}
               </div>
-
-              <div className="grid content-start gap-2">
+              <div className="grid content-start gap-2 sm:col-span-3">
                 <Label htmlFor="post-role">Visible par</Label>
                 <NativeSelect
                   id="post-role"
@@ -456,6 +413,47 @@ export function PostForm({
                 </NativeSelect>
               </div>
             </div>
+            <div className="grid gap-4 sm:grid-cols-12">
+              <div className="grid content-start gap-2 sm:col-span-2">
+                <Label htmlFor="post-start">Publier à partir du</Label>
+                <Input
+                  id="post-start"
+                  type="datetime-local"
+                  name={canPublish ? 'publicationStartDate' : undefined}
+                  defaultValue={values.publicationStartDate}
+                  disabled={!canPublish}
+                />
+                {!canPublish && (
+                  <input
+                    type="hidden"
+                    name="publicationStartDate"
+                    value={values.publicationStartDate}
+                  />
+                )}
+              </div>
+              <div className="grid content-start gap-2 sm:col-span-2">
+                <Label htmlFor="post-end">Retirer à partir du</Label>
+                <Input
+                  id="post-end"
+                  type="datetime-local"
+                  name={canPublish ? 'publicationEndDate' : undefined}
+                  defaultValue={values.publicationEndDate}
+                  disabled={!canPublish}
+                />
+                {!canPublish && (
+                  <input
+                    type="hidden"
+                    name="publicationEndDate"
+                    value={values.publicationEndDate}
+                  />
+                )}
+              </div>
+            </div>
+            {!canPublish && (
+              <p className="text-xs text-muted-foreground">
+                Seul un gestionnaire peut publier ou retirer un article.
+              </p>
+            )}
           </div>
         </Callout>
 
