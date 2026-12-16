@@ -291,6 +291,8 @@ test.describe('users and roles', () => {
     await expect(page).toHaveURL(/\/admin\/utilisateurs\?q=/);
     await expect(page.getByText('Utilisateurs 1 à 1 sur 1')).toBeVisible();
     await page.getByRole('link', { name: 'Camille Cible' }).click();
+    // Wait for the user page: the list has « Rôle » and « Périmètre » filters with the same labels.
+    await expect(page).toHaveURL(/\/admin\/utilisateurs\/[^/?]+$/);
 
     await page.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Éditeur' });
     await page.getByLabel('Périmètre', { exact: true }).selectOption({ label: scope.name });
@@ -317,6 +319,8 @@ test.describe('users and roles', () => {
     await signIn(page, admin);
     await page.goto('/admin/utilisateurs');
     await page.getByRole('link', { name: 'Camille Cible' }).click();
+    // Wait for the user page: the list has « Rôle » and « Périmètre » filters with the same labels.
+    await expect(page).toHaveURL(/\/admin\/utilisateurs\/[^/?]+$/);
 
     await page.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Membre' });
     await page.getByLabel('Périmètre', { exact: true }).selectOption({ label: scope.name });
