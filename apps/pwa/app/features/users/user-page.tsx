@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Form, Link } from 'react-router';
+import { Form } from 'react-router';
 
+import { BackButton } from '~/components/back-button';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -39,16 +40,14 @@ export function UserPage({ user, assignments, options, canDelete, isSelf, result
   useActionToast(result);
   return (
     <div className="grid gap-8">
-      <div>
-        <p>
-          <Link to="/admin/utilisateurs" className="text-sm underline underline-offset-4">
-            ← Tous les utilisateurs
-          </Link>
-        </p>
-        <h1 className="mt-2 text-3xl font-bold">{user.name}</h1>
-        <p className="text-muted-foreground">
-          {user.email} · compte créé le {formatDate(user.createdAt)}
-        </p>
+      <div className="flex items-start gap-3">
+        <BackButton to="/admin/utilisateurs" />
+        <div>
+          <h1 className="text-3xl font-bold">{user.name}</h1>
+          <p className="text-muted-foreground">
+            {user.email} · compte créé le {formatDate(user.createdAt)}
+          </p>
+        </div>
       </div>
 
       <section aria-labelledby="roles-title" className="grid gap-4">

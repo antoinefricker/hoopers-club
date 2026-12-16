@@ -77,8 +77,11 @@ The source of truth for the stack, architecture, access model and module specifi
   - Use the shared `SearchInput` component (`apps/pwa/app/components/search-input.tsx`). It sends its form by itself once the typing stops: after 500ms from 3 letters, after 1000ms before that. Enter still sends it at once.
 - Date fields:
   - A date or date-time field (`type="date"`, `datetime-local`, `time`) is 180px wide, on every screen. The shared `Input` (`apps/pwa/app/components/ui/input.tsx`) sets it from its `type`, so use `Input` and do not set another width on the field.
+- Edit pages (a form or a detail screen on its own page, reached from a list: `page-form.tsx`, `post-form.tsx`, `user-page.tsx`):
+  - The way back to the list is the shared `BackButton` (`apps/pwa/app/components/back-button.tsx`): a large outline icon button with a left chevron, placed before the title, in one row with it. Its `aria-label` and `title` are « Retour à la liste ». Do not write a text link (« ← Tous les … », « Retour à la liste ») for it.
+  - The other actions of the screen (« Voir la page ») stay on the right of the same row.
+  - It is not for the public site (« Retour au blog » stays a text link), nor for a screen that is not reached from a list (menus, banner, account).
 - Content edit forms (pages and posts): keep `page-form.tsx` and `post-form.tsx` (`apps/pwa/app/features/`) in line. A change to the layout of one is made to the other in the same change, and so is its test.
-  - The header has a large outline icon button (`size="icon-lg"`, `ChevronLeft`) before the title, which goes back to the list: it has an `aria-label` and a `title` « Retour à la liste » and replaces the text button. « Voir la page » / « Voir l’article » stays on the right.
   - The three settings panels are tabs inside one `Callout`: the content itself (« Page » or « Article »), « Publication et accès » and « Référencement et partage ». The « Contenu » layout editor and the save button stay below the tabs.
   - The « Publication et accès » tab carries the compact `PublicationBadge` (`apps/pwa/app/features/pages/publication-badge.tsx`) after its label, with the state as saved (`publicationState` computed by the route loader; a new item is a draft). A post uses the masculine labels.
   - A form that edits an existing item opens with every tab closed; a new item opens on the first tab, which holds the required fields.

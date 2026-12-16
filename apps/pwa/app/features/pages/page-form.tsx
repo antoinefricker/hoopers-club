@@ -15,10 +15,10 @@ import type {
   ParentOption,
   PublicationStatus,
 } from '@hoopers-club/core/pages/types';
-import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, type ReactElement, useCallback, useState } from 'react';
 import { Form, Link, useBlocker, useNavigation } from 'react-router';
 
+import { BackButton } from '~/components/back-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -230,11 +230,7 @@ export function PageForm({
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Button asChild variant="outline" size="icon-lg">
-            <Link to="/admin/pages" aria-label="Retour à la liste" title="Retour à la liste">
-              <ChevronLeft className="size-6" aria-hidden="true" />
-            </Link>
-          </Button>
+          <BackButton to="/admin/pages" />
           <h1 className="text-3xl font-bold">
             {mode === 'create' ? 'Nouvelle page' : 'Modifier la page'}
           </h1>
