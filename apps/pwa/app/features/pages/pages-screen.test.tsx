@@ -30,12 +30,19 @@ const item = (overrides: Partial<PageTreeItem> = {}): PageTreeItem => ({
 type Overrides = {
   items?: PageTreeItem[];
   canCreate?: boolean;
+  deleted?: boolean;
   result?: PagesActionData;
   /** Holds the action until it is called, to see the screen while a move is saved. */
   hold?: { release: () => void };
 };
 
-function renderScreen({ items = [item()], canCreate = true, result, hold }: Overrides = {}) {
+function renderScreen({
+  items = [item()],
+  canCreate = true,
+  deleted = false,
+  result,
+  hold,
+}: Overrides = {}) {
   const submissions: Record<string, FormDataEntryValue>[] = [];
   const Stub = createRoutesStub([
     {
@@ -46,6 +53,7 @@ function renderScreen({ items = [item()], canCreate = true, result, hold }: Over
           scopeLabels={{ s1: 'Jeunes' }}
           canCreate={canCreate}
           now={NOW}
+          deleted={deleted}
           result={result}
         />
       ),
@@ -191,6 +199,14 @@ describe('PagesScreen', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Supprimer la page' }));
 
     await expect.poll(() => submissions).toEqual([{ intent: 'delete', id: 'p1' }]);
+  });
+
+  it('tells in a toast that a page was deleted from its own screen', async () => {
+    renderScreen({ deleted: true });
+
+    const toast = await findToast();
+    expect(toast).toHaveTextContent('La page a été supprimée.');
+    expect(toast).toHaveAttribute('data-type', 'success');
   });
 
   it('keeps the delete button of a page with sub-pages disabled', async () => {

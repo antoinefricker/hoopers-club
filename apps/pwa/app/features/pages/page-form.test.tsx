@@ -389,6 +389,44 @@ describe('PageForm', () => {
     );
   });
 
+  it('puts the delete icon button after the link to the page, and asks first', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm({ canDelete: true, publicPath: '/club/equipes' });
+
+    const buttons = [
+      screen.getByRole('link', { name: 'Voir la page' }),
+      screen.getByRole('button', { name: 'Supprimer la page' }),
+    ];
+    expect(buttons[0]!.compareDocumentPosition(buttons[1]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await user.click(buttons[1]!);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Supprimer la page « Équipes » ?')).toBeInTheDocument();
+    expect(posted).toEqual([]);
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer la page' }));
+
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted[0]).toEqual({ intent: 'delete' });
+  });
+
+  it('has no delete button for someone who cannot delete, nor on a new page', () => {
+    renderForm({ canDelete: false });
+    expect(screen.queryByRole('button', { name: 'Supprimer la page' })).not.toBeInTheDocument();
+
+    renderForm({ mode: 'create', values: emptyFormValues(), canDelete: true });
+    expect(screen.queryByRole('button', { name: 'Supprimer la page' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the delete button of a page with sub-pages disabled', async () => {
+    const user = userEvent.setup();
+    renderForm({ canDelete: true, hasChildren: true });
+
+    const button = screen.getByRole('button', { name: 'Supprimer la page' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await user.click(button);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
   it('asks before leaving with unsaved changes', async () => {
     const user = userEvent.setup();
     renderForm();

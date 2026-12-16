@@ -19,6 +19,7 @@ import { type FormEvent, type ReactElement, useCallback, useState } from 'react'
 import { Form, Link, useBlocker, useNavigation } from 'react-router';
 
 import { BackButton } from '~/components/back-button';
+import { DeleteItemButton } from '~/components/delete-item-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -97,6 +98,10 @@ type PageFormProps = {
   scopeChoices: ScopeChoiceOption[] | null;
   /** Whether the person may change the status and the dates (a manager). */
   canPublish: boolean;
+  /** Whether the person may delete the page. */
+  canDelete?: boolean;
+  /** Whether the page has sub-pages: it cannot be deleted before they are. */
+  hasChildren?: boolean;
   /** The state of the page as saved, shown beside the publication tab; a new page is a draft. */
   publicationState?: PublicationState;
   /** The public address, for the link to the page. */
@@ -149,6 +154,8 @@ export function PageForm({
   roles,
   scopeChoices,
   canPublish,
+  canDelete = false,
+  hasChildren = false,
   publicationState = 'draft',
   publicPath,
   notice,
@@ -235,11 +242,23 @@ export function PageForm({
             {mode === 'create' ? 'Nouvelle page' : 'Modifier la page'}
           </h1>
         </div>
-        {publicPath !== undefined && (
-          <Button asChild variant="outline">
-            <Link to={publicPath}>Voir la page</Link>
-          </Button>
-        )}
+        <div className="flex gap-2">
+          {publicPath !== undefined && (
+            <Button asChild variant="outline">
+              <Link to={publicPath}>Voir la page</Link>
+            </Button>
+          )}
+          {mode === 'edit' && canDelete && (
+            <DeleteItemButton
+              label="Supprimer la page"
+              title={`Supprimer la page « ${values.title} » ?`}
+              description="Cette action est définitive : la page, sa mise en page et ses anciennes adresses sont supprimées."
+              {...(hasChildren
+                ? { disabledReason: 'Cette page a des sous-pages : supprimez-les d’abord.' }
+                : {})}
+            />
+          )}
+        </div>
       </div>
 
       <Callout>

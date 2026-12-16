@@ -3,10 +3,10 @@ import { getLayoutForEditing } from '@hoopers-club/core/layouts/queries.server';
 import { getImage } from '@hoopers-club/core/media/queries.server';
 import { imageUrl } from '@hoopers-club/core/media/urls';
 import { PageError } from '@hoopers-club/core/pages/errors';
-import { updatePage } from '@hoopers-club/core/pages/mutations.server';
+import { deletePage, updatePage } from '@hoopers-club/core/pages/mutations.server';
 import { getPageForEditing } from '@hoopers-club/core/pages/queries.server';
 import { parsePageForm } from '@hoopers-club/core/pages/schemas';
-import { data } from 'react-router';
+import { data, redirect } from 'react-router';
 
 import { pageFormValues } from '~/features/pages/form-values';
 import { pageActionError, pageErrorMessage, pageErrorStatus } from '~/features/pages/page-errors';
@@ -72,6 +72,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       `Hériter du parent (${scopeLabel(editable.inherited.scopeId, names)})`,
     ),
     canPublish: editable.canPublish,
+    canDelete: editable.canDelete,
+    hasChildren: editable.hasChildren,
     publicationState: publicationState(page, new Date()),
     notice: new URL(request.url).searchParams.has('creee') ? 'La page a été créée.' : undefined,
   };
@@ -81,7 +83,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   const { actor } = await requireRole(request, 'editor');
 
   try {
-    const { input, layout } = parsePageForm(await request.formData());
+    const form = await request.formData();
+    if (form.get('intent') === 'delete') {
+      await deletePage(database.db, actor, params.id);
+      return redirect('/admin/pages?deleted=1');
+    }
+    const { input, layout } = parsePageForm(form);
     await updatePage(database.db, actor, params.id, input, layout);
     return { ok: true, message: 'La page a été enregistrée.' };
   } catch (error) {
@@ -109,6 +116,8 @@ export default function EditPage({ loaderData, actionData }: Route.ComponentProp
       roles={loaderData.roles}
       scopeChoices={loaderData.scopeChoices}
       canPublish={loaderData.canPublish}
+      canDelete={loaderData.canDelete}
+      hasChildren={loaderData.hasChildren}
       publicationState={loaderData.publicationState}
       publicPath={loaderData.publicPath}
       {...(loaderData.notice ? { notice: loaderData.notice } : {})}

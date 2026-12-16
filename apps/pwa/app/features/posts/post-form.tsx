@@ -18,6 +18,7 @@ import { type FormEvent, type ReactElement, useCallback, useState } from 'react'
 import { Form, Link, useBlocker, useNavigation } from 'react-router';
 
 import { BackButton } from '~/components/back-button';
+import { DeleteItemButton } from '~/components/delete-item-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,7 +28,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '~/components/ui/alert-dialog';
 import { Button } from '~/components/ui/button';
 import { Callout } from '~/components/ui/callout';
@@ -270,11 +270,20 @@ export function PostForm({
               {mode === 'create' ? 'Nouvel article' : 'Modifier l’article'}
             </h1>
           </div>
-          {publicPath !== undefined && (
-            <Button asChild variant="outline">
-              <Link to={publicPath}>Voir l’article</Link>
-            </Button>
-          )}
+          <div className="flex gap-2">
+            {publicPath !== undefined && (
+              <Button asChild variant="outline">
+                <Link to={publicPath}>Voir l’article</Link>
+              </Button>
+            )}
+            {mode === 'edit' && canDelete && (
+              <DeleteItemButton
+                label="Supprimer l’article"
+                title={`Supprimer l’article « ${values.title} » ?`}
+                description="Cette action est définitive : l’article et sa mise en page sont supprimés."
+              />
+            )}
+          </div>
         </div>
 
         <Callout>
@@ -614,35 +623,6 @@ export function PostForm({
           </AlertDialogContent>
         </AlertDialog>
       </Form>
-
-      {mode === 'edit' && canDelete && (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button type="button" variant="destructive" className="justify-self-start">
-              Supprimer l’article
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <Form method="post">
-              <input type="hidden" name="intent" value="delete" />
-              <AlertDialogHeader>
-                <AlertDialogTitle>Supprimer l’article « {values.title} » ?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Cette action est définitive : l’article et sa mise en page sont supprimés.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter className="mt-4">
-                <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
-                <AlertDialogAction asChild>
-                  <Button type="submit" variant="destructive">
-                    Supprimer l’article
-                  </Button>
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </Form>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
     </div>
   );
 }

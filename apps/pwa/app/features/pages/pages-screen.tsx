@@ -28,6 +28,7 @@ import {
 } from '~/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 import { useActionToast } from '~/hooks/use-action-toast';
+import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { applyPlacement, moveEffects, PAGE_TREE, type Placement } from './page-drop';
 import { audienceLabel, publicationState, publicationWindow, scopeLabel } from './publication';
@@ -44,6 +45,8 @@ type PagesScreenProps = {
   canCreate: boolean;
   /** The time the list was built at: the "Programmée" and "Expirée" states depend on it. */
   now: Date;
+  /** Whether a page was just deleted from its own screen (`?deleted=1`). */
+  deleted?: boolean;
   result: PagesActionData;
 };
 
@@ -60,8 +63,16 @@ const DRAG_LABELS: SortableTreeLabels = {
   cancelled: (title) => `Déplacement de « ${title} » annulé.`,
 };
 
-export function PagesScreen({ items, scopeLabels, canCreate, now, result }: PagesScreenProps) {
+export function PagesScreen({
+  items,
+  scopeLabels,
+  canCreate,
+  now,
+  deleted = false,
+  result,
+}: PagesScreenProps) {
   useActionToast(result);
+  useFlashToast(deleted ? 'La page a été supprimée.' : null, 'deleted');
   const names = new Map(Object.entries(scopeLabels));
   const submit = useSubmit();
   const navigation = useNavigation();

@@ -357,6 +357,14 @@ describe('PostForm', () => {
     expect(posted[0]).toEqual({ intent: 'delete' });
   });
 
+  it('puts the delete icon button after the link to the post', () => {
+    renderForm({ publicPath: '/blog/victoire-u13' });
+
+    const link = screen.getByRole('link', { name: 'Voir l’article' });
+    const button = screen.getByRole('button', { name: 'Supprimer l’article' });
+    expect(link.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('has no delete button for someone who cannot delete, nor on a new post', () => {
     renderForm({ canDelete: false });
     expect(screen.queryByRole('button', { name: 'Supprimer l’article' })).not.toBeInTheDocument();
