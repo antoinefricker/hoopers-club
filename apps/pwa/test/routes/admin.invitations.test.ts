@@ -97,7 +97,14 @@ describe('invitations loader', () => {
     const data = await loader({ request } as never);
 
     expect(requireRole).toHaveBeenCalledWith(request, 'manager');
-    expect(listInvitations).toHaveBeenCalledWith(db, 'me', { page: 2 });
+    expect(listInvitations).toHaveBeenCalledWith(db, 'me', {
+      query: '',
+      role: undefined,
+      scope: undefined,
+      page: 2,
+    });
+    expect(data.filters).toEqual({ query: '', role: '', scope: '' });
+    expect(data.scopes).toEqual([{ id: S1, label: 'Partenaires' }]);
     expect(data).toMatchObject({ total: 21, page: 2, pageSize: 20 });
     expect(data.invitations).toEqual([
       expect.objectContaining({
@@ -116,6 +123,56 @@ describe('invitations loader', () => {
       { value: 'global', label: 'Global' },
       { value: S1, label: 'Partenaires' },
     ]);
+  });
+
+  it('passes the search, the role and the scope to the list', async () => {
+    vi.mocked(listInvitations).mockResolvedValue({
+      total: 0,
+      page: 1,
+      pageSize: 20,
+      invitations: [],
+    } as never);
+    const request = new Request(
+      `http://localhost:5173/admin/invitations?q=%20coach%20&role=editor&perimetre=${S1}`,
+    );
+
+    const data = await loader({ request } as never);
+
+    expect(listInvitations).toHaveBeenCalledWith(db, 'me', {
+      query: 'coach',
+      role: 'editor',
+      scope: S1,
+      page: 1,
+    });
+    expect(data.filters).toEqual({ query: 'coach', role: 'editor', scope: S1 });
+  });
+
+  it('keeps the global scope, and ignores a role or a scope that does not exist', async () => {
+    vi.mocked(listInvitations).mockResolvedValue({
+      total: 0,
+      page: 1,
+      pageSize: 20,
+      invitations: [],
+    } as never);
+
+    await loader({
+      request: new Request('http://localhost:5173/admin/invitations?perimetre=global'),
+    } as never);
+    expect(listInvitations).toHaveBeenLastCalledWith(
+      db,
+      'me',
+      expect.objectContaining({ scope: 'global' }),
+    );
+
+    const data = await loader({
+      request: new Request('http://localhost:5173/admin/invitations?role=owner&perimetre=nope'),
+    } as never);
+    expect(listInvitations).toHaveBeenLastCalledWith(
+      db,
+      'me',
+      expect.objectContaining({ role: undefined, scope: undefined }),
+    );
+    expect(data.filters).toMatchObject({ role: '', scope: '' });
   });
 
   it('lets the guard through', async () => {
