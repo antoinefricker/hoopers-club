@@ -343,8 +343,8 @@ export function PageForm({
 
           <TabsContent value="publication" forceMount data-tab="publication" className={tabContent}>
             <div className="grid gap-4">
-              <div className="grid gap-4 sm:grid-cols-4">
-                <div className="grid content-start gap-2">
+              <div className="grid gap-4 sm:grid-cols-12">
+                <div className="grid content-start gap-2 sm:col-span-2">
                   <Label htmlFor="page-status">État</Label>
                   <NativeSelect
                     id="page-status"
@@ -367,49 +367,7 @@ export function PageForm({
                     />
                   )}
                 </div>
-                <div className="grid content-start gap-2 sm:col-start-3">
-                  <Label htmlFor="page-start">Publier à partir du</Label>
-                  <Input
-                    id="page-start"
-                    type="datetime-local"
-                    name={canPublish ? 'publicationStartDate' : undefined}
-                    defaultValue={values.publicationStartDate}
-                    disabled={!canPublish}
-                  />
-                  {!canPublish && (
-                    <input
-                      type="hidden"
-                      name="publicationStartDate"
-                      value={values.publicationStartDate}
-                    />
-                  )}
-                </div>
-                <div className="grid content-start gap-2">
-                  <Label htmlFor="page-end">Retirer à partir du</Label>
-                  <Input
-                    id="page-end"
-                    type="datetime-local"
-                    name={canPublish ? 'publicationEndDate' : undefined}
-                    defaultValue={values.publicationEndDate}
-                    disabled={!canPublish}
-                  />
-                  {!canPublish && (
-                    <input
-                      type="hidden"
-                      name="publicationEndDate"
-                      value={values.publicationEndDate}
-                    />
-                  )}
-                </div>
-              </div>
-              {!canPublish && (
-                <p className="text-xs text-muted-foreground">
-                  Seul un gestionnaire peut publier ou retirer une page.
-                </p>
-              )}
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="grid content-start gap-2">
+                <div className="grid content-start gap-2 sm:col-span-3 sm:col-start-7">
                   <Label htmlFor="page-scope">Périmètre</Label>
                   {scopeChoices ? (
                     <NativeSelect
@@ -445,8 +403,7 @@ export function PageForm({
                     </>
                   )}
                 </div>
-
-                <div className="grid content-start gap-2">
+                <div className="grid content-start gap-2 sm:col-span-3">
                   <Label htmlFor="page-role">Visible par</Label>
                   <NativeSelect
                     id="page-role"
@@ -463,6 +420,47 @@ export function PageForm({
                   </NativeSelect>
                 </div>
               </div>
+              <div className="grid gap-4 sm:grid-cols-12">
+                <div className="grid content-start gap-2 sm:col-span-2">
+                  <Label htmlFor="page-start">Publier à partir du</Label>
+                  <Input
+                    id="page-start"
+                    type="datetime-local"
+                    name={canPublish ? 'publicationStartDate' : undefined}
+                    defaultValue={values.publicationStartDate}
+                    disabled={!canPublish}
+                  />
+                  {!canPublish && (
+                    <input
+                      type="hidden"
+                      name="publicationStartDate"
+                      value={values.publicationStartDate}
+                    />
+                  )}
+                </div>
+                <div className="grid content-start gap-2 sm:col-span-2">
+                  <Label htmlFor="page-end">Retirer à partir du</Label>
+                  <Input
+                    id="page-end"
+                    type="datetime-local"
+                    name={canPublish ? 'publicationEndDate' : undefined}
+                    defaultValue={values.publicationEndDate}
+                    disabled={!canPublish}
+                  />
+                  {!canPublish && (
+                    <input
+                      type="hidden"
+                      name="publicationEndDate"
+                      value={values.publicationEndDate}
+                    />
+                  )}
+                </div>
+              </div>
+              {!canPublish && (
+                <p className="text-xs text-muted-foreground">
+                  Seul un gestionnaire peut publier ou retirer une page.
+                </p>
+              )}
             </div>
           </TabsContent>
 
