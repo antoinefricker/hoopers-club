@@ -40,7 +40,8 @@ import { useFlashToast } from '~/hooks/use-flash-toast';
 import { ROLE_LABELS } from '../access/roles';
 import { ImagePicker, type PickedImage } from '../layouts/image-picker';
 import { LayoutEditor } from '../layouts/layout-editor';
-import { suggestSlug } from '../pages/publication';
+import { type PublicationState, suggestSlug } from '../pages/publication';
+import { PublicationBadge } from '../pages/publication-badge';
 
 /** The fields of the form, as the strings the inputs hold. */
 export type PostFormValues = {
@@ -90,6 +91,8 @@ type PostFormProps = {
   roles: Role[];
   /** Whether the person may change the status and the dates (a manager). */
   canPublish: boolean;
+  /** The state of the post as saved, shown beside the publication tab; a new post is a draft. */
+  publicationState?: PublicationState;
   /** Whether the person may delete the post. */
   canDelete?: boolean;
   /** The preview of the first public text, shown as the placeholder of an empty excerpt. */
@@ -192,6 +195,7 @@ export function PostForm({
   canChangeScope,
   roles,
   canPublish,
+  publicationState = 'draft',
   canDelete = false,
   derivedExcerpt,
   publicPath,
@@ -280,6 +284,9 @@ export function PostForm({
               {TABS.map((item) => (
                 <TabsTrigger key={item.value} value={item.value}>
                   {item.label}
+                  {item.value === 'publication' && (
+                    <PublicationBadge compact masculine state={publicationState} />
+                  )}
                 </TabsTrigger>
               ))}
             </TabsList>

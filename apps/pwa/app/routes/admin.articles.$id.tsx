@@ -8,6 +8,7 @@ import { getPostForEditing } from '@hoopers-club/core/posts/queries.server';
 import { parsePostForm } from '@hoopers-club/core/posts/schemas';
 import { data, redirect } from 'react-router';
 
+import { publicationState } from '~/features/pages/publication';
 import { postFormValues } from '~/features/posts/form-values';
 import { postActionError, postErrorMessage, postErrorStatus } from '~/features/posts/post-errors';
 import { PostForm } from '~/features/posts/post-form';
@@ -67,6 +68,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     canChangeScope: editable.canChangeScope,
     roles: selectablePostRoles(actor, post.scopeId),
     canPublish: editable.canPublish,
+    publicationState: publicationState(post, new Date()),
     canDelete: editable.canDelete,
     derivedExcerpt,
     publicPath: `/blog/${post.slug}`,
@@ -109,6 +111,7 @@ export default function EditPost({ loaderData, actionData }: Route.ComponentProp
       canChangeScope={loaderData.canChangeScope}
       roles={loaderData.roles}
       canPublish={loaderData.canPublish}
+      publicationState={loaderData.publicationState}
       canDelete={loaderData.canDelete}
       derivedExcerpt={loaderData.derivedExcerpt}
       publicPath={loaderData.publicPath}

@@ -416,18 +416,32 @@ describe('PageForm', () => {
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Page',
-      'Publication et accès',
+      'Publication et accèsBrouillon',
       'Référencement et partage',
     ]);
     tabs.forEach((tab) => expect(tab).toHaveAttribute('aria-selected', 'false'));
     expect(panel('Titre')).toHaveAttribute('data-state', 'inactive');
 
-    await user.click(screen.getByRole('tab', { name: 'Publication et accès' }));
+    await user.click(screen.getByRole('tab', { name: /^Publication et accès/ }));
     expect(panel('Périmètre')).toHaveAttribute('data-state', 'active');
     expect(panel('Titre')).toHaveAttribute('data-state', 'inactive');
 
     await user.click(screen.getByRole('tab', { name: 'Référencement et partage' }));
     expect(panel('Description')).toHaveAttribute('data-state', 'active');
+  });
+
+  it('shows the saved publication state beside the publication tab', () => {
+    renderForm({ publicationState: 'scheduled' });
+
+    const tab = screen.getByRole('tab', { name: /^Publication et accès/ });
+    expect(within(tab).getByText('Programmée')).toBeInTheDocument();
+  });
+
+  it('shows a new page as a draft beside the publication tab', () => {
+    renderForm();
+
+    const tab = screen.getByRole('tab', { name: /^Publication et accès/ });
+    expect(within(tab).getByText('Brouillon')).toBeInTheDocument();
   });
 
   it('opens the Page tab for a new page', () => {

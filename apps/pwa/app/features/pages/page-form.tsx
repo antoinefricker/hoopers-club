@@ -41,7 +41,8 @@ import { ROLE_LABELS } from '../access/roles';
 import { ImagePicker, type PickedImage } from '../layouts/image-picker';
 import { LayoutEditor } from '../layouts/layout-editor';
 import type { ScopeChoiceOption } from './page-options';
-import { audienceLabel, scopeLabel, suggestSlug } from './publication';
+import { audienceLabel, type PublicationState, scopeLabel, suggestSlug } from './publication';
+import { PublicationBadge } from './publication-badge';
 
 /** The fields of the form, as the strings the inputs hold. */
 export type PageFormValues = {
@@ -95,6 +96,8 @@ type PageFormProps = {
   scopeChoices: ScopeChoiceOption[] | null;
   /** Whether the person may change the status and the dates (a manager). */
   canPublish: boolean;
+  /** The state of the page as saved, shown beside the publication tab; a new page is a draft. */
+  publicationState?: PublicationState;
   /** The public address, for the link to the page. */
   publicPath?: string;
   /** A confirmation to show above the form, like "La page a été créée.". */
@@ -145,6 +148,7 @@ export function PageForm({
   roles,
   scopeChoices,
   canPublish,
+  publicationState = 'draft',
   publicPath,
   notice,
   result,
@@ -245,6 +249,9 @@ export function PageForm({
             {TABS.map((item) => (
               <TabsTrigger key={item.value} value={item.value}>
                 {item.label}
+                {item.value === 'publication' && (
+                  <PublicationBadge compact state={publicationState} />
+                )}
               </TabsTrigger>
             ))}
           </TabsList>

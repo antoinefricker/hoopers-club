@@ -12,7 +12,7 @@ import { pageFormValues } from '~/features/pages/form-values';
 import { pageActionError, pageErrorMessage, pageErrorStatus } from '~/features/pages/page-errors';
 import { PageForm } from '~/features/pages/page-form';
 import { selectablePageRoles, selectableScopeChoices } from '~/features/pages/page-options';
-import { scopeLabel } from '~/features/pages/publication';
+import { publicationState, scopeLabel } from '~/features/pages/publication';
 import { database } from '~/lib/db.server';
 import { requireRole } from '~/lib/session.server';
 import { storage } from '~/lib/storage.server';
@@ -72,6 +72,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       `Hériter du parent (${scopeLabel(editable.inherited.scopeId, names)})`,
     ),
     canPublish: editable.canPublish,
+    publicationState: publicationState(page, new Date()),
     notice: new URL(request.url).searchParams.has('creee') ? 'La page a été créée.' : undefined,
   };
 }
@@ -108,6 +109,7 @@ export default function EditPage({ loaderData, actionData }: Route.ComponentProp
       roles={loaderData.roles}
       scopeChoices={loaderData.scopeChoices}
       canPublish={loaderData.canPublish}
+      publicationState={loaderData.publicationState}
       publicPath={loaderData.publicPath}
       {...(loaderData.notice ? { notice: loaderData.notice } : {})}
       result={actionData}
