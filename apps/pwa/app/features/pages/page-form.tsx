@@ -15,6 +15,7 @@ import type {
   ParentOption,
   PublicationStatus,
 } from '@hoopers-club/core/pages/types';
+import { ChevronLeft } from 'lucide-react';
 import { type FormEvent, type ReactElement, useCallback, useState } from 'react';
 import { Form, Link, useBlocker, useNavigation } from 'react-router';
 
@@ -228,19 +229,21 @@ export function PageForm({
       <input type="hidden" name="expectedVersion" value={values.version} />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="text-3xl font-bold">
-          {mode === 'create' ? 'Nouvelle page' : 'Modifier la page'}
-        </h1>
-        <div className="flex gap-2">
-          <Button asChild variant="outline">
-            <Link to="/admin/pages">Retour à la liste</Link>
+        <div className="flex items-center gap-3">
+          <Button asChild variant="outline" size="icon-lg">
+            <Link to="/admin/pages" aria-label="Retour à la liste" title="Retour à la liste">
+              <ChevronLeft className="size-6" aria-hidden="true" />
+            </Link>
           </Button>
-          {publicPath !== undefined && (
-            <Button asChild variant="outline">
-              <Link to={publicPath}>Voir la page</Link>
-            </Button>
-          )}
+          <h1 className="text-3xl font-bold">
+            {mode === 'create' ? 'Nouvelle page' : 'Modifier la page'}
+          </h1>
         </div>
+        {publicPath !== undefined && (
+          <Button asChild variant="outline">
+            <Link to={publicPath}>Voir la page</Link>
+          </Button>
+        )}
       </div>
 
       <Callout>
