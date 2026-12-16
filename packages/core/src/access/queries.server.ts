@@ -1,9 +1,21 @@
 import { type Database, schema } from '@hoopers-club/db';
-import { and, asc, count, eq, ilike, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNull,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 
 import { canInviteWith, canManageInvitation, roleRank } from './rules';
 import { hashToken } from './tokens';
-import type { Actor, Assignment } from './types';
+import type { Actor, AssignableRole, Assignment } from './types';
 
 const {
   user,
@@ -88,6 +100,10 @@ export async function getUser(db: Executor, userId: string): Promise<UserSummary
 export type ListUsersOptions = {
   /** Matches the name or the email, partially and whatever the case. */
   query?: string;
+  /** Keeps the users who hold this role. */
+  role?: AssignableRole;
+  /** Keeps the users who hold an assignment on this scope id, or a global one with `'global'`. */
+  scope?: string;
   /** 1-based. */
   page?: number;
   pageSize?: number;
@@ -110,9 +126,30 @@ export async function listUsers(db: Executor, options: ListUsersOptions = {}): P
   const pageSize = Math.max(1, Math.floor(options.pageSize ?? DEFAULT_PAGE_SIZE));
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const query = options.query?.trim();
-  const where = query
+  const search = query
     ? or(ilike(user.name, likePattern(query)), ilike(user.email, likePattern(query)))
     : undefined;
+  // The role and the scope must be met by the same assignment, so they share one subquery.
+  const assignmentFilter =
+    options.role || options.scope
+      ? exists(
+          db
+            .select({ one: sql`1` })
+            .from(roleAssignments)
+            .where(
+              and(
+                eq(roleAssignments.userId, user.id),
+                options.role ? eq(roleAssignments.role, options.role) : undefined,
+                options.scope === 'global'
+                  ? isNull(roleAssignments.scopeId)
+                  : options.scope
+                    ? eq(roleAssignments.scopeId, options.scope)
+                    : undefined,
+              ),
+            ),
+        )
+      : undefined;
+  const where = and(search, assignmentFilter);
 
   const [counted] = await db.select({ total: count() }).from(user).where(where);
   const total = counted?.total ?? 0;

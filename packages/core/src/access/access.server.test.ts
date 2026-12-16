@@ -212,6 +212,67 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         expect(result.page).toBe(1);
         expect(result.users[0]!.assignments).toHaveLength(2);
       });
+
+      describe('filters', () => {
+        /** The ids of a filtered list, restricted to this run's users by a search on the prefix. */
+        async function idsOf(
+          prefix: string,
+          filters: { role?: Assignment['role']; scope?: string },
+        ) {
+          const result = await listUsers(db, { query: `${prefix}-`, ...filters });
+          return result.users.map((u) => u.id.replace(`-${suffix}`, ''));
+        }
+
+        it('keeps the users who hold a role, wherever it is', async () => {
+          const scopeId = await createTestScope('f-role');
+          await createUser('f1-editor', [on('editor', scopeId)]);
+          await createUser('f1-manager', [global('manager')]);
+          await createUser('f1-none');
+
+          expect(await idsOf('f1', { role: 'editor' })).toEqual(['f1-editor']);
+          expect(await idsOf('f1', { role: 'manager' })).toEqual(['f1-manager']);
+        });
+
+        it('keeps the users who hold an assignment on a scope, or a global one', async () => {
+          const scopeId = await createTestScope('f-scope');
+          const otherId = await createTestScope('f-other');
+          await createUser('f2-on', [on('member', scopeId)]);
+          await createUser('f2-other', [on('member', otherId)]);
+          await createUser('f2-global', [global('manager')]);
+
+          expect(await idsOf('f2', { scope: scopeId })).toEqual(['f2-on']);
+          expect(await idsOf('f2', { scope: 'global' })).toEqual(['f2-global']);
+        });
+
+        it('matches the role and the scope on the same assignment', async () => {
+          const scopeId = await createTestScope('f-pair');
+          const otherId = await createTestScope('f-pair-other');
+          await createUser('f3-pair', [on('editor', scopeId)]);
+          await createUser('f3-split', [on('editor', otherId), on('member', scopeId)]);
+
+          expect(await idsOf('f3', { role: 'editor', scope: scopeId })).toEqual(['f3-pair']);
+        });
+
+        it('lists a user once and keeps the total and the pages right', async () => {
+          const scopeId = await createTestScope('f-once');
+          const otherId = await createTestScope('f-once-other');
+          await createUser('f4-a', [on('editor', scopeId), on('editor', otherId)]);
+          await createUser('f4-b', [on('editor', scopeId)]);
+          await createUser('f4-c', [on('editor', scopeId)]);
+
+          const first = await listUsers(db, { query: 'f4-', role: 'editor', pageSize: 2 });
+          const second = await listUsers(db, {
+            query: 'f4-',
+            role: 'editor',
+            pageSize: 2,
+            page: 2,
+          });
+
+          expect(first).toMatchObject({ total: 3 });
+          expect(first.users).toHaveLength(2);
+          expect(second.users).toHaveLength(1);
+        });
+      });
     });
 
     it('lists scopes by label with what uses each', async () => {
