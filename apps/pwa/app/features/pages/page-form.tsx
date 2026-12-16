@@ -383,7 +383,6 @@ export function PageForm({
                       value={values.publicationStartDate}
                     />
                   )}
-                  <p className="text-xs text-muted-foreground">Dates et heures de Paris.</p>
                 </div>
                 <div className="grid content-start gap-2">
                   <Label htmlFor="page-end">Retirer à partir du</Label>
