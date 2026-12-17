@@ -27,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
@@ -169,7 +170,6 @@ export function InvitationsScreen({
               <TableHead>Rôle</TableHead>
               <TableHead>Invitée par</TableHead>
               <TableHead>Expire le</TableHead>
-              <TableHead>État</TableHead>
               <TableHead className="w-px text-right">
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -193,11 +193,22 @@ export function InvitationsScreen({
                   )}
                 </TableCell>
                 <TableCell>{invitation.inviterName ?? '—'}</TableCell>
-                <TableCell>{formatDate(invitation.expiresAt)}</TableCell>
                 <TableCell>
-                  <Badge variant={invitation.status === 'expired' ? 'destructive' : 'secondary'}>
-                    {invitation.status === 'expired' ? 'Expirée' : 'En attente'}
-                  </Badge>
+                  {invitation.status === 'expired' ? (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="font-bold text-destructive">
+                            {formatDate(invitation.expiresAt)}
+                            <span className="sr-only"> (expirée)</span>
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent>Expirée</TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  ) : (
+                    formatDate(invitation.expiresAt)
+                  )}
                 </TableCell>
                 <TableCell className="w-px">
                   <div className="flex justify-end gap-2">
