@@ -3,6 +3,7 @@ import {
   and,
   asc,
   count,
+  desc,
   eq,
   exists,
   ilike,
@@ -16,7 +17,14 @@ import {
 
 import { canInviteWith, canManageInvitation, roleRank } from './rules';
 import { hashToken } from './tokens';
-import type { Actor, AssignableRole, Assignment } from './types';
+import {
+  type Actor,
+  type AssignableRole,
+  type Assignment,
+  defaultSortDirection,
+  type InvitationSort,
+  type SortDirection,
+} from './types';
 
 const {
   user,
@@ -348,6 +356,19 @@ function withStatus(
   };
 }
 
+/** The `order by` of the list: a missing sender goes last, whatever the direction. */
+function invitationOrder(sort: InvitationSort = 'expiration', direction?: SortDirection) {
+  const column =
+    sort === 'email'
+      ? sql`lower(${invitations.email})`
+      : sort === 'inviter'
+        ? sql`lower(${user.name})`
+        : sql`${invitations.expiresAt}`;
+  return (direction ?? defaultSortDirection(sort)) === 'asc'
+    ? sql`${column} asc nulls last`
+    : sql`${column} desc nulls last`;
+}
+
 export type ListInvitationsOptions = {
   /** Matches the email, partially and whatever the case. */
   query?: string;
@@ -355,6 +376,10 @@ export type ListInvitationsOptions = {
   role?: AssignableRole;
   /** Keeps the invitations that give a role on this scope id, or a global one with `'global'`. */
   scope?: string;
+  /** The column to sort by. Latest expiry first by default. */
+  sort?: InvitationSort;
+  /** Defaults to the natural one of the column: see `defaultSortDirection`. */
+  direction?: SortDirection;
   /** 1-based. */
   page?: number;
   pageSize?: number;
@@ -370,7 +395,8 @@ export type InvitationsPage = {
 };
 
 /**
- * The invitations that are not accepted yet and that this user may manage, oldest first and paged:
+ * The invitations that are not accepted yet and that this user may manage, by default latest expiry first
+ * (so the newest or the most recently resent first), and paged:
  * a global manager sees them all, a scoped manager the ones they sent and the ones on their scopes.
  * What a person may manage is decided by the access rules, not by SQL, so the rows are filtered
  * before they are paged.
@@ -398,7 +424,7 @@ export async function listInvitations(
         query ? ilike(invitations.email, likePattern(query)) : undefined,
       ),
     )
-    .orderBy(asc(invitations.createdAt));
+    .orderBy(invitationOrder(options.sort, options.direction), desc(invitations.createdAt));
   const assignmentsById = await invitationAssignmentsOf(
     db,
     rows.map((row) => row.id),
