@@ -4,12 +4,14 @@ import type { ComponentProps } from 'react';
 import { createRoutesStub } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { accountPageData } from '~/lib/account.server';
 import { requireRole } from '~/lib/session.server';
 
 import { loader as adminLoader } from '../../app/routes/admin';
 import Dashboard, { loader as dashboardLoader } from '../../app/routes/admin._index';
 
 vi.mock('~/lib/session.server', () => ({ requireRole: vi.fn() }));
+vi.mock('~/lib/account.server', () => ({ accountPageData: vi.fn() }));
 vi.mock('~/lib/db.server', () => ({ database: { db: {} } }));
 vi.mock('@hoopers-club/core/dashboard/queries.server', () => ({ countDashboardFigures: vi.fn() }));
 
@@ -32,6 +34,11 @@ function signedInAs(
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(countDashboardFigures).mockResolvedValue({});
+  vi.mocked(accountPageData).mockResolvedValue({
+    user: { name: 'Camille', email: 'camille@club.example' },
+    roles: ['Éditeur · global'],
+    emailConfirmed: false,
+  });
 });
 
 describe('admin layout loader', () => {
@@ -90,7 +97,7 @@ describe('dashboard', () => {
     expect(requireRole).toHaveBeenCalledWith(request, 'editor');
   });
 
-  it('offers an editor the site, the pages, the posts and the media library', async () => {
+  it('offers an editor the site, their account, the pages, the posts and the media library', async () => {
     signedInAs([{ role: 'editor', scopeId: null }]);
 
     await renderDashboard();
@@ -98,11 +105,15 @@ describe('dashboard', () => {
     expect(screen.getByRole('heading', { name: 'Tableau de bord' })).toBeInTheDocument();
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/',
+      '/admin/compte',
       '/admin/pages',
       '/admin/articles',
       '/admin/medias',
     ]);
     expect(screen.getByRole('heading', { name: 'Accéder au site' })).toBeInTheDocument();
+    const account = screen.getByRole('link', { name: /Votre compte/ });
+    expect(within(account).getByText('Camille')).toBeInTheDocument();
+    expect(within(account).getByText('Éditeur · global')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Médias' })).toBeInTheDocument();
   });
 
@@ -154,6 +165,7 @@ describe('dashboard', () => {
     const links = screen.getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/',
+      '/admin/compte',
       '/admin/pages',
       '/admin/articles',
       '/admin/categories',
@@ -162,7 +174,7 @@ describe('dashboard', () => {
       '/admin/utilisateurs',
       '/admin/invitations',
     ]);
-    expect(within(links[6]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
+    expect(within(links[7]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
     // The cards are grouped under the titles of the menu.
     expect(screen.getByRole('heading', { level: 2, name: 'Contenus' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Accès' })).toBeInTheDocument();
@@ -175,6 +187,7 @@ describe('dashboard', () => {
 
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/',
+      '/admin/compte',
       '/admin/pages',
       '/admin/articles',
       '/admin/categories',

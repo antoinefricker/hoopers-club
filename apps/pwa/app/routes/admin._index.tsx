@@ -1,11 +1,15 @@
 import { countDashboardFigures } from '@hoopers-club/core/dashboard/queries.server';
 import type { LucideIcon } from 'lucide-react';
+import { UserRound } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { Badge } from '~/components/ui/badge';
 import { Card, CardDescription, CardTitle } from '~/components/ui/card';
 import { figureText, isFigure } from '~/features/admin/figures';
 import { adminIcons, siteIcon } from '~/features/admin/icons';
 import { adminNavigation, type AdminNavItem, adminPermissions } from '~/features/admin/navigation';
+import { accountPageData } from '~/lib/account.server';
 import { database } from '~/lib/db.server';
 import { requireRole } from '~/lib/session.server';
 
@@ -16,14 +20,16 @@ export function meta(_args: Route.MetaArgs) {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const { actor } = await requireRole(request, 'editor');
+  const access = await requireRole(request, 'editor');
+  const { actor } = access;
   const permissions = adminPermissions(actor);
   const figures = await countDashboardFigures(database.db, actor, permissions);
-  return { permissions, figures };
+  const { user, roles } = await accountPageData(access, request);
+  return { permissions, figures, account: { name: user.name, roles } };
 }
 
-// Every editor sees this card first, alone on its row, whatever the sections they manage.
-// It is not in the navigation.
+// Every editor sees this card first, on half of its row (the account card takes the other half),
+// whatever the sections they manage. It is not in the navigation.
 const siteCard = {
   key: 'site',
   label: 'Accéder au site',
@@ -45,6 +51,8 @@ type DashboardCard = Pick<AdminNavItem, 'label' | 'to' | 'description'> & {
   icon: LucideIcon;
   /** How many there are, as a short phrase, for the sections that count. */
   figure?: string;
+  /** Extra content under the description, for the cards that are not a section. */
+  extra?: ReactNode;
 };
 
 function DashboardLink({ item }: { item: DashboardCard }) {
@@ -63,6 +71,7 @@ function DashboardLink({ item }: { item: DashboardCard }) {
           </CardTitle>
           <CardDescription>{item.description}</CardDescription>
           {item.figure ? <p className="text-sm font-medium">{item.figure}</p> : null}
+          {item.extra}
         </div>
       </Card>
     </Link>
@@ -87,10 +96,30 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
     items: sections.filter((item) => item.section === section),
   }));
 
+  const accountCard: DashboardCard = {
+    key: 'account',
+    label: 'Votre compte',
+    to: '/admin/compte',
+    icon: UserRound,
+    description: loaderData.account.name,
+    extra: (
+      <div className="flex flex-wrap items-center gap-1">
+        {loaderData.account.roles.map((role) => (
+          <Badge key={role} variant="secondary">
+            {role}
+          </Badge>
+        ))}
+      </div>
+    ),
+  };
+
   return (
     <div className="grid gap-6">
       <h1 className="text-3xl font-bold">Tableau de bord</h1>
-      <DashboardLink item={siteCard} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <DashboardLink item={siteCard} />
+        <DashboardLink item={accountCard} />
+      </div>
       {groups.map((group) => (
         <section key={group.section ?? 'other'} className="grid gap-4">
           {group.section ? <h2 className="text-lg font-semibold">{group.section}</h2> : null}
