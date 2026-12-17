@@ -2,8 +2,10 @@ import { MAX_BIO_LENGTH, MAX_NAME_LENGTH } from '@hoopers-club/core/access/schem
 import { Form } from 'react-router';
 
 import { BackButton } from '~/components/back-button';
+import { HelpDialog } from '~/components/help-dialog';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
+import { Callout } from '~/components/ui/callout';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { Textarea } from '~/components/ui/textarea';
@@ -42,59 +44,72 @@ export function UserPage({
   useActionToast(result);
   return (
     <div className="grid gap-8">
-      <div className="flex items-start gap-3">
-        <BackButton to="/admin/utilisateurs" />
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <BackButton to="/admin/utilisateurs" />
           <h1 className="text-3xl font-bold">{user.name}</h1>
-          <p className="text-muted-foreground">
-            {user.email} · compte créé le {formatDate(user.createdAt)}
-          </p>
         </div>
+        <HelpDialog label="Aide sur la fiche utilisateur" title="La fiche utilisateur">
+          Le nom affiché et la bio peuvent être modifiés ici par les gestionnaires et les
+          administrateurs, pour des raisons de modération : par exemple pour retirer un texte
+          inapproprié. L’adresse email et la date de création ne se modifient pas.
+        </HelpDialog>
       </div>
 
-      <section aria-labelledby="profile-title" className="grid gap-4">
-        <h2 id="profile-title" className="text-xl font-semibold">
+      <Callout aria-labelledby="profile-title" className="grid gap-4 p-4">
+        <h2 id="profile-title" className="text-base font-medium">
           Informations
         </h2>
-        {canEditProfile ? (
-          // Keyed on what was saved, so that the fields show it after the save.
-          <Form method="post" key={`${user.name}\n${user.bio}`} className="grid gap-3">
-            <input type="hidden" name="intent" value="save-profile" />
-            <div className="grid gap-2 sm:max-w-sm">
-              <Label htmlFor="user-name">Nom affiché</Label>
-              <Input
-                id="user-name"
-                name="name"
-                defaultValue={user.name}
-                autoComplete="off"
-                required
-                maxLength={MAX_NAME_LENGTH}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="user-bio">Bio</Label>
-              <Textarea
-                id="user-bio"
-                name="bio"
-                defaultValue={user.bio}
-                maxLength={MAX_BIO_LENGTH}
-                recommendedLength={MAX_BIO_LENGTH}
-                showCount
-              />
-            </div>
-            <Button type="submit" className="w-fit">
+        {/* One field per row, then on a 12-column grid from `lg`. Keyed on what was saved, so that
+            the fields show it after the save. */}
+        <Form
+          method="post"
+          key={`${user.name}\n${user.bio}`}
+          className="grid gap-4 lg:grid-cols-12 lg:items-start"
+        >
+          {canEditProfile && <input type="hidden" name="intent" value="save-profile" />}
+          <div className="grid gap-2 lg:col-span-3">
+            <Label htmlFor="user-created-at">Date de création</Label>
+            <Input id="user-created-at" value={formatDate(user.createdAt)} disabled readOnly />
+          </div>
+          <div className="grid gap-2 lg:col-span-6 lg:col-start-1">
+            <Label htmlFor="user-name">Nom affiché</Label>
+            <Input
+              id="user-name"
+              name="name"
+              defaultValue={user.name}
+              autoComplete="off"
+              required
+              maxLength={MAX_NAME_LENGTH}
+              readOnly={!canEditProfile}
+            />
+          </div>
+          <div className="grid gap-2 lg:col-span-6">
+            <Label htmlFor="user-email">Email</Label>
+            <Input id="user-email" type="email" value={user.email} disabled readOnly />
+          </div>
+          <div className="grid gap-2 lg:col-span-12">
+            <Label htmlFor="user-bio">Bio</Label>
+            <Textarea
+              id="user-bio"
+              name="bio"
+              defaultValue={user.bio}
+              maxLength={MAX_BIO_LENGTH}
+              recommendedLength={MAX_BIO_LENGTH}
+              showCount
+              readOnly={!canEditProfile}
+            />
+          </div>
+          {canEditProfile && (
+            <Button type="submit" className="w-fit lg:col-span-12">
               Enregistrer
             </Button>
-          </Form>
-        ) : (
-          <p className={user.bio ? 'whitespace-pre-line' : 'text-muted-foreground'}>
-            {user.bio || 'Aucune bio.'}
-          </p>
-        )}
-      </section>
+          )}
+        </Form>
+      </Callout>
 
-      <section aria-labelledby="roles-title" className="grid gap-4">
-        <h2 id="roles-title" className="text-xl font-semibold">
+      <Callout aria-labelledby="roles-title" className="grid gap-4 p-4">
+        <h2 id="roles-title" className="text-base font-medium">
           Rôles
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -144,7 +159,7 @@ export function UserPage({
             </p>
           )
         )}
-      </section>
+      </Callout>
 
       {canDelete && (
         <DeleteAccountCallout

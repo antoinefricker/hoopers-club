@@ -58,9 +58,11 @@ describe('UserPage', () => {
     renderPage();
 
     expect(screen.getByRole('heading', { name: 'Camille Martin' })).toBeInTheDocument();
-    expect(
-      screen.getByText(/camille@club.example · compte créé le 05\/03\/2026/),
-    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toHaveValue('camille@club.example');
+    expect(screen.getByLabelText('Email')).toBeDisabled();
+    expect(screen.getByLabelText('Date de création')).toHaveValue('05/03/2026');
+    expect(screen.getByLabelText('Date de création')).toBeDisabled();
+    expect(screen.queryByText(/compte créé le/)).not.toBeInTheDocument();
     expect(screen.getByText(/rôle de base « Lecteur »/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Retour à la liste' })).toHaveAttribute(
       'href',
@@ -175,6 +177,20 @@ describe('UserPage', () => {
     expect(await findToast()).toHaveTextContent('Cet utilisateur a un rôle supérieur au vôtre.');
   });
 
+  it('explains in a help dialog that the fields are editable for moderation', async () => {
+    const person = userEvent.setup();
+    renderPage();
+
+    await person.click(screen.getByRole('button', { name: 'Aide sur la fiche utilisateur' }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(within(dialog).getByText('La fiche utilisateur')).toBeInTheDocument();
+    expect(within(dialog).getByText(/pour des raisons de modération/)).toBeInTheDocument();
+
+    await person.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   describe('the name and the bio', () => {
     it('are edited and saved together with the save-profile intent', async () => {
       const person = userEvent.setup();
@@ -200,16 +216,10 @@ describe('UserPage', () => {
     it('are only read when the rules refuse the edit', () => {
       renderPage({ canEditProfile: false });
 
-      expect(screen.getByText('Entraîneur des U13')).toBeInTheDocument();
-      expect(screen.queryByLabelText('Bio')).not.toBeInTheDocument();
-      expect(screen.queryByLabelText('Nom affiché')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Bio')).toHaveValue('Entraîneur des U13');
+      expect(screen.getByLabelText('Bio')).toHaveAttribute('readonly');
+      expect(screen.getByLabelText('Nom affiché')).toHaveAttribute('readonly');
       expect(screen.queryByRole('button', { name: 'Enregistrer' })).not.toBeInTheDocument();
-    });
-
-    it('says when there is none', () => {
-      renderPage({ canEditProfile: false, user: { ...base.user, bio: '' } });
-
-      expect(screen.getByText('Aucune bio.')).toBeInTheDocument();
     });
   });
 
