@@ -1057,9 +1057,9 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       const admin = await makeActor('t-admin', on('admin'));
       const editorA = await makeActor('t-ea', on('editor', scopeA));
       const target = await create(admin, 't-target');
-      await create(admin, 't-same', { parentId: target.page.id, slug: 'same' });
+      await create(admin, 't-same', { parentId: target.page.id, slug: label('same') });
       const mine = await create(admin, 't-mine', {
-        slug: 'same',
+        slug: label('same'),
         scope: { mode: 'scope', scopeId: scopeA },
       });
 
