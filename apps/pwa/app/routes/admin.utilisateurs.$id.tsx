@@ -65,6 +65,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       id: assignment.id,
       value: assignmentValue(assignment),
       label: assignmentLabel(assignment, assignment.scopeLabel),
+      role: assignment.role,
+      scope: assignment.scopeId === null ? null : (assignment.scopeLabel ?? 'périmètre supprimé'),
       canRevoke: canRevoke(actor, target, assignment).allowed,
     })),
     options,

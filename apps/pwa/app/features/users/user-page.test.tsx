@@ -15,8 +15,22 @@ const base: UserPageProps = {
     createdAt: new Date('2026-03-05T10:00:00Z'),
   },
   assignments: [
-    { id: 'a1', value: 'manager:global', label: 'Gestionnaire · global', canRevoke: true },
-    { id: 'a2', value: 'editor:scope-1', label: 'Éditeur · Partenaires', canRevoke: false },
+    {
+      id: 'a1',
+      value: 'manager:global',
+      label: 'Gestionnaire · global',
+      role: 'manager',
+      scope: null,
+      canRevoke: true,
+    },
+    {
+      id: 'a2',
+      value: 'editor:scope-1',
+      label: 'Éditeur · Partenaires',
+      role: 'editor',
+      scope: 'Partenaires',
+      canRevoke: false,
+    },
   ],
   options: [
     { role: 'admin', label: 'Administrateur', scopes: [{ value: 'global', label: 'Global' }] },
@@ -73,8 +87,14 @@ describe('UserPage', () => {
   it('shows every role, but lets one be taken back only when the rules allow it', () => {
     renderPage();
 
-    expect(screen.getByText('Gestionnaire · global')).toBeInTheDocument();
-    expect(screen.getByText('Éditeur · Partenaires')).toBeInTheDocument();
+    // Role badges: blue when global, grey with the scope otherwise.
+    expect(screen.getByText('Gestionnaire').closest('[data-slot="badge"]')).toHaveAttribute(
+      'data-variant',
+      'info',
+    );
+    expect(
+      screen.getByText('Éditeur · Partenaires').closest('[data-slot="badge"]'),
+    ).toHaveAttribute('data-variant', 'secondary');
     expect(
       screen.getByRole('button', { name: 'Retirer le rôle Gestionnaire · global' }),
     ).toBeInTheDocument();

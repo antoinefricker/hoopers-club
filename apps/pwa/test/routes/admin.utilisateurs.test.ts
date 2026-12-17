@@ -263,7 +263,14 @@ describe('user page loader', () => {
 
     expect(values(data)).not.toContain('editor:global');
     expect(data.assignments).toEqual([
-      { id: 'a0', value: 'editor:global', label: 'Éditeur · global', canRevoke: true },
+      {
+        id: 'a0',
+        value: 'editor:global',
+        label: 'Éditeur · global',
+        role: 'editor',
+        scope: null,
+        canRevoke: true,
+      },
     ]);
   });
 

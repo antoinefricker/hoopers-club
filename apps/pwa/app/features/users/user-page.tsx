@@ -1,9 +1,9 @@
 import { MAX_BIO_LENGTH, MAX_NAME_LENGTH } from '@hoopers-club/core/access/schemas';
-import { Form } from 'react-router';
+import type { Role } from '@hoopers-club/core/access/types';
+import { Form, useSubmit } from 'react-router';
 
 import { BackButton } from '~/components/back-button';
 import { HelpDialog } from '~/components/help-dialog';
-import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Callout } from '~/components/ui/callout';
 import { Input } from '~/components/ui/input';
@@ -14,6 +14,7 @@ import { formatDate } from '~/lib/format-date';
 
 import type { AssignmentChoice } from '../access/assignment-choices';
 import { AssignmentsField } from '../access/assignments-field';
+import { RoleBadge } from '../access/role-badge';
 import { DeleteAccountCallout } from '../account/delete-account-callout';
 
 /** What an action answers: a message to show, as a success or as an error. */
@@ -21,8 +22,18 @@ export type UserActionData = { ok: boolean; message: string } | undefined;
 
 export type UserPageProps = {
   user: { id: string; name: string; email: string; bio: string; createdAt: Date | string };
-  /** The roles of the user, with whether the signed-in user may take each one back. */
-  assignments: { id: string; value: string; label: string; canRevoke: boolean }[];
+  /**
+   * The roles of the user: the role and the label of its scope (null when global), the text a
+   * person reads, and whether the signed-in user may take it back.
+   */
+  assignments: {
+    id: string;
+    value: string;
+    label: string;
+    role: Role;
+    scope: string | null;
+    canRevoke: boolean;
+  }[];
   /** The roles, and the scopes of each, the signed-in user may give to this user. */
   options: AssignmentChoice[];
   canDelete: boolean;
@@ -42,6 +53,7 @@ export function UserPage({
   result,
 }: UserPageProps) {
   useActionToast(result);
+  const submit = useSubmit();
   return (
     <div className="grid gap-8">
       <div className="flex items-start justify-between gap-3">
@@ -111,24 +123,23 @@ export function UserPage({
         {assignments.length === 0 ? (
           <p>Aucun rôle supplémentaire.</p>
         ) : (
-          <ul className="grid gap-2">
+          <ul className="flex flex-wrap gap-2">
             {assignments.map((assignment) => (
-              <li key={assignment.id} className="flex items-center gap-3">
-                <Badge variant="secondary">{assignment.label}</Badge>
-                {assignment.canRevoke && (
-                  <Form method="post">
-                    <input type="hidden" name="intent" value="revoke" />
-                    <input type="hidden" name="assignment" value={assignment.value} />
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Retirer le rôle ${assignment.label}`}
-                    >
-                      Retirer
-                    </Button>
-                  </Form>
-                )}
+              <li key={assignment.id}>
+                <RoleBadge
+                  level={assignment.role}
+                  scope={assignment.scope}
+                  removeLabel={`Retirer le rôle ${assignment.label}`}
+                  onRemove={
+                    assignment.canRevoke
+                      ? () =>
+                          submit(
+                            { intent: 'revoke', assignment: assignment.value },
+                            { method: 'post' },
+                          )
+                      : undefined
+                  }
+                />
               </li>
             ))}
           </ul>

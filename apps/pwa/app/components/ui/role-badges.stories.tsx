@@ -68,6 +68,15 @@ export const Roles: Story = {
           )}
         </div>
       </section>
+      <section>
+        <h2 className={title}>Avec bouton supprimer</h2>
+        <div className={cell}>
+          <RoleBadge level="manager" onRemove={() => {}} />
+          <RoleBadge level="editor" scope="Jeunes" onRemove={() => {}} />
+          <RoleBadge level="member" compact onRemove={() => {}} />
+          <RoleBadge level="editor" scope="Partenaires" compact onRemove={() => {}} />
+        </div>
+      </section>
     </div>
   ),
 };
