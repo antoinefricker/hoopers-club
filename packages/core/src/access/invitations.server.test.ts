@@ -13,10 +13,12 @@ import {
   deleteUser,
   INVITATION_VALIDITY_DAYS,
   resendInvitation,
+  revokeExpiredInvitations,
   revokeInvitation,
   updateInvitationAssignments,
 } from './mutations.server';
 import {
+  countExpiredInvitations,
   findInvitationByToken,
   getAssignments,
   getInvitationAssignments,
@@ -293,6 +295,80 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       expect(await codeOf(revokeInvitation(db, editor, own.id))).toBe('insufficient_role');
       expect(await rowOf(elsewhere.id)).toBeDefined();
       expect(await rowOf(plain.id)).toBeDefined();
+    });
+  });
+
+  describe('revokeExpiredInvitations', () => {
+    const past = new Date('2026-01-01T00:00:00Z');
+
+    it('deletes the expired invitations only, and counts them', async () => {
+      const admin = await createUser('rx-admin', [global('admin')]);
+      const old = await createInvitation(
+        db,
+        admin,
+        { email: email('rx-old'), assignments: [] },
+        past,
+      );
+      const fresh = await invite(admin, 'rx-fresh');
+      const accepted = await createInvitation(
+        db,
+        admin,
+        { email: email('rx-done'), assignments: [] },
+        past,
+      );
+      await db
+        .update(invitations)
+        .set({ acceptedAt: new Date('2026-01-02T00:00:00Z') })
+        .where(eq(invitations.id, accepted.id));
+
+      expect(await countExpiredInvitations(db, admin)).toBeGreaterThanOrEqual(1);
+      const deleted = await revokeExpiredInvitations(db, admin);
+
+      expect(deleted).toBeGreaterThanOrEqual(1);
+      expect(await rowOf(old.id)).toBeUndefined();
+      expect(await rowOf(fresh.id)).toBeDefined();
+      expect(await rowOf(accepted.id)).toBeDefined();
+      expect(await countExpiredInvitations(db, admin)).toBe(0);
+    });
+
+    it('only deletes the expired invitations the actor may manage', async () => {
+      const scopeA = await createTestScope('ry-a');
+      const scopeB = await createTestScope('ry-b');
+      const admin = await createUser('ry-admin', [global('admin')]);
+      const scoped = await createUser('ry-scoped', [on('manager', scopeA)]);
+      const own = await createInvitation(
+        db,
+        scoped,
+        { email: email('ry-own'), assignments: [on('editor', scopeA)] },
+        past,
+      );
+      const elsewhere = await createInvitation(
+        db,
+        admin,
+        { email: email('ry-else'), assignments: [on('editor', scopeB)] },
+        past,
+      );
+
+      expect(await countExpiredInvitations(db, scoped)).toBe(1);
+      expect(await revokeExpiredInvitations(db, scoped)).toBe(1);
+
+      expect(await rowOf(own.id)).toBeUndefined();
+      expect(await rowOf(elsewhere.id)).toBeDefined();
+    });
+
+    it('keeps an invitation that is resent before the delete', async () => {
+      const admin = await createUser('rz-admin', [global('admin')]);
+      const created = await createInvitation(
+        db,
+        admin,
+        { email: email('rz-one'), assignments: [] },
+        past,
+      );
+      await resendInvitation(db, admin, created.id);
+
+      await revokeExpiredInvitations(db, admin);
+
+      expect(await rowOf(created.id)).toBeDefined();
     });
   });
 

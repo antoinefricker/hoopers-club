@@ -54,6 +54,7 @@ function renderScreen(
     result?: InvitationsActionData;
     options?: typeof options;
     total?: number;
+    expiredCount?: number;
     page?: number;
     filters?: InvitationFilters;
   } = {},
@@ -69,6 +70,7 @@ function renderScreen(
           scopes={[{ id: 'scope-1', label: 'Partenaires' }]}
           options={overrides.options ?? options}
           total={overrides.total ?? (overrides.invitations ?? rows).length}
+          expiredCount={overrides.expiredCount ?? 0}
           page={overrides.page ?? 1}
           pageSize={20}
           result={overrides.result}
@@ -221,6 +223,37 @@ describe('InvitationsScreen', () => {
       }),
     );
     await vi.waitFor(() => expect(submissions).toEqual([{ intent: 'revoke', id: 'inv-1' }]));
+  });
+
+  it('hides the delete button when no invitation is expired', () => {
+    renderScreen({ expiredCount: 0 });
+
+    expect(
+      screen.queryByRole('button', { name: /Supprimer les invitations expirées/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('deletes the expired invitations after a confirmation, and sends nothing when declined', async () => {
+    const person = userEvent.setup();
+    const submissions = renderScreen({ expiredCount: 2 });
+
+    await person.click(
+      screen.getByRole('button', { name: 'Supprimer les invitations expirées (2)' }),
+    );
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Supprimer les 2 invitations expirées ?')).toBeInTheDocument();
+    await person.click(within(dialog).getByRole('button', { name: 'Conserver' }));
+    expect(submissions).toEqual([]);
+
+    await person.click(
+      screen.getByRole('button', { name: 'Supprimer les invitations expirées (2)' }),
+    );
+    await person.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Supprimer',
+      }),
+    );
+    await vi.waitFor(() => expect(submissions).toEqual([{ intent: 'revoke-expired' }]));
   });
 
   it('says which invitations are shown and links to the pages, as the other lists do', () => {
