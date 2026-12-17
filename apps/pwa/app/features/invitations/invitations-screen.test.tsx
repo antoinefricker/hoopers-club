@@ -9,6 +9,7 @@ import {
   type InvitationFilters,
   type InvitationRow,
   type InvitationsActionData,
+  type InvitationSorting,
   invitationsPageUrl,
   InvitationsScreen,
 } from './invitations-screen';
@@ -54,8 +55,10 @@ function renderScreen(
     result?: InvitationsActionData;
     options?: typeof options;
     total?: number;
+    expiredCount?: number;
     page?: number;
     filters?: InvitationFilters;
+    sorting?: InvitationSorting;
   } = {},
 ) {
   const submissions: Record<string, string>[] = [];
@@ -66,9 +69,11 @@ function renderScreen(
         <InvitationsScreen
           invitations={overrides.invitations ?? rows}
           filters={overrides.filters ?? { query: '', role: '', scope: '' }}
+          sorting={overrides.sorting}
           scopes={[{ id: 'scope-1', label: 'Partenaires' }]}
           options={overrides.options ?? options}
           total={overrides.total ?? (overrides.invitations ?? rows).length}
+          expiredCount={overrides.expiredCount ?? 0}
           page={overrides.page ?? 1}
           pageSize={20}
           result={overrides.result}
@@ -85,7 +90,7 @@ function renderScreen(
 }
 
 describe('InvitationsScreen', () => {
-  it('lists the invitations with role, sender, expiry and state', () => {
+  it('lists the invitations with role, sender and expiry', () => {
     renderScreen();
 
     const pending = screen.getByRole('row', { name: /coach@club.example/ });
@@ -93,11 +98,67 @@ describe('InvitationsScreen', () => {
     expect(within(pending).getByText('Membre · global')).toBeInTheDocument();
     expect(within(pending).getByText('Camille Martin')).toBeInTheDocument();
     expect(within(pending).getByText('08/12/2026')).toBeInTheDocument();
-    expect(within(pending).getByText('En attente')).toBeInTheDocument();
+    expect(within(pending).getByText('08/12/2026')).not.toHaveClass('text-destructive');
+    expect(within(pending).queryByText('En attente')).not.toBeInTheDocument();
 
     const expired = screen.getByRole('row', { name: /parent@club.example/ });
     expect(within(expired).getByText('Lecteur')).toBeInTheDocument();
-    expect(within(expired).getByText('Expirée')).toBeInTheDocument();
+    expect(within(expired).getByText('01/11/2026')).toHaveClass('text-destructive');
+    expect(screen.queryByRole('columnheader', { name: 'État' })).not.toBeInTheDocument();
+  });
+
+  it('sorts by the latest expiry first, and marks that column', () => {
+    renderScreen();
+
+    expect(screen.getByRole('columnheader', { name: 'Expiration' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
+    expect(screen.getByRole('columnheader', { name: 'Email' })).not.toHaveAttribute('aria-sort');
+  });
+
+  it('makes the three headers links that sort, flipping the column in use', () => {
+    renderScreen({
+      filters: { query: 'coach', role: '', scope: '' },
+      sorting: { sort: 'expiration', direction: 'desc' },
+    });
+
+    // The column in use flips; the others start with their natural direction. The filters stay.
+    expect(screen.getByRole('link', { name: 'Expiration' })).toHaveAttribute(
+      'href',
+      '/admin/invitations?q=coach&ordre=asc',
+    );
+    expect(screen.getByRole('link', { name: 'Email' })).toHaveAttribute(
+      'href',
+      '/admin/invitations?q=coach&tri=email',
+    );
+    expect(screen.getByRole('link', { name: 'Auteur' })).toHaveAttribute(
+      'href',
+      '/admin/invitations?q=coach&tri=inviter',
+    );
+  });
+
+  it('shows the direction of the column in use', () => {
+    renderScreen({ sorting: { sort: 'email', direction: 'desc' } });
+
+    expect(screen.getByRole('columnheader', { name: 'Email' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
+    // Descending now, so the link goes back to ascending, which is the natural order of an address.
+    expect(screen.getByRole('link', { name: 'Email' })).toHaveAttribute(
+      'href',
+      '/admin/invitations?tri=email',
+    );
+  });
+
+  it('tells in a tooltip that a red date is expired', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    await person.hover(screen.getByText('01/11/2026'));
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Expirée');
   });
 
   it('says so when there is no invitation', () => {
@@ -133,6 +194,12 @@ describe('InvitationsScreen', () => {
       '/admin/invitations?q=coach&role=editor&perimetre=global&page=2',
     );
     expect(invitationsPageUrl({ query: '', role: '', scope: '' }, 1)).toBe('/admin/invitations');
+    expect(
+      invitationsPageUrl({ query: '', role: '', scope: '' }, 2, {
+        sort: 'email',
+        direction: 'desc',
+      }),
+    ).toBe('/admin/invitations?tri=email&ordre=desc&page=2');
   });
 
   it('shows the answer of an action', async () => {
@@ -221,6 +288,37 @@ describe('InvitationsScreen', () => {
       }),
     );
     await vi.waitFor(() => expect(submissions).toEqual([{ intent: 'revoke', id: 'inv-1' }]));
+  });
+
+  it('hides the delete button when no invitation is expired', () => {
+    renderScreen({ expiredCount: 0 });
+
+    expect(
+      screen.queryByRole('button', { name: /Supprimer les invitations expirées/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('deletes the expired invitations after a confirmation, and sends nothing when declined', async () => {
+    const person = userEvent.setup();
+    const submissions = renderScreen({ expiredCount: 2 });
+
+    await person.click(
+      screen.getByRole('button', { name: 'Supprimer les invitations expirées (2)' }),
+    );
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Supprimer les 2 invitations expirées ?')).toBeInTheDocument();
+    await person.click(within(dialog).getByRole('button', { name: 'Conserver' }));
+    expect(submissions).toEqual([]);
+
+    await person.click(
+      screen.getByRole('button', { name: 'Supprimer les invitations expirées (2)' }),
+    );
+    await person.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Supprimer',
+      }),
+    );
+    await vi.waitFor(() => expect(submissions).toEqual([{ intent: 'revoke-expired' }]));
   });
 
   it('says which invitations are shown and links to the pages, as the other lists do', () => {

@@ -3,12 +3,21 @@ import {
   createInvitation,
   INVITATION_VALIDITY_DAYS,
   resendInvitation,
+  revokeExpiredInvitations,
   revokeInvitation,
   updateInvitationAssignments,
 } from '@hoopers-club/core/access/mutations.server';
-import { listInvitations, listScopes } from '@hoopers-club/core/access/queries.server';
+import {
+  countExpiredInvitations,
+  listInvitations,
+  listScopes,
+} from '@hoopers-club/core/access/queries.server';
 import { invitationAssignmentsSchema } from '@hoopers-club/core/access/schemas';
-import { ASSIGNABLE_ROLES } from '@hoopers-club/core/access/types';
+import {
+  ASSIGNABLE_ROLES,
+  defaultSortDirection,
+  INVITATION_SORTS,
+} from '@hoopers-club/core/access/types';
 import { data } from 'react-router';
 
 import { InvitationEmail, invitationEmailSubject } from '~/emails/invitation-email';
@@ -45,9 +54,27 @@ export async function loader({ request }: Route.LoaderArgs) {
       ? (requestedScope ?? undefined)
       : undefined;
 
-  const listed = await listInvitations(database.db, actor.userId, { query, role, scope, page });
+  // An unknown column or direction falls back to the default: latest expiry first.
+  const sort = INVITATION_SORTS.find((known) => known === params.get('tri')) ?? 'expiration';
+  const requestedDirection = params.get('ordre');
+  const direction =
+    requestedDirection === 'asc' || requestedDirection === 'desc'
+      ? requestedDirection
+      : defaultSortDirection(sort);
+
+  const listed = await listInvitations(database.db, actor.userId, {
+    query,
+    role,
+    scope,
+    sort,
+    direction,
+    page,
+  });
+  const expiredCount = await countExpiredInvitations(database.db, actor.userId);
   return {
+    expiredCount,
     filters: { query, role: role ?? '', scope: scope ?? '' },
+    sorting: { sort, direction },
     scopes: scopes.map(({ id, label }) => ({ id, label })),
     total: listed.total,
     page: listed.page,
@@ -148,6 +175,19 @@ export async function action({ request }: Route.ActionArgs) {
       case 'revoke':
         await revokeInvitation(database.db, actor.userId, String(form.get('id') ?? ''));
         return { ok: true, message: 'L’invitation a été annulée.' };
+
+      case 'revoke-expired': {
+        const deleted = await revokeExpiredInvitations(database.db, actor.userId);
+        return {
+          ok: true,
+          message:
+            deleted === 0
+              ? 'Aucune invitation expirée à supprimer.'
+              : deleted === 1
+                ? 'Une invitation expirée a été supprimée.'
+                : `${deleted} invitations expirées ont été supprimées.`,
+        };
+      }
 
       default:
         return data({ ok: false, message: 'Action inconnue.' }, { status: 400 });

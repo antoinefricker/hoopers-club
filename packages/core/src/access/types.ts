@@ -11,6 +11,15 @@ export type Role = (typeof ROLES)[number];
 export const ASSIGNABLE_ROLES = ['admin', 'manager', 'editor', 'member'] as const;
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
+/** The columns the list of invitations can be sorted by. */
+export const INVITATION_SORTS = ['email', 'inviter', 'expiration'] as const;
+export type InvitationSort = (typeof INVITATION_SORTS)[number];
+export type SortDirection = 'asc' | 'desc';
+
+/** The direction a column starts with when it is chosen: dates latest first, text A to Z. */
+export const defaultSortDirection = (sort: InvitationSort): SortDirection =>
+  sort === 'expiration' ? 'desc' : 'asc';
+
 /** A role given to a user, on one scope or globally (`scopeId` null). `admin` is always global. */
 export type Assignment = {
   role: AssignableRole;

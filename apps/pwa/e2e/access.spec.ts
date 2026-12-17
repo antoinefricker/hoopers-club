@@ -528,8 +528,8 @@ test.describe('invitations', () => {
   const NEW_PASSWORD = 'an-invited-password-123';
 
   /**
-   * The row of a pending invitation. The list is oldest first and paged, and the demo data already
-   * fills the first page, so the invitation just made is on a later page: look through them.
+   * The row of an invitation. The list shows the latest expiry first, so an invitation just made or
+   * resent is on the first page; the loop still looks through the pages in case it is not.
    */
   async function invitationRow(page: Page, email: string) {
     const row = page.getByRole('row', { name: new RegExp(email) });
@@ -623,7 +623,7 @@ test.describe('invitations', () => {
 
     await invite(page, invitee, [{ role: 'Éditeur', scope: 'Global' }]);
     await expect(toasts(page, `L’invitation a été envoyée à ${invitee}.`, 'success')).toBeVisible();
-    await expect(await invitationRow(page, invitee)).toContainText('En attente');
+    await expect(await invitationRow(page, invitee)).not.toContainText('(expirée)');
     const link = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
 
     // The invited person has their own browser, with no session.
@@ -690,13 +690,14 @@ test.describe('invitations', () => {
     expect((await guestPage.goto(oldLink))?.status()).toBe(404);
 
     const row = await invitationRow(page, invitee);
-    await expect(row).toContainText('Expirée');
+    await expect(row.locator('span.font-bold.text-destructive')).toContainText('(expirée)');
     await clearEmails(invitee);
     await row.getByRole('button', { name: `Renvoyer l’invitation à ${invitee}` }).click();
     await expect(
       toasts(page, `L’invitation a été renvoyée à ${invitee}.`, 'success'),
     ).toBeVisible();
-    await expect(row).toContainText('En attente');
+    // Resending gives a new expiry, so the invitation moves to the top of the list: find it again.
+    await expect(await invitationRow(page, invitee)).not.toContainText('(expirée)');
     const newLink = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
 
     expect(newLink).not.toBe(oldLink);

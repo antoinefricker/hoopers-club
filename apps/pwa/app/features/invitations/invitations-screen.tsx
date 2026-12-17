@@ -1,11 +1,17 @@
-import { ASSIGNABLE_ROLES } from '@hoopers-club/core/access/types';
-import { Send, X } from 'lucide-react';
-import { Form } from 'react-router';
+import {
+  ASSIGNABLE_ROLES,
+  defaultSortDirection,
+  type InvitationSort,
+  type SortDirection,
+} from '@hoopers-club/core/access/types';
+import { ArrowDown, ArrowUp, ArrowUpDown, Send, Trash2, X } from 'lucide-react';
+import { Form, Link } from 'react-router';
 
 import { Pagination } from '~/components/pagination';
 import { SearchInput } from '~/components/search-input';
 import {
   AlertDialog,
+  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -26,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
@@ -56,15 +63,23 @@ export type InvitationFilters = {
   scope: string;
 };
 
+/** The column the list is sorted by, and the direction. */
+export type InvitationSorting = { sort: InvitationSort; direction: SortDirection };
+
+const DEFAULT_SORTING: InvitationSorting = { sort: 'expiration', direction: 'desc' };
+
 type InvitationsScreenProps = {
   invitations: InvitationRow[];
   filters: InvitationFilters;
+  sorting?: InvitationSorting;
   /** The scopes offered by the scope filter. */
   scopes: { id: string; label: string }[];
   /** The roles and scopes the signed-in user may invite with. */
   options: AssignmentChoice[];
   /** How many invitations the user may manage, over all the pages. */
   total: number;
+  /** How many expired invitations the user may delete at once, whatever the filters. */
+  expiredCount: number;
   /** The current page, from 1. */
   page: number;
   pageSize: number;
@@ -72,11 +87,19 @@ type InvitationsScreenProps = {
 };
 
 /** The address of a page of the list. The search, the filters and the page live in the URL. */
-export function invitationsPageUrl(filters: InvitationFilters, page: number): string {
+export function invitationsPageUrl(
+  filters: InvitationFilters,
+  page: number,
+  sorting: InvitationSorting = DEFAULT_SORTING,
+): string {
   const params = new URLSearchParams();
   if (filters.query) params.set('q', filters.query);
   if (filters.role) params.set('role', filters.role);
   if (filters.scope) params.set('perimetre', filters.scope);
+  if (sorting.sort !== DEFAULT_SORTING.sort) params.set('tri', sorting.sort);
+  if (sorting.direction !== defaultSortDirection(sorting.sort)) {
+    params.set('ordre', sorting.direction);
+  }
   if (page > 1) params.set('page', String(page));
   const search = params.toString();
   return search ? `/admin/invitations?${search}` : '/admin/invitations';
@@ -85,9 +108,11 @@ export function invitationsPageUrl(filters: InvitationFilters, page: number): st
 export function InvitationsScreen({
   invitations,
   filters,
+  sorting = DEFAULT_SORTING,
   scopes,
   options,
   total,
+  expiredCount,
   page,
   pageSize,
   result,
@@ -98,10 +123,19 @@ export function InvitationsScreen({
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h1 className="text-3xl font-bold">Invitations</h1>
-        <InviteDialog options={options} />
+        <div className="flex flex-wrap items-center gap-2">
+          {expiredCount > 0 && <PurgeExpiredDialog count={expiredCount} />}
+          <InviteDialog options={options} />
+        </div>
       </div>
 
       <Form method="get" role="search" replace className="flex flex-wrap items-end gap-3">
+        {sorting.sort !== DEFAULT_SORTING.sort && (
+          <input type="hidden" name="tri" value={sorting.sort} />
+        )}
+        {sorting.direction !== defaultSortDirection(sorting.sort) && (
+          <input type="hidden" name="ordre" value={sorting.direction} />
+        )}
         <div className="grid gap-2">
           <Label htmlFor="invitations-search">Recherche</Label>
           <SearchInput
@@ -158,11 +192,15 @@ export function InvitationsScreen({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Adresse email</TableHead>
+              <SortHeader column="email" label="Email" filters={filters} sorting={sorting} />
               <TableHead>Rôle</TableHead>
-              <TableHead>Invitée par</TableHead>
-              <TableHead>Expire le</TableHead>
-              <TableHead>État</TableHead>
+              <SortHeader column="inviter" label="Auteur" filters={filters} sorting={sorting} />
+              <SortHeader
+                column="expiration"
+                label="Expiration"
+                filters={filters}
+                sorting={sorting}
+              />
               <TableHead className="w-px text-right">
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -186,11 +224,22 @@ export function InvitationsScreen({
                   )}
                 </TableCell>
                 <TableCell>{invitation.inviterName ?? '—'}</TableCell>
-                <TableCell>{formatDate(invitation.expiresAt)}</TableCell>
                 <TableCell>
-                  <Badge variant={invitation.status === 'expired' ? 'destructive' : 'secondary'}>
-                    {invitation.status === 'expired' ? 'Expirée' : 'En attente'}
-                  </Badge>
+                  {invitation.status === 'expired' ? (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="font-bold text-destructive">
+                            {formatDate(invitation.expiresAt)}
+                            <span className="sr-only"> (expirée)</span>
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent>Expirée</TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  ) : (
+                    formatDate(invitation.expiresAt)
+                  )}
                 </TableCell>
                 <TableCell className="w-px">
                   <div className="flex justify-end gap-2">
@@ -231,7 +280,7 @@ export function InvitationsScreen({
         pageSize={pageSize}
         total={total}
         itemsLabel="Invitations"
-        hrefFor={(target) => invitationsPageUrl(filters, target)}
+        hrefFor={(target) => invitationsPageUrl(filters, target, sorting)}
       />
     </div>
   );
@@ -269,5 +318,81 @@ function RevokeDialog({ invitation }: { invitation: InvitationRow }) {
         </Form>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+function PurgeExpiredDialog({ count }: { count: number }) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="destructive">
+          <Trash2 aria-hidden="true" />
+          Supprimer les invitations expirées ({count})
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <Form method="post">
+          <input type="hidden" name="intent" value="revoke-expired" />
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {count === 1
+                ? 'Supprimer l’invitation expirée ?'
+                : `Supprimer les ${count} invitations expirées ?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Les invitations dont le lien a expiré sont supprimées, quels que soient la recherche
+              et les filtres. Vous pourrez inviter ces adresses de nouveau.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-4">
+            <AlertDialogCancel type="button">Conserver</AlertDialogCancel>
+            <AlertDialogAction type="submit" variant="destructive">
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </Form>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/**
+ * A column header that sorts the list. Choosing the column sorted on flips the direction; choosing
+ * another one starts with its natural direction. The search and the filters are kept, the page is
+ * not (the order has changed).
+ */
+function SortHeader({
+  column,
+  label,
+  filters,
+  sorting,
+}: {
+  column: InvitationSort;
+  label: string;
+  filters: InvitationFilters;
+  sorting: InvitationSorting;
+}) {
+  const active = sorting.sort === column;
+  const next: SortDirection = active
+    ? sorting.direction === 'asc'
+      ? 'desc'
+      : 'asc'
+    : defaultSortDirection(column);
+  const Icon = !active ? ArrowUpDown : sorting.direction === 'asc' ? ArrowUp : ArrowDown;
+  return (
+    <TableHead
+      aria-sort={active ? (sorting.direction === 'asc' ? 'ascending' : 'descending') : undefined}
+    >
+      <Button asChild variant="ghost" size="sm" className="-ml-2.5">
+        <Link
+          to={invitationsPageUrl(filters, 1, { sort: column, direction: next })}
+          replace
+          title={`Trier par ${label.toLowerCase()}`}
+        >
+          {label}
+          <Icon aria-hidden="true" />
+        </Link>
+      </Button>
+    </TableHead>
   );
 }

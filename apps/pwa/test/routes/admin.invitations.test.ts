@@ -2,10 +2,15 @@ import { AccessError } from '@hoopers-club/core/access/errors';
 import {
   createInvitation,
   resendInvitation,
+  revokeExpiredInvitations,
   revokeInvitation,
   updateInvitationAssignments,
 } from '@hoopers-club/core/access/mutations.server';
-import { listInvitations, listScopes } from '@hoopers-club/core/access/queries.server';
+import {
+  countExpiredInvitations,
+  listInvitations,
+  listScopes,
+} from '@hoopers-club/core/access/queries.server';
 import type { Assignment } from '@hoopers-club/core/access/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,6 +23,7 @@ vi.mock('~/lib/session.server', () => ({ requireRole: vi.fn() }));
 vi.mock('~/lib/db.server', () => ({ database: { db: { marker: 'db' } } }));
 vi.mock('~/lib/mail.server', () => ({ sendMail: vi.fn() }));
 vi.mock('@hoopers-club/core/access/queries.server', () => ({
+  countExpiredInvitations: vi.fn(),
   listInvitations: vi.fn(),
   listScopes: vi.fn(),
 }));
@@ -25,6 +31,7 @@ vi.mock('@hoopers-club/core/access/mutations.server', () => ({
   INVITATION_VALIDITY_DAYS: 7,
   createInvitation: vi.fn(),
   resendInvitation: vi.fn(),
+  revokeExpiredInvitations: vi.fn(),
   revokeInvitation: vi.fn(),
   updateInvitationAssignments: vi.fn(),
 }));
@@ -67,6 +74,7 @@ beforeEach(() => {
     { id: S1, name: 'partenaires', label: 'Partenaires' },
   ] as never);
   vi.mocked(sendMail).mockResolvedValue(undefined);
+  vi.mocked(countExpiredInvitations).mockResolvedValue(0);
 });
 
 describe('invitations loader', () => {
@@ -101,6 +109,8 @@ describe('invitations loader', () => {
       query: '',
       role: undefined,
       scope: undefined,
+      sort: 'expiration',
+      direction: 'desc',
       page: 2,
     });
     expect(data.filters).toEqual({ query: '', role: '', scope: '' });
@@ -142,9 +152,40 @@ describe('invitations loader', () => {
       query: 'coach',
       role: 'editor',
       scope: S1,
+      sort: 'expiration',
+      direction: 'desc',
       page: 1,
     });
     expect(data.filters).toEqual({ query: 'coach', role: 'editor', scope: S1 });
+  });
+
+  it('sorts by the column and direction of the address, and falls back to the latest expiry', async () => {
+    vi.mocked(listInvitations).mockResolvedValue({
+      total: 0,
+      page: 1,
+      pageSize: 20,
+      invitations: [],
+    } as never);
+    const get = (search: string) =>
+      loader({ request: new Request(`http://localhost:5173/admin/invitations${search}`) } as never);
+
+    const byEmail = await get('?tri=email');
+    expect(listInvitations).toHaveBeenLastCalledWith(
+      db,
+      'me',
+      expect.objectContaining({ sort: 'email', direction: 'asc' }),
+    );
+    expect(byEmail.sorting).toEqual({ sort: 'email', direction: 'asc' });
+
+    await get('?tri=inviter&ordre=desc');
+    expect(listInvitations).toHaveBeenLastCalledWith(
+      db,
+      'me',
+      expect.objectContaining({ sort: 'inviter', direction: 'desc' }),
+    );
+
+    const unknown = await get('?tri=password&ordre=sideways');
+    expect(unknown.sorting).toEqual({ sort: 'expiration', direction: 'desc' });
   });
 
   it('keeps the global scope, and ignores a role or a scope that does not exist', async () => {
@@ -362,6 +403,44 @@ describe('invitations action', () => {
 
     expect(revokeInvitation).toHaveBeenCalledWith(db, 'me', 'inv-1');
     expect(result).toEqual({ ok: true, message: 'L’invitation a été annulée.' });
+  });
+
+  it('deletes the expired invitations and says how many', async () => {
+    vi.mocked(revokeExpiredInvitations).mockResolvedValue(3);
+    expect(await action(post({ intent: 'revoke-expired' }))).toEqual({
+      ok: true,
+      message: '3 invitations expirées ont été supprimées.',
+    });
+    expect(revokeExpiredInvitations).toHaveBeenCalledWith(db, 'me');
+
+    vi.mocked(revokeExpiredInvitations).mockResolvedValue(1);
+    expect(await action(post({ intent: 'revoke-expired' }))).toEqual({
+      ok: true,
+      message: 'Une invitation expirée a été supprimée.',
+    });
+
+    vi.mocked(revokeExpiredInvitations).mockResolvedValue(0);
+    expect(await action(post({ intent: 'revoke-expired' }))).toEqual({
+      ok: true,
+      message: 'Aucune invitation expirée à supprimer.',
+    });
+  });
+
+  it('gives the screen how many expired invitations can be deleted', async () => {
+    vi.mocked(countExpiredInvitations).mockResolvedValue(2);
+    vi.mocked(listInvitations).mockResolvedValue({
+      total: 0,
+      page: 1,
+      pageSize: 20,
+      invitations: [],
+    } as never);
+
+    const data = await loader({
+      request: new Request('http://localhost:5173/admin/invitations'),
+    } as never);
+
+    expect(countExpiredInvitations).toHaveBeenCalledWith(db, 'me');
+    expect(data.expiredCount).toBe(2);
   });
 
   it('reports an invitation that is gone, and an unknown action', async () => {
