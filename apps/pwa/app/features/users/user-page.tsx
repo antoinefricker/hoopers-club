@@ -57,9 +57,7 @@ export function UserPage({
       </div>
 
       <Callout aria-labelledby="profile-title" className="grid gap-4 p-4">
-        <h2 id="profile-title" className="text-base font-medium">
-          Informations
-        </h2>
+        <h2 id="profile-title">Informations</h2>
         {/* One field per row, then on a 12-column grid from `lg`. Keyed on what was saved, so that
             the fields show it after the save. */}
         <Form
@@ -109,9 +107,7 @@ export function UserPage({
       </Callout>
 
       <Callout aria-labelledby="roles-title" className="grid gap-4 p-4">
-        <h2 id="roles-title" className="text-base font-medium">
-          Rôles
-        </h2>
+        <h2 id="roles-title">Rôles</h2>
         <p className="text-sm text-muted-foreground">
           Tous les comptes ont le rôle de base « Lecteur ».{' '}
           {isSelf && 'Vous ne pouvez pas modifier vos propres rôles.'}

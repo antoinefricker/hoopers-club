@@ -48,9 +48,7 @@ export function AccountPage({
 
       <Callout aria-labelledby="account-info-title" className="grid gap-6 p-4">
         <div>
-          <h2 id="account-info-title" className="text-base font-medium">
-            Mes informations
-          </h2>
+          <h2 id="account-info-title">Mes informations</h2>
         </div>
         <NameForm name={user.name} bio={bio}>
           {roles.length > 0 && (

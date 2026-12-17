@@ -43,7 +43,13 @@ function Callout({
 
   if (title == null) {
     return (
-      <div data-slot="callout" data-variant={variant} className={classes} {...props}>
+      <div
+        data-slot="callout"
+        data-variant={variant}
+        // A heading written inside a plain box shares the size of a callout title.
+        className={cn(classes, '[&_h2]:text-lg [&_h2]:font-medium')}
+        {...props}
+      >
         {icon && <div className="mb-1 [&_svg]:size-4">{icon}</div>}
         {children}
       </div>
@@ -53,7 +59,7 @@ function Callout({
   return (
     <div data-slot="callout" data-variant={variant} className={classes} {...props}>
       <details open={defaultOpen} className="group/callout">
-        <summary className="flex cursor-pointer list-none items-center gap-2 text-base font-medium select-none marker:hidden [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-lg font-medium select-none marker:hidden [&::-webkit-details-marker]:hidden">
           {icon && <span className="shrink-0 [&_svg]:size-4">{icon}</span>}
           <span className="flex-1">{title}</span>
           <ChevronDown
