@@ -623,7 +623,7 @@ test.describe('invitations', () => {
 
     await invite(page, invitee, [{ role: 'Éditeur', scope: 'Global' }]);
     await expect(toasts(page, `L’invitation a été envoyée à ${invitee}.`, 'success')).toBeVisible();
-    await expect(await invitationRow(page, invitee)).toContainText('En attente');
+    await expect(await invitationRow(page, invitee)).not.toContainText('(expirée)');
     const link = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
 
     // The invited person has their own browser, with no session.
@@ -690,13 +690,13 @@ test.describe('invitations', () => {
     expect((await guestPage.goto(oldLink))?.status()).toBe(404);
 
     const row = await invitationRow(page, invitee);
-    await expect(row).toContainText('Expirée');
+    await expect(row.locator('td .text-destructive')).toContainText('(expirée)');
     await clearEmails(invitee);
     await row.getByRole('button', { name: `Renvoyer l’invitation à ${invitee}` }).click();
     await expect(
       toasts(page, `L’invitation a été renvoyée à ${invitee}.`, 'success'),
     ).toBeVisible();
-    await expect(row).toContainText('En attente');
+    await expect(row).not.toContainText('(expirée)');
     const newLink = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
 
     expect(newLink).not.toBe(oldLink);

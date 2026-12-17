@@ -87,7 +87,7 @@ function renderScreen(
 }
 
 describe('InvitationsScreen', () => {
-  it('lists the invitations with role, sender, expiry and state', () => {
+  it('lists the invitations with role, sender and expiry', () => {
     renderScreen();
 
     const pending = screen.getByRole('row', { name: /coach@club.example/ });
@@ -95,11 +95,22 @@ describe('InvitationsScreen', () => {
     expect(within(pending).getByText('Membre · global')).toBeInTheDocument();
     expect(within(pending).getByText('Camille Martin')).toBeInTheDocument();
     expect(within(pending).getByText('08/12/2026')).toBeInTheDocument();
-    expect(within(pending).getByText('En attente')).toBeInTheDocument();
+    expect(within(pending).getByText('08/12/2026')).not.toHaveClass('text-destructive');
+    expect(within(pending).queryByText('En attente')).not.toBeInTheDocument();
 
     const expired = screen.getByRole('row', { name: /parent@club.example/ });
     expect(within(expired).getByText('Lecteur')).toBeInTheDocument();
-    expect(within(expired).getByText('Expirée')).toBeInTheDocument();
+    expect(within(expired).getByText('01/11/2026')).toHaveClass('text-destructive');
+    expect(screen.queryByRole('columnheader', { name: 'État' })).not.toBeInTheDocument();
+  });
+
+  it('tells in a tooltip that a red date is expired', async () => {
+    const person = userEvent.setup();
+    renderScreen();
+
+    await person.hover(screen.getByText('01/11/2026'));
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Expirée');
   });
 
   it('says so when there is no invitation', () => {
