@@ -1,6 +1,11 @@
-import { ASSIGNABLE_ROLES } from '@hoopers-club/core/access/types';
-import { Send, Trash2, X } from 'lucide-react';
-import { Form } from 'react-router';
+import {
+  ASSIGNABLE_ROLES,
+  defaultSortDirection,
+  type InvitationSort,
+  type SortDirection,
+} from '@hoopers-club/core/access/types';
+import { ArrowDown, ArrowUp, ArrowUpDown, Send, Trash2, X } from 'lucide-react';
+import { Form, Link } from 'react-router';
 
 import { Pagination } from '~/components/pagination';
 import { SearchInput } from '~/components/search-input';
@@ -58,9 +63,15 @@ export type InvitationFilters = {
   scope: string;
 };
 
+/** The column the list is sorted by, and the direction. */
+export type InvitationSorting = { sort: InvitationSort; direction: SortDirection };
+
+const DEFAULT_SORTING: InvitationSorting = { sort: 'expiration', direction: 'desc' };
+
 type InvitationsScreenProps = {
   invitations: InvitationRow[];
   filters: InvitationFilters;
+  sorting?: InvitationSorting;
   /** The scopes offered by the scope filter. */
   scopes: { id: string; label: string }[];
   /** The roles and scopes the signed-in user may invite with. */
@@ -76,11 +87,19 @@ type InvitationsScreenProps = {
 };
 
 /** The address of a page of the list. The search, the filters and the page live in the URL. */
-export function invitationsPageUrl(filters: InvitationFilters, page: number): string {
+export function invitationsPageUrl(
+  filters: InvitationFilters,
+  page: number,
+  sorting: InvitationSorting = DEFAULT_SORTING,
+): string {
   const params = new URLSearchParams();
   if (filters.query) params.set('q', filters.query);
   if (filters.role) params.set('role', filters.role);
   if (filters.scope) params.set('perimetre', filters.scope);
+  if (sorting.sort !== DEFAULT_SORTING.sort) params.set('tri', sorting.sort);
+  if (sorting.direction !== defaultSortDirection(sorting.sort)) {
+    params.set('ordre', sorting.direction);
+  }
   if (page > 1) params.set('page', String(page));
   const search = params.toString();
   return search ? `/admin/invitations?${search}` : '/admin/invitations';
@@ -89,6 +108,7 @@ export function invitationsPageUrl(filters: InvitationFilters, page: number): st
 export function InvitationsScreen({
   invitations,
   filters,
+  sorting = DEFAULT_SORTING,
   scopes,
   options,
   total,
@@ -110,6 +130,12 @@ export function InvitationsScreen({
       </div>
 
       <Form method="get" role="search" replace className="flex flex-wrap items-end gap-3">
+        {sorting.sort !== DEFAULT_SORTING.sort && (
+          <input type="hidden" name="tri" value={sorting.sort} />
+        )}
+        {sorting.direction !== defaultSortDirection(sorting.sort) && (
+          <input type="hidden" name="ordre" value={sorting.direction} />
+        )}
         <div className="grid gap-2">
           <Label htmlFor="invitations-search">Recherche</Label>
           <SearchInput
@@ -166,10 +192,25 @@ export function InvitationsScreen({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Adresse email</TableHead>
+              <SortHeader
+                column="email"
+                label="Adresse email"
+                filters={filters}
+                sorting={sorting}
+              />
               <TableHead>Rôle</TableHead>
-              <TableHead>Invitée par</TableHead>
-              <TableHead>Expire le</TableHead>
+              <SortHeader
+                column="inviter"
+                label="Invitée par"
+                filters={filters}
+                sorting={sorting}
+              />
+              <SortHeader
+                column="expiration"
+                label="Expire le"
+                filters={filters}
+                sorting={sorting}
+              />
               <TableHead className="w-px text-right">
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -249,7 +290,7 @@ export function InvitationsScreen({
         pageSize={pageSize}
         total={total}
         itemsLabel="Invitations"
-        hrefFor={(target) => invitationsPageUrl(filters, target)}
+        hrefFor={(target) => invitationsPageUrl(filters, target, sorting)}
       />
     </div>
   );
@@ -322,5 +363,46 @@ function PurgeExpiredDialog({ count }: { count: number }) {
         </Form>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+/**
+ * A column header that sorts the list. Choosing the column sorted on flips the direction; choosing
+ * another one starts with its natural direction. The search and the filters are kept, the page is
+ * not (the order has changed).
+ */
+function SortHeader({
+  column,
+  label,
+  filters,
+  sorting,
+}: {
+  column: InvitationSort;
+  label: string;
+  filters: InvitationFilters;
+  sorting: InvitationSorting;
+}) {
+  const active = sorting.sort === column;
+  const next: SortDirection = active
+    ? sorting.direction === 'asc'
+      ? 'desc'
+      : 'asc'
+    : defaultSortDirection(column);
+  const Icon = !active ? ArrowUpDown : sorting.direction === 'asc' ? ArrowUp : ArrowDown;
+  return (
+    <TableHead
+      aria-sort={active ? (sorting.direction === 'asc' ? 'ascending' : 'descending') : undefined}
+    >
+      <Button asChild variant="ghost" size="sm" className="-ml-2.5">
+        <Link
+          to={invitationsPageUrl(filters, 1, { sort: column, direction: next })}
+          replace
+          title={`Trier par ${label.toLowerCase()}`}
+        >
+          {label}
+          <Icon aria-hidden="true" />
+        </Link>
+      </Button>
+    </TableHead>
   );
 }
