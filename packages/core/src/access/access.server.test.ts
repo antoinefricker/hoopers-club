@@ -15,6 +15,8 @@ import {
   deleteUser,
   renameScope,
   revokeRole,
+  updateBio,
+  updateProfile,
 } from './mutations.server';
 import {
   getActor,
@@ -847,6 +849,61 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
         ...(await getAssignments(db, second)),
       ].filter((assignment) => assignment.role === 'admin');
       expect(remaining).toHaveLength(1);
+    });
+  });
+
+  describe('updateBio', () => {
+    it('lets a user write and clear their own bio, trimmed', async () => {
+      const member = await createUser('bio-member');
+
+      await updateBio(db, member, member, '  Ancien joueur  ');
+      expect((await getUser(db, member))?.bio).toBe('Ancien joueur');
+
+      await updateBio(db, member, member, '   ');
+      expect((await getUser(db, member))?.bio).toBeNull();
+    });
+
+    it('lets a manager write the bio of a member, and refuses an editor or a higher rank', async () => {
+      const manager = await createUser('bio-manager', [global('manager')]);
+      const editor = await createUser('bio-editor', [global('editor')]);
+      const admin = await createUser('bio-admin', [global('admin')]);
+      const member = await createUser('bio-target');
+
+      await updateBio(db, manager, member, 'Écrit par un responsable');
+      expect((await getUser(db, member))?.bio).toBe('Écrit par un responsable');
+
+      expect(await codeOf(updateBio(db, editor, member, 'x'))).toBe('insufficient_role');
+      expect(await codeOf(updateBio(db, manager, admin, 'x'))).toBe('outranked');
+      expect(await codeOf(updateBio(db, manager, 'nobody', 'x'))).toBe('user_not_found');
+    });
+
+    it('writes the name and the bio together, and refuses an empty or too long name', async () => {
+      const manager = await createUser('prof-manager', [global('manager')]);
+      const member = await createUser('prof-target');
+
+      await updateProfile(db, manager, member, { name: '  Camille Durand ', bio: 'Coach' });
+      expect(await getUser(db, member)).toMatchObject({ name: 'Camille Durand', bio: 'Coach' });
+
+      await updateProfile(db, manager, member, { bio: 'Seule la bio change' });
+      expect(await getUser(db, member)).toMatchObject({
+        name: 'Camille Durand',
+        bio: 'Seule la bio change',
+      });
+
+      await expect(updateProfile(db, manager, member, { name: '   ' })).rejects.toBeInstanceOf(
+        ZodError,
+      );
+      await expect(
+        updateProfile(db, manager, member, { name: 'a'.repeat(101) }),
+      ).rejects.toBeInstanceOf(ZodError);
+      expect((await getUser(db, member))?.name).toBe('Camille Durand');
+    });
+
+    it('refuses a bio that is too long', async () => {
+      const member = await createUser('bio-long');
+
+      await expect(updateBio(db, member, member, 'a'.repeat(141))).rejects.toBeInstanceOf(ZodError);
+      expect((await getUser(db, member))?.bio).toBeNull();
     });
   });
 

@@ -72,6 +72,9 @@ export type UserSummary = {
   assignments: AssignmentDetails[];
 };
 
+/** A user with their bio, for the screens that edit it. */
+export type UserDetails = UserSummary & { bio: string | null };
+
 async function assignmentsOf(db: Executor, userIds: string[]) {
   if (userIds.length === 0) return new Map<string, AssignmentDetails[]>();
 
@@ -96,9 +99,15 @@ async function assignmentsOf(db: Executor, userIds: string[]) {
 }
 
 /** One user with their assignments, or null. */
-export async function getUser(db: Executor, userId: string): Promise<UserSummary | null> {
+export async function getUser(db: Executor, userId: string): Promise<UserDetails | null> {
   const [found] = await db
-    .select({ id: user.id, name: user.name, email: user.email, createdAt: user.createdAt })
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      bio: user.bio,
+      createdAt: user.createdAt,
+    })
     .from(user)
     .where(eq(user.id, userId));
   if (!found) return null;

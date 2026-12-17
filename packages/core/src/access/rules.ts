@@ -184,6 +184,19 @@ export function canDeleteUser(actor: Actor, target: Target): Decision {
   return holds(actor, 'admin', null) ? allow : deny('insufficient_role');
 }
 
+/**
+ * Whether the actor may write the name and the bio of the target: anyone for their own, a manager or an admin
+ * for the others, unless the target outranks them.
+ */
+export function canEditProfile(actor: Actor, target: Target): Decision {
+  if (actor.userId === target.userId) return allow;
+  if (!isManager(actor)) return deny('insufficient_role');
+  if (RANK[highestRole(target.assignments)] > RANK[highestRole(actor.assignments)]) {
+    return deny('outranked');
+  }
+  return allow;
+}
+
 /** Scopes are managed globally, by an admin. */
 export function canManageScopes(actor: Actor): boolean {
   return holds(actor, 'admin', null);

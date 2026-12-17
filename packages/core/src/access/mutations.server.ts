@@ -22,6 +22,7 @@ import {
 import {
   canAssign,
   canDeleteUser,
+  canEditProfile,
   canInviteWith,
   canManageInvitation,
   canManageScopes,
@@ -29,6 +30,8 @@ import {
 } from './rules';
 import {
   acceptInvitationSchema,
+  bioSchema,
+  displayNameSchema,
   invitationSchema,
   scopeInputSchema,
   updateInvitationAssignmentsSchema,
@@ -316,6 +319,38 @@ export async function deleteUser(db: Database, actorId: string, targetId: string
 
     await tx.delete(user).where(eq(user.id, targetId));
   });
+}
+
+/**
+ * Writes the name and the bio of a user, the ones that are given. The rules decide: see
+ * `canEditProfile`. An empty bio clears it. The input is checked here and a `ZodError` tells why
+ * not.
+ */
+export async function updateProfile(
+  db: Database,
+  actorId: string,
+  targetId: string,
+  input: { name?: unknown; bio?: unknown },
+) {
+  const changes: { name?: string; bio?: string | null } = {};
+  if (input.name !== undefined) changes.name = displayNameSchema.parse(input.name);
+  if (input.bio !== undefined) changes.bio = bioSchema.parse(input.bio);
+
+  await db.transaction(async (tx) => {
+    const actor = await requireActor(tx, actorId);
+    const target = await requireActor(tx, targetId);
+
+    const decision = canEditProfile(actor, target);
+    if (!decision.allowed) throw new AccessError(decision.reason);
+
+    if (Object.keys(changes).length === 0) return;
+    await tx.update(user).set(changes).where(eq(user.id, targetId));
+  });
+}
+
+/** Writes the bio of a user alone: see `updateProfile`. */
+export async function updateBio(db: Database, actorId: string, targetId: string, bio: unknown) {
+  await updateProfile(db, actorId, targetId, { bio });
 }
 
 /**
