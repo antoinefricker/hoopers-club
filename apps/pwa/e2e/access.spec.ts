@@ -528,8 +528,8 @@ test.describe('invitations', () => {
   const NEW_PASSWORD = 'an-invited-password-123';
 
   /**
-   * The row of a pending invitation. The list is oldest first and paged, and the demo data already
-   * fills the first page, so the invitation just made is on a later page: look through them.
+   * The row of an invitation. The list shows the latest expiry first, so an invitation just made or
+   * resent is on the first page; the loop still looks through the pages in case it is not.
    */
   async function invitationRow(page: Page, email: string) {
     const row = page.getByRole('row', { name: new RegExp(email) });

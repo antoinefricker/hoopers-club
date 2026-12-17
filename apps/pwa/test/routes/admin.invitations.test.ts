@@ -109,6 +109,8 @@ describe('invitations loader', () => {
       query: '',
       role: undefined,
       scope: undefined,
+      sort: 'expiration',
+      direction: 'desc',
       page: 2,
     });
     expect(data.filters).toEqual({ query: '', role: '', scope: '' });
@@ -150,9 +152,40 @@ describe('invitations loader', () => {
       query: 'coach',
       role: 'editor',
       scope: S1,
+      sort: 'expiration',
+      direction: 'desc',
       page: 1,
     });
     expect(data.filters).toEqual({ query: 'coach', role: 'editor', scope: S1 });
+  });
+
+  it('sorts by the column and direction of the address, and falls back to the latest expiry', async () => {
+    vi.mocked(listInvitations).mockResolvedValue({
+      total: 0,
+      page: 1,
+      pageSize: 20,
+      invitations: [],
+    } as never);
+    const get = (search: string) =>
+      loader({ request: new Request(`http://localhost:5173/admin/invitations${search}`) } as never);
+
+    const byEmail = await get('?tri=email');
+    expect(listInvitations).toHaveBeenLastCalledWith(
+      db,
+      'me',
+      expect.objectContaining({ sort: 'email', direction: 'asc' }),
+    );
+    expect(byEmail.sorting).toEqual({ sort: 'email', direction: 'asc' });
+
+    await get('?tri=inviter&ordre=desc');
+    expect(listInvitations).toHaveBeenLastCalledWith(
+      db,
+      'me',
+      expect.objectContaining({ sort: 'inviter', direction: 'desc' }),
+    );
+
+    const unknown = await get('?tri=password&ordre=sideways');
+    expect(unknown.sorting).toEqual({ sort: 'expiration', direction: 'desc' });
   });
 
   it('keeps the global scope, and ignores a role or a scope that does not exist', async () => {

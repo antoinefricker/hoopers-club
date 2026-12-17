@@ -9,6 +9,7 @@ import {
   type InvitationFilters,
   type InvitationRow,
   type InvitationsActionData,
+  type InvitationSorting,
   invitationsPageUrl,
   InvitationsScreen,
 } from './invitations-screen';
@@ -57,6 +58,7 @@ function renderScreen(
     expiredCount?: number;
     page?: number;
     filters?: InvitationFilters;
+    sorting?: InvitationSorting;
   } = {},
 ) {
   const submissions: Record<string, string>[] = [];
@@ -67,6 +69,7 @@ function renderScreen(
         <InvitationsScreen
           invitations={overrides.invitations ?? rows}
           filters={overrides.filters ?? { query: '', role: '', scope: '' }}
+          sorting={overrides.sorting}
           scopes={[{ id: 'scope-1', label: 'Partenaires' }]}
           options={overrides.options ?? options}
           total={overrides.total ?? (overrides.invitations ?? rows).length}
@@ -102,6 +105,53 @@ describe('InvitationsScreen', () => {
     expect(within(expired).getByText('Lecteur')).toBeInTheDocument();
     expect(within(expired).getByText('01/11/2026')).toHaveClass('text-destructive');
     expect(screen.queryByRole('columnheader', { name: 'État' })).not.toBeInTheDocument();
+  });
+
+  it('sorts by the latest expiry first, and marks that column', () => {
+    renderScreen();
+
+    expect(screen.getByRole('columnheader', { name: 'Expire le' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
+    expect(screen.getByRole('columnheader', { name: 'Adresse email' })).not.toHaveAttribute(
+      'aria-sort',
+    );
+  });
+
+  it('makes the three headers links that sort, flipping the column in use', () => {
+    renderScreen({
+      filters: { query: 'coach', role: '', scope: '' },
+      sorting: { sort: 'expiration', direction: 'desc' },
+    });
+
+    // The column in use flips; the others start with their natural direction. The filters stay.
+    expect(screen.getByRole('link', { name: 'Expire le' })).toHaveAttribute(
+      'href',
+      '/admin/invitations?q=coach&ordre=asc',
+    );
+    expect(screen.getByRole('link', { name: 'Adresse email' })).toHaveAttribute(
+      'href',
+      '/admin/invitations?q=coach&tri=email',
+    );
+    expect(screen.getByRole('link', { name: 'Invitée par' })).toHaveAttribute(
+      'href',
+      '/admin/invitations?q=coach&tri=inviter',
+    );
+  });
+
+  it('shows the direction of the column in use', () => {
+    renderScreen({ sorting: { sort: 'email', direction: 'desc' } });
+
+    expect(screen.getByRole('columnheader', { name: 'Adresse email' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
+    // Descending now, so the link goes back to ascending, which is the natural order of an address.
+    expect(screen.getByRole('link', { name: 'Adresse email' })).toHaveAttribute(
+      'href',
+      '/admin/invitations?tri=email',
+    );
   });
 
   it('tells in a tooltip that a red date is expired', async () => {
@@ -146,6 +196,12 @@ describe('InvitationsScreen', () => {
       '/admin/invitations?q=coach&role=editor&perimetre=global&page=2',
     );
     expect(invitationsPageUrl({ query: '', role: '', scope: '' }, 1)).toBe('/admin/invitations');
+    expect(
+      invitationsPageUrl({ query: '', role: '', scope: '' }, 2, {
+        sort: 'email',
+        direction: 'desc',
+      }),
+    ).toBe('/admin/invitations?tri=email&ordre=desc&page=2');
   });
 
   it('shows the answer of an action', async () => {
