@@ -31,8 +31,8 @@ test.describe('the account page', () => {
     await signIn(page, editor);
 
     await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
-    await expect(page.getByRole('main').getByText(editor.email, { exact: true })).toBeVisible();
-    await expect(page.getByText('Lecteur', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(editor.email);
+    await expect(page.getByText('Lecteur', { exact: true })).toHaveCount(0);
     await expect(page.getByText(`Éditeur · ${scope.name}`, { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Retirer/ })).toHaveCount(0);
   });
@@ -165,12 +165,12 @@ test.describe('the account page', () => {
       toasts(page, 'Votre confirmation a été prise en compte.', 'success'),
     ).toBeVisible();
     await expect(page).toHaveURL(/\/compte$/);
-    await expect(page.getByText(user.email, { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(user.email);
 
     // Then the new address is asked to confirm. The address only changes after that.
     const confirmation = await waitForEmail(newEmail, CONFIRM_SUBJECT);
     await page.goto(extractEmailChangeLink(confirmation));
-    await expect(page.getByText(newEmail, { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(newEmail);
 
     const attempt = (email: string) =>
       request.post('/api/auth/sign-in/email', {

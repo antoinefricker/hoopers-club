@@ -40,12 +40,7 @@ export function AccountPage({
   const Frame = embedded ? 'div' : 'main';
   return (
     <Frame className={embedded ? 'grid gap-6' : 'container mx-auto grid max-w-2xl gap-6 p-4 pt-12'}>
-      <div>
-        <h1 className="text-3xl font-bold">Mon compte</h1>
-        <p className="mt-2">
-          Connecté en tant que <strong>{user.email}</strong>.
-        </p>
-      </div>
+      <h1 className="text-3xl font-bold">Mon compte</h1>
 
       <Callout aria-labelledby="account-info-title" className="grid gap-6 p-4">
         <div>
@@ -54,29 +49,25 @@ export function AccountPage({
           </h2>
         </div>
         <NameForm name={user.name}>
-          <div className="grid gap-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          {roles.length > 0 && (
+            <div className="grid gap-2">
               <h3 className="text-sm font-medium">Vos rôles</h3>
-              <p className="text-sm text-muted-foreground">
-                Les rôles sont attribués par les responsables du club
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                {roles.map((role) => (
+                  <Badge key={role} variant="secondary">
+                    {role}
+                  </Badge>
+                ))}
+              </div>
+              {!embedded && (
+                <p className="text-sm">
+                  <Link to="/admin" className="underline underline-offset-4">
+                    Aller à l’administration
+                  </Link>
+                </p>
+              )}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline">Lecteur</Badge>
-              {roles.map((role) => (
-                <Badge key={role} variant="secondary">
-                  {role}
-                </Badge>
-              ))}
-            </div>
-            {roles.length > 0 && !embedded && (
-              <p className="text-sm">
-                <Link to="/admin" className="underline underline-offset-4">
-                  Aller à l’administration
-                </Link>
-              </p>
-            )}
-          </div>
+          )}
           <EmailForm email={user.email} />
         </NameForm>
       </Callout>

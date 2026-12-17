@@ -30,17 +30,20 @@ describe('AccountPage', () => {
     renderPage();
 
     expect(await screen.findByRole('heading', { name: 'Mon compte' })).toBeInTheDocument();
-    expect(screen.getByText('camille@club.example', { selector: 'strong' })).toBeInTheDocument();
-    for (const title of ['Mes informations', 'Vos rôles']) {
+    expect(screen.getByLabelText('Email')).toHaveValue('camille@club.example');
+    expect(screen.queryByText(/Connecté en tant que/)).not.toBeInTheDocument();
+    for (const title of ['Mes informations']) {
       expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
     }
     expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeInTheDocument();
   });
 
-  it('shows the base role for a plain user, without a way to the administration', async () => {
+  it('shows no role for a plain user, and no way to the administration', async () => {
     renderPage();
 
-    expect(await screen.findByText('Lecteur')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Mon compte' });
+    expect(screen.queryByText('Lecteur')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Vos rôles' })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Aller à l’administration' }),
     ).not.toBeInTheDocument();
@@ -51,6 +54,7 @@ describe('AccountPage', () => {
 
     expect(await screen.findByText('Gestionnaire · global')).toBeInTheDocument();
     expect(screen.getByText('Éditeur · Partenaires')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Vos rôles' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Aller à l’administration' })).toHaveAttribute(
       'href',
       '/admin',
@@ -81,7 +85,6 @@ describe('AccountPage', () => {
     expect(within(callout).getByLabelText('Email')).toBeDisabled();
     expect(within(callout).getByLabelText('Email')).toHaveValue('camille@club.example');
     expect(within(callout).getByRole('button', { name: 'Changer d’adresse' })).toBeInTheDocument();
-    expect(within(callout).getByText('Lecteur')).toBeInTheDocument();
   });
 
   it('keeps the password form in a collapsed callout until it is opened', async () => {
