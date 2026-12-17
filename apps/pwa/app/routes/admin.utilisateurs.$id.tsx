@@ -1,10 +1,16 @@
 import { AccessError } from '@hoopers-club/core/access/errors';
-import { assignRole, deleteUser, revokeRole } from '@hoopers-club/core/access/mutations.server';
+import {
+  assignRole,
+  deleteUser,
+  revokeRole,
+  updateProfile,
+} from '@hoopers-club/core/access/mutations.server';
 import { getUser as findUser, listScopes } from '@hoopers-club/core/access/queries.server';
 import {
   assignableAssignments,
   canAssign,
   canDeleteUser,
+  canEditProfile,
   canRevoke,
 } from '@hoopers-club/core/access/rules';
 import { assignmentSchema } from '@hoopers-club/core/access/schemas';
@@ -48,7 +54,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
 
   return {
-    user: { id: user.id, name: user.name, email: user.email, createdAt: user.createdAt },
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      bio: user.bio ?? '',
+      createdAt: user.createdAt,
+    },
     assignments: user.assignments.map((assignment) => ({
       id: assignment.id,
       value: assignmentValue(assignment),
@@ -57,6 +69,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     })),
     options,
     canDelete: canDeleteUser(actor, target).allowed,
+    canEditProfile: canEditProfile(actor, target).allowed,
     isSelf: actor.userId === user.id,
   };
 }
@@ -89,6 +102,13 @@ export async function action({ request, params }: Route.ActionArgs) {
           readAssignment(form.get('assignment')),
         );
         return { ok: true, message: 'Le rôle a été retiré.' };
+
+      case 'save-profile':
+        await updateProfile(database.db, actor.userId, params.id, {
+          name: form.get('name') ?? '',
+          bio: form.get('bio') ?? '',
+        });
+        return { ok: true, message: 'Les informations ont été enregistrées.' };
 
       case 'delete': {
         const user = await findUser(database.db, params.id);

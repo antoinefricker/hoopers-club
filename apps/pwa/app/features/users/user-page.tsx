@@ -1,3 +1,4 @@
+import { MAX_BIO_LENGTH, MAX_NAME_LENGTH } from '@hoopers-club/core/access/schemas';
 import { useState } from 'react';
 import { Form } from 'react-router';
 
@@ -16,6 +17,7 @@ import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
+import { Textarea } from '~/components/ui/textarea';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
@@ -26,17 +28,27 @@ import { AssignmentsField } from '../access/assignments-field';
 export type UserActionData = { ok: boolean; message: string } | undefined;
 
 export type UserPageProps = {
-  user: { id: string; name: string; email: string; createdAt: Date | string };
+  user: { id: string; name: string; email: string; bio: string; createdAt: Date | string };
   /** The roles of the user, with whether the signed-in user may take each one back. */
   assignments: { id: string; value: string; label: string; canRevoke: boolean }[];
   /** The roles, and the scopes of each, the signed-in user may give to this user. */
   options: AssignmentChoice[];
   canDelete: boolean;
+  /** Whether the signed-in user may write the bio of this user. */
+  canEditProfile: boolean;
   isSelf: boolean;
   result: UserActionData;
 };
 
-export function UserPage({ user, assignments, options, canDelete, isSelf, result }: UserPageProps) {
+export function UserPage({
+  user,
+  assignments,
+  options,
+  canDelete,
+  canEditProfile,
+  isSelf,
+  result,
+}: UserPageProps) {
   useActionToast(result);
   return (
     <div className="grid gap-8">
@@ -49,6 +61,47 @@ export function UserPage({ user, assignments, options, canDelete, isSelf, result
           </p>
         </div>
       </div>
+
+      <section aria-labelledby="profile-title" className="grid gap-4">
+        <h2 id="profile-title" className="text-xl font-semibold">
+          Informations
+        </h2>
+        {canEditProfile ? (
+          // Keyed on what was saved, so that the fields show it after the save.
+          <Form method="post" key={`${user.name}\n${user.bio}`} className="grid gap-3">
+            <input type="hidden" name="intent" value="save-profile" />
+            <div className="grid gap-2 sm:max-w-sm">
+              <Label htmlFor="user-name">Nom affiché</Label>
+              <Input
+                id="user-name"
+                name="name"
+                defaultValue={user.name}
+                autoComplete="off"
+                required
+                maxLength={MAX_NAME_LENGTH}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="user-bio">Bio</Label>
+              <Textarea
+                id="user-bio"
+                name="bio"
+                defaultValue={user.bio}
+                maxLength={MAX_BIO_LENGTH}
+                recommendedLength={MAX_BIO_LENGTH}
+                showCount
+              />
+            </div>
+            <Button type="submit" className="w-fit">
+              Enregistrer
+            </Button>
+          </Form>
+        ) : (
+          <p className={user.bio ? 'whitespace-pre-line' : 'text-muted-foreground'}>
+            {user.bio || 'Aucune bio.'}
+          </p>
+        )}
+      </section>
 
       <section aria-labelledby="roles-title" className="grid gap-4">
         <h2 id="roles-title" className="text-xl font-semibold">

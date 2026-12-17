@@ -11,6 +11,7 @@ const base: UserPageProps = {
     id: 'user-9',
     name: 'Camille Martin',
     email: 'camille@club.example',
+    bio: 'Entraîneur des U13',
     createdAt: new Date('2026-03-05T10:00:00Z'),
   },
   assignments: [
@@ -29,6 +30,7 @@ const base: UserPageProps = {
     },
   ],
   canDelete: true,
+  canEditProfile: true,
   isSelf: false,
   result: undefined,
 };
@@ -171,6 +173,44 @@ describe('UserPage', () => {
     renderPage({ result: { ok: false, message: 'Cet utilisateur a un rôle supérieur au vôtre.' } });
 
     expect(await findToast()).toHaveTextContent('Cet utilisateur a un rôle supérieur au vôtre.');
+  });
+
+  describe('the name and the bio', () => {
+    it('are edited and saved together with the save-profile intent', async () => {
+      const person = userEvent.setup();
+      const submissions = renderPage();
+
+      expect(screen.getByLabelText('Nom affiché')).toHaveValue('Camille Martin');
+      await person.clear(screen.getByLabelText('Nom affiché'));
+      await person.type(screen.getByLabelText('Nom affiché'), 'Camille Durand');
+      const field = screen.getByLabelText('Bio');
+      expect(screen.getByText('18/140 caractères')).toBeInTheDocument();
+      expect(field).toHaveValue('Entraîneur des U13');
+      await person.clear(field);
+      await person.type(field, 'Responsable des jeunes');
+      await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+      await vi.waitFor(() =>
+        expect(submissions).toEqual([
+          { intent: 'save-profile', name: 'Camille Durand', bio: 'Responsable des jeunes' },
+        ]),
+      );
+    });
+
+    it('are only read when the rules refuse the edit', () => {
+      renderPage({ canEditProfile: false });
+
+      expect(screen.getByText('Entraîneur des U13')).toBeInTheDocument();
+      expect(screen.queryByLabelText('Bio')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Nom affiché')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Enregistrer' })).not.toBeInTheDocument();
+    });
+
+    it('says when there is none', () => {
+      renderPage({ canEditProfile: false, user: { ...base.user, bio: '' } });
+
+      expect(screen.getByText('Aucune bio.')).toBeInTheDocument();
+    });
   });
 
   describe('deleting the account', () => {
