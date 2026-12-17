@@ -8,6 +8,7 @@ import {
   ilike,
   inArray,
   isNull,
+  lte,
   or,
   type SQL,
   sql,
@@ -427,6 +428,46 @@ export async function listInvitations(
     page,
     pageSize,
   };
+}
+
+/**
+ * The ids of the expired invitations this actor may manage, over every page and whatever the
+ * search or the filters of the list. An expired invitation still holds its address until it is
+ * resent or deleted.
+ */
+export async function expiredInvitationIdsManagedBy(
+  db: Executor,
+  actor: Actor,
+  now = new Date(),
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: invitations.id, invitedBy: invitations.invitedBy })
+    .from(invitations)
+    .where(and(isNull(invitations.acceptedAt), lte(invitations.expiresAt, now)));
+  const assignmentsById = await invitationAssignmentsOf(
+    db,
+    rows.map((row) => row.id),
+  );
+  return rows
+    .filter(
+      (row) =>
+        canManageInvitation(actor, {
+          invitedBy: row.invitedBy,
+          assignments: assignmentsById.get(row.id) ?? [],
+        }).allowed,
+    )
+    .map((row) => row.id);
+}
+
+/** How many expired invitations this user may delete at once. */
+export async function countExpiredInvitations(
+  db: Executor,
+  actorId: string,
+  now = new Date(),
+): Promise<number> {
+  const actor = await getActor(db, actorId);
+  if (!actor) return 0;
+  return (await expiredInvitationIdsManagedBy(db, actor, now)).length;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { type Database, schema } from '@hoopers-club/db';
-import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 
 import {
   AccessError,
@@ -12,6 +12,7 @@ import {
 import {
   countAdmins,
   type Executor,
+  expiredInvitationIdsManagedBy,
   getActor,
   getAssignments,
   getInvitationAssignments,
@@ -486,6 +487,34 @@ export async function revokeInvitation(db: Database, actorId: string, invitation
   await db.transaction(async (tx) => {
     const invitation = await loadManagedInvitation(tx, actorId, invitationId);
     await tx.delete(invitations).where(eq(invitations.id, invitation.id));
+  });
+}
+
+/**
+ * Deletes the expired invitations the actor may manage (see `canManageInvitation`) and answers how
+ * many were deleted. An invitation resent or accepted in the meantime is no longer expired and is
+ * kept.
+ */
+export async function revokeExpiredInvitations(
+  db: Database,
+  actorId: string,
+  now = new Date(),
+): Promise<number> {
+  return db.transaction(async (tx) => {
+    const actor = await requireActor(tx, actorId);
+    const ids = await expiredInvitationIdsManagedBy(tx, actor, now);
+    if (ids.length === 0) return 0;
+    const deleted = await tx
+      .delete(invitations)
+      .where(
+        and(
+          inArray(invitations.id, ids),
+          isNull(invitations.acceptedAt),
+          lte(invitations.expiresAt, now),
+        ),
+      )
+      .returning({ id: invitations.id });
+    return deleted.length;
   });
 }
 
