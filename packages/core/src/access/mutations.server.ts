@@ -16,6 +16,7 @@ import {
   getActor,
   getAssignments,
   getInvitationAssignments,
+  isLastAdmin,
   senderCanStillInvite,
 } from './queries.server';
 import {
@@ -314,6 +315,21 @@ export async function deleteUser(db: Database, actorId: string, targetId: string
     if (isAdmin && (await countAdmins(tx)) <= 1) throw new AccessError('last_admin');
 
     await tx.delete(user).where(eq(user.id, targetId));
+  });
+}
+
+/**
+ * Deletes the account of the user themselves, for good, with the same effects as `deleteUser`.
+ * Anyone may, except the last global admin: the site must keep one.
+ */
+export async function deleteOwnAccount(db: Database, userId: string) {
+  await db.transaction(async (tx) => {
+    await lockAdmins(tx);
+    await requireActor(tx, userId);
+
+    if (await isLastAdmin(tx, userId)) throw new AccessError('last_admin');
+
+    await tx.delete(user).where(eq(user.id, userId));
   });
 }
 

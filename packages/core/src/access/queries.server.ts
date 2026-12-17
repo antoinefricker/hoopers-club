@@ -282,6 +282,15 @@ export async function countAdmins(db: Executor): Promise<number> {
   return counted?.total ?? 0;
 }
 
+/** Whether the user is the only global admin left. */
+export async function isLastAdmin(db: Executor, userId: string): Promise<boolean> {
+  const held = await getAssignments(db, userId);
+  if (!held.some((assignment) => assignment.role === 'admin' && assignment.scopeId === null)) {
+    return false;
+  }
+  return (await countAdmins(db)) <= 1;
+}
+
 /** One role an invitation gives, with the label of its scope for display. */
 export type InvitationAssignmentDetails = Assignment & { scopeLabel: string | null };
 

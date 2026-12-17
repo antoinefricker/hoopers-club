@@ -10,6 +10,7 @@ import { AccessError, type AccessErrorCode } from './errors';
 import {
   assignRole,
   createScope,
+  deleteOwnAccount,
   deleteScope,
   deleteUser,
   renameScope,
@@ -914,6 +915,25 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
 
       expect(await getActor(db, second)).toBeNull();
       expect(await getAssignments(db, first)).toEqual([global('admin')]);
+    });
+
+    it('lets anyone delete their own account, with its assignments', async () => {
+      const member = await createUser('o-member', [global('editor')]);
+
+      await deleteOwnAccount(db, member);
+
+      expect(await getActor(db, member)).toBeNull();
+      expect(await getAssignments(db, member)).toEqual([]);
+      expect(await codeOf(deleteOwnAccount(db, member))).toBe('user_not_found');
+    });
+
+    it('lets an admin leave while another admin remains', async () => {
+      const first = await createUser('p-admin-1', [global('admin')]);
+      await createUser('p-admin-2', [global('admin')]);
+
+      await deleteOwnAccount(db, first);
+
+      expect(await getActor(db, first)).toBeNull();
     });
 
     it('never leaves the site without an admin when two admins delete each other', async () => {
