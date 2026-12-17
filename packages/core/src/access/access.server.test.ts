@@ -166,6 +166,28 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
       expect(await getUser(db, 'nobody')).toBeNull();
     });
 
+    it('orders the assignments of a user: highest role first, global above scoped at the same role', async () => {
+      const scopeA = await createTestScope('o-scope-a');
+      const scopeB = await createTestScope('o-scope-b');
+      const id = await createUser('o-one', [
+        on('manager', scopeB),
+        on('editor', scopeA),
+        global('editor'),
+        on('manager', scopeA),
+        global('admin'),
+      ]);
+
+      const found = await getUser(db, id);
+
+      expect(found!.assignments.map(({ role, scopeId }) => [role, scopeId])).toEqual([
+        ['admin', null],
+        ['manager', scopeA],
+        ['manager', scopeB],
+        ['editor', null],
+        ['editor', scopeA],
+      ]);
+    });
+
     describe('listUsers', () => {
       it('searches by name or email, partially and whatever the case', async () => {
         await createUser('Camille-find');
@@ -214,6 +236,25 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
 
         expect(result.page).toBe(1);
         expect(result.users[0]!.assignments).toHaveLength(2);
+      });
+
+      it('orders the assignments of each user like a single user', async () => {
+        const scopeId = await createTestScope('list-order-scope');
+        await createUser('list-order', [
+          on('editor', scopeId),
+          on('manager', scopeId),
+          global('editor'),
+          global('admin'),
+        ]);
+
+        const result = await listUsers(db, { query: `list-order-${suffix}` });
+
+        expect(result.users[0]!.assignments.map(({ role, scopeId }) => [role, scopeId])).toEqual([
+          ['admin', null],
+          ['manager', scopeId],
+          ['editor', null],
+          ['editor', scopeId],
+        ]);
       });
 
       describe('filters', () => {

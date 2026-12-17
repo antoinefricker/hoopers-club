@@ -88,8 +88,14 @@ async function assignmentsOf(db: Executor, userIds: string[]) {
     })
     .from(roleAssignments)
     .leftJoin(scopes, eq(scopes.id, roleAssignments.scopeId))
-    .where(inArray(roleAssignments.userId, userIds))
-    .orderBy(asc(roleAssignments.role), asc(scopes.label));
+    .where(inArray(roleAssignments.userId, userIds));
+  // Highest role first; at the same role, a global assignment above a scoped one, then by scope label.
+  rows.sort(
+    (a, b) =>
+      roleRank(b.role) - roleRank(a.role) ||
+      Number(a.scopeId !== null) - Number(b.scopeId !== null) ||
+      (a.scopeLabel ?? '').localeCompare(b.scopeLabel ?? '', 'fr'),
+  );
 
   const byUser = new Map<string, AssignmentDetails[]>();
   for (const { userId, ...assignment } of rows) {
