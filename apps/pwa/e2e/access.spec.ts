@@ -377,6 +377,8 @@ test.describe('users and roles', () => {
     await page.goto(`/admin/utilisateurs?q=${victim.email}`);
     await page.getByRole('link', { name: 'Victor Victime' }).click();
 
+    // The delete block is a collapsed callout: open it first.
+    await page.getByText('Supprimer le compte', { exact: true }).click();
     await page.getByRole('button', { name: 'Supprimer le compte de Victor Victime' }).click();
     const dialog = page.getByRole('alertdialog');
     const confirm = dialog.getByRole('button', { name: 'Supprimer définitivement' });

@@ -1,18 +1,7 @@
 import { MAX_BIO_LENGTH, MAX_NAME_LENGTH } from '@hoopers-club/core/access/schemas';
-import { useState } from 'react';
 import { Form } from 'react-router';
 
 import { BackButton } from '~/components/back-button';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '~/components/ui/alert-dialog';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
@@ -23,6 +12,7 @@ import { formatDate } from '~/lib/format-date';
 
 import type { AssignmentChoice } from '../access/assignment-choices';
 import { AssignmentsField } from '../access/assignments-field';
+import { DeleteAccountCallout } from '../account/delete-account-callout';
 
 /** What an action answers: a message to show, as a success or as an error. */
 export type UserActionData = { ok: boolean; message: string } | undefined;
@@ -156,62 +146,16 @@ export function UserPage({
         )}
       </section>
 
-      {canDelete && <DeleteAccount user={user} />}
+      {canDelete && (
+        <DeleteAccountCallout
+          email={user.email}
+          title="Supprimer le compte"
+          description="Le compte, ses connexions et ses rôles sont supprimés pour toujours. Les contenus qu’il a créés sont conservés."
+          buttonLabel={`Supprimer le compte de ${user.name}`}
+          dialogTitle={`Supprimer le compte de ${user.name} ?`}
+          confirmationHint="l’adresse email du compte"
+        />
+      )}
     </div>
-  );
-}
-
-function DeleteAccount({ user }: { user: UserPageProps['user'] }) {
-  const [confirmation, setConfirmation] = useState('');
-  const matches = confirmation.trim().toLowerCase() === user.email.toLowerCase();
-
-  return (
-    <section
-      aria-labelledby="delete-title"
-      className="grid gap-3 rounded-xl border border-destructive/40 p-4"
-    >
-      <h2 id="delete-title" className="text-xl font-semibold">
-        Supprimer le compte
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        Le compte, ses connexions et ses rôles sont supprimés pour toujours. Les contenus qu’il a
-        créés sont conservés.
-      </p>
-      <AlertDialog onOpenChange={() => setConfirmation('')}>
-        <AlertDialogTrigger asChild>
-          <Button variant="destructive" className="w-fit">
-            Supprimer le compte de {user.name}
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <Form method="post">
-            <input type="hidden" name="intent" value="delete" />
-            <AlertDialogHeader>
-              <AlertDialogTitle>Supprimer le compte de {user.name} ?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Cette action est définitive. Pour confirmer, saisissez l’adresse email du compte :{' '}
-                <strong>{user.email}</strong>
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <div className="mt-4 grid gap-2">
-              <Label htmlFor="delete-confirmation">Adresse email du compte</Label>
-              <Input
-                id="delete-confirmation"
-                name="confirmation"
-                autoComplete="off"
-                value={confirmation}
-                onChange={(event) => setConfirmation(event.target.value)}
-              />
-            </div>
-            <AlertDialogFooter className="mt-4">
-              <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
-              <Button type="submit" variant="destructive" disabled={!matches}>
-                Supprimer définitivement
-              </Button>
-            </AlertDialogFooter>
-          </Form>
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
   );
 }

@@ -6,7 +6,8 @@ import { Callout } from '~/components/ui/callout';
 import { type ActionResult, useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
-import { DeleteAccount, EmailForm, NameForm, PasswordForm } from './account-forms';
+import { EmailForm, NameForm, PasswordForm } from './account-forms';
+import { DeleteAccountCallout } from './delete-account-callout';
 
 type AccountPageProps = {
   user: { name: string; email: string };
@@ -84,7 +85,19 @@ export function AccountPage({
         <PasswordForm />
       </Callout>
 
-      <DeleteAccount email={user.email} canDelete={canDelete} />
+      <DeleteAccountCallout
+        email={user.email}
+        title="Supprimer mon compte"
+        description="Votre compte, vos connexions et vos rôles sont supprimés pour toujours. Les contenus que vous avez créés sont conservés."
+        buttonLabel="Supprimer mon compte"
+        dialogTitle="Supprimer votre compte ?"
+        confirmationHint="l’adresse email de votre compte"
+        blockedReason={
+          canDelete
+            ? undefined
+            : 'Vous êtes l’unique administrateur : donnez ce rôle à une autre personne avant de supprimer votre compte.'
+        }
+      />
 
       {!embedded && (
         <Form method="post" action="/auth/deconnexion">
