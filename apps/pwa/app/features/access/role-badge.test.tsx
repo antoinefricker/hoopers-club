@@ -44,4 +44,30 @@ describe('RoleBadge', () => {
     expect(badge).toHaveAttribute('title', 'Éditeur');
     expect(screen.getByText('Éditeur')).toHaveClass('sr-only');
   });
+
+  it('is light grey and names the scope when the role is held on a scope', () => {
+    const { container } = render(<RoleBadge level="editor" scope="Jeunes" />);
+    const badge = container.firstElementChild as HTMLElement;
+
+    expect(screen.getByText('Éditeur · Jeunes')).toBeVisible();
+    expect(badge).toHaveAttribute('data-variant', 'secondary');
+  });
+
+  it('shows only the icon and the scope when compact, with the role as a tooltip', () => {
+    const { container } = render(<RoleBadge level="manager" scope="Jeunes" compact />);
+    const badge = container.firstElementChild as HTMLElement;
+
+    expect(badge).toHaveAttribute('title', 'Gestionnaire · Jeunes');
+    expect(badge).toHaveTextContent('Gestionnaire · Jeunes');
+    expect(screen.getByText('Gestionnaire ·')).toHaveClass('sr-only');
+    expect(screen.getByText(/Jeunes/)).toBeVisible();
+    expect(badge).not.toHaveClass('size-6');
+    expect(badge).toHaveAttribute('data-variant', 'secondary');
+  });
+
+  it('stays blue without a scope', () => {
+    const { container } = render(<RoleBadge level="manager" scope={null} />);
+
+    expect(container.firstElementChild).toHaveAttribute('data-variant', 'info');
+  });
 });
