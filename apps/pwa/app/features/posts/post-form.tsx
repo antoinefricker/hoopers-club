@@ -17,6 +17,8 @@ import type { ScopeOption, TaxonomyItem } from '@hoopers-club/core/posts/types';
 import { type FormEvent, type ReactElement, useCallback, useState } from 'react';
 import { Form, Link, useBlocker, useNavigation } from 'react-router';
 
+import { BackButton } from '~/components/back-button';
+import { DeleteItemButton } from '~/components/delete-item-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,20 +28,21 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '~/components/ui/alert-dialog';
 import { Button } from '~/components/ui/button';
 import { Callout } from '~/components/ui/callout';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { NativeSelect } from '~/components/ui/native-select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { ROLE_LABELS } from '../access/roles';
 import { ImagePicker, type PickedImage } from '../layouts/image-picker';
 import { LayoutEditor } from '../layouts/layout-editor';
-import { suggestSlug } from '../pages/publication';
+import { type PublicationState, suggestSlug } from '../pages/publication';
+import { PublicationBadge } from '../pages/publication-badge';
 
 /** The fields of the form, as the strings the inputs hold. */
 export type PostFormValues = {
@@ -89,6 +92,8 @@ type PostFormProps = {
   roles: Role[];
   /** Whether the person may change the status and the dates (a manager). */
   canPublish: boolean;
+  /** The state of the post as saved, shown beside the publication tab; a new post is a draft. */
+  publicationState?: PublicationState;
   /** Whether the person may delete the post. */
   canDelete?: boolean;
   /** The preview of the first public text, shown as the placeholder of an empty excerpt. */
@@ -105,6 +110,20 @@ const STATUS_OPTIONS: { value: PublicationStatus; label: string }[] = [
   { value: 'published', label: 'Publié' },
   { value: 'withdrawn', label: 'Retiré' },
 ];
+
+type PostTab = 'post' | 'publication' | 'seo';
+
+const TABS: { value: PostTab; label: string }[] = [
+  { value: 'post', label: 'Article' },
+  { value: 'publication', label: 'Publication et accès' },
+  { value: 'seo', label: 'Référencement et partage' },
+];
+
+/**
+ * Panels stay mounted when hidden: their fields are still submitted, and the inputs that hold
+ * their own value keep it while another tab is open.
+ */
+const tabContent = 'mt-4 data-[state=inactive]:hidden';
 
 const textarea =
   'min-h-20 w-full rounded-lg border border-input bg-transparent p-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50';
@@ -177,6 +196,7 @@ export function PostForm({
   canChangeScope,
   roles,
   canPublish,
+  publicationState = 'draft',
   canDelete = false,
   derivedExcerpt,
   publicPath,
@@ -188,6 +208,8 @@ export function PostForm({
   const navigation = useNavigation();
   const saving = navigation.state === 'submitting';
 
+  // A post that exists opens with every panel closed; a new post starts on its required fields.
+  const [tab, setTab] = useState<PostTab | ''>(mode === 'edit' ? '' : 'post');
   const [title, setTitle] = useState(values.title);
   const [slug, setSlug] = useState(values.slug);
   // A post that exists keeps its address when the title changes: only a new post follows it.
@@ -214,6 +236,13 @@ export function PostForm({
     mode === 'edit' && values.publicationStatus === 'published' && slug !== values.slug;
   const scopeLocked = mode === 'edit' && !canChangeScope;
 
+  // A field the browser refuses may sit in a hidden panel: open that panel so it can be reached.
+  function revealInvalid(event: FormEvent<HTMLFormElement>) {
+    const panel =
+      event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('[data-tab]') : null;
+    if (panel?.dataset.tab) setTab(panel.dataset.tab as PostTab);
+  }
+
   function track(event: FormEvent<HTMLFormElement>) {
     // The layout editor reports its own changes, and its inputs would mark the post too.
     if (event.target instanceof HTMLElement && event.target.closest('[data-layout-editor]')) return;
@@ -230,321 +259,331 @@ export function PostForm({
 
   return (
     <div className="grid gap-6">
-      <Form method="post" onChange={track} className="grid gap-6">
+      <Form method="post" onChange={track} onInvalidCapture={revealInvalid} className="grid gap-6">
         <input type="hidden" name="intent" value="save" />
         <input type="hidden" name="expectedVersion" value={values.version} />
 
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h1 className="text-3xl font-bold">
-            {mode === 'create' ? 'Nouvel article' : 'Modifier l’article'}
-          </h1>
+          <div className="flex items-center gap-3">
+            <BackButton to="/admin/articles" />
+            <h1 className="text-3xl font-bold">
+              {mode === 'create' ? 'Nouvel article' : 'Modifier l’article'}
+            </h1>
+          </div>
           <div className="flex gap-2">
-            <Button asChild variant="outline">
-              <Link to="/admin/articles">Retour à la liste</Link>
-            </Button>
             {publicPath !== undefined && (
               <Button asChild variant="outline">
                 <Link to={publicPath}>Voir l’article</Link>
               </Button>
             )}
+            {mode === 'edit' && canDelete && (
+              <DeleteItemButton
+                label="Supprimer l’article"
+                title={`Supprimer l’article « ${values.title} » ?`}
+                description="Cette action est définitive : l’article et sa mise en page sont supprimés."
+              />
+            )}
           </div>
         </div>
 
-        <Callout
-          title={
-            <h2 id="post-general" className="text-xl font-semibold">
-              Article
-            </h2>
-          }
-        >
-          <div className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="post-title">Titre</Label>
-              <Input
-                id="post-title"
-                name="title"
-                required
-                maxLength={MAX_TITLE_LENGTH}
-                value={title}
-                onChange={(event) => {
-                  setTitle(event.target.value);
-                  if (!slugTouched) setSlug(suggestSlug(event.target.value));
-                }}
-              />
-            </div>
+        <Callout>
+          <Tabs value={tab} onValueChange={(value) => setTab(value as PostTab)}>
+            <TabsList variant="line" aria-label="Réglages de l’article">
+              {TABS.map((item) => (
+                <TabsTrigger key={item.value} value={item.value}>
+                  {item.label}
+                  {item.value === 'publication' && (
+                    <PublicationBadge compact masculine state={publicationState} />
+                  )}
+                </TabsTrigger>
+              ))}
+            </TabsList>
 
-            <div className="grid gap-2">
-              <Label htmlFor="post-slug">Adresse</Label>
-              <Input
-                id="post-slug"
-                name="slug"
-                required
-                maxLength={MAX_SLUG_LENGTH}
-                value={slug}
-                aria-describedby="post-slug-hint"
-                onChange={(event) => {
-                  setSlugTouched(true);
-                  setSlug(event.target.value);
-                }}
-              />
-              <p id="post-slug-hint" className="text-xs text-muted-foreground">
-                Lettres minuscules, chiffres et tirets. L’article est à l’adresse « /blog/
-                {slug || '…'} ».
-              </p>
-              {addressWillChange && (
-                <p role="status" className="text-sm text-destructive">
-                  Changer l’adresse d’un article publié casse ses anciens liens.
-                </p>
-              )}
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="post-excerpt">Extrait</Label>
-              <textarea
-                id="post-excerpt"
-                name="excerpt"
-                rows={3}
-                maxLength={MAX_EXCERPT_LENGTH}
-                value={excerpt}
-                placeholder={derivedExcerpt ?? 'Aucun texte public à afficher.'}
-                onChange={(event) => setExcerpt(event.target.value)}
-                aria-describedby="post-excerpt-count"
-                className={textarea}
-              />
-              <p id="post-excerpt-count" className="text-xs text-muted-foreground">
-                {excerpt.length} caractères sur {MAX_EXCERPT_LENGTH}. Laissé vide, le début du
-                premier texte public est utilisé.
-              </p>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Choices
-                legend="Catégories"
-                name="categoryIds"
-                options={categoryOptions}
-                selected={categoryIds}
-                max={MAX_CATEGORIES_PER_POST}
-                onChange={setCategoryIds}
-              />
-              <Choices
-                legend="Étiquettes"
-                name="tagIds"
-                options={tagOptions}
-                selected={tagIds}
-                max={MAX_TAGS_PER_POST}
-                onChange={setTagIds}
-              />
-            </div>
-          </div>
-        </Callout>
-
-        <Callout
-          title={
-            <h2 id="post-publication" className="text-xl font-semibold">
-              Publication et accès
-            </h2>
-          }
-        >
-          <div className="grid gap-4">
-            <div className="grid gap-4 sm:grid-cols-4">
-              <div className="grid content-start gap-2">
-                <Label htmlFor="post-status">État</Label>
-                <NativeSelect
-                  id="post-status"
-                  name={canPublish ? 'publicationStatus' : undefined}
-                  defaultValue={values.publicationStatus}
-                  disabled={!canPublish}
-                  className="w-full"
-                >
-                  {STATUS_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </NativeSelect>
-                {!canPublish && (
-                  <input type="hidden" name="publicationStatus" value={values.publicationStatus} />
-                )}
-              </div>
-              <div className="grid content-start gap-2 sm:col-start-3">
-                <Label htmlFor="post-start">Publier à partir du</Label>
-                <Input
-                  id="post-start"
-                  type="datetime-local"
-                  name={canPublish ? 'publicationStartDate' : undefined}
-                  defaultValue={values.publicationStartDate}
-                  disabled={!canPublish}
-                />
-                {!canPublish && (
-                  <input
-                    type="hidden"
-                    name="publicationStartDate"
-                    value={values.publicationStartDate}
-                  />
-                )}
-                <p className="text-xs text-muted-foreground">Dates et heures de Paris.</p>
-              </div>
-              <div className="grid content-start gap-2">
-                <Label htmlFor="post-end">Retirer à partir du</Label>
-                <Input
-                  id="post-end"
-                  type="datetime-local"
-                  name={canPublish ? 'publicationEndDate' : undefined}
-                  defaultValue={values.publicationEndDate}
-                  disabled={!canPublish}
-                />
-                {!canPublish && (
-                  <input
-                    type="hidden"
-                    name="publicationEndDate"
-                    value={values.publicationEndDate}
-                  />
-                )}
-              </div>
-            </div>
-            {!canPublish && (
-              <p className="text-xs text-muted-foreground">
-                Seul un gestionnaire peut publier ou retirer un article.
-              </p>
-            )}
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="grid content-start gap-2">
-                <Label htmlFor="post-scope">Périmètre</Label>
-                {scopeLocked ? (
-                  <>
-                    <NativeSelect id="post-scope" disabled className="w-full">
-                      <option>{scopeLabel}</option>
-                    </NativeSelect>
-                    <input type="hidden" name="scope" value={scope} />
-                    <p className="text-xs text-muted-foreground">
-                      Seul un gestionnaire peut changer le périmètre d’un article.
-                    </p>
-                  </>
-                ) : (
-                  <NativeSelect
-                    id="post-scope"
-                    name="scope"
-                    value={scope}
-                    onChange={(event) => setScope(event.target.value)}
-                    className="w-full"
-                  >
-                    {(canBeUnscoped || scope === 'none') && (
-                      <option value="none">Aucun périmètre</option>
-                    )}
-                    {scopeOptions.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                )}
-              </div>
-
-              <div className="grid content-start gap-2">
-                <Label htmlFor="post-role">Visible par</Label>
-                <NativeSelect
-                  id="post-role"
-                  name="minRole"
-                  defaultValue={values.minRole}
-                  className="w-full"
-                >
-                  {roleOptions.map((option) => (
-                    <option key={option} value={option}>
-                      {option === 'public' ? 'Public' : `${ROLE_LABELS[option]} et plus`}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </div>
-            </div>
-          </div>
-        </Callout>
-
-        <Callout
-          title={
-            <h2 id="post-seo" className="text-xl font-semibold">
-              Référencement et partage
-            </h2>
-          }
-        >
-          <div className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="post-seo-title">Titre pour les moteurs de recherche</Label>
-              <Input
-                id="post-seo-title"
-                name="seoTitle"
-                maxLength={MAX_SEO_TITLE_LENGTH}
-                value={seoTitle}
-                onChange={(event) => setSeoTitle(event.target.value)}
-                aria-describedby="post-seo-title-count"
-              />
-              <p id="post-seo-title-count" className="text-xs text-muted-foreground">
-                {seoTitle.length} caractères sur {RECOMMENDED_SEO_TITLE_LENGTH} recommandés. À
-                défaut, le titre de l’article est utilisé.
-              </p>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="post-seo-description">Description</Label>
-              <textarea
-                id="post-seo-description"
-                name="seoDescription"
-                rows={3}
-                maxLength={MAX_SEO_DESCRIPTION_LENGTH}
-                value={seoDescription}
-                onChange={(event) => setSeoDescription(event.target.value)}
-                aria-describedby="post-seo-description-count"
-                className={textarea}
-              />
-              <p id="post-seo-description-count" className="text-xs text-muted-foreground">
-                {seoDescription.length} caractères sur {RECOMMENDED_SEO_DESCRIPTION_LENGTH}{' '}
-                recommandés. À défaut, l’extrait est utilisé.
-              </p>
-            </div>
-
-            <div className="grid gap-2">
-              <span className="text-sm font-medium">Image de partage</span>
-              <input type="hidden" name="seoImageId" value={seoImage?.id ?? ''} />
-              {seoImage ? (
-                <div className="flex items-center gap-3">
-                  <img
-                    src={seoImage.src}
-                    alt=""
-                    width={96}
-                    height={72}
-                    className="aspect-4/3 w-24 rounded-md bg-muted object-cover"
-                  />
-                  <span className="text-sm">{seoImage.altText}</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setSeoImage(null);
-                      setFieldsDirty(true);
+            <TabsContent value="post" forceMount data-tab="post" className={tabContent}>
+              <div className="grid gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="post-title">Titre</Label>
+                  <Input
+                    id="post-title"
+                    name="title"
+                    required
+                    maxLength={MAX_TITLE_LENGTH}
+                    value={title}
+                    onChange={(event) => {
+                      setTitle(event.target.value);
+                      if (!slugTouched) setSlug(suggestSlug(event.target.value));
                     }}
-                  >
-                    Retirer l’image
-                  </Button>
+                  />
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">Aucune image choisie.</p>
-              )}
-              <div>
-                <ImagePicker
-                  publicOnly
-                  label={seoImage ? 'Changer l’image' : 'Choisir une image'}
-                  blockMinRole="public"
-                  takenIds={[]}
-                  room={1}
-                  onPick={(images) => {
-                    setSeoImage(images[0] ?? null);
-                    setFieldsDirty(true);
-                  }}
-                />
+
+                <div className="grid gap-2">
+                  <Label htmlFor="post-slug">Adresse</Label>
+                  <Input
+                    id="post-slug"
+                    name="slug"
+                    required
+                    maxLength={MAX_SLUG_LENGTH}
+                    value={slug}
+                    aria-describedby="post-slug-hint"
+                    onChange={(event) => {
+                      setSlugTouched(true);
+                      setSlug(event.target.value);
+                    }}
+                  />
+                  <p id="post-slug-hint" className="text-xs text-muted-foreground">
+                    Lettres minuscules, chiffres et tirets. L’article est à l’adresse « /blog/
+                    {slug || '…'} ».
+                  </p>
+                  {addressWillChange && (
+                    <p role="status" className="text-sm text-destructive">
+                      Changer l’adresse d’un article publié casse ses anciens liens.
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor="post-excerpt">Extrait</Label>
+                  <textarea
+                    id="post-excerpt"
+                    name="excerpt"
+                    rows={3}
+                    maxLength={MAX_EXCERPT_LENGTH}
+                    value={excerpt}
+                    placeholder={derivedExcerpt ?? 'Aucun texte public à afficher.'}
+                    onChange={(event) => setExcerpt(event.target.value)}
+                    aria-describedby="post-excerpt-count"
+                    className={textarea}
+                  />
+                  <p id="post-excerpt-count" className="text-xs text-muted-foreground">
+                    {excerpt.length} caractères sur {MAX_EXCERPT_LENGTH}. Laissé vide, le début du
+                    premier texte public est utilisé.
+                  </p>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Choices
+                    legend="Catégories"
+                    name="categoryIds"
+                    options={categoryOptions}
+                    selected={categoryIds}
+                    max={MAX_CATEGORIES_PER_POST}
+                    onChange={setCategoryIds}
+                  />
+                  <Choices
+                    legend="Étiquettes"
+                    name="tagIds"
+                    options={tagOptions}
+                    selected={tagIds}
+                    max={MAX_TAGS_PER_POST}
+                    onChange={setTagIds}
+                  />
+                </div>
               </div>
-            </div>
-          </div>
+            </TabsContent>
+
+            <TabsContent
+              value="publication"
+              forceMount
+              data-tab="publication"
+              className={tabContent}
+            >
+              <div className="grid gap-4">
+                <div className="grid gap-4 sm:grid-cols-12">
+                  <div className="grid content-start gap-2 sm:col-span-2">
+                    <Label htmlFor="post-status">État</Label>
+                    <NativeSelect
+                      id="post-status"
+                      name={canPublish ? 'publicationStatus' : undefined}
+                      defaultValue={values.publicationStatus}
+                      disabled={!canPublish}
+                      className="w-full"
+                    >
+                      {STATUS_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                    {!canPublish && (
+                      <input
+                        type="hidden"
+                        name="publicationStatus"
+                        value={values.publicationStatus}
+                      />
+                    )}
+                  </div>
+                  <div className="grid content-start gap-2 sm:col-span-3 sm:col-start-7">
+                    <Label htmlFor="post-scope">Périmètre</Label>
+                    {scopeLocked ? (
+                      <>
+                        <NativeSelect id="post-scope" disabled className="w-full">
+                          <option>{scopeLabel}</option>
+                        </NativeSelect>
+                        <input type="hidden" name="scope" value={scope} />
+                        <p className="text-xs text-muted-foreground">
+                          Seul un gestionnaire peut changer le périmètre d’un article.
+                        </p>
+                      </>
+                    ) : (
+                      <NativeSelect
+                        id="post-scope"
+                        name="scope"
+                        value={scope}
+                        onChange={(event) => setScope(event.target.value)}
+                        className="w-full"
+                      >
+                        {(canBeUnscoped || scope === 'none') && (
+                          <option value="none">Aucun périmètre</option>
+                        )}
+                        {scopeOptions.map((option) => (
+                          <option key={option.id} value={option.id}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    )}
+                  </div>
+                  <div className="grid content-start gap-2 sm:col-span-3">
+                    <Label htmlFor="post-role">Visible par</Label>
+                    <NativeSelect
+                      id="post-role"
+                      name="minRole"
+                      defaultValue={values.minRole}
+                      className="w-full"
+                    >
+                      {roleOptions.map((option) => (
+                        <option key={option} value={option}>
+                          {option === 'public' ? 'Public' : `${ROLE_LABELS[option]} et plus`}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </div>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-12">
+                  <div className="grid content-start gap-2 sm:col-span-2">
+                    <Label htmlFor="post-start">Publier à partir du</Label>
+                    <Input
+                      id="post-start"
+                      type="datetime-local"
+                      name={canPublish ? 'publicationStartDate' : undefined}
+                      defaultValue={values.publicationStartDate}
+                      disabled={!canPublish}
+                    />
+                    {!canPublish && (
+                      <input
+                        type="hidden"
+                        name="publicationStartDate"
+                        value={values.publicationStartDate}
+                      />
+                    )}
+                  </div>
+                  <div className="grid content-start gap-2 sm:col-span-2">
+                    <Label htmlFor="post-end">Retirer à partir du</Label>
+                    <Input
+                      id="post-end"
+                      type="datetime-local"
+                      name={canPublish ? 'publicationEndDate' : undefined}
+                      defaultValue={values.publicationEndDate}
+                      disabled={!canPublish}
+                    />
+                    {!canPublish && (
+                      <input
+                        type="hidden"
+                        name="publicationEndDate"
+                        value={values.publicationEndDate}
+                      />
+                    )}
+                  </div>
+                </div>
+                {!canPublish && (
+                  <p className="text-xs text-muted-foreground">
+                    Seul un gestionnaire peut publier ou retirer un article.
+                  </p>
+                )}
+              </div>
+            </TabsContent>
+
+            <TabsContent value="seo" forceMount data-tab="seo" className={tabContent}>
+              <div className="grid gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="post-seo-title">Titre pour les moteurs de recherche</Label>
+                  <Input
+                    id="post-seo-title"
+                    name="seoTitle"
+                    maxLength={MAX_SEO_TITLE_LENGTH}
+                    value={seoTitle}
+                    onChange={(event) => setSeoTitle(event.target.value)}
+                    aria-describedby="post-seo-title-count"
+                  />
+                  <p id="post-seo-title-count" className="text-xs text-muted-foreground">
+                    {seoTitle.length} caractères sur {RECOMMENDED_SEO_TITLE_LENGTH} recommandés. À
+                    défaut, le titre de l’article est utilisé.
+                  </p>
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor="post-seo-description">Description</Label>
+                  <textarea
+                    id="post-seo-description"
+                    name="seoDescription"
+                    rows={3}
+                    maxLength={MAX_SEO_DESCRIPTION_LENGTH}
+                    value={seoDescription}
+                    onChange={(event) => setSeoDescription(event.target.value)}
+                    aria-describedby="post-seo-description-count"
+                    className={textarea}
+                  />
+                  <p id="post-seo-description-count" className="text-xs text-muted-foreground">
+                    {seoDescription.length} caractères sur {RECOMMENDED_SEO_DESCRIPTION_LENGTH}{' '}
+                    recommandés. À défaut, l’extrait est utilisé.
+                  </p>
+                </div>
+
+                <div className="grid gap-2">
+                  <span className="text-sm font-medium">Image de partage</span>
+                  <input type="hidden" name="seoImageId" value={seoImage?.id ?? ''} />
+                  {seoImage ? (
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={seoImage.src}
+                        alt=""
+                        width={96}
+                        height={72}
+                        className="aspect-4/3 w-24 rounded-md bg-muted object-cover"
+                      />
+                      <span className="text-sm">{seoImage.altText}</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setSeoImage(null);
+                          setFieldsDirty(true);
+                        }}
+                      >
+                        Retirer l’image
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Aucune image choisie.</p>
+                  )}
+                  <div>
+                    <ImagePicker
+                      publicOnly
+                      label={seoImage ? 'Changer l’image' : 'Choisir une image'}
+                      blockMinRole="public"
+                      takenIds={[]}
+                      room={1}
+                      onPick={(images) => {
+                        setSeoImage(images[0] ?? null);
+                        setFieldsDirty(true);
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </TabsContent>
+          </Tabs>
         </Callout>
 
         <section className="grid gap-4" aria-labelledby="post-content" data-layout-editor>
@@ -584,35 +623,6 @@ export function PostForm({
           </AlertDialogContent>
         </AlertDialog>
       </Form>
-
-      {mode === 'edit' && canDelete && (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button type="button" variant="destructive" className="justify-self-start">
-              Supprimer l’article
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <Form method="post">
-              <input type="hidden" name="intent" value="delete" />
-              <AlertDialogHeader>
-                <AlertDialogTitle>Supprimer l’article « {values.title} » ?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Cette action est définitive : l’article et sa mise en page sont supprimés.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter className="mt-4">
-                <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
-                <AlertDialogAction asChild>
-                  <Button type="submit" variant="destructive">
-                    Supprimer l’article
-                  </Button>
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </Form>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
     </div>
   );
 }

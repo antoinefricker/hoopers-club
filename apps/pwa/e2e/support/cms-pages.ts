@@ -95,6 +95,15 @@ export async function dragBlock(page: Page, from: number, to: number) {
   await page.mouse.up();
 }
 
+/**
+ * Opens a tab of the page or post form (« Page », « Article », « Publication et accès » or
+ * « Référencement et partage »). The tab of the publication also names its state, so the name is
+ * matched from its start.
+ */
+export async function openTab(page: Page, name: string) {
+  await page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+}
+
 /** Saves the page form and waits for the answer. */
 export async function savePage(page: Page) {
   // Close older toasts, so that the next one is the answer to this save.
@@ -113,7 +122,7 @@ export async function pageTitles(page: Page, runId: string): Promise<string[]> {
     .locator('tbody tr')
     .filter({ hasText: runId })
     .evaluateAll((rows) =>
-      rows.map((row) => row.querySelector('span.font-medium')?.textContent?.trim() ?? ''),
+      rows.map((row) => row.querySelector('a.font-medium')?.textContent?.trim() ?? ''),
     );
 }
 

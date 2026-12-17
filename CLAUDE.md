@@ -75,6 +75,24 @@ The source of truth for the stack, architecture, access model and module specifi
   - A numeric column (a counter) is 90px wide, set on its header (`w-[90px] min-w-[90px] max-w-[90px]`), so that the text columns get the rest of the table.
   - The search field of a list has no validation: no search button. Its label is visible only when the field is shown next to other fields that have a label (filters, for example), so that the row is aligned; alone, it has no visible label. It always keeps an `aria-label` for screen readers.
   - Use the shared `SearchInput` component (`apps/pwa/app/components/search-input.tsx`). It sends its form by itself once the typing stops: after 500ms from 3 letters, after 1000ms before that. Enter still sends it at once.
+- Date fields:
+  - A date or date-time field (`type="date"`, `datetime-local`, `time`) is 180px wide, on every screen. The shared `Input` (`apps/pwa/app/components/ui/input.tsx`) sets it from its `type`, so use `Input` and do not set another width on the field.
+- Edit pages (a form or a detail screen on its own page, reached from a list: `page-form.tsx`, `post-form.tsx`, `user-page.tsx`):
+  - The way back to the list is the shared `BackButton` (`apps/pwa/app/components/back-button.tsx`): a large outline icon button with a left chevron, placed before the title, in one row with it. Its `aria-label` and `title` are « Retour à la liste ». Do not write a text link (« ← Tous les … », « Retour à la liste ») for it.
+  - The other actions of the screen stay on the right of the same row: the link to the public item (« Voir la page »), then the delete icon button.
+  - Deleting is the shared `DeleteItemButton` (`apps/pwa/app/components/delete-item-button.tsx`): a destructive icon button (trash) at the top right, after « Voir la page ». It asks first in a delete confirmation modal (see « Delete confirmation modals »), then posts `intent=delete` to the route, which answers with a redirect to the list (`?deleted=1`, read there with `useFlashToast`). Do not put a text delete button at the bottom of the form. When the item cannot be deleted yet (a page with sub-pages), the button stays visible but disabled, with a tooltip that says why; when the person has no right to delete, it is not shown.
+  - It is not for the public site (« Retour au blog » stays a text link), nor for a screen that is not reached from a list (menus, banner, account).
+- Content edit forms (pages and posts): keep `page-form.tsx` and `post-form.tsx` (`apps/pwa/app/features/`) in line. A change to the layout of one is made to the other in the same change, and so is its test.
+  - The three settings panels are tabs inside one `Callout`: the content itself (« Page » or « Article »), « Publication et accès » and « Référencement et partage ». The « Contenu » layout editor and the save button stay below the tabs.
+  - The « Publication et accès » tab carries the compact `PublicationBadge` (`apps/pwa/app/features/pages/publication-badge.tsx`) after its label, with the state as saved (`publicationState` computed by the route loader; a new item is a draft). A post uses the masculine labels.
+  - In an end-to-end test, open the tab before touching its fields: `openTab(page, 'Publication et accès')` from `apps/pwa/e2e/support/cms-pages.ts`. The title of a row of the pages list is the link `a.font-medium`.
+  - A form that edits an existing item opens with every tab closed; a new item opens on the first tab, which holds the required fields.
+  - Hidden panels stay mounted (`forceMount`, hidden by `data-[state=inactive]:hidden`), so all their fields are posted. A field the browser refuses opens its tab.
+  - In « Publication et accès », the first row is the status (2/12), then the scope (3/12, from the 7th column) and « Visible par » (3/12), on a 12-column grid. The second row is the start and end dates (2/12 each). The notice for someone who cannot publish stays below the dates.
+- Delete confirmation modals (every `AlertDialog` that deletes something):
+  - The delete button of the modal is in the light « error » color: the `destructive` variant of `Button`, which is the pale red tint (`bg-destructive/10`), never the solid red and never the primary color.
+  - Write it as `<AlertDialogAction type="submit" variant="destructive">`, so it looks the same everywhere. Do not wrap a `Button` in `AlertDialogAction asChild`: `AlertDialogAction` already renders a `Button` with the default variant, and the inner variant does not win.
+  - The button that opens the modal (the trash icon of an edit page, the row button of a list) is the same light red.
 - Pagination of a list:
   - Use the shared `Pagination` component (`apps/pwa/app/components/pagination.tsx`), not a custom one.
   - In a dialog the page is not in the address: give `Pagination` an `onPageChange` instead of `hrefFor`, and keep the page in the state of the dialog.

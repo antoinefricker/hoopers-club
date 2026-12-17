@@ -4,7 +4,7 @@ import type { EditableLayout } from '@hoopers-club/core/layouts/types';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { findToast } from '../../../test/toast';
 import { emptyFormValues } from './form-values';
@@ -389,6 +389,44 @@ describe('PageForm', () => {
     );
   });
 
+  it('puts the delete icon button after the link to the page, and asks first', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm({ canDelete: true, publicPath: '/club/equipes' });
+
+    const buttons = [
+      screen.getByRole('link', { name: 'Voir la page' }),
+      screen.getByRole('button', { name: 'Supprimer la page' }),
+    ];
+    expect(buttons[0]!.compareDocumentPosition(buttons[1]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await user.click(buttons[1]!);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Supprimer la page « Équipes » ?')).toBeInTheDocument();
+    expect(posted).toEqual([]);
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer la page' }));
+
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted[0]).toEqual({ intent: 'delete' });
+  });
+
+  it('has no delete button for someone who cannot delete, nor on a new page', () => {
+    renderForm({ canDelete: false });
+    expect(screen.queryByRole('button', { name: 'Supprimer la page' })).not.toBeInTheDocument();
+
+    renderForm({ mode: 'create', values: emptyFormValues(), canDelete: true });
+    expect(screen.queryByRole('button', { name: 'Supprimer la page' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the delete button of a page with sub-pages disabled', async () => {
+    const user = userEvent.setup();
+    renderForm({ canDelete: true, hasChildren: true });
+
+    const button = screen.getByRole('button', { name: 'Supprimer la page' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await user.click(button);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
   it('asks before leaving with unsaved changes', async () => {
     const user = userEvent.setup();
     renderForm();
@@ -406,6 +444,73 @@ describe('PageForm', () => {
     );
 
     expect(await screen.findByText('Liste')).toBeInTheDocument();
+  });
+
+  it('shows the page, publication and SEO panels as tabs, all closed when editing', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    const panel = (field: string) => screen.getByLabelText(field).closest('[role="tabpanel"]');
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'Page',
+      'Publication et accèsBrouillon',
+      'Référencement et partage',
+    ]);
+    tabs.forEach((tab) => expect(tab).toHaveAttribute('aria-selected', 'false'));
+    expect(panel('Titre')).toHaveAttribute('data-state', 'inactive');
+
+    await user.click(screen.getByRole('tab', { name: /^Publication et accès/ }));
+    expect(panel('Périmètre')).toHaveAttribute('data-state', 'active');
+    expect(panel('Titre')).toHaveAttribute('data-state', 'inactive');
+
+    await user.click(screen.getByRole('tab', { name: 'Référencement et partage' }));
+    expect(panel('Description')).toHaveAttribute('data-state', 'active');
+  });
+
+  it('shows the saved publication state beside the publication tab', () => {
+    renderForm({ publicationState: 'scheduled' });
+
+    const tab = screen.getByRole('tab', { name: /^Publication et accès/ });
+    expect(within(tab).getByText('Programmée')).toBeInTheDocument();
+  });
+
+  it('shows a new page as a draft beside the publication tab', () => {
+    renderForm();
+
+    const tab = screen.getByRole('tab', { name: /^Publication et accès/ });
+    expect(within(tab).getByText('Brouillon')).toBeInTheDocument();
+  });
+
+  it('opens the Page tab for a new page', () => {
+    renderForm({ mode: 'create', values: emptyFormValues() });
+
+    expect(screen.getByRole('tab', { name: 'Page' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('posts the fields of the panels that are not open', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm();
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({
+      title: 'Équipes',
+      publicationStatus: 'published',
+      publicationStartDate: '2026-12-10T09:00',
+    });
+  });
+
+  it('opens the tab of a field the browser refuses', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.clear(screen.getByLabelText('Titre'));
+    await user.click(screen.getByRole('tab', { name: 'Référencement et partage' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect(screen.getByRole('tab', { name: 'Page' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('leaves at once when nothing changed', async () => {

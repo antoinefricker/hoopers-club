@@ -94,7 +94,7 @@ export function PostsScreen({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h1 className="text-3xl font-bold">Articles</h1>
         {canCreate && (
-          <Button asChild>
+          <Button asChild variant="accent">
             <Link to="/admin/articles/nouveau">Nouvel article</Link>
           </Button>
         )}
@@ -177,7 +177,7 @@ export function PostsScreen({
                   >
                     {post.title}
                   </Link>
-                  <p className="text-sm text-muted-foreground">/blog/{post.slug}</p>
+                  <p className="text-xs text-muted-foreground">/blog/{post.slug}</p>
                 </TableCell>
                 <TableCell>
                   <PublicationBadge masculine state={publicationState(post, now)} />
@@ -261,10 +261,8 @@ function DeletePost({ id, title }: { id: string; title: string }) {
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-4">
             <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button type="submit" variant="destructive">
-                Supprimer l’article
-              </Button>
+            <AlertDialogAction type="submit" variant="destructive">
+              Supprimer l’article
             </AlertDialogAction>
           </AlertDialogFooter>
         </Form>

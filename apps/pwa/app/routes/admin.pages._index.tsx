@@ -17,6 +17,7 @@ export function meta(_args: Route.MetaArgs) {
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { actor } = await requireRole(request, 'editor');
+  const params = new URL(request.url).searchParams;
   const [items, scopes] = await Promise.all([
     listPageTree(database.db, actor),
     listScopes(database.db),
@@ -28,6 +29,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     // A first-level page needs a global role; a page under another one needs the edit right on it,
     // and a person who can edit a page can create under it.
     canCreate: canCreatePage(actor, null).allowed || items.some((item) => item.depth < 3),
+    deleted: params.get('deleted') === '1',
     now: new Date(),
   };
 }
@@ -66,6 +68,7 @@ export default function Pages({ loaderData, actionData }: Route.ComponentProps) 
       scopeLabels={loaderData.scopeLabels}
       canCreate={loaderData.canCreate}
       now={loaderData.now}
+      deleted={loaderData.deleted}
       result={actionData}
     />
   );

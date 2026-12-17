@@ -28,6 +28,7 @@ import {
 } from '~/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 import { useActionToast } from '~/hooks/use-action-toast';
+import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { applyPlacement, moveEffects, PAGE_TREE, type Placement } from './page-drop';
 import { audienceLabel, publicationState, publicationWindow, scopeLabel } from './publication';
@@ -44,6 +45,8 @@ type PagesScreenProps = {
   canCreate: boolean;
   /** The time the list was built at: the "Programmée" and "Expirée" states depend on it. */
   now: Date;
+  /** Whether a page was just deleted from its own screen (`?deleted=1`). */
+  deleted?: boolean;
   result: PagesActionData;
 };
 
@@ -60,8 +63,16 @@ const DRAG_LABELS: SortableTreeLabels = {
   cancelled: (title) => `Déplacement de « ${title} » annulé.`,
 };
 
-export function PagesScreen({ items, scopeLabels, canCreate, now, result }: PagesScreenProps) {
+export function PagesScreen({
+  items,
+  scopeLabels,
+  canCreate,
+  now,
+  deleted = false,
+  result,
+}: PagesScreenProps) {
   useActionToast(result);
+  useFlashToast(deleted ? 'La page a été supprimée.' : null, 'deleted');
   const names = new Map(Object.entries(scopeLabels));
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -228,14 +239,15 @@ function PageRow({
             disabled={item.path === ''}
             label={`Déplacer la page ${item.title} par glisser-déposer`}
           />
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="font-medium">{item.title}</span>
-              </TooltipTrigger>
-              <TooltipContent>{publicPath(item.path)}</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <div>
+            <Link
+              to={`/admin/pages/${item.id}`}
+              className="font-medium underline underline-offset-4"
+            >
+              {item.title}
+            </Link>
+            <p className="text-xs text-muted-foreground">{publicPath(item.path)}</p>
+          </div>
           {/* The sub-pages folded away while the page is moved are counted. */}
           {folded > 0 && <span className="text-sm text-muted-foreground">(+ {folded})</span>}
         </div>
@@ -348,10 +360,8 @@ function DeleteDialog({ item }: { item: PageTreeItem }) {
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-4">
             <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button type="submit" variant="destructive">
-                Supprimer la page
-              </Button>
+            <AlertDialogAction type="submit" variant="destructive">
+              Supprimer la page
             </AlertDialogAction>
           </AlertDialogFooter>
         </Form>
