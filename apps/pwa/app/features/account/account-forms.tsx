@@ -1,6 +1,7 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { Form, useRevalidator } from 'react-router';
 
+import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -13,6 +14,15 @@ import {
 } from '~/components/ui/alert-dialog';
 import { Button } from '~/components/ui/button';
 import { Callout } from '~/components/ui/callout';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '~/components/ui/dialog';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { authErrorMessage, MIN_PASSWORD_LENGTH } from '~/features/auth/auth-errors';
@@ -22,8 +32,11 @@ import { authClient } from '~/lib/auth.client';
 /** What a form tells the user after it was sent, shown in a toast. */
 type Feedback = ActionResult | null;
 
-/** Changes the name shown in the administration. */
-export function NameForm({ name }: { name: string }) {
+/**
+ * Changes the name shown in the administration. The `children` sit between the field and the
+ * save button, so that the button closes the block that holds them.
+ */
+export function NameForm({ name, children }: { name: string; children?: React.ReactNode }) {
   const revalidator = useRevalidator();
   const [feedback, setFeedback] = useState<Feedback>(null);
   useActionToast(feedback);
@@ -59,26 +72,35 @@ export function NameForm({ name }: { name: string }) {
           maxLength={100}
         />
       </div>
+      {children}
       <Button type="submit" disabled={pending} className="w-fit">
-        Enregistrer le nom
+        Enregistrer
       </Button>
     </form>
   );
 }
 
 /**
- * Asks to change the email address. Two confirmations follow, by email: one from the current
- * address, then one from the new address. The answer is the same whether or not the new
- * address already has an account.
+ * Shows the current address and, after it, the button that opens the change of address in a
+ * dialog. Two confirmations follow, by email: one from the current address, then one from the new
+ * address. The answer is the same whether or not the new address already has an account.
+ *
+ * What the request answers is told in the dialog: the page behind cannot be read while it is open.
  */
 export function EmailForm({ email }: { email: string }) {
-  const form = useRef<HTMLFormElement>(null);
+  const [open, setOpen] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
-  useActionToast(feedback);
   const [pending, setPending] = useState(false);
+
+  function onOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) setFeedback(null);
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // The dialog is rendered inside the name form: its submit must not reach that form.
+    event.stopPropagation();
     const newEmail = String(new FormData(event.currentTarget).get('email')).trim().toLowerCase();
 
     if (newEmail === email.toLowerCase()) {
@@ -98,7 +120,6 @@ export function EmailForm({ email }: { email: string }) {
       setFeedback({ ok: false, message: authErrorMessage(error) });
       return;
     }
-    form.current?.reset();
     setFeedback({
       ok: true,
       message: `Si le changement est possible, un email a été envoyé à ${email} : cliquez sur le lien qu’il contient pour approuver le changement. Un second email sera ensuite envoyé à la nouvelle adresse, et l’adresse de votre compte ne changera qu’après cette seconde confirmation.`,
@@ -106,19 +127,59 @@ export function EmailForm({ email }: { email: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} ref={form} className="grid gap-4">
-      <div className="grid gap-2">
+    <div className="flex items-end gap-2">
+      <div className="grid w-1/2 gap-2">
         <Label htmlFor="account-current-email">Email</Label>
         <Input id="account-current-email" type="email" value={email} disabled readOnly />
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor="account-email">Nouvelle adresse email</Label>
-        <Input id="account-email" name="email" type="email" autoComplete="email" required />
-      </div>
-      <Button type="submit" disabled={pending} className="w-fit">
-        Changer d’adresse
-      </Button>
-    </form>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogTrigger asChild>
+          <Button type="button" variant="outline">
+            Changer d’adresse
+          </Button>
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Changer d’adresse email</DialogTitle>
+            <DialogDescription>
+              Le changement demande deux confirmations par email, pour protéger votre compte.
+            </DialogDescription>
+          </DialogHeader>
+          {feedback?.ok ? (
+            <>
+              <Alert variant="success">
+                <AlertDescription>{feedback.message}</AlertDescription>
+              </Alert>
+              <DialogFooter>
+                <Button type="button" onClick={() => onOpenChange(false)}>
+                  Fermer
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <form onSubmit={onSubmit} className="grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="account-email">Nouvelle adresse email</Label>
+                <Input id="account-email" name="email" type="email" autoComplete="email" required />
+              </div>
+              {feedback && (
+                <Alert variant="destructive">
+                  <AlertDescription>{feedback.message}</AlertDescription>
+                </Alert>
+              )}
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                  Annuler
+                </Button>
+                <Button type="submit" disabled={pending}>
+                  Envoyer la demande
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 

@@ -77,9 +77,10 @@ describe('AccountPage', () => {
       '[data-slot="callout"]',
     ) as HTMLElement;
     expect(within(callout).getByLabelText('Nom affiché')).toHaveValue('Camille Martin');
+    expect(within(callout).getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument();
     expect(within(callout).getByLabelText('Email')).toBeDisabled();
     expect(within(callout).getByLabelText('Email')).toHaveValue('camille@club.example');
-    expect(within(callout).getByLabelText('Nouvelle adresse email')).toBeInTheDocument();
+    expect(within(callout).getByRole('button', { name: 'Changer d’adresse' })).toBeInTheDocument();
     expect(within(callout).getByText('Lecteur')).toBeInTheDocument();
   });
 

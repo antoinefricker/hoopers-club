@@ -52,34 +52,33 @@ export function AccountPage({
           <h2 id="account-info-title" className="text-base font-medium">
             Mes informations
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Le changement d’adresse demande deux confirmations par email, pour protéger votre
-            compte.
-          </p>
         </div>
-        <div className="grid gap-2">
-          <h3 className="text-sm font-medium">Vos rôles</h3>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">Lecteur</Badge>
-            {roles.map((role) => (
-              <Badge key={role} variant="secondary">
-                {role}
-              </Badge>
-            ))}
+        <NameForm name={user.name}>
+          <div className="grid gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <h3 className="text-sm font-medium">Vos rôles</h3>
+              <p className="text-sm text-muted-foreground">
+                Les rôles sont attribués par les responsables du club
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline">Lecteur</Badge>
+              {roles.map((role) => (
+                <Badge key={role} variant="secondary">
+                  {role}
+                </Badge>
+              ))}
+            </div>
+            {roles.length > 0 && !embedded && (
+              <p className="text-sm">
+                <Link to="/admin" className="underline underline-offset-4">
+                  Aller à l’administration
+                </Link>
+              </p>
+            )}
           </div>
-          <p className="text-sm text-muted-foreground">
-            Les rôles sont attribués par les responsables du club.
-          </p>
-          {roles.length > 0 && !embedded && (
-            <p className="text-sm">
-              <Link to="/admin" className="underline underline-offset-4">
-                Aller à l’administration
-              </Link>
-            </p>
-          )}
-        </div>
-        <NameForm name={user.name} />
-        <EmailForm email={user.email} />
+          <EmailForm email={user.email} />
+        </NameForm>
       </Callout>
 
       <Callout title="Changement de mot de passe" defaultOpen={false} className="p-4">
