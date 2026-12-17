@@ -50,7 +50,7 @@ export function AccountPage({
         </div>
         <NameForm name={user.name}>
           {roles.length > 0 && (
-            <div className="grid gap-2">
+            <div className="order-last grid gap-2 lg:order-none lg:col-span-12 lg:row-start-2">
               <h3 className="text-sm font-medium">Vos rôles</h3>
               <div className="flex flex-wrap items-center gap-2">
                 {roles.map((role) => (
@@ -68,7 +68,9 @@ export function AccountPage({
               )}
             </div>
           )}
-          <EmailForm email={user.email} />
+          <div className="lg:col-span-6 lg:col-start-7 lg:row-start-1">
+            <EmailForm email={user.email} />
+          </div>
         </NameForm>
       </Callout>
 

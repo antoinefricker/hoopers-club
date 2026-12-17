@@ -60,8 +60,10 @@ export function NameForm({ name, children }: { name: string; children?: React.Re
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4">
-      <div className="grid gap-2">
+    // One field per row, then on a 12-column grid from `lg`: the name takes 6 columns of the first
+    // row. The `children` place themselves on that grid.
+    <form onSubmit={onSubmit} className="grid gap-4 lg:grid-cols-12">
+      <div className="grid gap-2 lg:col-span-6 lg:row-start-1">
         <Label htmlFor="account-name">Nom affiché</Label>
         <Input
           id="account-name"
@@ -73,7 +75,11 @@ export function NameForm({ name, children }: { name: string; children?: React.Re
         />
       </div>
       {children}
-      <Button type="submit" disabled={pending} className="w-fit">
+      <Button
+        type="submit"
+        disabled={pending}
+        className="order-last w-fit lg:order-none lg:col-span-12"
+      >
         Enregistrer
       </Button>
     </form>
@@ -127,14 +133,14 @@ export function EmailForm({ email }: { email: string }) {
   }
 
   return (
-    <div className="flex items-end gap-2">
-      <div className="grid w-1/2 gap-2">
+    <div className="grid gap-4 lg:grid-cols-2 lg:items-end">
+      <div className="grid gap-2">
         <Label htmlFor="account-current-email">Email</Label>
         <Input id="account-current-email" type="email" value={email} disabled readOnly />
       </div>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogTrigger asChild>
-          <Button type="button" variant="outline">
+          <Button type="button" variant="outline" className="w-fit">
             Changer d’adresse
           </Button>
         </DialogTrigger>
