@@ -37,7 +37,7 @@ export function InviteDialog({ options }: { options: AssignmentChoice[] }) {
           Créer une invitation
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-xl">
         <fetcher.Form method="post" action={INVITATIONS_ACTION} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Nouvelle invitation</DialogTitle>

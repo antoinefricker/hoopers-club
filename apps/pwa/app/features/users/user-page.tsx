@@ -13,8 +13,7 @@ import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
 import type { AssignmentChoice } from '../access/assignment-choices';
-import { AssignmentsField } from '../access/assignments-field';
-import { RoleBadge } from '../access/role-badge';
+import { AssignmentsEditor } from '../access/assignments-editor';
 import { DeleteAccountCallout } from '../account/delete-account-callout';
 
 /** What an action answers: a message to show, as a success or as an error. */
@@ -23,13 +22,12 @@ export type UserActionData = { ok: boolean; message: string } | undefined;
 export type UserPageProps = {
   user: { id: string; name: string; email: string; bio: string; createdAt: Date | string };
   /**
-   * The roles of the user: the role and the label of its scope (null when global), the text a
-   * person reads, and whether the signed-in user may take it back.
+   * The roles of the user: the `role:scope` value, the role and the label of its scope (null when
+   * global), and whether the signed-in user may take it back.
    */
   assignments: {
     id: string;
     value: string;
-    label: string;
     role: Role;
     scope: string | null;
     canRevoke: boolean;
@@ -120,30 +118,18 @@ export function UserPage({
 
       <Callout aria-labelledby="roles-title" className="grid gap-4 p-4">
         <h2 id="roles-title">Rôles</h2>
-        {assignments.length === 0 ? (
-          <p>Aucun rôle supplémentaire.</p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {assignments.map((assignment) => (
-              <li key={assignment.id}>
-                <RoleBadge
-                  level={assignment.role}
-                  scope={assignment.scope}
-                  removeLabel={`Retirer le rôle ${assignment.label}`}
-                  onRemove={
-                    assignment.canRevoke
-                      ? () =>
-                          submit(
-                            { intent: 'revoke', assignment: assignment.value },
-                            { method: 'post' },
-                          )
-                      : undefined
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        )}
+        <AssignmentsEditor
+          choices={options}
+          items={assignments.map(({ value, role, scope, canRevoke }) => ({
+            value,
+            role,
+            scope,
+            removable: canRevoke,
+          }))}
+          onAdd={(assignment) => submit({ intent: 'assign', assignment }, { method: 'post' })}
+          onRemove={(assignment) => submit({ intent: 'revoke', assignment }, { method: 'post' })}
+          emptyMessage="Aucun rôle supplémentaire."
+        />
 
         {isSelf && (
           <p className="text-sm text-muted-foreground">
@@ -151,21 +137,10 @@ export function UserPage({
           </p>
         )}
 
-        {options.length > 0 ? (
-          <Form method="post" className="flex flex-wrap items-end gap-3">
-            <input type="hidden" name="intent" value="assign" />
-            <fieldset className="grid gap-2">
-              <legend className="text-sm leading-none font-medium">Attribuer un rôle</legend>
-              <AssignmentsField choices={options} single />
-            </fieldset>
-            <Button type="submit">Attribuer</Button>
-          </Form>
-        ) : (
-          !isSelf && (
-            <p className="text-sm text-muted-foreground">
-              Vous ne pouvez attribuer aucun rôle supplémentaire à cet utilisateur.
-            </p>
-          )
+        {options.length === 0 && !isSelf && (
+          <p className="text-sm text-muted-foreground">
+            Vous ne pouvez attribuer aucun rôle supplémentaire à cet utilisateur.
+          </p>
         )}
       </Callout>
 

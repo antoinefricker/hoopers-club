@@ -252,7 +252,7 @@ export function InvitationsScreen({
                         invitation={{
                           id: invitation.id,
                           email: invitation.email,
-                          assignments: invitation.assignments.map(({ value }) => value),
+                          assignments: invitation.assignments,
                         }}
                         choices={options}
                       />

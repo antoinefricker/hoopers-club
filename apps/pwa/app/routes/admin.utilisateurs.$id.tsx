@@ -18,7 +18,7 @@ import { data, redirect } from 'react-router';
 
 import { actionErrorMessage } from '~/features/access/access-errors';
 import { buildAssignmentChoices } from '~/features/access/assignment-choices';
-import { assignmentLabel, assignmentValue, parseAssignmentValue } from '~/features/access/roles';
+import { assignmentValue, parseAssignmentValue } from '~/features/access/roles';
 import { UserPage } from '~/features/users/user-page';
 import { database } from '~/lib/db.server';
 import { requireRole } from '~/lib/session.server';
@@ -64,7 +64,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     assignments: user.assignments.map((assignment) => ({
       id: assignment.id,
       value: assignmentValue(assignment),
-      label: assignmentLabel(assignment, assignment.scopeLabel),
       role: assignment.role,
       scope: assignment.scopeId === null ? null : (assignment.scopeLabel ?? 'périmètre supprimé'),
       canRevoke: canRevoke(actor, target, assignment).allowed,

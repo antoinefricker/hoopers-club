@@ -13,6 +13,7 @@ import {
   DialogTrigger,
 } from '~/components/ui/dialog';
 import type { AssignmentChoice } from '~/features/access/assignment-choices';
+import type { AssignmentItem } from '~/features/access/assignments-editor';
 import { AssignmentsField } from '~/features/access/assignments-field';
 
 import { INVITATIONS_ACTION } from './invite-dialog';
@@ -22,8 +23,8 @@ type EditInvitationDialogProps = {
   invitation: {
     id: string;
     email: string;
-    /** What it gives now, as `role:scope` values. */
-    assignments: string[];
+    /** What it gives now, as the role badges show it. */
+    assignments: AssignmentItem[];
   };
   /** What the signed-in user may give. */
   choices: AssignmentChoice[];
@@ -45,7 +46,7 @@ export function EditInvitationDialog({ invitation, choices }: EditInvitationDial
           <Pencil aria-hidden="true" />
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-xl">
         <fetcher.Form method="post" action={INVITATIONS_ACTION} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Rôles de l’invitation à {invitation.email}</DialogTitle>
@@ -63,7 +64,7 @@ export function EditInvitationDialog({ invitation, choices }: EditInvitationDial
           <input type="hidden" name="id" value={invitation.id} />
           <fieldset className="grid gap-2">
             <legend className="text-sm leading-none font-medium">Rôles</legend>
-            <AssignmentsField choices={choices} defaultValues={invitation.assignments} />
+            <AssignmentsField choices={choices} defaultItems={invitation.assignments} />
           </fieldset>
           <DialogFooter>
             <DialogClose asChild>

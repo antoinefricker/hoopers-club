@@ -18,7 +18,6 @@ const base: UserPageProps = {
     {
       id: 'a1',
       value: 'manager:global',
-      label: 'Gestionnaire · global',
       role: 'manager',
       scope: null,
       canRevoke: true,
@@ -26,7 +25,6 @@ const base: UserPageProps = {
     {
       id: 'a2',
       value: 'editor:scope-1',
-      label: 'Éditeur · Partenaires',
       role: 'editor',
       scope: 'Partenaires',
       canRevoke: false,
@@ -120,21 +118,21 @@ describe('UserPage', () => {
     const person = userEvent.setup();
     const submissions = renderPage();
 
-    const role = screen.getByLabelText('Rôle');
+    const role = screen.getByLabelText('Rôle à ajouter');
     expect(
       within(role)
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['Choisir un rôle…', 'Administrateur', 'Éditeur']);
-    expect(screen.getByLabelText('Périmètre')).toBeDisabled();
+    expect(screen.getByLabelText('Périmètre du rôle à ajouter')).toBeDisabled();
     await person.selectOptions(role, 'editor');
     expect(
-      within(screen.getByLabelText('Périmètre'))
+      within(screen.getByLabelText('Périmètre du rôle à ajouter'))
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['Global', 'Jeunes']);
-    await person.selectOptions(screen.getByLabelText('Périmètre'), 'scope-2');
-    await person.click(screen.getByRole('button', { name: 'Attribuer' }));
+    await person.selectOptions(screen.getByLabelText('Périmètre du rôle à ajouter'), 'scope-2');
+    await person.click(screen.getByRole('button', { name: 'Ajouter' }));
 
     await vi.waitFor(() =>
       expect(submissions).toEqual([{ intent: 'assign', assignment: 'editor:scope-2' }]),
@@ -145,30 +143,26 @@ describe('UserPage', () => {
     const person = userEvent.setup();
     const submissions = renderPage();
 
-    await person.selectOptions(screen.getByLabelText('Rôle'), 'admin');
-    expect(screen.getByLabelText('Périmètre')).toBeDisabled();
-    expect(screen.getByLabelText('Périmètre')).toHaveValue('global');
-    await person.click(screen.getByRole('button', { name: 'Attribuer' }));
+    await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'admin');
+    expect(screen.getByLabelText('Périmètre du rôle à ajouter')).toBeDisabled();
+    expect(screen.getByLabelText('Périmètre du rôle à ajouter')).toHaveValue('global');
+    await person.click(screen.getByRole('button', { name: 'Ajouter' }));
 
     await vi.waitFor(() =>
       expect(submissions).toEqual([{ intent: 'assign', assignment: 'admin:global' }]),
     );
   });
 
-  it('does not send the form until a role is chosen', async () => {
-    const person = userEvent.setup();
-    const submissions = renderPage();
+  it('does not add anything until a role is chosen', async () => {
+    renderPage();
 
-    await person.click(screen.getByRole('button', { name: 'Attribuer' }));
-
-    expect(submissions).toEqual([]);
-    expect(screen.getByLabelText('Rôle')).toBeInvalid();
+    expect(screen.getByRole('button', { name: 'Ajouter' })).toBeDisabled();
   });
 
   it('says so when no role can be given', () => {
     renderPage({ options: [] });
 
-    expect(screen.queryByLabelText('Rôle')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Rôle à ajouter')).not.toBeInTheDocument();
     expect(screen.getByText(/aucun rôle supplémentaire à cet utilisateur/)).toBeInTheDocument();
   });
 

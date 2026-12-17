@@ -294,9 +294,9 @@ test.describe('users and roles', () => {
     // Wait for the user page: the list has « Rôle » and « Périmètre » filters with the same labels.
     await expect(page).toHaveURL(/\/admin\/utilisateurs\/[^/?]+$/);
 
-    await page.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Éditeur' });
-    await page.getByLabel('Périmètre', { exact: true }).selectOption({ label: scope.name });
-    await page.getByRole('button', { name: 'Attribuer' }).click();
+    await page.getByLabel('Rôle à ajouter', { exact: true }).selectOption({ label: 'Éditeur' });
+    await page.getByLabel('Périmètre du rôle à ajouter').selectOption({ label: scope.name });
+    await page.getByRole('button', { name: 'Ajouter' }).click();
     await expect(toasts(page, 'Le rôle a été attribué.', 'success')).toBeVisible();
     await expect(page.getByText(`Éditeur · ${scope.name}`, { exact: true })).toBeVisible();
     expect(await rolesOf(database, target.email)).toEqual([`editor:${scope.name}`]);
@@ -322,9 +322,9 @@ test.describe('users and roles', () => {
     // Wait for the user page: the list has « Rôle » and « Périmètre » filters with the same labels.
     await expect(page).toHaveURL(/\/admin\/utilisateurs\/[^/?]+$/);
 
-    await page.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Membre' });
-    await page.getByLabel('Périmètre', { exact: true }).selectOption({ label: scope.name });
-    await page.getByRole('button', { name: 'Attribuer' }).click();
+    await page.getByLabel('Rôle à ajouter', { exact: true }).selectOption({ label: 'Membre' });
+    await page.getByLabel('Périmètre du rôle à ajouter').selectOption({ label: scope.name });
+    await page.getByRole('button', { name: 'Ajouter' }).click();
     await expect(toasts(page, 'Le rôle a été attribué.', 'success')).toBeVisible();
     expect(await rolesOf(database, target.email)).toEqual([`member:${scope.name}`]);
 
@@ -405,7 +405,7 @@ test.describe('users and roles', () => {
     await page.goto(`/admin/utilisateurs/${admin.id}`);
 
     await expect(page.getByText('Vous ne pouvez pas modifier vos propres rôles.')).toBeVisible();
-    await expect(page.getByLabel('Rôle', { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Rôle à ajouter', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Retirer le rôle/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Supprimer le compte/ })).toHaveCount(0);
 
@@ -451,7 +451,7 @@ test.describe('a manager limited to a scope', () => {
 
     // The roles offered are the ones of their scope, and there is no way to delete an account.
     await page.goto(`/admin/utilisateurs/${target.id}`);
-    const roles = page.getByLabel('Rôle', { exact: true });
+    const roles = page.getByLabel('Rôle à ajouter', { exact: true });
     await expect(roles.getByRole('option')).toHaveText([
       'Choisir un rôle…',
       'Gestionnaire',
@@ -459,31 +459,27 @@ test.describe('a manager limited to a scope', () => {
       'Membre',
     ]);
     await roles.selectOption({ label: 'Éditeur' });
-    await expect(page.getByLabel('Périmètre', { exact: true }).getByRole('option')).toHaveText([
+    await expect(page.getByLabel('Périmètre du rôle à ajouter').getByRole('option')).toHaveText([
       own.name,
     ]);
     await expect(page.getByRole('button', { name: /Supprimer le compte/ })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Attribuer' }).click();
+    await page.getByRole('button', { name: 'Ajouter' }).click();
     await expect(toasts(page, 'Le rôle a été attribué.', 'success')).toBeVisible();
 
     // The same for invitations.
     await page.goto('/admin/invitations');
     await page.getByRole('button', { name: 'Créer une invitation' }).click();
-    await page.getByRole('button', { name: 'Ajouter un rôle' }).click();
-    await expect(page.getByLabel('Rôle 1', { exact: true }).getByRole('option')).toHaveText([
-      'Choisir un rôle…',
-      'Gestionnaire',
-      'Éditeur',
-      'Membre',
-    ]);
-    await page.getByLabel('Rôle 1', { exact: true }).selectOption({ label: 'Éditeur' });
-    await expect(page.getByLabel('Périmètre 1', { exact: true }).getByRole('option')).toHaveText([
+    await expect(page.getByLabel('Rôle à ajouter', { exact: true }).getByRole('option')).toHaveText(
+      ['Choisir un rôle…', 'Gestionnaire', 'Éditeur', 'Membre'],
+    );
+    await page.getByLabel('Rôle à ajouter', { exact: true }).selectOption({ label: 'Éditeur' });
+    await expect(page.getByLabel('Périmètre du rôle à ajouter').getByRole('option')).toHaveText([
       own.name,
     ]);
 
     // A user who outranks them cannot be changed.
     await page.goto(`/admin/utilisateurs/${boss.id}`);
-    await expect(page.getByLabel('Rôle', { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Rôle à ajouter', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/aucun rôle supplémentaire à cet utilisateur/)).toBeVisible();
     await expect(page.getByRole('button', { name: /Retirer le rôle/ })).toHaveCount(0);
 
@@ -547,12 +543,10 @@ test.describe('invitations', () => {
     await page.goto('/admin/invitations');
     await page.getByRole('button', { name: 'Créer une invitation' }).click();
     await page.getByLabel('Adresse email à inviter').fill(email);
-    for (const [index, { role, scope }] of roles.entries()) {
-      await page.getByRole('button', { name: 'Ajouter un rôle' }).click();
-      await page.getByLabel(`Rôle ${index + 1}`, { exact: true }).selectOption({ label: role });
-      await page
-        .getByLabel(`Périmètre ${index + 1}`, { exact: true })
-        .selectOption({ label: scope });
+    for (const { role, scope } of roles) {
+      await page.getByLabel('Rôle à ajouter', { exact: true }).selectOption({ label: role });
+      await page.getByLabel('Périmètre du rôle à ajouter').selectOption({ label: scope });
+      await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
     }
     await page.getByRole('button', { name: 'Envoyer l’invitation', exact: true }).click();
   }
@@ -585,7 +579,7 @@ test.describe('invitations', () => {
 
     // The roles are edited with the same link, and no new email is needed.
     await row.getByRole('button', { name: /Modifier les rôles/ }).click();
-    await page.getByRole('button', { name: 'Retirer le rôle 1' }).click();
+    await page.getByRole('button', { name: 'Retirer le rôle Éditeur · global' }).click();
     await page.getByRole('button', { name: 'Enregistrer les rôles' }).click();
     await expect(
       toasts(page, 'Les rôles de l’invitation ont été modifiés.', 'success'),

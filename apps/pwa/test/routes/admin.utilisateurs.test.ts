@@ -266,7 +266,6 @@ describe('user page loader', () => {
       {
         id: 'a0',
         value: 'editor:global',
-        label: 'Éditeur · global',
         role: 'editor',
         scope: null,
         canRevoke: true,
@@ -294,9 +293,15 @@ describe('user page loader', () => {
 
     const data = await loader(loaderArgs());
 
-    expect(data.assignments.map((assignment) => [assignment.label, assignment.canRevoke])).toEqual([
-      ['Éditeur · Partenaires', true],
-      ['Éditeur · Jeunes', false],
+    expect(
+      data.assignments.map((assignment) => [
+        assignment.role,
+        assignment.scope,
+        assignment.canRevoke,
+      ]),
+    ).toEqual([
+      ['editor', 'Partenaires', true],
+      ['editor', 'Jeunes', false],
     ]);
   });
 

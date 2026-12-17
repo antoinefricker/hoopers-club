@@ -21,7 +21,10 @@ const choices: AssignmentChoice[] = [
 const invitation = {
   id: 'inv-1',
   email: 'coach@club.example',
-  assignments: ['editor:scope-1', 'manager:global'],
+  assignments: [
+    { value: 'manager:global', role: 'manager' as const, scope: null },
+    { value: 'editor:scope-1', role: 'editor' as const, scope: 'Partenaires' },
+  ],
 };
 
 function renderDialog(answer: () => unknown) {
@@ -46,15 +49,18 @@ const open = (person: ReturnType<typeof userEvent.setup>) =>
   );
 
 describe('EditInvitationDialog', () => {
-  it('opens with one row per current assignment', async () => {
+  it('opens with one badge per current assignment', async () => {
     const person = userEvent.setup();
     renderDialog(() => null);
 
     await open(person);
 
-    expect(await screen.findByLabelText('Rôle 1')).toHaveValue('editor');
-    expect(screen.getByLabelText('Périmètre 1')).toHaveValue('scope-1');
-    expect(screen.getByLabelText('Rôle 2')).toHaveValue('manager');
+    expect(
+      await screen.findByRole('button', { name: 'Retirer le rôle Gestionnaire · global' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Retirer le rôle Éditeur · Partenaires' }),
+    ).toBeVisible();
     expect(screen.getByText(/aucun email n’est envoyé/)).toBeInTheDocument();
   });
 
@@ -65,8 +71,11 @@ describe('EditInvitationDialog', () => {
       message: 'Les rôles de l’invitation ont été modifiés.',
     }));
     await open(person);
-    await person.click(await screen.findByRole('button', { name: 'Retirer le rôle 2' }));
-    await person.selectOptions(screen.getByLabelText('Périmètre 1'), 'global');
+    await person.click(
+      await screen.findByRole('button', { name: 'Retirer le rôle Éditeur · Partenaires' }),
+    );
+    await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'editor');
+    await person.click(screen.getByRole('button', { name: 'Ajouter' }));
 
     await person.click(screen.getByRole('button', { name: 'Enregistrer les rôles' }));
 
@@ -75,6 +84,7 @@ describe('EditInvitationDialog', () => {
         [
           ['intent', 'update'],
           ['id', 'inv-1'],
+          ['assignment', 'manager:global'],
           ['assignment', 'editor:global'],
         ],
       ]),
@@ -89,8 +99,12 @@ describe('EditInvitationDialog', () => {
     const person = userEvent.setup();
     const submissions = renderDialog(() => ({ ok: true, message: 'Fait.' }));
     await open(person);
-    await person.click(await screen.findByRole('button', { name: 'Retirer le rôle 1' }));
-    await person.click(screen.getByRole('button', { name: 'Retirer le rôle 1' }));
+    await person.click(
+      await screen.findByRole('button', { name: 'Retirer le rôle Gestionnaire · global' }),
+    );
+    await person.click(
+      screen.getByRole('button', { name: 'Retirer le rôle Éditeur · Partenaires' }),
+    );
 
     await person.click(screen.getByRole('button', { name: 'Enregistrer les rôles' }));
 

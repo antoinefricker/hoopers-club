@@ -244,9 +244,8 @@ describe('UsersList invitation', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Nouvelle invitation' });
     expect(within(dialog).getByLabelText('Adresse email à inviter')).toBeInTheDocument();
-    await person.click(within(dialog).getByRole('button', { name: 'Ajouter un rôle' }));
     expect(
-      within(within(dialog).getByLabelText('Rôle 1'))
+      within(within(dialog).getByLabelText('Rôle à ajouter'))
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['Choisir un rôle…', 'Gestionnaire']);
