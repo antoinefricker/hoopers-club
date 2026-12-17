@@ -1,11 +1,12 @@
 import { ASSIGNABLE_ROLES } from '@hoopers-club/core/access/types';
-import { Send, X } from 'lucide-react';
+import { Send, Trash2, X } from 'lucide-react';
 import { Form } from 'react-router';
 
 import { Pagination } from '~/components/pagination';
 import { SearchInput } from '~/components/search-input';
 import {
   AlertDialog,
+  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -65,6 +66,8 @@ type InvitationsScreenProps = {
   options: AssignmentChoice[];
   /** How many invitations the user may manage, over all the pages. */
   total: number;
+  /** How many expired invitations the user may delete at once, whatever the filters. */
+  expiredCount: number;
   /** The current page, from 1. */
   page: number;
   pageSize: number;
@@ -88,6 +91,7 @@ export function InvitationsScreen({
   scopes,
   options,
   total,
+  expiredCount,
   page,
   pageSize,
   result,
@@ -98,7 +102,10 @@ export function InvitationsScreen({
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h1 className="text-3xl font-bold">Invitations</h1>
-        <InviteDialog options={options} />
+        <div className="flex flex-wrap items-center gap-2">
+          {expiredCount > 0 && <PurgeExpiredDialog count={expiredCount} />}
+          <InviteDialog options={options} />
+        </div>
       </div>
 
       <Form method="get" role="search" replace className="flex flex-wrap items-end gap-3">
@@ -265,6 +272,41 @@ function RevokeDialog({ invitation }: { invitation: InvitationRow }) {
             <Button type="submit" variant="destructive">
               Annuler l’invitation
             </Button>
+          </AlertDialogFooter>
+        </Form>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function PurgeExpiredDialog({ count }: { count: number }) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="destructive">
+          <Trash2 aria-hidden="true" />
+          Supprimer les invitations expirées ({count})
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <Form method="post">
+          <input type="hidden" name="intent" value="revoke-expired" />
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {count === 1
+                ? 'Supprimer l’invitation expirée ?'
+                : `Supprimer les ${count} invitations expirées ?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Les invitations dont le lien a expiré sont supprimées, quels que soient la recherche
+              et les filtres. Vous pourrez inviter ces adresses de nouveau.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-4">
+            <AlertDialogCancel type="button">Conserver</AlertDialogCancel>
+            <AlertDialogAction type="submit" variant="destructive">
+              Supprimer
+            </AlertDialogAction>
           </AlertDialogFooter>
         </Form>
       </AlertDialogContent>
