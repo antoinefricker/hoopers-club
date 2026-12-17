@@ -108,12 +108,6 @@ export function UserPage({
 
       <Callout aria-labelledby="roles-title" className="grid gap-4 p-4">
         <h2 id="roles-title">Rôles</h2>
-        {isSelf && (
-          <p className="text-sm text-muted-foreground">
-            Vous ne pouvez pas modifier vos propres rôles.
-          </p>
-        )}
-
         {assignments.length === 0 ? (
           <p>Aucun rôle supplémentaire.</p>
         ) : (
@@ -138,6 +132,12 @@ export function UserPage({
               </li>
             ))}
           </ul>
+        )}
+
+        {isSelf && (
+          <p className="text-sm text-muted-foreground">
+            Vous ne pouvez pas modifier vos propres rôles.
+          </p>
         )}
 
         {options.length > 0 ? (
