@@ -24,6 +24,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     redirectTo,
     googleEnabled: env.GOOGLE_CLIENT_ID !== undefined,
     passwordChanged: url.searchParams.get('reset') === 'ok',
+    accountDeleted: url.searchParams.get('account') === 'deleted',
   };
 }
 
@@ -34,6 +35,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
       : null,
     'reset',
   );
+  useFlashToast(loaderData.accountDeleted ? 'Votre compte a été supprimé.' : null, 'account');
   return (
     <AuthCard title="Connexion" description="Accédez à votre compte HoopersClub.">
       <div className="grid gap-4">

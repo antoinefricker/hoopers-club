@@ -1,4 +1,4 @@
-import { listScopes } from '@hoopers-club/core/access/queries.server';
+import { isLastAdmin, listScopes } from '@hoopers-club/core/access/queries.server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { requireAccess } from '~/lib/session.server';
@@ -7,7 +7,12 @@ import { loader } from '../../app/routes/compte';
 
 vi.mock('~/lib/session.server', () => ({ requireAccess: vi.fn() }));
 vi.mock('~/lib/db.server', () => ({ database: { db: {} } }));
-vi.mock('@hoopers-club/core/access/queries.server', () => ({ listScopes: vi.fn() }));
+vi.mock('~/lib/auth.server', () => ({ auth: { api: { signOut: vi.fn() } } }));
+vi.mock('@hoopers-club/core/access/mutations.server', () => ({ deleteOwnAccount: vi.fn() }));
+vi.mock('@hoopers-club/core/access/queries.server', () => ({
+  isLastAdmin: vi.fn(),
+  listScopes: vi.fn(),
+}));
 
 const S1 = '11111111-1111-4111-8111-111111111111';
 const args = (path = '/compte') =>
@@ -24,6 +29,7 @@ function signedInWith(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(isLastAdmin).mockResolvedValue(false);
   vi.mocked(listScopes).mockResolvedValue([{ id: S1, name: 'Partenaires' }] as never);
 });
 
@@ -35,6 +41,7 @@ describe('account loader', () => {
       user: { name: 'Camille', email: 'camille@club.example' },
       roles: [],
       emailConfirmed: false,
+      canDelete: true,
     });
   });
 
