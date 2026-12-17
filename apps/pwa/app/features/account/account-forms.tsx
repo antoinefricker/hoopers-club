@@ -1,7 +1,18 @@
 import { type FormEvent, useRef, useState } from 'react';
-import { useRevalidator } from 'react-router';
+import { Form, useRevalidator } from 'react-router';
 
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '~/components/ui/alert-dialog';
 import { Button } from '~/components/ui/button';
+import { Callout } from '~/components/ui/callout';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { authErrorMessage, MIN_PASSWORD_LENGTH } from '~/features/auth/auth-errors';
@@ -38,7 +49,7 @@ export function NameForm({ name }: { name: string }) {
   return (
     <form onSubmit={onSubmit} className="grid gap-4">
       <div className="grid gap-2">
-        <Label htmlFor="account-name">Nom</Label>
+        <Label htmlFor="account-name">Nom affiché</Label>
         <Input
           id="account-name"
           name="name"
@@ -96,6 +107,10 @@ export function EmailForm({ email }: { email: string }) {
 
   return (
     <form onSubmit={onSubmit} ref={form} className="grid gap-4">
+      <div className="grid gap-2">
+        <Label htmlFor="account-current-email">Email</Label>
+        <Input id="account-current-email" type="email" value={email} disabled readOnly />
+      </div>
       <div className="grid gap-2">
         <Label htmlFor="account-email">Nouvelle adresse email</Label>
         <Input id="account-email" name="email" type="email" autoComplete="email" required />
@@ -190,5 +205,67 @@ export function PasswordForm() {
         Changer de mot de passe
       </Button>
     </form>
+  );
+}
+
+/**
+ * Deletes the account of the signed-in user. The person types their address to confirm; the
+ * route checks it again. The last admin sees the button disabled, with the reason.
+ */
+export function DeleteAccount({ email, canDelete }: { email: string; canDelete: boolean }) {
+  const [confirmation, setConfirmation] = useState('');
+  const matches = confirmation.trim().toLowerCase() === email.toLowerCase();
+
+  return (
+    <Callout variant="error" title="Supprimer mon compte" defaultOpen={false} className="p-4">
+      <div className="grid gap-3">
+        <p className="text-sm">
+          Votre compte, vos connexions et vos rôles sont supprimés pour toujours. Les contenus que
+          vous avez créés sont conservés.
+        </p>
+        {canDelete ? (
+          <AlertDialog onOpenChange={() => setConfirmation('')}>
+            <AlertDialogTrigger asChild>
+              <Button type="button" variant="destructive" className="w-fit">
+                Supprimer mon compte
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <Form method="post">
+                <input type="hidden" name="intent" value="delete" />
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Supprimer votre compte ?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Cette action est définitive. Pour confirmer, saisissez l’adresse email de votre
+                    compte : <strong>{email}</strong>
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <div className="mt-4 grid gap-2">
+                  <Label htmlFor="account-delete-confirmation">Adresse email du compte</Label>
+                  <Input
+                    id="account-delete-confirmation"
+                    name="confirmation"
+                    autoComplete="off"
+                    value={confirmation}
+                    onChange={(event) => setConfirmation(event.target.value)}
+                  />
+                </div>
+                <AlertDialogFooter className="mt-4">
+                  <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
+                  <Button type="submit" variant="destructive" disabled={!matches}>
+                    Supprimer définitivement
+                  </Button>
+                </AlertDialogFooter>
+              </Form>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : (
+          <p className="text-sm font-medium">
+            Vous êtes l’unique administrateur : donnez ce rôle à une autre personne avant de
+            supprimer votre compte.
+          </p>
+        )}
+      </div>
+    </Callout>
   );
 }

@@ -70,12 +70,12 @@ test.describe('the account page', () => {
     const user = await makeAccount({ name: 'Ancien Nom' });
     await signIn(page, user);
 
-    await page.getByLabel('Nom', { exact: true }).fill('Nouveau Nom');
+    await page.getByLabel('Nom affiché').fill('Nouveau Nom');
     await page.getByRole('button', { name: 'Enregistrer le nom' }).click();
     await expect(toasts(page, 'Votre nom a été enregistré.', 'success')).toBeVisible();
 
     await page.reload();
-    await expect(page.getByLabel('Nom', { exact: true })).toHaveValue('Nouveau Nom');
+    await expect(page.getByLabel('Nom affiché')).toHaveValue('Nouveau Nom');
   });
 
   test('changes the password with the current one and closes the other sessions', async ({
@@ -96,6 +96,7 @@ test.describe('the account page', () => {
     await expect(otherPage).toHaveURL(/\/compte$/);
 
     // A wrong current password is refused, in French.
+    await page.getByText('Changement de mot de passe', { exact: true }).click();
     await page.getByLabel('Mot de passe actuel').fill('not-the-right-one');
     await page.getByLabel('Nouveau mot de passe', { exact: true }).fill(newPassword);
     await page.getByLabel('Confirmer le nouveau mot de passe').fill(newPassword);

@@ -38,6 +38,7 @@ beforeEach(() => {
     user: { name: 'Camille', email: 'camille@club.example' },
     roles: ['Éditeur · global'],
     emailConfirmed: false,
+    canDelete: true,
   });
 });
 

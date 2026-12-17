@@ -33,7 +33,7 @@ describe('NameForm', () => {
     const person = userEvent.setup();
     renderForm(() => <NameForm name="Camille" />);
 
-    const field = await screen.findByLabelText('Nom');
+    const field = await screen.findByLabelText('Nom affiché');
     expect(field).toHaveValue('Camille');
     await person.clear(field);
     await person.type(field, '  Camille Martin  ');
