@@ -120,8 +120,8 @@ describe('invitations loader', () => {
       expect.objectContaining({
         email: 'coach@club.example',
         assignments: [
-          { value: `editor:${S1}`, label: 'Éditeur · Partenaires' },
-          { value: 'member:global', label: 'Membre · global' },
+          { value: `editor:${S1}`, role: 'editor', scope: 'Partenaires' },
+          { value: 'member:global', role: 'member', scope: null },
         ],
         inviterName: 'Camille',
       }),

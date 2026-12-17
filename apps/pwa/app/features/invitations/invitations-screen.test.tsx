@@ -19,8 +19,8 @@ const rows: InvitationRow[] = [
     id: 'inv-1',
     email: 'coach@club.example',
     assignments: [
-      { value: 'editor:scope-1', label: 'Éditeur · Partenaires' },
-      { value: 'member:global', label: 'Membre · global' },
+      { value: 'editor:scope-1', role: 'editor', scope: 'Partenaires' },
+      { value: 'member:global', role: 'member', scope: null },
     ],
     inviterName: 'Camille Martin',
     expiresAt: new Date('2026-12-08T10:00:00Z'),
@@ -94,8 +94,13 @@ describe('InvitationsScreen', () => {
     renderScreen();
 
     const pending = screen.getByRole('row', { name: /coach@club.example/ });
-    expect(within(pending).getByText('Éditeur · Partenaires')).toBeInTheDocument();
-    expect(within(pending).getByText('Membre · global')).toBeInTheDocument();
+    // Compact role badges: grey with the scope on a scope, blue and icon only when global.
+    const scoped = within(pending).getByTitle('Éditeur · Partenaires');
+    expect(scoped).toHaveAttribute('data-variant', 'secondary');
+    expect(scoped).toHaveTextContent('Éditeur · Partenaires');
+    const global = within(pending).getByTitle('Membre');
+    expect(global).toHaveAttribute('data-variant', 'info');
+    expect(global).toHaveTextContent('Membre');
     expect(within(pending).getByText('Camille Martin')).toBeInTheDocument();
     expect(within(pending).getByText('08/12/2026')).toBeInTheDocument();
     expect(within(pending).getByText('08/12/2026')).not.toHaveClass('text-destructive');

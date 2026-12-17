@@ -579,8 +579,8 @@ test.describe('invitations', () => {
     ]);
     await expect(toasts(page, `L’invitation a été envoyée à ${invitee}.`, 'success')).toBeVisible();
     const row = await invitationRow(page, invitee);
-    await expect(row).toContainText('Éditeur · global');
-    await expect(row).toContainText('Membre · global');
+    await expect(row.getByTitle('Éditeur')).toBeVisible();
+    await expect(row.getByTitle('Membre')).toBeVisible();
     const link = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
 
     // The roles are edited with the same link, and no new email is needed.
@@ -590,8 +590,8 @@ test.describe('invitations', () => {
     await expect(
       toasts(page, 'Les rôles de l’invitation ont été modifiés.', 'success'),
     ).toBeVisible();
-    await expect(row).not.toContainText('Éditeur · global');
-    await expect(row).toContainText('Membre · global');
+    await expect(row.getByTitle('Éditeur')).toHaveCount(0);
+    await expect(row.getByTitle('Membre')).toBeVisible();
 
     const guest = await browser.newContext({ baseURL: baseURL!, locale: 'fr-FR' });
     const guestPage = await guest.newPage();

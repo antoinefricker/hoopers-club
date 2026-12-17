@@ -84,7 +84,8 @@ export async function loader({ request }: Route.LoaderArgs) {
       email: invitation.email,
       assignments: invitation.assignments.map((assignment) => ({
         value: assignmentValue(assignment),
-        label: assignmentLabel(assignment, assignment.scopeLabel),
+        role: assignment.role,
+        scope: assignment.scopeId === null ? null : (assignment.scopeLabel ?? 'périmètre supprimé'),
       })),
       inviterName: invitation.inviterName,
       expiresAt: invitation.expiresAt,

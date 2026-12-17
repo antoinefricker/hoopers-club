@@ -4,7 +4,6 @@ import { Form, Link } from 'react-router';
 
 import { Pagination } from '~/components/pagination';
 import { SearchInput } from '~/components/search-input';
-import { Badge } from '~/components/ui/badge';
 import { Label } from '~/components/ui/label';
 import { NativeSelect } from '~/components/ui/native-select';
 import {
@@ -19,7 +18,8 @@ import { useFlashToast } from '~/hooks/use-flash-toast';
 import { formatDate } from '~/lib/format-date';
 
 import type { AssignmentChoice } from '../access/assignment-choices';
-import { assignmentLabel, ROLE_LABELS } from '../access/roles';
+import { RoleBadge } from '../access/role-badge';
+import { ROLE_LABELS } from '../access/roles';
 import { InviteDialog } from '../invitations/invite-dialog';
 
 /** The search and the filters of the list, as they are in the address. */
@@ -143,15 +143,18 @@ export function UsersList({ page, filters, scopes, deleted, inviteOptions }: Use
                 <TableCell>{user.email}</TableCell>
                 <TableCell>
                   <div className="flex flex-wrap gap-1">
-                    {user.assignments.length === 0 ? (
-                      <span className="text-muted-foreground">—</span>
-                    ) : (
-                      user.assignments.map((assignment) => (
-                        <Badge key={assignment.id} variant="secondary">
-                          {assignmentLabel(assignment, assignment.scopeLabel)}
-                        </Badge>
-                      ))
-                    )}
+                    {user.assignments.map((assignment) => (
+                      <RoleBadge
+                        key={assignment.id}
+                        level={assignment.role}
+                        scope={
+                          assignment.scopeId === null
+                            ? null
+                            : (assignment.scopeLabel ?? 'périmètre supprimé')
+                        }
+                        compact
+                      />
+                    ))}
                   </div>
                 </TableCell>
                 <TableCell>{formatDate(user.createdAt)}</TableCell>

@@ -2,6 +2,7 @@ import {
   ASSIGNABLE_ROLES,
   defaultSortDirection,
   type InvitationSort,
+  type Role,
   type SortDirection,
 } from '@hoopers-club/core/access/types';
 import { ArrowDown, ArrowUp, ArrowUpDown, Send, Trash2, X } from 'lucide-react';
@@ -20,7 +21,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '~/components/ui/alert-dialog';
-import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Label } from '~/components/ui/label';
 import { NativeSelect } from '~/components/ui/native-select';
@@ -37,6 +37,7 @@ import { useActionToast } from '~/hooks/use-action-toast';
 import { formatDate } from '~/lib/format-date';
 
 import type { AssignmentChoice } from '../access/assignment-choices';
+import { RoleBadge } from '../access/role-badge';
 import { ROLE_LABELS } from '../access/roles';
 import { EditInvitationDialog } from './edit-invitation-dialog';
 import { InviteDialog } from './invite-dialog';
@@ -47,8 +48,11 @@ export type InvitationsActionData = { ok: boolean; message: string } | undefined
 export type InvitationRow = {
   id: string;
   email: string;
-  /** What it gives, highest role first: the label a person reads and the `role:scope` value. Empty for a plain account. */
-  assignments: { value: string; label: string }[];
+  /**
+   * What it gives, highest role first: the `role:scope` value, the role and the label of its scope
+   * (null when global). Empty for a plain account.
+   */
+  assignments: { value: string; role: Role; scope: string | null }[];
   inviterName: string | null;
   expiresAt: Date | string;
   status: 'pending' | 'expired';
@@ -217,7 +221,7 @@ export function InvitationsScreen({
                     <ul className="flex flex-wrap gap-1">
                       {invitation.assignments.map((assignment) => (
                         <li key={assignment.value}>
-                          <Badge variant="secondary">{assignment.label}</Badge>
+                          <RoleBadge level={assignment.role} scope={assignment.scope} compact />
                         </li>
                       ))}
                     </ul>
