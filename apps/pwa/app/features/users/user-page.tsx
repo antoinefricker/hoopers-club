@@ -108,10 +108,11 @@ export function UserPage({
 
       <Callout aria-labelledby="roles-title" className="grid gap-4 p-4">
         <h2 id="roles-title">Rôles</h2>
-        <p className="text-sm text-muted-foreground">
-          Tous les comptes ont le rôle de base « Lecteur ».{' '}
-          {isSelf && 'Vous ne pouvez pas modifier vos propres rôles.'}
-        </p>
+        {isSelf && (
+          <p className="text-sm text-muted-foreground">
+            Vous ne pouvez pas modifier vos propres rôles.
+          </p>
+        )}
 
         {assignments.length === 0 ? (
           <p>Aucun rôle supplémentaire.</p>

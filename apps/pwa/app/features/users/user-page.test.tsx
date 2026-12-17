@@ -63,7 +63,7 @@ describe('UserPage', () => {
     expect(screen.getByLabelText('Date de création')).toHaveValue('05/03/2026');
     expect(screen.getByLabelText('Date de création')).toBeDisabled();
     expect(screen.queryByText(/compte créé le/)).not.toBeInTheDocument();
-    expect(screen.getByText(/rôle de base « Lecteur »/)).toBeInTheDocument();
+    expect(screen.queryByText(/rôle de base « Lecteur »/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Retour à la liste' })).toHaveAttribute(
       'href',
       '/admin/utilisateurs',
