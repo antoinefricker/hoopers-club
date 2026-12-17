@@ -192,22 +192,12 @@ export function InvitationsScreen({
         <Table>
           <TableHeader>
             <TableRow>
-              <SortHeader
-                column="email"
-                label="Adresse email"
-                filters={filters}
-                sorting={sorting}
-              />
+              <SortHeader column="email" label="Email" filters={filters} sorting={sorting} />
               <TableHead>Rôle</TableHead>
-              <SortHeader
-                column="inviter"
-                label="Invitée par"
-                filters={filters}
-                sorting={sorting}
-              />
+              <SortHeader column="inviter" label="Auteur" filters={filters} sorting={sorting} />
               <SortHeader
                 column="expiration"
-                label="Expire le"
+                label="Expiration"
                 filters={filters}
                 sorting={sorting}
               />

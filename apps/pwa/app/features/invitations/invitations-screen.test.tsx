@@ -110,13 +110,11 @@ describe('InvitationsScreen', () => {
   it('sorts by the latest expiry first, and marks that column', () => {
     renderScreen();
 
-    expect(screen.getByRole('columnheader', { name: 'Expire le' })).toHaveAttribute(
+    expect(screen.getByRole('columnheader', { name: 'Expiration' })).toHaveAttribute(
       'aria-sort',
       'descending',
     );
-    expect(screen.getByRole('columnheader', { name: 'Adresse email' })).not.toHaveAttribute(
-      'aria-sort',
-    );
+    expect(screen.getByRole('columnheader', { name: 'Email' })).not.toHaveAttribute('aria-sort');
   });
 
   it('makes the three headers links that sort, flipping the column in use', () => {
@@ -126,15 +124,15 @@ describe('InvitationsScreen', () => {
     });
 
     // The column in use flips; the others start with their natural direction. The filters stay.
-    expect(screen.getByRole('link', { name: 'Expire le' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Expiration' })).toHaveAttribute(
       'href',
       '/admin/invitations?q=coach&ordre=asc',
     );
-    expect(screen.getByRole('link', { name: 'Adresse email' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Email' })).toHaveAttribute(
       'href',
       '/admin/invitations?q=coach&tri=email',
     );
-    expect(screen.getByRole('link', { name: 'Invitée par' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Auteur' })).toHaveAttribute(
       'href',
       '/admin/invitations?q=coach&tri=inviter',
     );
@@ -143,12 +141,12 @@ describe('InvitationsScreen', () => {
   it('shows the direction of the column in use', () => {
     renderScreen({ sorting: { sort: 'email', direction: 'desc' } });
 
-    expect(screen.getByRole('columnheader', { name: 'Adresse email' })).toHaveAttribute(
+    expect(screen.getByRole('columnheader', { name: 'Email' })).toHaveAttribute(
       'aria-sort',
       'descending',
     );
     // Descending now, so the link goes back to ascending, which is the natural order of an address.
-    expect(screen.getByRole('link', { name: 'Adresse email' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Email' })).toHaveAttribute(
       'href',
       '/admin/invitations?tri=email',
     );
