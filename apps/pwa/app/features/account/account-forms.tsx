@@ -1,5 +1,6 @@
+import { MAX_BIO_LENGTH } from '@hoopers-club/core/access/schemas';
 import { type FormEvent, useRef, useState } from 'react';
-import { Form, useRevalidator } from 'react-router';
+import { Form, useFetcher, useRevalidator } from 'react-router';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
@@ -25,6 +26,7 @@ import {
 } from '~/components/ui/dialog';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
+import { Textarea } from '~/components/ui/textarea';
 import { authErrorMessage, MIN_PASSWORD_LENGTH } from '~/features/auth/auth-errors';
 import { type ActionResult, useActionToast } from '~/hooks/use-action-toast';
 import { authClient } from '~/lib/auth.client';
@@ -33,18 +35,31 @@ import { authClient } from '~/lib/auth.client';
 type Feedback = ActionResult | null;
 
 /**
- * Changes the name shown in the administration. The `children` sit between the field and the
+ * Changes the name shown in the administration, and the bio when `bio` is given (the bio is saved
+ * by the route, which answers in `fetcher.data`). The `children` sit between the fields and the
  * save button, so that the button closes the block that holds them.
  */
-export function NameForm({ name, children }: { name: string; children?: React.ReactNode }) {
+export function NameForm({
+  name,
+  bio,
+  children,
+}: {
+  name: string;
+  bio?: string;
+  children?: React.ReactNode;
+}) {
   const revalidator = useRevalidator();
+  const bioFetcher = useFetcher<ActionResult>();
+  useActionToast(bioFetcher.data);
   const [feedback, setFeedback] = useState<Feedback>(null);
   useActionToast(feedback);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const newName = String(new FormData(event.currentTarget).get('name')).trim();
+    const data = new FormData(event.currentTarget);
+    const newName = String(data.get('name')).trim();
+    const newBio = String(data.get('bio') ?? '').trim();
     setPending(true);
     setFeedback(null);
 
@@ -56,6 +71,9 @@ export function NameForm({ name, children }: { name: string; children?: React.Re
       return;
     }
     setFeedback({ ok: true, message: 'Votre nom a été enregistré.' });
+    if (bio !== undefined && newBio !== bio.trim()) {
+      await bioFetcher.submit({ intent: 'save-bio', bio: newBio }, { method: 'post' });
+    }
     await revalidator.revalidate();
   }
 
@@ -75,6 +93,19 @@ export function NameForm({ name, children }: { name: string; children?: React.Re
         />
       </div>
       {children}
+      {bio !== undefined && (
+        <div className="grid gap-2 lg:col-span-12 lg:row-start-2">
+          <Label htmlFor="account-bio">Bio</Label>
+          <Textarea
+            id="account-bio"
+            name="bio"
+            defaultValue={bio}
+            maxLength={MAX_BIO_LENGTH}
+            recommendedLength={MAX_BIO_LENGTH}
+            showCount
+          />
+        </div>
+      )}
       <Button
         type="submit"
         disabled={pending}

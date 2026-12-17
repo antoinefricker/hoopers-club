@@ -10,6 +10,8 @@ import { DeleteAccount, EmailForm, NameForm, PasswordForm } from './account-form
 
 type AccountPageProps = {
   user: { name: string; email: string };
+  /** What the user wrote about themselves, empty when nothing. */
+  bio: string;
   /** The roles of the user as a person reads them, without the base role. */
   roles: string[];
   /** The user just followed a confirmation link of an email change. */
@@ -24,6 +26,7 @@ type AccountPageProps = {
 
 export function AccountPage({
   user,
+  bio,
   roles,
   emailConfirmed,
   canDelete,
@@ -48,9 +51,9 @@ export function AccountPage({
             Mes informations
           </h2>
         </div>
-        <NameForm name={user.name}>
+        <NameForm name={user.name} bio={bio}>
           {roles.length > 0 && (
-            <div className="order-last grid gap-2 lg:order-none lg:col-span-12 lg:row-start-2">
+            <div className="order-last grid gap-2 lg:order-none lg:col-span-12 lg:row-start-3">
               <h3 className="text-sm font-medium">Vos rôles</h3>
               <div className="flex flex-wrap items-center gap-2">
                 {roles.map((role) => (

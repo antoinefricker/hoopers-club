@@ -39,6 +39,7 @@ beforeEach(() => {
     roles: ['Éditeur · global'],
     emailConfirmed: false,
     canDelete: true,
+    bio: '',
   });
 });
 

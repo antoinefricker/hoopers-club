@@ -1,4 +1,4 @@
-import { isLastAdmin, listScopes } from '@hoopers-club/core/access/queries.server';
+import { getUser, isLastAdmin, listScopes } from '@hoopers-club/core/access/queries.server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { requireRole } from '~/lib/session.server';
@@ -8,8 +8,12 @@ import { loader } from '../../app/routes/admin.compte';
 vi.mock('~/lib/session.server', () => ({ requireRole: vi.fn() }));
 vi.mock('~/lib/db.server', () => ({ database: { db: {} } }));
 vi.mock('~/lib/auth.server', () => ({ auth: { api: { signOut: vi.fn() } } }));
-vi.mock('@hoopers-club/core/access/mutations.server', () => ({ deleteOwnAccount: vi.fn() }));
+vi.mock('@hoopers-club/core/access/mutations.server', () => ({
+  deleteOwnAccount: vi.fn(),
+  updateBio: vi.fn(),
+}));
 vi.mock('@hoopers-club/core/access/queries.server', () => ({
+  getUser: vi.fn(),
   isLastAdmin: vi.fn(),
   listScopes: vi.fn(),
 }));
@@ -21,6 +25,7 @@ const args = (path = '/admin/compte') =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isLastAdmin).mockResolvedValue(false);
+  vi.mocked(getUser).mockResolvedValue({ bio: null } as never);
   vi.mocked(listScopes).mockResolvedValue([
     { id: S1, name: 'partenaires', label: 'Partenaires' },
   ] as never);
@@ -58,6 +63,7 @@ describe('admin account loader', () => {
       roles: ['Gestionnaire · global', 'Éditeur · Partenaires'],
       emailConfirmed: true,
       canDelete: true,
+      bio: '',
     });
   });
 

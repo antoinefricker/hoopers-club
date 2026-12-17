@@ -1,10 +1,10 @@
 import { AccessError } from '@hoopers-club/core/access/errors';
-import { deleteOwnAccount } from '@hoopers-club/core/access/mutations.server';
-import { isLastAdmin, listScopes } from '@hoopers-club/core/access/queries.server';
+import { deleteOwnAccount, updateBio } from '@hoopers-club/core/access/mutations.server';
+import { getUser, isLastAdmin, listScopes } from '@hoopers-club/core/access/queries.server';
 import type { Actor } from '@hoopers-club/core/access/types';
 import { data, redirect } from 'react-router';
 
-import { accessErrorMessage } from '~/features/access/access-errors';
+import { accessErrorMessage, actionErrorMessage } from '~/features/access/access-errors';
 import { assignmentLabel } from '~/features/access/roles';
 
 import { auth } from './auth.server';
@@ -21,7 +21,10 @@ export async function accountPageData(
   const scopes = await listScopes(database.db);
   const scopeLabel = new Map(scopes.map((scope) => [scope.id, scope.label]));
 
+  const details = await getUser(database.db, actor.userId);
+
   return {
+    bio: details?.bio ?? '',
     // The last admin cannot leave: the site must keep one.
     canDelete: !(await isLastAdmin(database.db, actor.userId)),
     user: { name: user.name, email: user.email },
@@ -36,14 +39,22 @@ export async function accountPageData(
 }
 
 /**
- * The action of the account page, for `/compte` and for `/admin/compte`: deletes the account of
- * the signed-in user. The session cookie is cleared in the same answer.
+ * The action of the account page, for `/compte` and for `/admin/compte`: saves the bio of the
+ * signed-in user, or deletes their account (the session cookie is cleared in the same answer).
  */
 export async function accountAction(
   { user, actor }: { user: { email: string }; actor: Actor },
   request: Request,
 ) {
   const form = await request.formData();
+  if (form.get('intent') === 'save-bio') {
+    try {
+      await updateBio(database.db, actor.userId, actor.userId, form.get('bio') ?? '');
+      return { ok: true, message: 'Votre bio a été enregistrée.' };
+    } catch (error) {
+      return data({ ok: false, message: actionErrorMessage(error) }, { status: 400 });
+    }
+  }
   if (form.get('intent') !== 'delete') {
     return data({ ok: false, message: 'Action inconnue.' }, { status: 400 });
   }

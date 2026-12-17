@@ -54,6 +54,55 @@ describe('NameForm', () => {
   });
 });
 
+describe('NameForm with a bio', () => {
+  function renderWithBio(onBio: (form: Record<string, string>) => void) {
+    const Stub = createRoutesStub([
+      {
+        path: '/compte',
+        loader: () => null,
+        action: async ({ request }) => {
+          onBio(Object.fromEntries(await request.formData()) as Record<string, string>);
+          return { ok: true, message: 'Votre bio a été enregistrée.' };
+        },
+        Component: () => <NameForm name="Camille" bio="Ancienne bio" />,
+      },
+    ]);
+    return render(<Stub initialEntries={['/compte']} />);
+  }
+
+  it('saves a changed bio through the route, with the name', async () => {
+    updateUser.mockResolvedValue(ok);
+    const onBio = vi.fn();
+    const person = userEvent.setup();
+    renderWithBio(onBio);
+
+    const field = await screen.findByLabelText('Bio');
+    expect(field).toHaveValue('Ancienne bio');
+    expect(screen.getByText('12/140 caractères')).toBeInTheDocument();
+    await person.clear(field);
+    await person.type(field, '  Nouvelle bio ');
+    await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await vi.waitFor(() =>
+      expect(onBio).toHaveBeenCalledWith({ intent: 'save-bio', bio: 'Nouvelle bio' }),
+    );
+    expect(updateUser).toHaveBeenCalledWith({ name: 'Camille' });
+    expect(await findToastWith('Votre bio a été enregistrée.')).toBeInTheDocument();
+  });
+
+  it('does not call the route when the bio did not change', async () => {
+    updateUser.mockResolvedValue(ok);
+    const onBio = vi.fn();
+    const person = userEvent.setup();
+    renderWithBio(onBio);
+
+    await person.click(await screen.findByRole('button', { name: 'Enregistrer' }));
+
+    expect(await findToast()).toHaveTextContent('Votre nom a été enregistré.');
+    expect(onBio).not.toHaveBeenCalled();
+  });
+});
+
 describe('EmailForm', () => {
   async function openDialog(person: ReturnType<typeof userEvent.setup>) {
     renderForm(() => <EmailForm email="camille@club.example" />);

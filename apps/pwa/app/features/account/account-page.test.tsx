@@ -17,6 +17,7 @@ function renderPage(props: Partial<Parameters<typeof AccountPage>[0]> = {}) {
           roles={[]}
           emailConfirmed={false}
           canDelete
+          bio=""
           {...props}
         />
       ),
