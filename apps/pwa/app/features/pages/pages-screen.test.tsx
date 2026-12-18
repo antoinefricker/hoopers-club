@@ -72,7 +72,7 @@ function renderScreen({
 const row = (title: string) => screen.getByRole('row', { name: new RegExp(title) });
 
 describe('PagesScreen', () => {
-  it('shows the status of a page that is not published: draft, withdrawn, scheduled and expired, and no badge for a published one', () => {
+  it('shows the status of a page that is not published: draft, withdrawn, scheduled and expired, and a compact badge for a published one', () => {
     renderScreen({
       items: [
         item({ id: '1', title: 'Publiée A' }),
@@ -87,7 +87,8 @@ describe('PagesScreen', () => {
       ],
     });
 
-    expect(within(row('Publiée A')).queryByText('Publiée')).not.toBeInTheDocument();
+    // A published page gets the compact badge: the label is only for screen readers.
+    expect(within(row('Publiée A')).getByText('Publiée')).toHaveClass('sr-only');
     expect(within(row('Brouillon B')).getByText('Brouillon')).toBeInTheDocument();
     expect(within(row('Retirée C')).getByText('Retirée')).toBeInTheDocument();
     expect(within(row('Programmée D')).getByText('Programmée')).toBeInTheDocument();

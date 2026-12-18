@@ -253,17 +253,15 @@ function PageRow({
         </div>
       </TableCell>
       <TableCell>
-        {/* A published page is the normal case: only the other states get a badge. */}
-        {state !== 'published' && (
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <PublicationBadge state={state} />
-              </TooltipTrigger>
-              {window && <TooltipContent>{window}</TooltipContent>}
-            </Tooltip>
-          </TooltipProvider>
-        )}
+        {/* A published page is the normal case: its badge is the compact one. */}
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <PublicationBadge compact={state === 'published'} state={state} />
+            </TooltipTrigger>
+            {window && <TooltipContent>{window}</TooltipContent>}
+          </Tooltip>
+        </TooltipProvider>
       </TableCell>
       <TableCell>
         <Inheritable inherited={item.minRole === null && item.depth > 1}>
