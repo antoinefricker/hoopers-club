@@ -24,13 +24,14 @@ export function useTreeRow(id: string, { disabled = false }: { disabled?: boolea
 }
 
 type TreeDragHandleProps = {
-  row: ReturnType<typeof useTreeRow>;
+  /** The sortable of the row: a tree row (`useTreeRow`) or any `useSortable` item, such as a block. */
+  row: Pick<ReturnType<typeof useSortable>, 'attributes' | 'listeners' | 'setActivatorNodeRef'>;
   /** What a screen reader says of the handle. */
   label: string;
   disabled?: boolean;
 };
 
-/** The handle that takes a row: a drag with the pointer, or a click that starts a keyboard drag. */
+/** The handle that takes a row or a block: a drag with the pointer, or a click that starts a keyboard drag. */
 export function TreeDragHandle({ row, label, disabled = false }: TreeDragHandleProps) {
   const { attributes, listeners, setActivatorNodeRef } = row;
   return (
@@ -39,7 +40,8 @@ export function TreeDragHandle({ row, label, disabled = false }: TreeDragHandleP
       variant="ghost"
       size="icon-sm"
       ref={setActivatorNodeRef}
-      className="cursor-grab touch-none disabled:opacity-15"
+      // The click gives the focus too: the ring shows for it, not only for the keyboard.
+      className="cursor-grab touch-none focus:border-ring focus:ring-3 focus:ring-ring/50 disabled:opacity-15"
       disabled={disabled}
       aria-label={label}
       {...attributes}

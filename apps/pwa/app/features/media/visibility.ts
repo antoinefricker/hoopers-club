@@ -1,14 +1,11 @@
 import type { Role } from '@hoopers-club/core/access/types';
 
-/** Who may see an image, from the widest audience to the narrowest. */
-export const VISIBILITY_OPTIONS: { value: Role; label: string }[] = [
-  { value: 'public', label: 'Public' },
-  { value: 'viewer', label: 'Comptes connectés' },
-  { value: 'member', label: 'Membres +' },
-  { value: 'editor', label: 'Éditeurs +' },
-  { value: 'manager', label: 'Gestionnaires +' },
-  { value: 'admin', label: 'Administrateurs' },
-];
+import { audienceLabel } from '../pages/publication';
+
+/** Who may see an image, from the widest audience to the narrowest, named by the role alone. */
+export const VISIBILITY_OPTIONS: { value: Role; label: string }[] = (
+  ['public', 'viewer', 'member', 'editor', 'manager', 'admin'] as const
+).map((value) => ({ value, label: audienceLabel(value) }));
 
 /** New images are kept for signed-in accounts: making one public is a choice. */
 export const DEFAULT_MIN_ROLE: Role = 'viewer';

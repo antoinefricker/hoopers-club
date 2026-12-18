@@ -1,12 +1,13 @@
 import type { Actor } from '@hoopers-club/core/access/types';
 import { MAX_BLOCKS } from '@hoopers-club/core/layouts/constants';
 import type { EditableLayout, LockedBlock, StoredBlock } from '@hoopers-club/core/layouts/types';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { createRoutesStub } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
+import { stubBlockRects } from '../../../test/block-rects';
 import { LayoutEditor } from './layout-editor';
 
 const editor: Actor = { userId: 'u1', assignments: [{ role: 'editor', scopeId: null }] };
@@ -117,6 +118,8 @@ const cards = () =>
     .getAllByRole('listitem')
     .filter((item) => item.getAttribute('aria-label')?.startsWith('Bloc '));
 
+stubBlockRects();
+
 describe('LayoutEditor', () => {
   it('shows a card for each block, in order', async () => {
     renderEditor({ layout: layoutOf([text('a'), text('b')]) });
@@ -165,25 +168,68 @@ describe('LayoutEditor', () => {
     expect(screen.getByText(/pas contenir plus de 50 blocs/)).toBeInTheDocument();
   });
 
-  it('reorders with the buttons', async () => {
+  it('reorders with the keyboard, from the handle of a block', async () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([text('a'), text('b'), text('c')]) });
 
-    await user.click(within(cards()[2]!).getByRole('button', { name: /Monter/ }));
-    await user.click(within(cards()[0]!).getByRole('button', { name: /Descendre/ }));
+    await user.click(within(cards()[2]!).getByRole('button', { name: /Déplacer le bloc/ }));
+    // The click took the block: the arrow moves it, the space bar drops it.
+    await user.keyboard('{ArrowUp}');
+    await user.keyboard(' ');
 
     expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual([
-      'c',
       'a',
+      'c',
       'b',
     ]);
   });
 
-  it('cannot move the first block up nor the last one down', () => {
+  it('focuses the handle of a block on a click, and starts a keyboard drag', async () => {
+    const user = userEvent.setup();
+    const { container } = renderEditor({ layout: layoutOf([text('a'), text('b'), text('c')]) });
+    const handle = within(cards()[0]!).getByRole('button', { name: /Déplacer le bloc/ });
+
+    await user.click(handle);
+
+    expect(handle).toHaveFocus();
+    expect(handle).toHaveClass('focus:ring-3');
+    // While it is taken, the block has no transition: it must follow a scroll of the page.
+    await waitFor(() => expect(cards()[0]!.style.transition).toBe(''));
+    await user.keyboard('{ArrowDown}');
+    // The block that shifts does not animate either.
+    await waitFor(() => expect(cards()[1]!.style.transition).toBe(''));
+    await user.keyboard(' ');
+    await waitFor(() =>
+      expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual([
+        'b',
+        'a',
+        'c',
+      ]),
+    );
+  });
+
+  it('drops a block taken with the keyboard where it is when the page is scrolled', async () => {
+    const user = userEvent.setup();
+    const { container } = renderEditor({ layout: layoutOf([text('a'), text('b'), text('c')]) });
+    const handle = within(cards()[0]!).getByRole('button', { name: /Déplacer le bloc/ });
+
+    await user.click(handle);
+    await waitFor(() => expect(handle).toHaveAttribute('aria-pressed', 'true'));
+    fireEvent.wheel(window);
+
+    await waitFor(() => expect(handle).not.toHaveAttribute('aria-pressed', 'true'));
+    expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
+  });
+
+  it('has no buttons to move a block up or down', () => {
     renderEditor({ layout: layoutOf([text('a'), text('b')]) });
 
-    expect(within(cards()[0]!).getByRole('button', { name: /Monter/ })).toBeDisabled();
-    expect(within(cards()[1]!).getByRole('button', { name: /Descendre/ })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Monter le bloc/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Descendre le bloc/ })).not.toBeInTheDocument();
   });
 
   it('removes a block', async () => {
@@ -203,7 +249,7 @@ describe('LayoutEditor', () => {
       .getAllByRole('option')
       .map((option) => option.textContent);
 
-    expect(options).toEqual(['Public', 'Comptes connectés', 'Membres +', 'Éditeurs +']);
+    expect(options).toEqual(['Public', 'Lecteur', 'Membre', 'Éditeur']);
   });
 
   it('changes the minimum role of a block', async () => {
@@ -241,7 +287,7 @@ describe('LayoutEditor', () => {
     ).not.toBeInTheDocument();
     expect(within(card).queryByLabelText('Visible par')).not.toBeInTheDocument();
     expect(within(card).queryByRole('textbox')).not.toBeInTheDocument();
-    expect(within(card).getByRole('button', { name: /Monter/ })).toBeEnabled();
+    expect(within(card).getByRole('button', { name: /Déplacer le bloc/ })).toBeEnabled();
     expect(submitted(container).blocks[1]).toEqual({ id: 'l', locked: true });
   });
 
@@ -249,7 +295,10 @@ describe('LayoutEditor', () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([text('a'), locked('l')]) });
 
-    await user.click(within(cards()[1]!).getByRole('button', { name: /Monter/ }));
+    await user.click(within(cards()[0]!).getByRole('button', { name: /Déplacer le bloc/ }));
+    // The click took the block: the arrow moves it, the space bar drops it.
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard(' ');
 
     expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual([
       'l',
@@ -274,8 +323,10 @@ describe('LayoutEditor', () => {
     const view = renderEditor(props);
     expect(onDirtyChange).not.toHaveBeenCalled();
 
-    await user.click(within(cards()[1]!).getByRole('button', { name: /Monter/ }));
-    await user.click(within(cards()[0]!).getByRole('button', { name: /Descendre/ }));
+    await user.click(within(cards()[1]!).getByRole('button', { name: /Déplacer le bloc/ }));
+    // The click took the block: the arrow moves it, the space bar drops it.
+    await user.keyboard('{ArrowUp}');
+    await user.keyboard(' ');
 
     expect(onDirtyChange.mock.calls).toEqual([[true]]);
 

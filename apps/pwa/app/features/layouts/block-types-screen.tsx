@@ -148,7 +148,7 @@ function ContentTypeSection({
             <option value="">Tous les éditeurs</option>
             {ROLES_TO_ADD.map((role) => (
               <option key={role} value={role}>
-                {ROLE_LABELS[role]} et plus
+                {ROLE_LABELS[role]}
               </option>
             ))}
           </NativeSelect>
@@ -164,8 +164,7 @@ function ContentTypeSection({
 function RuleRow({ rule }: { rule: BlockTypeRuleSummary }) {
   const scope =
     rule.scopeId === null ? 'Tous les périmètres' : (rule.scopeLabel ?? 'Périmètre supprimé');
-  const role =
-    rule.minRoleToAdd === null ? 'Tous les éditeurs' : `${ROLE_LABELS[rule.minRoleToAdd]} et plus`;
+  const role = rule.minRoleToAdd === null ? 'Tous les éditeurs' : ROLE_LABELS[rule.minRoleToAdd];
 
   return (
     <TableRow>

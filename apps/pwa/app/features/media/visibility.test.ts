@@ -18,8 +18,8 @@ describe('visibility', () => {
 
   it('labels each role in French', () => {
     expect(visibilityLabel('public')).toBe('Public');
-    expect(visibilityLabel('viewer')).toBe('Comptes connectés');
-    expect(visibilityLabel('admin')).toBe('Administrateurs');
+    expect(visibilityLabel('viewer')).toBe('Lecteur');
+    expect(visibilityLabel('admin')).toBe('Administrateur');
   });
 
   it('keeps new images for signed-in accounts unless said otherwise', () => {

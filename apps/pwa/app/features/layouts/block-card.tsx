@@ -1,58 +1,52 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Actor, Role } from '@hoopers-club/core/access/types';
-import { GripVerticalIcon } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { type ReactElement, useId } from 'react';
 
+import { TreeDragHandle } from '~/components/sortable-tree/tree-row';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Label } from '~/components/ui/label';
 import { NativeSelect } from '~/components/ui/native-select';
 
-import { visibilityLabel } from '../media/visibility';
+import { audienceLabel } from '../pages/publication';
 import { blockUi } from './block-ui';
 import { type EditorBlock, isLocked } from './editor-state';
+import { SHIFT_TRANSITION, shiftTransition } from './shift-transition';
 
 type BlockCardProps = {
   block: EditorBlock;
   /** From 0. */
   index: number;
-  total: number;
   actor: Actor;
   /** The roles the person may restrict a block to. */
   roles: Role[];
   onChange(data: unknown): void;
   onMinRole(minRole: Role): void;
-  onMove(toIndex: number): void;
   onRemove(): void;
+  /** No animation at all: the blocks jump to their place, as during a move with the keyboard. */
+  instant?: boolean;
 };
 
 /**
- * One block of the layout: a handle to drag it, buttons to move it without a pointer, its
+ * One block of the layout: a handle to drag it (with the pointer or the keyboard), its
  * visibility, and its editor. A locked block (above the person's role) shows none of its content
  * and can only be moved.
  */
 export function BlockCard({
   block,
   index,
-  total,
   actor,
   roles,
   onChange,
   onMinRole,
-  onMove,
   onRemove,
+  instant = false,
 }: BlockCardProps): ReactElement {
   const selectId = useId();
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: block.id });
+  const sortable = useSortable({ id: block.id, transition: instant ? null : SHIFT_TRANSITION });
+  const { setNodeRef, transform, transition, isDragging } = sortable;
   const ui = blockUi[block.type];
   const label = ui?.label ?? block.type;
   const lockedBlock = isLocked(block);
@@ -61,47 +55,45 @@ export function BlockCard({
     <li
       ref={setNodeRef}
       aria-label={`Bloc ${index + 1} : ${label}`}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        // The block taken follows the page when it scrolls: no animation, or it lags behind.
+        transition: isDragging || instant ? undefined : shiftTransition(transition, transform),
+      }}
       className={`grid gap-3 rounded-lg border bg-card p-3 ${isDragging ? 'z-10 opacity-80 shadow-lg' : ''}`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="ghost"
-          ref={setActivatorNodeRef}
-          aria-label={`Déplacer le bloc ${index + 1}`}
-          {...attributes}
-          {...listeners}
-        >
-          <GripVerticalIcon aria-hidden="true" />
-        </Button>
+        <TreeDragHandle row={sortable} label={`Déplacer le bloc ${index + 1}`} />
         <span className="font-medium">{label}</span>
         {lockedBlock && <Badge variant="secondary">Bloc réservé</Badge>}
         <div className="ml-auto flex flex-wrap items-center gap-1">
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            disabled={index === 0}
-            aria-label={`Monter le bloc ${index + 1}`}
-            onClick={() => onMove(index - 1)}
-          >
-            Monter
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            disabled={index === total - 1}
-            aria-label={`Descendre le bloc ${index + 1}`}
-            onClick={() => onMove(index + 1)}
-          >
-            Descendre
-          </Button>
           {!lockedBlock && (
-            <Button type="button" size="xs" variant="outline" onClick={onRemove}>
-              Supprimer le bloc
+            <div className="mr-2 flex items-center gap-2">
+              <Label htmlFor={selectId}>Visible par</Label>
+              <NativeSelect
+                id={selectId}
+                size="sm"
+                value={block.minRole}
+                onChange={(event) => onMinRole(event.target.value as Role)}
+              >
+                {roles.map((role) => (
+                  <option key={role} value={role}>
+                    {audienceLabel(role)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
+          {!lockedBlock && (
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="destructive"
+              title="Supprimer le bloc"
+              aria-label="Supprimer le bloc"
+              onClick={onRemove}
+            >
+              <Trash2 aria-hidden="true" />
             </Button>
           )}
         </div>
@@ -114,21 +106,6 @@ export function BlockCard({
         </p>
       ) : (
         <>
-          <div className="flex items-center gap-2">
-            <Label htmlFor={selectId}>Visible par</Label>
-            <NativeSelect
-              id={selectId}
-              size="sm"
-              value={block.minRole}
-              onChange={(event) => onMinRole(event.target.value as Role)}
-            >
-              {roles.map((role) => (
-                <option key={role} value={role}>
-                  {visibilityLabel(role)}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
           {ui ? (
             <ui.Editor
               data={block.data}

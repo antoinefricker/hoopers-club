@@ -51,9 +51,12 @@ test.describe('building and publishing a page', () => {
     await addBlock(page, GALLERY);
     expect(await blockOrder(page)).toEqual(['Texte', 'Séparateur', GALLERY]);
 
-    // The buttons move a block, and so does a real drag with the mouse.
-    await page.getByRole('button', { name: 'Monter le bloc 3' }).click();
-    expect(await blockOrder(page)).toEqual(['Texte', GALLERY, 'Séparateur']);
+    // The handle moves a block with the keyboard, and so does a real drag with the mouse.
+    await page.getByRole('button', { name: 'Déplacer le bloc 3' }).focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Space');
+    await expect.poll(() => blockOrder(page)).toEqual(['Texte', GALLERY, 'Séparateur']);
     await dragBlock(page, 1, 3);
     await expect.poll(() => blockOrder(page)).toEqual([GALLERY, 'Séparateur', 'Texte']);
 
