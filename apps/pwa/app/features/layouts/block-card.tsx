@@ -1,6 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Actor, Role } from '@hoopers-club/core/access/types';
+import { Trash2 } from 'lucide-react';
 import { type ReactElement, useId } from 'react';
 
 import { TreeDragHandle } from '~/components/sortable-tree/tree-row';
@@ -63,8 +64,15 @@ export function BlockCard({
         {lockedBlock && <Badge variant="secondary">Bloc réservé</Badge>}
         <div className="ml-auto flex flex-wrap items-center gap-1">
           {!lockedBlock && (
-            <Button type="button" size="xs" variant="outline" onClick={onRemove}>
-              Supprimer le bloc
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="destructive"
+              title="Supprimer le bloc"
+              aria-label="Supprimer le bloc"
+              onClick={onRemove}
+            >
+              <Trash2 aria-hidden="true" />
             </Button>
           )}
         </div>
