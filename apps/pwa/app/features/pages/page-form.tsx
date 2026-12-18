@@ -40,7 +40,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
-import { ROLE_LABELS } from '../access/roles';
 import { ImagePicker, type PickedImage } from '../layouts/image-picker';
 import { LayoutEditor } from '../layouts/layout-editor';
 import type { ScopeChoiceOption } from './page-options';
@@ -442,7 +441,7 @@ export function PageForm({
                     <option value="">Hériter du parent ({audienceLabel(inheritedRole)})</option>
                     {roleOptions.map((option) => (
                       <option key={option} value={option}>
-                        {option === 'public' ? 'Public' : `${ROLE_LABELS[option]} et plus`}
+                        {audienceLabel(option)}
                       </option>
                     ))}
                   </NativeSelect>

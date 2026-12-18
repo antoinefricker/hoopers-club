@@ -67,7 +67,7 @@ describe('publicationState', () => {
 describe('labels', () => {
   it('names the audience and the scope', () => {
     expect(audienceLabel('public')).toBe('Public');
-    expect(audienceLabel('member')).toBe('Membre et plus');
+    expect(audienceLabel('member')).toBe('Membre');
     const names = new Map([['s1', 'Jeunes']]);
     expect(scopeLabel(null, names)).toBe('Aucun périmètre');
     expect(scopeLabel('s1', names)).toBe('Jeunes');

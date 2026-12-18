@@ -183,10 +183,10 @@ describe('PageForm', () => {
     });
 
     expect(options(screen.getByLabelText('Visible par'))).toEqual([
-      'Hériter du parent (Membre et plus)',
-      'Éditeur et plus',
-      'Membre et plus',
-      'Lecteur et plus',
+      'Hériter du parent (Membre)',
+      'Éditeur',
+      'Membre',
+      'Lecteur',
       'Public',
     ]);
   });

@@ -39,10 +39,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
-import { ROLE_LABELS } from '../access/roles';
 import { ImagePicker, type PickedImage } from '../layouts/image-picker';
 import { LayoutEditor } from '../layouts/layout-editor';
-import { type PublicationState, suggestSlug } from '../pages/publication';
+import { audienceLabel, type PublicationState, suggestSlug } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
 
 /** The fields of the form, as the strings the inputs hold. */
@@ -456,7 +455,7 @@ export function PostForm({
                     >
                       {roleOptions.map((option) => (
                         <option key={option} value={option}>
-                          {option === 'public' ? 'Public' : `${ROLE_LABELS[option]} et plus`}
+                          {audienceLabel(option)}
                         </option>
                       ))}
                     </NativeSelect>

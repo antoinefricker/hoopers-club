@@ -170,9 +170,9 @@ describe('PostForm', () => {
     });
 
     expect(options(screen.getByLabelText('Visible par'))).toEqual([
-      'Éditeur et plus',
-      'Membre et plus',
-      'Lecteur et plus',
+      'Éditeur',
+      'Membre',
+      'Lecteur',
       'Public',
     ]);
     expect(screen.getByLabelText('Visible par')).toHaveValue('member');
