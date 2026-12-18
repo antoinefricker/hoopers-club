@@ -264,9 +264,11 @@ function PageRow({
         </TooltipProvider>
       </TableCell>
       <TableCell>
-        <Inheritable inherited={item.minRole === null && item.depth > 1}>
-          {audienceLabel(item.effective.minRole)}
-        </Inheritable>
+        {item.effective.minRole !== 'public' && (
+          <Inheritable inherited={item.minRole === null && item.depth > 1}>
+            {audienceLabel(item.effective.minRole)}
+          </Inheritable>
+        )}
       </TableCell>
       <TableCell>
         {item.effective.scopeId !== null && (
