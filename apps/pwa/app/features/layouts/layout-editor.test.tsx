@@ -173,13 +173,35 @@ describe('LayoutEditor', () => {
     const { container } = renderEditor({ layout: layoutOf([text('a'), text('b'), text('c')]) });
 
     await user.click(within(cards()[2]!).getByRole('button', { name: /Déplacer le bloc/ }));
-    await user.keyboard(' {ArrowUp}{ }');
+    // The click took the block: the arrow moves it, the space bar drops it.
+    await user.keyboard('{ArrowUp}');
+    await user.keyboard(' ');
 
     expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual([
       'a',
       'c',
       'b',
     ]);
+  });
+
+  it('focuses the handle of a block on a click, and starts a keyboard drag', async () => {
+    const user = userEvent.setup();
+    const { container } = renderEditor({ layout: layoutOf([text('a'), text('b'), text('c')]) });
+    const handle = within(cards()[0]!).getByRole('button', { name: /Déplacer le bloc/ });
+
+    await user.click(handle);
+
+    expect(handle).toHaveFocus();
+    expect(handle).toHaveClass('focus:ring-3');
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard(' ');
+    await waitFor(() =>
+      expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual([
+        'b',
+        'a',
+        'c',
+      ]),
+    );
   });
 
   it('has no buttons to move a block up or down', () => {
@@ -253,7 +275,9 @@ describe('LayoutEditor', () => {
     const { container } = renderEditor({ layout: layoutOf([text('a'), locked('l')]) });
 
     await user.click(within(cards()[0]!).getByRole('button', { name: /Déplacer le bloc/ }));
-    await user.keyboard(' {ArrowDown}{ }');
+    // The click took the block: the arrow moves it, the space bar drops it.
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard(' ');
 
     expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual([
       'l',
@@ -279,7 +303,9 @@ describe('LayoutEditor', () => {
     expect(onDirtyChange).not.toHaveBeenCalled();
 
     await user.click(within(cards()[1]!).getByRole('button', { name: /Déplacer le bloc/ }));
-    await user.keyboard(' {ArrowUp}{ }');
+    // The click took the block: the arrow moves it, the space bar drops it.
+    await user.keyboard('{ArrowUp}');
+    await user.keyboard(' ');
 
     expect(onDirtyChange.mock.calls).toEqual([[true]]);
 

@@ -1,9 +1,9 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Actor, Role } from '@hoopers-club/core/access/types';
-import { GripVerticalIcon } from 'lucide-react';
 import { type ReactElement, useId } from 'react';
 
+import { TreeDragHandle } from '~/components/sortable-tree/tree-row';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Label } from '~/components/ui/label';
@@ -40,15 +40,8 @@ export function BlockCard({
   onRemove,
 }: BlockCardProps): ReactElement {
   const selectId = useId();
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: block.id });
+  const sortable = useSortable({ id: block.id });
+  const { setNodeRef, transform, transition, isDragging } = sortable;
   const ui = blockUi[block.type];
   const label = ui?.label ?? block.type;
   const lockedBlock = isLocked(block);
@@ -61,17 +54,7 @@ export function BlockCard({
       className={`grid gap-3 rounded-lg border bg-card p-3 ${isDragging ? 'z-10 opacity-80 shadow-lg' : ''}`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="ghost"
-          ref={setActivatorNodeRef}
-          aria-label={`Déplacer le bloc ${index + 1}`}
-          {...attributes}
-          {...listeners}
-        >
-          <GripVerticalIcon aria-hidden="true" />
-        </Button>
+        <TreeDragHandle row={sortable} label={`Déplacer le bloc ${index + 1}`} />
         <span className="font-medium">{label}</span>
         {lockedBlock && <Badge variant="secondary">Bloc réservé</Badge>}
         <div className="ml-auto flex flex-wrap items-center gap-1">

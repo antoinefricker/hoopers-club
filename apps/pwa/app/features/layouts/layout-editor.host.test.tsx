@@ -51,7 +51,9 @@ describe('LayoutEditor inside a form', () => {
         name: /Déplacer le bloc/,
       }),
     );
-    await user.keyboard(' {ArrowDown}{ }');
+    // The click took the block: the arrow moves it, the space bar drops it.
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard(' ');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
     await expect.poll(() => posted).not.toBeNull();
