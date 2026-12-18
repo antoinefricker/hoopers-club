@@ -12,6 +12,7 @@ import { NativeSelect } from '~/components/ui/native-select';
 import { visibilityLabel } from '../media/visibility';
 import { blockUi } from './block-ui';
 import { type EditorBlock, isLocked } from './editor-state';
+import { SHIFT_TRANSITION, shiftTransition } from './shift-transition';
 
 type BlockCardProps = {
   block: EditorBlock;
@@ -40,7 +41,7 @@ export function BlockCard({
   onRemove,
 }: BlockCardProps): ReactElement {
   const selectId = useId();
-  const sortable = useSortable({ id: block.id });
+  const sortable = useSortable({ id: block.id, transition: SHIFT_TRANSITION });
   const { setNodeRef, transform, transition, isDragging } = sortable;
   const ui = blockUi[block.type];
   const label = ui?.label ?? block.type;
@@ -50,7 +51,10 @@ export function BlockCard({
     <li
       ref={setNodeRef}
       aria-label={`Bloc ${index + 1} : ${label}`}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition: shiftTransition(transition, transform),
+      }}
       className={`grid gap-3 rounded-lg border bg-card p-3 ${isDragging ? 'z-10 opacity-80 shadow-lg' : ''}`}
     >
       <div className="flex flex-wrap items-center gap-2">
