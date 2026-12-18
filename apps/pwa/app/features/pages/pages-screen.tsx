@@ -30,8 +30,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/comp
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
+import { ROLE_LABELS } from '../access/roles';
 import { applyPlacement, moveEffects, PAGE_TREE, type Placement } from './page-drop';
-import { audienceLabel, publicationState, publicationWindow, scopeLabel } from './publication';
+import { publicationState, publicationWindow, scopeLabel } from './publication';
 import { PublicationBadge } from './publication-badge';
 
 /** What an action answers: a message to show, as a success or as an error. */
@@ -266,7 +267,7 @@ function PageRow({
       <TableCell>
         {item.effective.minRole !== 'public' && (
           <Inheritable inherited={item.minRole === null && item.depth > 1}>
-            {audienceLabel(item.effective.minRole)}
+            {ROLE_LABELS[item.effective.minRole]}
           </Inheritable>
         )}
       </TableCell>

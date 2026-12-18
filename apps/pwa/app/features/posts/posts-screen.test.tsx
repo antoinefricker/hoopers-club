@@ -98,7 +98,7 @@ describe('PostsScreen', () => {
     expect(line.queryByText('01/12/2026 11:00')).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Publication' })).not.toBeInTheDocument();
     expect(line.getByText('Communiqués, Matchs')).toBeInTheDocument();
-    expect(line.getByText('Membre et plus')).toBeInTheDocument();
+    expect(line.getByText('Membre')).toBeInTheDocument();
     expect(line.getByText('Jeunes')).toBeInTheDocument();
   });
 
@@ -115,7 +115,7 @@ describe('PostsScreen', () => {
     expect(alpha.queryByText('Aucun périmètre')).not.toBeInTheDocument();
     const scope = within(row('Bravo')).getByText('Jeunes');
     expect(scope.closest('[data-slot="badge"]')).toBeNull();
-    const audience = within(row('Bravo')).getByText('Membre et plus');
+    const audience = within(row('Bravo')).getByText('Membre');
     expect(audience.closest('[data-slot="badge"]')).toBeNull();
   });
 

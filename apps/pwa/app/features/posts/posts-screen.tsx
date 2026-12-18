@@ -31,7 +31,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/comp
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
-import { audienceLabel, publicationState, publicationWindow } from '../pages/publication';
+import { ROLE_LABELS } from '../access/roles';
+import { publicationState, publicationWindow } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
 
 /** What an action answers: a message to show, as a success or as an error. */
@@ -202,7 +203,7 @@ export function PostsScreen({
                       : post.categories.map((category) => category.label).join(', ')}
                   </TableCell>
                   <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
-                    {post.minRole !== 'public' && audienceLabel(post.minRole)}
+                    {post.minRole !== 'public' && ROLE_LABELS[post.minRole]}
                   </TableCell>
                   <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
                     {post.scopeLabel}

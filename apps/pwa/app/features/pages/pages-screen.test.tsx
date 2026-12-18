@@ -124,11 +124,11 @@ describe('PagesScreen', () => {
     expect(within(row('Le club')).queryByText('Public')).not.toBeInTheDocument();
     const equipes = row('Équipes');
     expect(within(equipes).getByText('Jeunes')).toBeInTheDocument();
-    expect(within(equipes).getByText('Membre et plus')).toBeInTheDocument();
+    expect(within(equipes).getByText('Membre')).toBeInTheDocument();
     expect(within(equipes).getAllByText('(hérité)')).toHaveLength(2);
     expect(within(equipes).getByText('Jeunes')).toHaveClass('italic', 'opacity-70');
-    expect(within(equipes).getByText('Membre et plus')).toHaveClass('italic', 'opacity-70');
-    expect(within(row('U13')).getByText(/et plus/)).not.toHaveClass('italic');
+    expect(within(equipes).getByText('Membre')).toHaveClass('italic', 'opacity-70');
+    expect(within(row('U13')).getByText('Gestionnaire')).not.toHaveClass('italic');
     expect(within(row('U13')).queryByText('(hérité)')).not.toBeInTheDocument();
   });
 
