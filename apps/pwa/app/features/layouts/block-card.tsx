@@ -64,6 +64,23 @@ export function BlockCard({
         {lockedBlock && <Badge variant="secondary">Bloc réservé</Badge>}
         <div className="ml-auto flex flex-wrap items-center gap-1">
           {!lockedBlock && (
+            <div className="mr-2 flex items-center gap-2">
+              <Label htmlFor={selectId}>Visible par</Label>
+              <NativeSelect
+                id={selectId}
+                size="sm"
+                value={block.minRole}
+                onChange={(event) => onMinRole(event.target.value as Role)}
+              >
+                {roles.map((role) => (
+                  <option key={role} value={role}>
+                    {visibilityLabel(role)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
+          {!lockedBlock && (
             <Button
               type="button"
               size="icon-sm"
@@ -85,21 +102,6 @@ export function BlockCard({
         </p>
       ) : (
         <>
-          <div className="flex items-center gap-2">
-            <Label htmlFor={selectId}>Visible par</Label>
-            <NativeSelect
-              id={selectId}
-              size="sm"
-              value={block.minRole}
-              onChange={(event) => onMinRole(event.target.value as Role)}
-            >
-              {roles.map((role) => (
-                <option key={role} value={role}>
-                  {visibilityLabel(role)}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
           {ui ? (
             <ui.Editor
               data={block.data}
