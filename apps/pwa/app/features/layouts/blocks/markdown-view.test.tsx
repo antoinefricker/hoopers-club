@@ -17,6 +17,17 @@ describe('MarkdownView', () => {
     );
   });
 
+  it('renders a table', () => {
+    show('| Équipe | Coach |\n| --- | --- |\n| SM1 | Karim |\n| SF1 | Sophie |');
+
+    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Équipe',
+      'Coach',
+    ]);
+    expect(screen.getAllByRole('row')).toHaveLength(3);
+    expect(screen.getByRole('cell', { name: 'Sophie' })).toBeInTheDocument();
+  });
+
   it('opens no window and leaks no referrer from a link', () => {
     show('[Le club](https://example.com/club)');
 
