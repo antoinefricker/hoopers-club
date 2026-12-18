@@ -10,7 +10,7 @@ import { Button } from '~/components/ui/button';
 import { Label } from '~/components/ui/label';
 import { NativeSelect } from '~/components/ui/native-select';
 
-import { visibilityLabel } from '../media/visibility';
+import { audienceLabel } from '../pages/publication';
 import { blockUi } from './block-ui';
 import { type EditorBlock, isLocked } from './editor-state';
 import { SHIFT_TRANSITION, shiftTransition } from './shift-transition';
@@ -74,7 +74,7 @@ export function BlockCard({
               >
                 {roles.map((role) => (
                   <option key={role} value={role}>
-                    {visibilityLabel(role)}
+                    {audienceLabel(role)}
                   </option>
                 ))}
               </NativeSelect>
