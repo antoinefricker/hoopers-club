@@ -136,7 +136,7 @@ export function UserPage({
             removed.forEach((value) => form.append('revoke', value));
             submit(form, { method: 'post' });
           }}
-          emptyMessage="Aucun rôle supplémentaire."
+          emptyMessage="Aucun rôle attribué : ce compte est lecteur au minimum."
         />
 
         {isSelf && (

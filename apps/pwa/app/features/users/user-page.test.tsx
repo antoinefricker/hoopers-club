@@ -237,7 +237,9 @@ describe('UserPage', () => {
   it('says when the user has no extra role', () => {
     renderPage({ assignments: [] });
 
-    expect(screen.getByText('Aucun rôle supplémentaire.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Aucun rôle attribué : ce compte est lecteur au minimum.'),
+    ).toBeInTheDocument();
   });
 
   it('shows the answer of an action', async () => {

@@ -80,6 +80,23 @@ describe('InviteDialog', () => {
     ]);
   });
 
+  it('says that the account is a reader at least while no role is chosen', async () => {
+    const person = userEvent.setup();
+    renderDialog(() => null);
+    await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
+
+    expect(
+      await screen.findByText('Aucun rôle attribué : ce compte sera lecteur au minimum.'),
+    ).toBeVisible();
+
+    await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'editor');
+    await person.click(screen.getByRole('button', { name: 'Ajouter' }));
+
+    expect(
+      screen.queryByText('Aucun rôle attribué : ce compte sera lecteur au minimum.'),
+    ).not.toBeInTheDocument();
+  });
+
   it('posts several assignments', async () => {
     const person = userEvent.setup();
     const submissions = renderDialog(() =>

@@ -303,7 +303,9 @@ test.describe('users and roles', () => {
 
     await page.getByRole('button', { name: `Retirer le rôle Éditeur · ${scope.name}` }).click();
     await expect(toasts(page, 'Le rôle a été retiré.', 'success')).toBeVisible();
-    await expect(page.getByText('Aucun rôle supplémentaire.')).toBeVisible();
+    await expect(
+      page.getByText('Aucun rôle attribué : ce compte est lecteur au minimum.'),
+    ).toBeVisible();
     expect(await rolesOf(database, target.email)).toEqual([]);
   });
 

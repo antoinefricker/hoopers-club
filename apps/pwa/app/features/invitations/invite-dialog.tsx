@@ -58,7 +58,10 @@ export function InviteDialog({ options }: { options: AssignmentChoice[] }) {
           </div>
           <fieldset className="grid gap-2">
             <legend className="mb-2 text-sm leading-none font-medium">Rôles</legend>
-            <AssignmentsField choices={options} />
+            <AssignmentsField
+              choices={options}
+              emptyMessage="Aucun rôle attribué : ce compte sera lecteur au minimum."
+            />
           </fieldset>
           <DialogFooter>
             <DialogClose asChild>

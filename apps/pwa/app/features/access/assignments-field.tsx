@@ -12,6 +12,8 @@ type AssignmentsFieldProps = {
   defaultItems?: AssignmentItem[];
   /** The most roles. */
   max?: number;
+  /** What to say while there is no role. */
+  emptyMessage?: string;
 };
 
 /**
@@ -23,6 +25,7 @@ export function AssignmentsField({
   choices,
   defaultItems = [],
   max = MAX_INVITATION_ASSIGNMENTS,
+  emptyMessage,
 }: AssignmentsFieldProps) {
   const [items, setItems] = useState(() => sortAssignmentItems(defaultItems));
 
@@ -49,6 +52,7 @@ export function AssignmentsField({
         onAdd={add}
         onRemove={(value) => setItems((current) => current.filter((item) => item.value !== value))}
         max={max}
+        emptyMessage={emptyMessage}
         maxMessage={`Une invitation ne peut pas donner plus de ${max} rôles.`}
       />
     </>
