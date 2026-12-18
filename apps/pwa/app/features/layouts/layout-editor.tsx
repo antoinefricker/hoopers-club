@@ -89,12 +89,10 @@ export function LayoutEditor({
                 key={block.id}
                 block={block}
                 index={index}
-                total={state.blocks.length}
                 actor={actor}
                 roles={roles}
                 onChange={(data) => dispatch({ type: 'change', id: block.id, data })}
                 onMinRole={(minRole) => dispatch({ type: 'setMinRole', id: block.id, minRole })}
-                onMove={(toIndex) => dispatch({ type: 'move', id: block.id, toIndex })}
                 onRemove={() => dispatch({ type: 'remove', id: block.id })}
               />
             ))}

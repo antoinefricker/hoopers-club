@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { createRoutesStub, Form } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
+import { stubBlockRects } from '../../../test/block-rects';
 import { LayoutEditor } from './layout-editor';
 
 const actor: Actor = { userId: 'u1', assignments: [{ role: 'editor', scopeId: null }] };
@@ -21,6 +22,8 @@ const layout: EditableLayout = {
     { id: ID(2), type: 'markdown', minRole: 'manager', locked: true },
   ],
 };
+
+stubBlockRects();
 
 describe('LayoutEditor inside a form', () => {
   it('submits a value that the action accepts, and keeps the locked block as a locked entry', async () => {
@@ -44,10 +47,11 @@ describe('LayoutEditor inside a form', () => {
     render(<Stub initialEntries={['/page']} />);
 
     await user.click(
-      within(screen.getByRole('listitem', { name: /Bloc 2/ })).getByRole('button', {
-        name: /Monter/,
+      within(screen.getByRole('listitem', { name: /Bloc 1/ })).getByRole('button', {
+        name: /Déplacer le bloc/,
       }),
     );
+    await user.keyboard(' {ArrowDown}{ }');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
     await expect.poll(() => posted).not.toBeNull();

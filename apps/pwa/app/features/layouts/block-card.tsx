@@ -17,30 +17,26 @@ type BlockCardProps = {
   block: EditorBlock;
   /** From 0. */
   index: number;
-  total: number;
   actor: Actor;
   /** The roles the person may restrict a block to. */
   roles: Role[];
   onChange(data: unknown): void;
   onMinRole(minRole: Role): void;
-  onMove(toIndex: number): void;
   onRemove(): void;
 };
 
 /**
- * One block of the layout: a handle to drag it, buttons to move it without a pointer, its
+ * One block of the layout: a handle to drag it (with the pointer or the keyboard), its
  * visibility, and its editor. A locked block (above the person's role) shows none of its content
  * and can only be moved.
  */
 export function BlockCard({
   block,
   index,
-  total,
   actor,
   roles,
   onChange,
   onMinRole,
-  onMove,
   onRemove,
 }: BlockCardProps): ReactElement {
   const selectId = useId();
@@ -79,26 +75,6 @@ export function BlockCard({
         <span className="font-medium">{label}</span>
         {lockedBlock && <Badge variant="secondary">Bloc réservé</Badge>}
         <div className="ml-auto flex flex-wrap items-center gap-1">
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            disabled={index === 0}
-            aria-label={`Monter le bloc ${index + 1}`}
-            onClick={() => onMove(index - 1)}
-          >
-            Monter
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            disabled={index === total - 1}
-            aria-label={`Descendre le bloc ${index + 1}`}
-            onClick={() => onMove(index + 1)}
-          >
-            Descendre
-          </Button>
           {!lockedBlock && (
             <Button type="button" size="xs" variant="outline" onClick={onRemove}>
               Supprimer le bloc
