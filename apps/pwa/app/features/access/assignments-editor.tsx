@@ -59,8 +59,8 @@ function scopeFor(choice: AssignmentChoice | undefined, current: string): string
 
 /**
  * The roles of someone or of an invitation: a badge for each role held, with a × button, then one
- * row to add a role (a « Rôle » select of 180px, a « Périmètre » select of 220px and « Ajouter »,
- * on one line from the `sm` breakpoint). It holds no state
+ * row to add a role: a « Rôle » select of 180px, a « Périmètre » select that fills the rest of the
+ * line (220px at least) and « Ajouter », on one line from the `sm` breakpoint. It holds no state
  * about the roles: the screen decides what adding and removing mean (a list to post with a form,
  * or a request sent at once). The selects only offer what `choices` allows, and `admin` is always
  * global, so its scope is fixed.
@@ -135,7 +135,7 @@ export function AssignmentsEditor({
                 ))}
               </NativeSelect>
             </div>
-            <div className="grid w-[220px] shrink-0 gap-1.5">
+            <div className="grid min-w-[220px] flex-1 gap-1.5">
               <Label htmlFor={scopeId}>Périmètre</Label>
               <NativeSelect
                 id={scopeId}

@@ -57,7 +57,7 @@ export function InviteDialog({ options }: { options: AssignmentChoice[] }) {
             <Input id="invite-email" name="email" type="email" required />
           </div>
           <fieldset className="grid gap-2">
-            <legend className="text-sm leading-none font-medium">Rôles</legend>
+            <legend className="mb-2 text-sm leading-none font-medium">Rôles</legend>
             <AssignmentsField choices={options} />
           </fieldset>
           <DialogFooter>

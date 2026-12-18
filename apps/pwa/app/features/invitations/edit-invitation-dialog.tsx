@@ -63,7 +63,7 @@ export function EditInvitationDialog({ invitation, choices }: EditInvitationDial
           <input type="hidden" name="intent" value="update" />
           <input type="hidden" name="id" value={invitation.id} />
           <fieldset className="grid gap-2">
-            <legend className="text-sm leading-none font-medium">Rôles</legend>
+            <legend className="mb-2 text-sm leading-none font-medium">Rôles</legend>
             <AssignmentsField choices={choices} defaultItems={invitation.assignments} />
           </fieldset>
           <DialogFooter>
