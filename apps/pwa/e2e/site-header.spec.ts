@@ -68,7 +68,7 @@ test.describe('site header', () => {
     await signIn(page, admin);
     await upload(page, { ...banner, visibility: 'Public' });
     await upload(page, { ...logo, visibility: 'Public' });
-    await upload(page, { ...closed, visibility: 'Éditeurs +' });
+    await upload(page, { ...closed, visibility: 'Éditeur' });
 
     await page.goto('/admin/entete');
     await expect(page.getByRole('heading', { level: 1, name: 'Bannière' })).toBeVisible();

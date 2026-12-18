@@ -81,7 +81,7 @@ test.describe('media library', () => {
       (await upload(page, { alt: open, visibility: 'Public' })).getByText('a été ajoutée'),
     ).toBeVisible();
     await expect(
-      (await upload(page, { alt: closed, visibility: 'Éditeurs +' })).getByText('a été ajoutée'),
+      (await upload(page, { alt: closed, visibility: 'Éditeur' })).getByText('a été ajoutée'),
     ).toBeVisible();
 
     await page.goto(`/admin/medias?q=${encodeURIComponent(runId)}`);
@@ -177,7 +177,7 @@ test.describe('media library', () => {
     const alt = `Equipe A ${runId}`;
     const dialog = await upload(page, {
       alt,
-      visibility: 'Éditeurs +',
+      visibility: 'Éditeur',
       scope: first.name,
     });
     await expect(dialog.getByText('a été ajoutée')).toBeVisible();
