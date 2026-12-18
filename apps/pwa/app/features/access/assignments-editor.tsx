@@ -1,8 +1,9 @@
 import { roleRank } from '@hoopers-club/core/access/rules';
 import type { Role } from '@hoopers-club/core/access/types';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Button } from '~/components/ui/button';
+import { Label } from '~/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 
 import { type AssignmentChoice, GLOBAL_SCOPE } from './assignment-choices';
@@ -73,6 +74,8 @@ export function AssignmentsEditor({
   maxMessage,
   emptyMessage,
 }: AssignmentsEditorProps) {
+  const roleId = useId();
+  const scopeId = useId();
   const [role, setRole] = useState('');
   const [scope, setScope] = useState(GLOBAL_SCOPE);
 
@@ -102,46 +105,54 @@ export function AssignmentsEditor({
 
       {choices.length > 0 && (
         <div className="grid gap-1">
-          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-            <NativeSelect
-              aria-label="Rôle à ajouter"
-              className="w-[180px] shrink-0"
-              value={role}
-              aria-invalid={duplicate || undefined}
-              onChange={(event) => {
-                const next = event.target.value;
-                setRole(next);
-                setScope(
-                  scopeFor(
-                    choices.find((candidate) => candidate.role === next),
-                    scope,
-                  ),
-                );
-              }}
-            >
-              <NativeSelectOption value="" disabled>
-                Choisir un rôle…
-              </NativeSelectOption>
-              {choices.map((candidate) => (
-                <NativeSelectOption key={candidate.role} value={candidate.role}>
-                  {candidate.label}
+          <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+            <div className="grid w-[180px] shrink-0 gap-1.5">
+              <Label htmlFor={roleId}>Rôle</Label>
+              <NativeSelect
+                id={roleId}
+                aria-label="Rôle à ajouter"
+                className="w-full"
+                value={role}
+                aria-invalid={duplicate || undefined}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setRole(next);
+                  setScope(
+                    scopeFor(
+                      choices.find((candidate) => candidate.role === next),
+                      scope,
+                    ),
+                  );
+                }}
+              >
+                <NativeSelectOption value="" disabled>
+                  Choisir un rôle…
                 </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <NativeSelect
-              aria-label="Périmètre du rôle à ajouter"
-              className="w-[220px] shrink-0"
-              value={scope}
-              disabled={!choice || choice.role === 'admin'}
-              aria-invalid={duplicate || undefined}
-              onChange={(event) => setScope(event.target.value)}
-            >
-              {(choice?.scopes ?? [{ value: GLOBAL_SCOPE, label: 'Global' }]).map((option) => (
-                <NativeSelectOption key={option.value} value={option.value}>
-                  {option.label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+                {choices.map((candidate) => (
+                  <NativeSelectOption key={candidate.role} value={candidate.role}>
+                    {candidate.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="grid w-[220px] shrink-0 gap-1.5">
+              <Label htmlFor={scopeId}>Périmètre</Label>
+              <NativeSelect
+                id={scopeId}
+                aria-label="Périmètre du rôle à ajouter"
+                className="w-full"
+                value={scope}
+                disabled={!choice || choice.role === 'admin'}
+                aria-invalid={duplicate || undefined}
+                onChange={(event) => setScope(event.target.value)}
+              >
+                {(choice?.scopes ?? [{ value: GLOBAL_SCOPE, label: 'Global' }]).map((option) => (
+                  <NativeSelectOption key={option.value} value={option.value}>
+                    {option.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
             <Button
               type="button"
               variant="outline"

@@ -96,6 +96,19 @@ describe('AssignmentsEditor', () => {
     expect(screen.getByText('Aucun rôle supplémentaire.')).toBeInTheDocument();
   });
 
+  it('writes a visible « Rôle » and « Périmètre » label above the selects, linked to them', () => {
+    renderEditor();
+
+    expect(screen.getByText('Rôle', { selector: 'label' })).toHaveAttribute(
+      'for',
+      screen.getByLabelText('Rôle à ajouter').id,
+    );
+    expect(screen.getByText('Périmètre', { selector: 'label' })).toHaveAttribute(
+      'for',
+      screen.getByLabelText('Périmètre du rôle à ajouter').id,
+    );
+  });
+
   it('offers the roles it is given, then the scopes of the chosen role, and adds the pair', async () => {
     const person = userEvent.setup();
     const { onAdd } = renderEditor();
