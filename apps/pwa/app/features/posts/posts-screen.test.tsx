@@ -93,11 +93,27 @@ describe('PostsScreen', () => {
 
     const line = within(row('Victoire des U13'));
     expect(line.getByText('/blog/victoire-u13')).toBeInTheDocument();
-    expect(line.getByText('Publié')).toBeInTheDocument();
+    expect(line.queryByText('Publié')).not.toBeInTheDocument();
     expect(line.getByText('01/12/2026 11:00')).toBeInTheDocument();
     expect(line.getByText('Communiqués, Matchs')).toBeInTheDocument();
     expect(line.getByText('Membre et plus')).toBeInTheDocument();
     expect(line.getByText('Jeunes')).toBeInTheDocument();
+  });
+
+  it('shows nothing for a public audience, no scope or a published state, and the scope as plain text otherwise', () => {
+    renderScreen({
+      posts: [
+        item({ id: '1', title: 'Alpha', minRole: 'public', scopeLabel: null }),
+        item({ id: '2', title: 'Bravo', minRole: 'member', scopeLabel: 'Jeunes' }),
+      ],
+    });
+
+    const alpha = within(row('Alpha'));
+    expect(alpha.queryByText('Public')).not.toBeInTheDocument();
+    expect(alpha.queryByText('Aucun périmètre')).not.toBeInTheDocument();
+    expect(alpha.queryByText('Publié')).not.toBeInTheDocument();
+    const scope = within(row('Bravo')).getByText('Jeunes');
+    expect(scope.closest('[data-slot="badge"]')).toBeNull();
   });
 
   it('tells draft, withdrawn, scheduled and expired posts apart, with masculine labels', () => {

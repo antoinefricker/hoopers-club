@@ -33,7 +33,6 @@ import { useFlashToast } from '~/hooks/use-flash-toast';
 import { RoleBadge } from '../access/role-badge';
 import { audienceLabel, formatDateTime, publicationState } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
-import { ScopeBadge } from '../scopes/scope-badge';
 
 /** What an action answers: a message to show, as a success or as an error. */
 export type PostsActionData = { ok: boolean; message: string } | undefined;
@@ -168,59 +167,64 @@ export function PostsScreen({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {page.posts.map((post) => (
-              <TableRow key={post.id}>
-                <TableCell>
-                  <Link
-                    to={`/admin/articles/${post.id}`}
-                    className="font-medium underline underline-offset-4"
-                  >
-                    {post.title}
-                  </Link>
-                  <p className="text-xs text-muted-foreground">/blog/{post.slug}</p>
-                </TableCell>
-                <TableCell>
-                  <PublicationBadge masculine state={publicationState(post, now)} />
-                </TableCell>
-                <TableCell>
-                  {post.publicationStartDate ? formatDateTime(post.publicationStartDate) : '—'}
-                </TableCell>
-                <TableCell>
-                  {post.categories.length === 0
-                    ? '—'
-                    : post.categories.map((category) => category.label).join(', ')}
-                </TableCell>
-                <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
-                  <RoleBadge level={post.minRole} label={audienceLabel(post.minRole)} />
-                </TableCell>
-                <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
-                  <ScopeBadge label={post.scopeLabel} />
-                </TableCell>
-                <TableCell className="w-px">
-                  <div className="flex justify-end gap-2 whitespace-nowrap">
-                    <Button asChild size="icon-sm" variant="outline">
-                      <Link
-                        to={`/admin/articles/${post.id}`}
-                        title="Modifier"
-                        aria-label={`Modifier l’article ${post.title}`}
-                      >
-                        <Pencil aria-hidden="true" />
-                      </Link>
-                    </Button>
-                    <Button asChild size="icon-sm" variant="outline">
-                      <Link
-                        to={`/blog/${post.slug}`}
-                        title="Voir"
-                        aria-label={`Voir l’article ${post.title}`}
-                      >
-                        <Eye aria-hidden="true" />
-                      </Link>
-                    </Button>
-                    {post.canDelete && <DeletePost id={post.id} title={post.title} />}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
+            {page.posts.map((post) => {
+              const state = publicationState(post, now);
+              return (
+                <TableRow key={post.id}>
+                  <TableCell>
+                    <Link
+                      to={`/admin/articles/${post.id}`}
+                      className="font-medium underline underline-offset-4"
+                    >
+                      {post.title}
+                    </Link>
+                    <p className="text-xs text-muted-foreground">/blog/{post.slug}</p>
+                  </TableCell>
+                  <TableCell>
+                    {state !== 'published' && <PublicationBadge masculine state={state} />}
+                  </TableCell>
+                  <TableCell>
+                    {post.publicationStartDate ? formatDateTime(post.publicationStartDate) : '—'}
+                  </TableCell>
+                  <TableCell>
+                    {post.categories.length === 0
+                      ? '—'
+                      : post.categories.map((category) => category.label).join(', ')}
+                  </TableCell>
+                  <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
+                    {post.minRole !== 'public' && (
+                      <RoleBadge level={post.minRole} label={audienceLabel(post.minRole)} />
+                    )}
+                  </TableCell>
+                  <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
+                    {post.scopeLabel}
+                  </TableCell>
+                  <TableCell className="w-px">
+                    <div className="flex justify-end gap-2 whitespace-nowrap">
+                      <Button asChild size="icon-sm" variant="outline">
+                        <Link
+                          to={`/admin/articles/${post.id}`}
+                          title="Modifier"
+                          aria-label={`Modifier l’article ${post.title}`}
+                        >
+                          <Pencil aria-hidden="true" />
+                        </Link>
+                      </Button>
+                      <Button asChild size="icon-sm" variant="outline">
+                        <Link
+                          to={`/blog/${post.slug}`}
+                          title="Voir"
+                          aria-label={`Voir l’article ${post.title}`}
+                        >
+                          <Eye aria-hidden="true" />
+                        </Link>
+                      </Button>
+                      {post.canDelete && <DeletePost id={post.id} title={post.title} />}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       )}
