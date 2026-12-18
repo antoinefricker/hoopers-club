@@ -15,6 +15,7 @@ import type {
   ParentOption,
   PublicationStatus,
 } from '@hoopers-club/core/pages/types';
+import { Eye } from 'lucide-react';
 import { type FormEvent, type ReactElement, useCallback, useState } from 'react';
 import { Form, Link, useBlocker, useNavigation } from 'react-router';
 
@@ -244,8 +245,10 @@ export function PageForm({
         </div>
         <div className="flex gap-2">
           {publicPath !== undefined && (
-            <Button asChild variant="outline">
-              <Link to={publicPath}>Voir la page</Link>
+            <Button asChild variant="outline" size="icon">
+              <Link to={publicPath} aria-label="Voir la page" title="Voir la page">
+                <Eye aria-hidden="true" />
+              </Link>
             </Button>
           )}
           {mode === 'edit' && canDelete && (

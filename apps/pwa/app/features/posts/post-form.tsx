@@ -14,6 +14,7 @@ import type { PublicationStatus } from '@hoopers-club/core/pages/types';
 import { MAX_CATEGORIES_PER_POST, MAX_TAGS_PER_POST } from '@hoopers-club/core/posts/rules';
 import { MAX_EXCERPT_LENGTH } from '@hoopers-club/core/posts/schemas';
 import type { ScopeOption, TaxonomyItem } from '@hoopers-club/core/posts/types';
+import { Eye } from 'lucide-react';
 import { type FormEvent, type ReactElement, useCallback, useState } from 'react';
 import { Form, Link, useBlocker, useNavigation } from 'react-router';
 
@@ -272,8 +273,10 @@ export function PostForm({
           </div>
           <div className="flex gap-2">
             {publicPath !== undefined && (
-              <Button asChild variant="outline">
-                <Link to={publicPath}>Voir l’article</Link>
+              <Button asChild variant="outline" size="icon">
+                <Link to={publicPath} aria-label="Voir l’article" title="Voir l’article">
+                  <Eye aria-hidden="true" />
+                </Link>
               </Button>
             )}
             {mode === 'edit' && canDelete && (
