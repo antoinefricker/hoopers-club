@@ -27,11 +27,12 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { RoleBadge } from '../access/role-badge';
-import { audienceLabel, formatDateTime, publicationState } from '../pages/publication';
+import { audienceLabel, publicationState, publicationWindow } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
 
 /** What an action answers: a message to show, as a success or as an error. */
@@ -157,7 +158,6 @@ export function PostsScreen({
             <TableRow>
               <TableHead>Titre</TableHead>
               <TableHead>État</TableHead>
-              <TableHead>Publication</TableHead>
               <TableHead>Catégories</TableHead>
               <TableHead className="w-[180px] min-w-[180px] max-w-[180px]">Visible par</TableHead>
               <TableHead className="w-[180px] min-w-[180px] max-w-[180px]">Périmètre</TableHead>
@@ -181,10 +181,21 @@ export function PostsScreen({
                     <p className="text-xs text-muted-foreground">/blog/{post.slug}</p>
                   </TableCell>
                   <TableCell>
-                    {state !== 'published' && <PublicationBadge masculine state={state} />}
-                  </TableCell>
-                  <TableCell>
-                    {post.publicationStartDate ? formatDateTime(post.publicationStartDate) : '—'}
+                    {/* A published post is the normal case: its badge is the compact one. */}
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <PublicationBadge
+                            masculine
+                            compact={state === 'published'}
+                            state={state}
+                          />
+                        </TooltipTrigger>
+                        {publicationWindow(post) && (
+                          <TooltipContent>{publicationWindow(post)}</TooltipContent>
+                        )}
+                      </Tooltip>
+                    </TooltipProvider>
                   </TableCell>
                   <TableCell>
                     {post.categories.length === 0

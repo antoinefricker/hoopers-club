@@ -93,8 +93,10 @@ describe('PostsScreen', () => {
 
     const line = within(row('Victoire des U13'));
     expect(line.getByText('/blog/victoire-u13')).toBeInTheDocument();
-    expect(line.queryByText('Publié')).not.toBeInTheDocument();
-    expect(line.getByText('01/12/2026 11:00')).toBeInTheDocument();
+    // A published post gets the compact badge: the label is only for screen readers.
+    expect(line.getByText('Publié')).toHaveClass('sr-only');
+    expect(line.queryByText('01/12/2026 11:00')).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Publication' })).not.toBeInTheDocument();
     expect(line.getByText('Communiqués, Matchs')).toBeInTheDocument();
     expect(line.getByText('Membre et plus')).toBeInTheDocument();
     expect(line.getByText('Jeunes')).toBeInTheDocument();
@@ -111,7 +113,6 @@ describe('PostsScreen', () => {
     const alpha = within(row('Alpha'));
     expect(alpha.queryByText('Public')).not.toBeInTheDocument();
     expect(alpha.queryByText('Aucun périmètre')).not.toBeInTheDocument();
-    expect(alpha.queryByText('Publié')).not.toBeInTheDocument();
     const scope = within(row('Bravo')).getByText('Jeunes');
     expect(scope.closest('[data-slot="badge"]')).toBeNull();
   });
@@ -130,8 +131,26 @@ describe('PostsScreen', () => {
     expect(within(row('Bravo')).getByText('Retiré')).toBeInTheDocument();
     expect(within(row('Charlie')).getByText('Programmé')).toBeInTheDocument();
     expect(within(row('Delta')).getByText('Expiré')).toBeInTheDocument();
-    // No start date yet: a dash, as for no category.
-    expect(within(row('Alpha')).getAllByText('—')).toHaveLength(2);
+    // No category yet: a dash.
+    expect(within(row('Alpha')).getAllByText('—')).toHaveLength(1);
+  });
+
+  it('tells the publication dates in a tooltip on the status badge', async () => {
+    renderScreen({
+      posts: [
+        item({
+          title: 'Alpha',
+          publicationStartDate: new Date('2026-12-01T10:00:00Z'),
+          publicationEndDate: new Date('2027-01-01T10:00:00Z'),
+        }),
+      ],
+    });
+
+    await userEvent.hover(within(row('Alpha')).getByText('Publié'));
+
+    expect(
+      (await screen.findAllByText('Du 01/12/2026 11:00 au 01/01/2027 11:00')).length,
+    ).toBeGreaterThan(0);
   });
 
   it('keeps the actions column to the minimum, with a hidden header label', () => {
