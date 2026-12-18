@@ -95,11 +95,19 @@ describe('UsersList', () => {
     });
 
     const first = screen.getByRole('row', { name: /Personne 1/ });
-    expect(within(first).getByText('Gestionnaire · global')).toBeInTheDocument();
-    expect(within(first).getByText('Éditeur · Partenaires')).toBeInTheDocument();
+    // Compact badges: a global role is its icon (the name is for screen readers and a tooltip),
+    // a scoped one adds the name of its scope.
+    const global = within(first).getByTitle('Gestionnaire');
+    expect(global).toHaveAttribute('data-variant', 'info');
+    expect(global).toHaveTextContent('Gestionnaire');
+    const scoped = within(first).getByTitle('Éditeur · Partenaires');
+    expect(scoped).toHaveAttribute('data-variant', 'secondary');
+    expect(scoped).toHaveTextContent('Éditeur · Partenaires');
+    expect(within(scoped).getByText('Partenaires', { exact: false })).toBeVisible();
     expect(within(first).getByText('05/03/2026')).toBeInTheDocument();
     const second = screen.getByRole('row', { name: /Personne 2/ });
-    expect(within(second).getByText('—')).toBeInTheDocument();
+    expect(within(second).queryByText('—')).not.toBeInTheDocument();
+    expect(second.querySelector('[data-slot="badge"]')).toBeNull();
     expect(screen.getByText('Utilisateurs 1 à 2 sur 2')).toBeInTheDocument();
   });
 
@@ -236,9 +244,8 @@ describe('UsersList invitation', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Nouvelle invitation' });
     expect(within(dialog).getByLabelText('Adresse email à inviter')).toBeInTheDocument();
-    await person.click(within(dialog).getByRole('button', { name: 'Ajouter un rôle' }));
     expect(
-      within(within(dialog).getByLabelText('Rôle 1'))
+      within(within(dialog).getByLabelText('Rôle à ajouter'))
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['Choisir un rôle…', 'Gestionnaire']);

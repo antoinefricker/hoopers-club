@@ -17,6 +17,7 @@ const options: AssignmentChoice[] = [
     ],
   },
   { role: 'manager', label: 'Gestionnaire', scopes: [{ value: 'global', label: 'Global' }] },
+  { role: 'member', label: 'Membre', scopes: [{ value: 'global', label: 'Global' }] },
 ];
 
 /** The dialog sits on another page, and posts to the invitations route. */
@@ -39,9 +40,9 @@ function renderDialog(answer: () => unknown) {
 async function fillAndSend(person: ReturnType<typeof userEvent.setup>) {
   await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
   await person.type(await screen.findByLabelText('Adresse email à inviter'), 'new@club.example');
-  await person.click(screen.getByRole('button', { name: 'Ajouter un rôle' }));
-  await person.selectOptions(screen.getByLabelText('Rôle 1'), 'editor');
-  await person.selectOptions(screen.getByLabelText('Périmètre 1'), 'scope-1');
+  await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'editor');
+  await person.selectOptions(screen.getByLabelText('Périmètre du rôle à ajouter'), 'scope-1');
+  await person.click(screen.getByRole('button', { name: 'Ajouter' }));
   await person.click(screen.getByRole('button', { name: 'Envoyer l’invitation' }));
 }
 
@@ -79,6 +80,23 @@ describe('InviteDialog', () => {
     ]);
   });
 
+  it('says that the account is a reader at least while no role is chosen', async () => {
+    const person = userEvent.setup();
+    renderDialog(() => null);
+    await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
+
+    expect(
+      await screen.findByText('Aucun rôle attribué : ce compte sera lecteur au minimum.'),
+    ).toBeVisible();
+
+    await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'editor');
+    await person.click(screen.getByRole('button', { name: 'Ajouter' }));
+
+    expect(
+      screen.queryByText('Aucun rôle attribué : ce compte sera lecteur au minimum.'),
+    ).not.toBeInTheDocument();
+  });
+
   it('posts several assignments', async () => {
     const person = userEvent.setup();
     const submissions = renderDialog(() =>
@@ -87,18 +105,18 @@ describe('InviteDialog', () => {
     );
     await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
     await person.type(await screen.findByLabelText('Adresse email à inviter'), 'new@club.example');
-    await person.click(screen.getByRole('button', { name: 'Ajouter un rôle' }));
-    await person.selectOptions(screen.getByLabelText('Rôle 1'), 'editor');
-    await person.selectOptions(screen.getByLabelText('Périmètre 1'), 'scope-1');
-    await person.click(screen.getByRole('button', { name: 'Ajouter un rôle' }));
-    await person.selectOptions(screen.getByLabelText('Rôle 2'), 'manager');
+    await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'editor');
+    await person.selectOptions(screen.getByLabelText('Périmètre du rôle à ajouter'), 'scope-1');
+    await person.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'member');
+    await person.click(screen.getByRole('button', { name: 'Ajouter' }));
 
     await person.click(screen.getByRole('button', { name: 'Envoyer l’invitation' }));
 
     await vi.waitFor(() =>
       expect(submissions[0]?.filter(([name]) => name === 'assignment')).toEqual([
         ['assignment', 'editor:scope-1'],
-        ['assignment', 'manager:global'],
+        ['assignment', 'member:global'],
       ]),
     );
   });

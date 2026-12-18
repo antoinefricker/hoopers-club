@@ -124,6 +124,8 @@ The source of truth for the stack, architecture, access model and module specifi
 - Modules in `packages/core` (`queries.server.ts`, `mutations.server.ts`) never touch `Request` or `Response`, and never import from `apps/*`. The worker calls the same modules.
 - Access is based on fixed ranked roles (`admin` > `manager` > `editor` > `user` > `public`) and named scopes. Roles and scopes stay in our own tables; the authentication library only handles identity and sessions. See "Access module" in `documentation/kickoff.md` before touching permissions.
 
+- Role assignments are always listed in the same order, wherever they are shown: the highest role first (`admin` > `manager` > `editor` > `member`, by `roleRank`). Between assignments of the same role, the global one comes before the scoped ones, which follow by scope label. A global assignment is never placed above a higher role just because it is global. Sort in `packages/core` (see `getUser`), not in the screen.
+
 ## Documentation
 
 ### Database

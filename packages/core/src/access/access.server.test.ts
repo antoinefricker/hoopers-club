@@ -10,10 +10,13 @@ import { AccessError, type AccessErrorCode } from './errors';
 import {
   assignRole,
   createScope,
+  deleteOwnAccount,
   deleteScope,
   deleteUser,
   renameScope,
   revokeRole,
+  updateBio,
+  updateProfile,
 } from './mutations.server';
 import {
   getActor,
@@ -163,6 +166,28 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
       expect(await getUser(db, 'nobody')).toBeNull();
     });
 
+    it('orders the assignments of a user: highest role first, global above scoped at the same role', async () => {
+      const scopeA = await createTestScope('o-scope-a');
+      const scopeB = await createTestScope('o-scope-b');
+      const id = await createUser('o-one', [
+        on('manager', scopeB),
+        on('editor', scopeA),
+        global('editor'),
+        on('manager', scopeA),
+        global('admin'),
+      ]);
+
+      const found = await getUser(db, id);
+
+      expect(found!.assignments.map(({ role, scopeId }) => [role, scopeId])).toEqual([
+        ['admin', null],
+        ['manager', scopeA],
+        ['manager', scopeB],
+        ['editor', null],
+        ['editor', scopeA],
+      ]);
+    });
+
     describe('listUsers', () => {
       it('searches by name or email, partially and whatever the case', async () => {
         await createUser('Camille-find');
@@ -211,6 +236,25 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
 
         expect(result.page).toBe(1);
         expect(result.users[0]!.assignments).toHaveLength(2);
+      });
+
+      it('orders the assignments of each user like a single user', async () => {
+        const scopeId = await createTestScope('list-order-scope');
+        await createUser('list-order', [
+          on('editor', scopeId),
+          on('manager', scopeId),
+          global('editor'),
+          global('admin'),
+        ]);
+
+        const result = await listUsers(db, { query: `list-order-${suffix}` });
+
+        expect(result.users[0]!.assignments.map(({ role, scopeId }) => [role, scopeId])).toEqual([
+          ['admin', null],
+          ['manager', scopeId],
+          ['editor', null],
+          ['editor', scopeId],
+        ]);
       });
 
       describe('filters', () => {
@@ -849,6 +893,61 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
     });
   });
 
+  describe('updateBio', () => {
+    it('lets a user write and clear their own bio, trimmed', async () => {
+      const member = await createUser('bio-member');
+
+      await updateBio(db, member, member, '  Ancien joueur  ');
+      expect((await getUser(db, member))?.bio).toBe('Ancien joueur');
+
+      await updateBio(db, member, member, '   ');
+      expect((await getUser(db, member))?.bio).toBeNull();
+    });
+
+    it('lets a manager write the bio of a member, and refuses an editor or a higher rank', async () => {
+      const manager = await createUser('bio-manager', [global('manager')]);
+      const editor = await createUser('bio-editor', [global('editor')]);
+      const admin = await createUser('bio-admin', [global('admin')]);
+      const member = await createUser('bio-target');
+
+      await updateBio(db, manager, member, 'Écrit par un responsable');
+      expect((await getUser(db, member))?.bio).toBe('Écrit par un responsable');
+
+      expect(await codeOf(updateBio(db, editor, member, 'x'))).toBe('insufficient_role');
+      expect(await codeOf(updateBio(db, manager, admin, 'x'))).toBe('outranked');
+      expect(await codeOf(updateBio(db, manager, 'nobody', 'x'))).toBe('user_not_found');
+    });
+
+    it('writes the name and the bio together, and refuses an empty or too long name', async () => {
+      const manager = await createUser('prof-manager', [global('manager')]);
+      const member = await createUser('prof-target');
+
+      await updateProfile(db, manager, member, { name: '  Camille Durand ', bio: 'Coach' });
+      expect(await getUser(db, member)).toMatchObject({ name: 'Camille Durand', bio: 'Coach' });
+
+      await updateProfile(db, manager, member, { bio: 'Seule la bio change' });
+      expect(await getUser(db, member)).toMatchObject({
+        name: 'Camille Durand',
+        bio: 'Seule la bio change',
+      });
+
+      await expect(updateProfile(db, manager, member, { name: '   ' })).rejects.toBeInstanceOf(
+        ZodError,
+      );
+      await expect(
+        updateProfile(db, manager, member, { name: 'a'.repeat(101) }),
+      ).rejects.toBeInstanceOf(ZodError);
+      expect((await getUser(db, member))?.name).toBe('Camille Durand');
+    });
+
+    it('refuses a bio that is too long', async () => {
+      const member = await createUser('bio-long');
+
+      await expect(updateBio(db, member, member, 'a'.repeat(141))).rejects.toBeInstanceOf(ZodError);
+      expect((await getUser(db, member))?.bio).toBeNull();
+    });
+  });
+
   describe('deleteUser', () => {
     it('deletes the account with its sessions, credentials and assignments', async () => {
       const admin = await createUser('d-admin', [global('admin')]);
@@ -914,6 +1013,25 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
 
       expect(await getActor(db, second)).toBeNull();
       expect(await getAssignments(db, first)).toEqual([global('admin')]);
+    });
+
+    it('lets anyone delete their own account, with its assignments', async () => {
+      const member = await createUser('o-member', [global('editor')]);
+
+      await deleteOwnAccount(db, member);
+
+      expect(await getActor(db, member)).toBeNull();
+      expect(await getAssignments(db, member)).toEqual([]);
+      expect(await codeOf(deleteOwnAccount(db, member))).toBe('user_not_found');
+    });
+
+    it('lets an admin leave while another admin remains', async () => {
+      const first = await createUser('p-admin-1', [global('admin')]);
+      await createUser('p-admin-2', [global('admin')]);
+
+      await deleteOwnAccount(db, first);
+
+      expect(await getActor(db, first)).toBeNull();
     });
 
     it('never leaves the site without an admin when two admins delete each other', async () => {

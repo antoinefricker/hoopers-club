@@ -5,6 +5,7 @@ import {
   atLeast,
   canAssign,
   canDeleteUser,
+  canEditProfile,
   canInvite,
   canInviteWith,
   canManageInvitation,
@@ -432,6 +433,33 @@ describe('canDeleteUser', () => {
     ['a plain user', person('a')],
   ])('refuses %s', (_label, actor) => {
     expect(canDeleteUser(actor, target)).toEqual(refused('insufficient_role'));
+  });
+});
+
+describe('canEditProfile', () => {
+  it('lets anyone write their own bio', () => {
+    const me = person('me');
+
+    expect(canEditProfile(me, me)).toEqual(allowed);
+  });
+
+  it('lets a manager or an admin write the bio of someone who does not outrank them', () => {
+    expect(canEditProfile(person('a', globalManager), person('t'))).toEqual(allowed);
+    expect(canEditProfile(person('a', globalManager), person('t', globalManager))).toEqual(allowed);
+    expect(canEditProfile(person('a', admin), person('t', admin))).toEqual(allowed);
+  });
+
+  it('refuses the bio of someone who outranks the actor', () => {
+    expect(canEditProfile(person('a', globalManager), person('t', admin))).toEqual(
+      refused('outranked'),
+    );
+  });
+
+  it.each<[string, Actor]>([
+    ['an editor', person('a', globalEditor)],
+    ['a plain user', person('a')],
+  ])('refuses %s for the bio of someone else', (_label, actor) => {
+    expect(canEditProfile(actor, person('t'))).toEqual(refused('insufficient_role'));
   });
 });
 

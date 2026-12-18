@@ -19,8 +19,8 @@ const rows: InvitationRow[] = [
     id: 'inv-1',
     email: 'coach@club.example',
     assignments: [
-      { value: 'editor:scope-1', label: 'Éditeur · Partenaires' },
-      { value: 'member:global', label: 'Membre · global' },
+      { value: 'editor:scope-1', role: 'editor', scope: 'Partenaires' },
+      { value: 'member:global', role: 'member', scope: null },
     ],
     inviterName: 'Camille Martin',
     expiresAt: new Date('2026-12-08T10:00:00Z'),
@@ -94,8 +94,13 @@ describe('InvitationsScreen', () => {
     renderScreen();
 
     const pending = screen.getByRole('row', { name: /coach@club.example/ });
-    expect(within(pending).getByText('Éditeur · Partenaires')).toBeInTheDocument();
-    expect(within(pending).getByText('Membre · global')).toBeInTheDocument();
+    // Compact role badges: grey with the scope on a scope, blue and icon only when global.
+    const scoped = within(pending).getByTitle('Éditeur · Partenaires');
+    expect(scoped).toHaveAttribute('data-variant', 'secondary');
+    expect(scoped).toHaveTextContent('Éditeur · Partenaires');
+    const global = within(pending).getByTitle('Membre');
+    expect(global).toHaveAttribute('data-variant', 'info');
+    expect(global).toHaveTextContent('Membre');
     expect(within(pending).getByText('Camille Martin')).toBeInTheDocument();
     expect(within(pending).getByText('08/12/2026')).toBeInTheDocument();
     expect(within(pending).getByText('08/12/2026')).not.toHaveClass('text-destructive');
@@ -214,14 +219,12 @@ describe('InvitationsScreen', () => {
     const person = userEvent.setup();
     const submissions = renderScreen();
     await person.click(screen.getByRole('button', { name: 'Créer une invitation' }));
-    await person.click(await screen.findByRole('button', { name: 'Ajouter un rôle' }));
-    const role = screen.getByLabelText('Rôle 1');
+    const role = await screen.findByLabelText('Rôle à ajouter');
     expect(
       within(role)
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['Choisir un rôle…', 'Gestionnaire', 'Éditeur', 'Membre']);
-    await person.click(screen.getByRole('button', { name: 'Retirer le rôle 1' }));
 
     await person.type(screen.getByLabelText('Adresse email à inviter'), 'new@club.example');
     await person.click(screen.getByRole('button', { name: 'Envoyer l’invitation' }));
@@ -250,8 +253,13 @@ describe('InvitationsScreen', () => {
         name: 'Modifier les rôles de l’invitation à coach@club.example',
       }),
     );
-    expect(await screen.findByLabelText('Rôle 1')).toHaveValue('editor');
-    expect(screen.getByLabelText('Rôle 2')).toHaveValue('member');
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('button', { name: 'Retirer le rôle Éditeur · Partenaires' }),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByRole('button', { name: 'Retirer le rôle Membre · global' }),
+    ).toBeVisible();
   });
 
   it('resends an invitation', async () => {

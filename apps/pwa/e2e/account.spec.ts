@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { countUsers, expect, test } from './support/fixtures';
 import { clearEmails, countEmails, extractEmailChangeLink, waitForEmail } from './support/mailpit';
 import { signIn } from './support/pages';
@@ -8,6 +10,15 @@ test.describe.configure({ mode: 'serial' });
 
 const APPROVE_SUBJECT = /Approuvez le changement d’adresse/;
 const CONFIRM_SUBJECT = /Confirmez votre nouvelle adresse/;
+
+/** Opens the dialog of the change of address, sends the new address and returns the dialog. */
+async function requestEmailChange(page: Page, address: string) {
+  await page.getByRole('button', { name: 'Changer d’adresse' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nouvelle adresse email').fill(address);
+  await dialog.getByRole('button', { name: 'Envoyer la demande' }).click();
+  return dialog;
+}
 
 test.describe('the account page', () => {
   test('shows the user, the base role and the roles they hold, read-only', async ({
@@ -20,8 +31,8 @@ test.describe('the account page', () => {
     await signIn(page, editor);
 
     await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
-    await expect(page.getByRole('main').getByText(editor.email, { exact: true })).toBeVisible();
-    await expect(page.getByText('Lecteur', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(editor.email);
+    await expect(page.getByText('Lecteur', { exact: true })).toHaveCount(0);
     await expect(page.getByText(`Éditeur · ${scope.name}`, { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Retirer/ })).toHaveCount(0);
   });
@@ -70,12 +81,12 @@ test.describe('the account page', () => {
     const user = await makeAccount({ name: 'Ancien Nom' });
     await signIn(page, user);
 
-    await page.getByLabel('Nom', { exact: true }).fill('Nouveau Nom');
-    await page.getByRole('button', { name: 'Enregistrer le nom' }).click();
+    await page.getByLabel('Nom affiché').fill('Nouveau Nom');
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(toasts(page, 'Votre nom a été enregistré.', 'success')).toBeVisible();
 
     await page.reload();
-    await expect(page.getByLabel('Nom', { exact: true })).toHaveValue('Nouveau Nom');
+    await expect(page.getByLabel('Nom affiché')).toHaveValue('Nouveau Nom');
   });
 
   test('changes the password with the current one and closes the other sessions', async ({
@@ -96,6 +107,7 @@ test.describe('the account page', () => {
     await expect(otherPage).toHaveURL(/\/compte$/);
 
     // A wrong current password is refused, in French.
+    await page.getByText('Changement de mot de passe', { exact: true }).click();
     await page.getByLabel('Mot de passe actuel').fill('not-the-right-one');
     await page.getByLabel('Nouveau mot de passe', { exact: true }).fill(newPassword);
     await page.getByLabel('Confirmer le nouveau mot de passe').fill(newPassword);
@@ -138,15 +150,10 @@ test.describe('the account page', () => {
     const newEmail = emailFor('nouvelle');
     await signIn(page, user);
 
-    await page.getByLabel('Nouvelle adresse email').fill(newEmail);
-    await page.getByRole('button', { name: 'Changer d’adresse' }).click();
-    await expect(
-      toasts(
-        page,
-        `Si le changement est possible, un email a été envoyé à ${user.email}`,
-        'success',
-      ),
-    ).toBeVisible();
+    const dialog = await requestEmailChange(page, newEmail);
+    await expect(dialog.getByRole('alert')).toContainText(
+      `Si le changement est possible, un email a été envoyé à ${user.email}`,
+    );
 
     // First, the current address is asked to approve. Nothing changes yet, and the new address
     // has received nothing.
@@ -158,12 +165,12 @@ test.describe('the account page', () => {
       toasts(page, 'Votre confirmation a été prise en compte.', 'success'),
     ).toBeVisible();
     await expect(page).toHaveURL(/\/compte$/);
-    await expect(page.getByText(user.email, { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(user.email);
 
     // Then the new address is asked to confirm. The address only changes after that.
     const confirmation = await waitForEmail(newEmail, CONFIRM_SUBJECT);
     await page.goto(extractEmailChangeLink(confirmation));
-    await expect(page.getByText(newEmail, { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(newEmail);
 
     const attempt = (email: string) =>
       request.post('/api/auth/sign-in/email', {
@@ -185,15 +192,10 @@ test.describe('the account page', () => {
     await clearEmails(user.email);
     await clearEmails(taken.email);
 
-    await page.getByLabel('Nouvelle adresse email').fill(taken.email);
-    await page.getByRole('button', { name: 'Changer d’adresse' }).click();
-    await expect(
-      toasts(
-        page,
-        `Si le changement est possible, un email a été envoyé à ${user.email}`,
-        'success',
-      ),
-    ).toBeVisible();
+    const dialog = await requestEmailChange(page, taken.email);
+    await expect(dialog.getByRole('alert')).toContainText(
+      `Si le changement est possible, un email a été envoyé à ${user.email}`,
+    );
 
     await page.waitForTimeout(1500);
     expect(await countEmails(user.email)).toBe(0);
@@ -210,12 +212,11 @@ test.describe('the account page', () => {
     await signIn(page, user);
     await clearEmails(user.email);
 
-    await page.getByLabel('Nouvelle adresse email').fill(user.email.toUpperCase());
-    await page.getByRole('button', { name: 'Changer d’adresse' }).click();
+    const dialog = await requestEmailChange(page, user.email.toUpperCase());
 
-    await expect(
-      toasts(page, 'Cette adresse est déjà celle de votre compte.', 'error'),
-    ).toBeVisible();
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Cette adresse est déjà celle de votre compte.',
+    );
     await page.waitForTimeout(500);
     expect(await countEmails(user.email)).toBe(0);
   });

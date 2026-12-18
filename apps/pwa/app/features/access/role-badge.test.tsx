@@ -1,6 +1,7 @@
 import { ROLES } from '@hoopers-club/core/access/types';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 
 import { RoleBadge } from './role-badge';
 import { ROLE_LABELS } from './roles';
@@ -43,5 +44,76 @@ describe('RoleBadge', () => {
     expect(badge).toHaveAttribute('data-compact', 'true');
     expect(badge).toHaveAttribute('title', 'Éditeur');
     expect(screen.getByText('Éditeur')).toHaveClass('sr-only');
+  });
+
+  it('is light grey and names the scope when the role is held on a scope', () => {
+    const { container } = render(<RoleBadge level="editor" scope="Jeunes" />);
+    const badge = container.firstElementChild as HTMLElement;
+
+    expect(screen.getByText('Éditeur · Jeunes')).toBeVisible();
+    expect(badge).toHaveAttribute('data-variant', 'secondary');
+  });
+
+  it('shows only the icon and the scope when compact, with the role as a tooltip', () => {
+    const { container } = render(<RoleBadge level="manager" scope="Jeunes" compact />);
+    const badge = container.firstElementChild as HTMLElement;
+
+    expect(badge).toHaveAttribute('title', 'Gestionnaire · Jeunes');
+    expect(badge).toHaveTextContent('Gestionnaire · Jeunes');
+    expect(screen.getByText('Gestionnaire ·')).toHaveClass('sr-only');
+    expect(screen.getByText(/Jeunes/)).toBeVisible();
+    expect(badge).not.toHaveClass('size-6');
+    expect(badge).toHaveAttribute('data-variant', 'secondary');
+  });
+
+  it('stays blue without a scope', () => {
+    const { container } = render(<RoleBadge level="manager" scope={null} />);
+
+    expect(container.firstElementChild).toHaveAttribute('data-variant', 'info');
+  });
+
+  describe('removable', () => {
+    it('has no remove button by default', () => {
+      render(<RoleBadge level="editor" scope="Jeunes" />);
+
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('ends with a × button that calls onRemove, named after the badge', async () => {
+      const onRemove = vi.fn();
+      render(<RoleBadge level="editor" scope="Jeunes" onRemove={onRemove} />);
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Retirer le rôle Éditeur · Jeunes' }),
+      );
+
+      expect(onRemove).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes the label of the button from removeLabel', () => {
+      render(<RoleBadge level="manager" onRemove={() => {}} removeLabel="Enlever Gestionnaire" />);
+
+      expect(screen.getByRole('button', { name: 'Enlever Gestionnaire' })).toBeInTheDocument();
+    });
+
+    it('is not a round icon even when compact and global, so the button has room', () => {
+      const { container } = render(<RoleBadge level="member" compact onRemove={() => {}} />);
+
+      expect(container.firstElementChild).not.toHaveClass('size-6');
+      expect(screen.getByRole('button', { name: 'Retirer le rôle Membre' })).toBeInTheDocument();
+    });
+
+    it('does not submit a surrounding form', async () => {
+      const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
+      render(
+        <form onSubmit={onSubmit}>
+          <RoleBadge level="member" onRemove={() => {}} />
+        </form>,
+      );
+
+      await userEvent.click(screen.getByRole('button'));
+
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
   });
 });

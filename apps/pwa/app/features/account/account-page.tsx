@@ -2,44 +2,39 @@ import { Form, Link } from 'react-router';
 
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import { Callout } from '~/components/ui/callout';
+import { type ActionResult, useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { EmailForm, NameForm, PasswordForm } from './account-forms';
+import { DeleteAccountCallout } from './delete-account-callout';
 
 type AccountPageProps = {
   user: { name: string; email: string };
+  /** What the user wrote about themselves, empty when nothing. */
+  bio: string;
   /** The roles of the user as a person reads them, without the base role. */
   roles: string[];
   /** The user just followed a confirmation link of an email change. */
   emailConfirmed: boolean;
+  /** Whether the account may be deleted: the last admin cannot leave. */
+  canDelete: boolean;
+  /** What the last submit of the page answered (a refused deletion). */
+  result?: ActionResult | null;
   /** Shown inside the administration, which brings its own frame, link and sign-out button. */
   embedded?: boolean;
 };
 
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle role="heading" aria-level={2}>
-          {title}
-        </CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
-  );
-}
-
-export function AccountPage({ user, roles, emailConfirmed, embedded = false }: AccountPageProps) {
+export function AccountPage({
+  user,
+  bio,
+  roles,
+  emailConfirmed,
+  canDelete,
+  result,
+  embedded = false,
+}: AccountPageProps) {
+  useActionToast(result);
   useFlashToast(
     emailConfirmed
       ? 'Votre confirmation a été prise en compte. Si le changement d’adresse n’est pas encore terminé, un email a été envoyé à la nouvelle adresse.'
@@ -49,51 +44,58 @@ export function AccountPage({ user, roles, emailConfirmed, embedded = false }: A
   const Frame = embedded ? 'div' : 'main';
   return (
     <Frame className={embedded ? 'grid gap-6' : 'container mx-auto grid max-w-2xl gap-6 p-4 pt-12'}>
-      <div>
-        <h1 className="text-3xl font-bold">Mon compte</h1>
-        <p className="mt-2">
-          Connecté en tant que <strong>{user.email}</strong>.
-        </p>
-      </div>
+      <h1 className="text-3xl font-bold">Mon compte</h1>
 
-      <Section
-        title="Vos rôles"
-        description="Les rôles sont attribués par les responsables du club."
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">Lecteur</Badge>
-          {roles.map((role) => (
-            <Badge key={role} variant="secondary">
-              {role}
-            </Badge>
-          ))}
+      <Callout aria-labelledby="account-info-title" className="grid gap-6 p-4">
+        <div>
+          <h2 id="account-info-title">Mes informations</h2>
         </div>
-        {roles.length > 0 && !embedded && (
-          <p className="mt-4">
-            <Link to="/admin" className="underline underline-offset-4">
-              Aller à l’administration
-            </Link>
-          </p>
-        )}
-      </Section>
+        <NameForm name={user.name} bio={bio}>
+          {roles.length > 0 && (
+            <div className="order-last grid gap-2 lg:order-none lg:col-span-12 lg:row-start-3">
+              <h3 className="text-sm font-medium">Vos rôles</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                {roles.map((role) => (
+                  <Badge key={role} variant="secondary">
+                    {role}
+                  </Badge>
+                ))}
+              </div>
+              {!embedded && (
+                <p className="text-sm">
+                  <Link to="/admin" className="underline underline-offset-4">
+                    Aller à l’administration
+                  </Link>
+                </p>
+              )}
+            </div>
+          )}
+          <div className="lg:col-span-6 lg:col-start-7 lg:row-start-1">
+            <EmailForm email={user.email} />
+          </div>
+        </NameForm>
+      </Callout>
 
-      <Section title="Votre nom">
-        <NameForm name={user.name} />
-      </Section>
-
-      <Section
-        title="Adresse email"
-        description="Le changement demande deux confirmations par email, pour protéger votre compte."
-      >
-        <EmailForm email={user.email} />
-      </Section>
-
-      <Section
-        title="Mot de passe"
-        description="Changer de mot de passe ferme vos autres connexions."
-      >
+      <Callout title="Changement de mot de passe" defaultOpen={false} className="p-4">
+        <p className="mb-4 text-sm text-muted-foreground">
+          Changer de mot de passe ferme vos autres connexions.
+        </p>
         <PasswordForm />
-      </Section>
+      </Callout>
+
+      <DeleteAccountCallout
+        email={user.email}
+        title="Supprimer mon compte"
+        description="Votre compte, vos connexions et vos rôles sont supprimés pour toujours. Les contenus que vous avez créés sont conservés."
+        buttonLabel="Supprimer mon compte"
+        dialogTitle="Supprimer votre compte ?"
+        confirmationHint="l’adresse email de votre compte"
+        blockedReason={
+          canDelete
+            ? undefined
+            : 'Vous êtes l’unique administrateur : donnez ce rôle à une autre personne avant de supprimer votre compte.'
+        }
+      />
 
       {!embedded && (
         <Form method="post" action="/auth/deconnexion">

@@ -13,6 +13,8 @@ export const user = pgTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').default(false).notNull(),
   image: text('image'),
+  // A short presentation written by the person (or by a manager). Not a Better Auth field.
+  bio: text('bio'),
   createdAt: timestamptz('created_at').defaultNow().notNull(),
   updatedAt: timestamptz('updated_at')
     .defaultNow()

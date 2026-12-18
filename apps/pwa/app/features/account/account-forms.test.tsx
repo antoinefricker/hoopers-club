@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { authClient } from '~/lib/auth.client';
 
-import { findToast, findToastWith } from '../../../test/toast';
+import { findToast, findToastWith, getToasts } from '../../../test/toast';
 import { EmailForm, NameForm, PasswordForm } from './account-forms';
 
 vi.mock('~/lib/auth.client', () => ({
@@ -33,11 +33,11 @@ describe('NameForm', () => {
     const person = userEvent.setup();
     renderForm(() => <NameForm name="Camille" />);
 
-    const field = await screen.findByLabelText('Nom');
+    const field = await screen.findByLabelText('Nom affiché');
     expect(field).toHaveValue('Camille');
     await person.clear(field);
     await person.type(field, '  Camille Martin  ');
-    await person.click(screen.getByRole('button', { name: 'Enregistrer le nom' }));
+    await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
     expect(updateUser).toHaveBeenCalledWith({ name: 'Camille Martin' });
     expect(await findToast()).toHaveTextContent('Votre nom a été enregistré.');
@@ -48,70 +48,163 @@ describe('NameForm', () => {
     const person = userEvent.setup();
     renderForm(() => <NameForm name="Camille" />);
 
-    await person.click(await screen.findByRole('button', { name: 'Enregistrer le nom' }));
+    await person.click(await screen.findByRole('button', { name: 'Enregistrer' }));
 
     expect(await findToast()).toHaveTextContent('Trop de tentatives.');
   });
 });
 
+describe('NameForm with a bio', () => {
+  function renderWithBio(onBio: (form: Record<string, string>) => void) {
+    const Stub = createRoutesStub([
+      {
+        path: '/compte',
+        loader: () => null,
+        action: async ({ request }) => {
+          onBio(Object.fromEntries(await request.formData()) as Record<string, string>);
+          return { ok: true, message: 'Votre bio a été enregistrée.' };
+        },
+        Component: () => <NameForm name="Camille" bio="Ancienne bio" />,
+      },
+    ]);
+    return render(<Stub initialEntries={['/compte']} />);
+  }
+
+  it('saves a changed bio through the route, with the name', async () => {
+    updateUser.mockResolvedValue(ok);
+    const onBio = vi.fn();
+    const person = userEvent.setup();
+    renderWithBio(onBio);
+
+    const field = await screen.findByLabelText('Bio');
+    expect(field).toHaveValue('Ancienne bio');
+    expect(screen.getByText('12/140 caractères')).toBeInTheDocument();
+    await person.clear(field);
+    await person.type(field, '  Nouvelle bio ');
+    await person.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await vi.waitFor(() =>
+      expect(onBio).toHaveBeenCalledWith({ intent: 'save-bio', bio: 'Nouvelle bio' }),
+    );
+    expect(updateUser).toHaveBeenCalledWith({ name: 'Camille' });
+    expect(await findToastWith('Votre bio a été enregistrée.')).toBeInTheDocument();
+  });
+
+  it('does not call the route when the bio did not change', async () => {
+    updateUser.mockResolvedValue(ok);
+    const onBio = vi.fn();
+    const person = userEvent.setup();
+    renderWithBio(onBio);
+
+    await person.click(await screen.findByRole('button', { name: 'Enregistrer' }));
+
+    expect(await findToast()).toHaveTextContent('Votre nom a été enregistré.');
+    expect(onBio).not.toHaveBeenCalled();
+  });
+});
+
 describe('EmailForm', () => {
-  it('asks for the change and explains the two confirmations, naming the current address', async () => {
+  async function openDialog(person: ReturnType<typeof userEvent.setup>) {
+    renderForm(() => <EmailForm email="camille@club.example" />);
+    await person.click(await screen.findByRole('button', { name: 'Changer d’adresse' }));
+    return screen.findByRole('dialog');
+  }
+
+  async function send(
+    person: ReturnType<typeof userEvent.setup>,
+    dialog: HTMLElement,
+    address: string,
+  ) {
+    await person.type(within(dialog).getByLabelText('Nouvelle adresse email'), address);
+    await person.click(within(dialog).getByRole('button', { name: 'Envoyer la demande' }));
+  }
+
+  it('does not save the name when the dialog is sent, although it sits inside the name form', async () => {
     changeEmail.mockResolvedValue(ok);
+    const person = userEvent.setup();
+    renderForm(() => (
+      <NameForm name="Camille">
+        <EmailForm email="camille@club.example" />
+      </NameForm>
+    ));
+    await person.click(await screen.findByRole('button', { name: 'Changer d’adresse' }));
+    const dialog = await screen.findByRole('dialog');
+
+    await send(person, dialog, 'new@club.example');
+
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(changeEmail).toHaveBeenCalledOnce();
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it('shows the current address, disabled, and asks for the new one in a dialog', async () => {
     const person = userEvent.setup();
     renderForm(() => <EmailForm email="camille@club.example" />);
 
-    await person.type(
-      await screen.findByLabelText('Nouvelle adresse email'),
-      '  New@Club.Example ',
-    );
+    expect(await screen.findByLabelText('Email')).toBeDisabled();
+    expect(screen.queryByLabelText('Nouvelle adresse email')).not.toBeInTheDocument();
+
     await person.click(screen.getByRole('button', { name: 'Changer d’adresse' }));
+
+    expect(
+      within(await screen.findByRole('dialog')).getByLabelText('Nouvelle adresse email'),
+    ).toBeInTheDocument();
+  });
+
+  it('asks for the change and tells the two confirmations in the dialog, naming the current address', async () => {
+    changeEmail.mockResolvedValue(ok);
+    const person = userEvent.setup();
+    const dialog = await openDialog(person);
+
+    await send(person, dialog, '  New@Club.Example ');
 
     expect(changeEmail).toHaveBeenCalledWith({
       newEmail: 'new@club.example',
       callbackURL: '/compte?email=confirm',
     });
-    const status = await findToast();
+    const status = await within(dialog).findByRole('alert');
     expect(status).toHaveTextContent(
       'Si le changement est possible, un email a été envoyé à camille@club.example',
     );
     expect(status).toHaveTextContent('seconde confirmation');
-    expect(screen.getByLabelText('Nouvelle adresse email')).toHaveValue('');
+    expect(getToasts()).toHaveLength(0);
+
+    await person.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('gives the same answer whatever the address, never saying whether it is taken', async () => {
     changeEmail.mockResolvedValue(ok);
     const person = userEvent.setup();
-    renderForm(() => <EmailForm email="camille@club.example" />);
+    const dialog = await openDialog(person);
 
-    await person.type(await screen.findByLabelText('Nouvelle adresse email'), 'taken@club.example');
-    await person.click(screen.getByRole('button', { name: 'Changer d’adresse' }));
+    await send(person, dialog, 'taken@club.example');
 
-    expect(await findToast()).not.toHaveTextContent(/déjà|existe|utilisée|pris/);
+    expect(await within(dialog).findByRole('alert')).not.toHaveTextContent(
+      /déjà|existe|utilisée|pris/,
+    );
   });
 
   it('refuses the address the account already has, without calling the server', async () => {
     const person = userEvent.setup();
-    renderForm(() => <EmailForm email="camille@club.example" />);
+    const dialog = await openDialog(person);
 
-    await person.type(
-      await screen.findByLabelText('Nouvelle adresse email'),
-      'CAMILLE@club.example',
+    await send(person, dialog, 'CAMILLE@club.example');
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Cette adresse est déjà celle de votre compte.',
     );
-    await person.click(screen.getByRole('button', { name: 'Changer d’adresse' }));
-
-    expect(await findToast()).toHaveTextContent('Cette adresse est déjà celle de votre compte.');
     expect(changeEmail).not.toHaveBeenCalled();
   });
 
-  it('shows a French error when the request fails', async () => {
+  it('shows a French error in the dialog when the request fails', async () => {
     changeEmail.mockResolvedValue({ data: null, error: { status: 429 } });
     const person = userEvent.setup();
-    renderForm(() => <EmailForm email="camille@club.example" />);
+    const dialog = await openDialog(person);
 
-    await person.type(await screen.findByLabelText('Nouvelle adresse email'), 'new@club.example');
-    await person.click(screen.getByRole('button', { name: 'Changer d’adresse' }));
+    await send(person, dialog, 'new@club.example');
 
-    expect(await findToast()).toHaveTextContent('Trop de tentatives.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Trop de tentatives.');
   });
 });
 

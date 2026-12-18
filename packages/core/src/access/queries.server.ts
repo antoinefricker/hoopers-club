@@ -72,6 +72,9 @@ export type UserSummary = {
   assignments: AssignmentDetails[];
 };
 
+/** A user with their bio, for the screens that edit it. */
+export type UserDetails = UserSummary & { bio: string | null };
+
 async function assignmentsOf(db: Executor, userIds: string[]) {
   if (userIds.length === 0) return new Map<string, AssignmentDetails[]>();
 
@@ -85,8 +88,14 @@ async function assignmentsOf(db: Executor, userIds: string[]) {
     })
     .from(roleAssignments)
     .leftJoin(scopes, eq(scopes.id, roleAssignments.scopeId))
-    .where(inArray(roleAssignments.userId, userIds))
-    .orderBy(asc(roleAssignments.role), asc(scopes.label));
+    .where(inArray(roleAssignments.userId, userIds));
+  // Highest role first; at the same role, a global assignment above a scoped one, then by scope label.
+  rows.sort(
+    (a, b) =>
+      roleRank(b.role) - roleRank(a.role) ||
+      Number(a.scopeId !== null) - Number(b.scopeId !== null) ||
+      (a.scopeLabel ?? '').localeCompare(b.scopeLabel ?? '', 'fr'),
+  );
 
   const byUser = new Map<string, AssignmentDetails[]>();
   for (const { userId, ...assignment } of rows) {
@@ -96,9 +105,15 @@ async function assignmentsOf(db: Executor, userIds: string[]) {
 }
 
 /** One user with their assignments, or null. */
-export async function getUser(db: Executor, userId: string): Promise<UserSummary | null> {
+export async function getUser(db: Executor, userId: string): Promise<UserDetails | null> {
   const [found] = await db
-    .select({ id: user.id, name: user.name, email: user.email, createdAt: user.createdAt })
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      bio: user.bio,
+      createdAt: user.createdAt,
+    })
     .from(user)
     .where(eq(user.id, userId));
   if (!found) return null;
@@ -280,6 +295,15 @@ export async function countAdmins(db: Executor): Promise<number> {
     .from(roleAssignments)
     .where(and(eq(roleAssignments.role, 'admin'), isNull(roleAssignments.scopeId)));
   return counted?.total ?? 0;
+}
+
+/** Whether the user is the only global admin left. */
+export async function isLastAdmin(db: Executor, userId: string): Promise<boolean> {
+  const held = await getAssignments(db, userId);
+  if (!held.some((assignment) => assignment.role === 'admin' && assignment.scopeId === null)) {
+    return false;
+  }
+  return (await countAdmins(db)) <= 1;
 }
 
 /** One role an invitation gives, with the label of its scope for display. */
