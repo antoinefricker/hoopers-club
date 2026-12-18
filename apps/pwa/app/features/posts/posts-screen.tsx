@@ -31,7 +31,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/comp
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
-import { RoleBadge } from '../access/role-badge';
 import { audienceLabel, publicationState, publicationWindow } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
 
@@ -203,9 +202,7 @@ export function PostsScreen({
                       : post.categories.map((category) => category.label).join(', ')}
                   </TableCell>
                   <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
-                    {post.minRole !== 'public' && (
-                      <RoleBadge level={post.minRole} label={audienceLabel(post.minRole)} />
-                    )}
+                    {post.minRole !== 'public' && audienceLabel(post.minRole)}
                   </TableCell>
                   <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
                     {post.scopeLabel}

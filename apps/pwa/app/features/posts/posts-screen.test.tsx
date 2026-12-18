@@ -115,6 +115,8 @@ describe('PostsScreen', () => {
     expect(alpha.queryByText('Aucun périmètre')).not.toBeInTheDocument();
     const scope = within(row('Bravo')).getByText('Jeunes');
     expect(scope.closest('[data-slot="badge"]')).toBeNull();
+    const audience = within(row('Bravo')).getByText('Membre et plus');
+    expect(audience.closest('[data-slot="badge"]')).toBeNull();
   });
 
   it('tells draft, withdrawn, scheduled and expired posts apart, with masculine labels', () => {
