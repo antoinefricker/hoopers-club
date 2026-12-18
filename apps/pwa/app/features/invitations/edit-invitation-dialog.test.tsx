@@ -92,6 +92,24 @@ describe('EditInvitationDialog', () => {
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('says that the account will be a reader at least once every role is taken back', async () => {
+    const person = userEvent.setup();
+    renderDialog(() => null);
+    await open(person);
+    const message = 'Aucun rôle attribué : ce compte sera lecteur au minimum.';
+    await screen.findByRole('button', { name: 'Retirer le rôle Gestionnaire · global' });
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+
+    await person.click(
+      screen.getByRole('button', { name: 'Retirer le rôle Gestionnaire · global' }),
+    );
+    await person.click(
+      screen.getByRole('button', { name: 'Retirer le rôle Éditeur · Partenaires' }),
+    );
+
+    expect(screen.getByText(message)).toBeVisible();
+  });
+
   it('can post no assignment at all: a plain viewer invitation', async () => {
     const person = userEvent.setup();
     const submissions = renderDialog(() => ({ ok: true, message: 'Fait.' }));
