@@ -25,6 +25,8 @@ type BlockCardProps = {
   onChange(data: unknown): void;
   onMinRole(minRole: Role): void;
   onRemove(): void;
+  /** No animation at all: the blocks jump to their place, as during a move with the keyboard. */
+  instant?: boolean;
 };
 
 /**
@@ -40,9 +42,10 @@ export function BlockCard({
   onChange,
   onMinRole,
   onRemove,
+  instant = false,
 }: BlockCardProps): ReactElement {
   const selectId = useId();
-  const sortable = useSortable({ id: block.id, transition: SHIFT_TRANSITION });
+  const sortable = useSortable({ id: block.id, transition: instant ? null : SHIFT_TRANSITION });
   const { setNodeRef, transform, transition, isDragging } = sortable;
   const ui = blockUi[block.type];
   const label = ui?.label ?? block.type;
@@ -54,7 +57,8 @@ export function BlockCard({
       aria-label={`Bloc ${index + 1} : ${label}`}
       style={{
         transform: CSS.Translate.toString(transform),
-        transition: shiftTransition(transition, transform),
+        // The block taken follows the page when it scrolls: no animation, or it lags behind.
+        transition: isDragging || instant ? undefined : shiftTransition(transition, transform),
       }}
       className={`grid gap-3 rounded-lg border bg-card p-3 ${isDragging ? 'z-10 opacity-80 shadow-lg' : ''}`}
     >

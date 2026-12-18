@@ -1,7 +1,7 @@
 import type { Actor } from '@hoopers-club/core/access/types';
 import { MAX_BLOCKS } from '@hoopers-club/core/layouts/constants';
 import type { EditableLayout, LockedBlock, StoredBlock } from '@hoopers-club/core/layouts/types';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { createRoutesStub } from 'react-router';
@@ -193,7 +193,11 @@ describe('LayoutEditor', () => {
 
     expect(handle).toHaveFocus();
     expect(handle).toHaveClass('focus:ring-3');
+    // While it is taken, the block has no transition: it must follow a scroll of the page.
+    await waitFor(() => expect(cards()[0]!.style.transition).toBe(''));
     await user.keyboard('{ArrowDown}');
+    // The block that shifts does not animate either.
+    await waitFor(() => expect(cards()[1]!.style.transition).toBe(''));
     await user.keyboard(' ');
     await waitFor(() =>
       expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual([
@@ -202,6 +206,23 @@ describe('LayoutEditor', () => {
         'c',
       ]),
     );
+  });
+
+  it('drops a block taken with the keyboard where it is when the page is scrolled', async () => {
+    const user = userEvent.setup();
+    const { container } = renderEditor({ layout: layoutOf([text('a'), text('b'), text('c')]) });
+    const handle = within(cards()[0]!).getByRole('button', { name: /Déplacer le bloc/ });
+
+    await user.click(handle);
+    await waitFor(() => expect(handle).toHaveAttribute('aria-pressed', 'true'));
+    fireEvent.wheel(window);
+
+    await waitFor(() => expect(handle).not.toHaveAttribute('aria-pressed', 'true'));
+    expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
   });
 
   it('has no buttons to move a block up or down', () => {
