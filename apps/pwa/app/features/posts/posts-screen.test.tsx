@@ -76,7 +76,7 @@ function renderScreen({
 const row = (title: string) => screen.getByRole('row', { name: new RegExp(title) });
 
 describe('PostsScreen', () => {
-  it('lists each post with its address, its state, its categories, its audience and its scope', () => {
+  it('lists each post with its address, its state, its audience and its scope', () => {
     renderScreen({
       posts: [
         item({
@@ -97,7 +97,8 @@ describe('PostsScreen', () => {
     expect(line.getByText('Publié')).toHaveClass('sr-only');
     expect(line.queryByText('01/12/2026 11:00')).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Publication' })).not.toBeInTheDocument();
-    expect(line.getByText('Communiqués, Matchs')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Catégories' })).not.toBeInTheDocument();
+    expect(line.queryByText('Communiqués, Matchs')).not.toBeInTheDocument();
     expect(line.getByText('Membre')).toBeInTheDocument();
     expect(line.getByText('Jeunes')).toBeInTheDocument();
   });
@@ -133,8 +134,6 @@ describe('PostsScreen', () => {
     expect(within(row('Bravo')).getByText('Retiré')).toBeInTheDocument();
     expect(within(row('Charlie')).getByText('Programmé')).toBeInTheDocument();
     expect(within(row('Delta')).getByText('Expiré')).toBeInTheDocument();
-    // No category yet: a dash.
-    expect(within(row('Alpha')).getAllByText('—')).toHaveLength(1);
   });
 
   it('tells the publication dates in a tooltip on the status badge', async () => {

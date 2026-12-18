@@ -158,7 +158,6 @@ export function PostsScreen({
             <TableRow>
               <TableHead>Titre</TableHead>
               <TableHead>État</TableHead>
-              <TableHead>Catégories</TableHead>
               <TableHead className="w-[180px] min-w-[180px] max-w-[180px]">Visible par</TableHead>
               <TableHead className="w-[180px] min-w-[180px] max-w-[180px]">Périmètre</TableHead>
               <TableHead className="w-px">
@@ -196,11 +195,6 @@ export function PostsScreen({
                         )}
                       </Tooltip>
                     </TooltipProvider>
-                  </TableCell>
-                  <TableCell>
-                    {post.categories.length === 0
-                      ? '—'
-                      : post.categories.map((category) => category.label).join(', ')}
                   </TableCell>
                   <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
                     {post.minRole !== 'public' && ROLE_LABELS[post.minRole]}
