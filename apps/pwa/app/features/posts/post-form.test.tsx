@@ -105,6 +105,10 @@ describe('PostForm', () => {
     expect(screen.getByLabelText('État')).toHaveValue('published');
     expect(screen.getByLabelText('Publier à partir du')).toHaveValue('2026-12-10T09:00');
     expect(screen.getByRole('heading', { name: 'Modifier l’article' })).toBeInTheDocument();
+    // The saved title sits under the heading.
+    expect(
+      screen.getByRole('heading', { name: 'Modifier l’article' }).nextElementSibling,
+    ).toHaveTextContent('Victoire des U13');
     expect(screen.getByText(/« \/blog\/victoire-u13 »/)).toBeInTheDocument();
   });
 

@@ -118,6 +118,10 @@ describe('PageForm', () => {
     expect(screen.getByLabelText('État')).toHaveValue('published');
     expect(screen.getByLabelText('Publier à partir du')).toHaveValue('2026-12-10T09:00');
     expect(screen.getByRole('heading', { name: 'Modifier la page' })).toBeInTheDocument();
+    // The saved title sits under the heading.
+    expect(
+      screen.getByRole('heading', { name: 'Modifier la page' }).nextElementSibling,
+    ).toHaveTextContent('Équipes');
   });
 
   it('lets a manager change the status and the dates', () => {

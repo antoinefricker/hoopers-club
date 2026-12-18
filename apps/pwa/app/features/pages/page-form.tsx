@@ -238,9 +238,12 @@ export function PageForm({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <BackButton to="/admin/pages" />
-          <h1 className="text-3xl font-bold">
-            {mode === 'create' ? 'Nouvelle page' : 'Modifier la page'}
-          </h1>
+          <div>
+            <h1 className="text-3xl font-bold">
+              {mode === 'create' ? 'Nouvelle page' : 'Modifier la page'}
+            </h1>
+            {mode === 'edit' && <p className="text-muted-foreground">{values.title}</p>}
+          </div>
         </div>
         <div className="flex gap-2">
           {publicPath !== undefined && (
