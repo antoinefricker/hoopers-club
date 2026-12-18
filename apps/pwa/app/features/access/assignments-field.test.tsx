@@ -17,7 +17,14 @@ const choices: AssignmentChoice[] = [
       { value: 'scope-2', label: 'Équipe jeunes' },
     ],
   },
-  { role: 'member', label: 'Membre', scopes: [{ value: 'scope-1', label: 'Partenaires' }] },
+  {
+    role: 'member',
+    label: 'Membre',
+    scopes: [
+      { value: 'global', label: 'Global' },
+      { value: 'scope-1', label: 'Partenaires' },
+    ],
+  },
 ];
 
 /** What the field posts: one `assignment` value per role. */
@@ -56,29 +63,57 @@ describe('AssignmentsField', () => {
   it('removes a role from its badge, and posts what is left', async () => {
     const person = userEvent.setup();
     const { container } = render(<AssignmentsField choices={choices} />);
-    await add(person, 'editor');
-    await add(person, 'member', 'scope-1');
-    expect(posted(container)).toEqual(['editor:global', 'member:scope-1']);
+    await add(person, 'editor', 'scope-1');
+    await add(person, 'member');
+    expect(posted(container)).toEqual(['editor:scope-1', 'member:global']);
 
-    await person.click(screen.getByRole('button', { name: 'Retirer le rôle Éditeur · global' }));
+    await person.click(
+      screen.getByRole('button', { name: 'Retirer le rôle Éditeur · Partenaires' }),
+    );
 
-    expect(posted(container)).toEqual(['member:scope-1']);
+    expect(posted(container)).toEqual(['member:global']);
   });
 
-  it('lists the roles highest first, global before scoped', async () => {
+  it('keeps the new role over the one it overlaps, when asked', async () => {
     const person = userEvent.setup();
     const { container } = render(<AssignmentsField choices={choices} />);
-
-    await add(person, 'member', 'scope-1');
     await add(person, 'editor', 'scope-1');
+
     await add(person, 'editor');
-    await add(person, 'manager');
+    await person.click(screen.getByRole('button', { name: 'Garder le nouveau' }));
+
+    expect(posted(container)).toEqual(['editor:global']);
+  });
+
+  it('keeps the old role over the new one, when asked', async () => {
+    const person = userEvent.setup();
+    const { container } = render(<AssignmentsField choices={choices} />);
+    await add(person, 'editor');
+
+    await add(person, 'editor', 'scope-1');
+    await person.click(screen.getByRole('button', { name: 'Garder l’ancien' }));
+
+    expect(posted(container)).toEqual(['editor:global']);
+  });
+
+  it('lists the roles highest first, global before scoped', () => {
+    const { container } = render(
+      <AssignmentsField
+        choices={choices}
+        defaultItems={[
+          { value: 'member:global', role: 'member', scope: null },
+          { value: 'editor:scope-1', role: 'editor', scope: 'Partenaires' },
+          { value: 'editor:global', role: 'editor', scope: null },
+          { value: 'manager:global', role: 'manager', scope: null },
+        ]}
+      />,
+    );
 
     expect(posted(container)).toEqual([
       'manager:global',
       'editor:global',
       'editor:scope-1',
-      'member:scope-1',
+      'member:global',
     ]);
   });
 
@@ -116,8 +151,8 @@ describe('AssignmentsField', () => {
     const person = userEvent.setup();
     render(<AssignmentsField choices={choices} max={2} />);
 
-    await add(person, 'editor');
-    await add(person, 'manager');
+    await add(person, 'editor', 'scope-1');
+    await add(person, 'member');
 
     expect(screen.getByRole('button', { name: 'Ajouter' })).toBeDisabled();
     expect(screen.getByText('Une invitation ne peut pas donner plus de 2 rôles.')).toBeVisible();

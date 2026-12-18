@@ -72,10 +72,8 @@ describe('EditInvitationDialog', () => {
     }));
     await open(person);
     await person.click(
-      await screen.findByRole('button', { name: 'Retirer le rôle Éditeur · Partenaires' }),
+      await screen.findByRole('button', { name: 'Retirer le rôle Gestionnaire · global' }),
     );
-    await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'editor');
-    await person.click(screen.getByRole('button', { name: 'Ajouter' }));
 
     await person.click(screen.getByRole('button', { name: 'Enregistrer les rôles' }));
 
@@ -84,8 +82,7 @@ describe('EditInvitationDialog', () => {
         [
           ['intent', 'update'],
           ['id', 'inv-1'],
-          ['assignment', 'manager:global'],
-          ['assignment', 'editor:global'],
+          ['assignment', 'editor:scope-1'],
         ],
       ]),
     );

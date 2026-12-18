@@ -20,7 +20,7 @@ const choices: AssignmentChoice[] = [
 ];
 
 const items: AssignmentItem[] = [
-  { value: 'manager:global', role: 'manager', scope: null },
+  { value: 'member:global', role: 'member', scope: null },
   { value: 'editor:scope-1', role: 'editor', scope: 'Partenaires' },
 ];
 
@@ -46,7 +46,9 @@ describe('AssignmentsEditor', () => {
   it('shows each role as a badge: blue when global, grey with its scope otherwise', () => {
     renderEditor();
 
-    const global = screen.getByText('Gestionnaire').closest('[data-slot="badge"]');
+    const global = screen
+      .getByText('Membre', { selector: '[data-slot="badge"]' })
+      .closest('[data-slot="badge"]');
     const scoped = screen.getByText('Éditeur · Partenaires').closest('[data-slot="badge"]');
     expect(global).toHaveAttribute('data-variant', 'info');
     expect(scoped).toHaveAttribute('data-variant', 'secondary');
@@ -56,21 +58,19 @@ describe('AssignmentsEditor', () => {
     const person = userEvent.setup();
     const { onRemove } = renderEditor();
 
-    await person.click(
-      screen.getByRole('button', { name: 'Retirer le rôle Gestionnaire · global' }),
-    );
+    await person.click(screen.getByRole('button', { name: 'Retirer le rôle Membre · global' }));
     await person.click(
       screen.getByRole('button', { name: 'Retirer le rôle Éditeur · Partenaires' }),
     );
 
-    expect(onRemove.mock.calls).toEqual([['manager:global'], ['editor:scope-1']]);
+    expect(onRemove.mock.calls).toEqual([['member:global'], ['editor:scope-1']]);
   });
 
   it('has no × button on a role that cannot be removed', () => {
     renderEditor({ items: [{ ...items[0]!, removable: false }, items[1]!] });
 
     expect(
-      screen.queryByRole('button', { name: 'Retirer le rôle Gestionnaire · global' }),
+      screen.queryByRole('button', { name: 'Retirer le rôle Membre · global' }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Retirer le rôle Éditeur · Partenaires' }),
@@ -162,6 +162,124 @@ describe('AssignmentsEditor', () => {
     expect(onAdd).not.toHaveBeenCalled();
   });
 
+  describe('a role that overlaps a role held', () => {
+    async function tryToAdd(
+      person: ReturnType<typeof userEvent.setup>,
+      role: string,
+      scope?: string,
+    ) {
+      await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), role);
+      if (scope) {
+        await person.selectOptions(screen.getByLabelText('Périmètre du rôle à ajouter'), scope);
+      }
+      await person.click(screen.getByRole('button', { name: 'Ajouter' }));
+    }
+
+    it('adds nothing at once when an existing role covers it, and asks which one to keep', async () => {
+      const person = userEvent.setup();
+      const { onAdd } = renderEditor({
+        items: [{ value: 'editor:global', role: 'editor', scope: null }],
+      });
+
+      await tryToAdd(person, 'editor', 'scope-1');
+
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '« Éditeur · Partenaires » est déjà couvert par « Éditeur · global ».',
+      );
+      expect(screen.getByRole('button', { name: 'Garder l’ancien' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Garder le nouveau' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ajouter' })).toBeDisabled();
+    });
+
+    it('keeps the old role: nothing changes and the row is ready again', async () => {
+      const person = userEvent.setup();
+      const { onAdd, onRemove } = renderEditor({
+        items: [{ value: 'editor:global', role: 'editor', scope: null }],
+      });
+      await tryToAdd(person, 'editor', 'scope-1');
+
+      await person.click(screen.getByRole('button', { name: 'Garder l’ancien' }));
+
+      expect(onAdd).not.toHaveBeenCalled();
+      expect(onRemove).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Rôle à ajouter')).toHaveValue('');
+    });
+
+    it('keeps the new role: removes the old one, then adds it', async () => {
+      const person = userEvent.setup();
+      const calls: string[] = [];
+      renderEditor({
+        items: [{ value: 'editor:global', role: 'editor', scope: null }],
+        onAdd: (value: string) => calls.push(`add ${value}`),
+        onRemove: (value: string) => calls.push(`remove ${value}`),
+      });
+      await tryToAdd(person, 'editor', 'scope-1');
+
+      await person.click(screen.getByRole('button', { name: 'Garder le nouveau' }));
+
+      expect(calls).toEqual(['remove editor:global', 'add editor:scope-1']);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('tells that the new role covers the roles held, and takes every one of them back', async () => {
+      const person = userEvent.setup();
+      const onReplace = vi.fn();
+      renderEditor({
+        items: [
+          { value: 'editor:scope-1', role: 'editor', scope: 'Partenaires' },
+          { value: 'member:scope-2', role: 'member', scope: 'Équipe jeunes' },
+        ],
+        onReplace,
+      });
+
+      await tryToAdd(person, 'admin');
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '« Administrateur · global » couvre « Éditeur · Partenaires » et « Membre · Équipe jeunes », déjà donnés.',
+      );
+      expect(screen.getByRole('button', { name: 'Garder les anciens' })).toBeInTheDocument();
+      await person.click(screen.getByRole('button', { name: 'Garder le nouveau' }));
+
+      expect(onReplace).toHaveBeenCalledWith('admin:global', ['editor:scope-1', 'member:scope-2']);
+    });
+
+    it('cannot keep the new role over a role that may not be removed', async () => {
+      const person = userEvent.setup();
+      renderEditor({
+        items: [{ value: 'editor:global', role: 'editor', scope: null, removable: false }],
+      });
+
+      await tryToAdd(person, 'editor', 'scope-1');
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Vous ne pouvez pas retirer ce rôle.');
+      expect(screen.queryByRole('button', { name: 'Garder le nouveau' })).not.toBeInTheDocument();
+    });
+
+    it('drops the question when the role or the scope is changed', async () => {
+      const person = userEvent.setup();
+      renderEditor({ items: [{ value: 'editor:global', role: 'editor', scope: null }] });
+      await tryToAdd(person, 'editor', 'scope-1');
+
+      await person.selectOptions(screen.getByLabelText('Périmètre du rôle à ajouter'), 'scope-2');
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('adds at once a role that adds something', async () => {
+      const person = userEvent.setup();
+      const { onAdd } = renderEditor({
+        items: [{ value: 'member:global', role: 'member', scope: null }],
+      });
+
+      await tryToAdd(person, 'editor', 'scope-1');
+
+      expect(onAdd).toHaveBeenCalledWith('editor:scope-1');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
   it('stops adding at the maximum and says why', () => {
     renderEditor({ max: 2, maxMessage: 'Pas plus de 2 rôles.' });
 
@@ -188,9 +306,7 @@ describe('AssignmentsEditor', () => {
 
     await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'admin');
     await person.click(screen.getByRole('button', { name: 'Ajouter' }));
-    await person.click(
-      screen.getByRole('button', { name: 'Retirer le rôle Gestionnaire · global' }),
-    );
+    await person.click(screen.getByRole('button', { name: 'Retirer le rôle Membre · global' }));
 
     expect(onSubmit).not.toHaveBeenCalled();
   });

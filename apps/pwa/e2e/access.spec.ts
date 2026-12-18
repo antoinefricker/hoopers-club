@@ -557,8 +557,10 @@ test.describe('invitations', () => {
     baseURL,
     database,
     makeAccount,
+    makeScope,
     emailFor,
   }) => {
+    const scope = await makeScope('invitation');
     const admin = await makeAccount({
       label: 'admin-several',
       name: 'Alice Admin',
@@ -568,23 +570,29 @@ test.describe('invitations', () => {
     await signIn(page, admin);
 
     await invite(page, invitee, [
-      { role: 'Éditeur', scope: 'Global' },
+      { role: 'Éditeur', scope: scope.name },
       { role: 'Membre', scope: 'Global' },
     ]);
     await expect(toasts(page, `L’invitation a été envoyée à ${invitee}.`, 'success')).toBeVisible();
     const row = await invitationRow(page, invitee);
-    await expect(row.getByTitle('Éditeur')).toBeVisible();
+    await expect(row.getByTitle(`Éditeur · ${scope.name}`)).toBeVisible();
     await expect(row.getByTitle('Membre')).toBeVisible();
     const link = extractInvitationLink(await waitForEmail(invitee, INVITATION_SUBJECT));
 
     // The roles are edited with the same link, and no new email is needed.
     await row.getByRole('button', { name: /Modifier les rôles/ }).click();
-    await page.getByRole('button', { name: 'Retirer le rôle Éditeur · global' }).click();
+    // A global editor covers both roles: the choice is offered, and the old roles are kept.
+    await page.getByLabel('Rôle à ajouter', { exact: true }).selectOption({ label: 'Éditeur' });
+    await page.getByLabel('Périmètre du rôle à ajouter').selectOption({ label: 'Global' });
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText(`« Éditeur · global » couvre`);
+    await page.getByRole('button', { name: 'Garder les anciens' }).click();
+    await page.getByRole('button', { name: `Retirer le rôle Éditeur · ${scope.name}` }).click();
     await page.getByRole('button', { name: 'Enregistrer les rôles' }).click();
     await expect(
       toasts(page, 'Les rôles de l’invitation ont été modifiés.', 'success'),
     ).toBeVisible();
-    await expect(row.getByTitle('Éditeur')).toHaveCount(0);
+    await expect(row.getByTitle(`Éditeur · ${scope.name}`)).toHaveCount(0);
     await expect(row.getByTitle('Membre')).toBeVisible();
 
     const guest = await browser.newContext({ baseURL: baseURL!, locale: 'fr-FR' });

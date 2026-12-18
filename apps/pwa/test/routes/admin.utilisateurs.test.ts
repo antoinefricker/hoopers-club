@@ -332,6 +332,56 @@ describe('user page action', () => {
     expect(taken).toEqual({ ok: true, message: 'Le rôle a été retiré.' });
   });
 
+  it('replaces roles in one request: gives the new one first, then takes the others back', async () => {
+    const calls: string[] = [];
+    vi.mocked(assignRole).mockImplementation(async () => {
+      calls.push('assign');
+      return 'assigned';
+    });
+    vi.mocked(revokeRole).mockImplementation(async () => {
+      calls.push('revoke');
+    });
+    const body = new FormData();
+    body.set('intent', 'replace');
+    body.set('assignment', `editor:${S1}`);
+    body.append('revoke', 'manager:global');
+    body.append('revoke', `member:${S1}`);
+
+    const result = await action({
+      request: new Request('http://localhost:5173/admin/utilisateurs/target', {
+        method: 'POST',
+        body,
+      }),
+      params: { id: 'target' },
+    } as never);
+
+    expect(calls).toEqual(['assign', 'revoke', 'revoke']);
+    expect(assignRole).toHaveBeenCalledWith(db, 'me', 'target', { role: 'editor', scopeId: S1 });
+    expect(revokeRole).toHaveBeenCalledWith(db, 'me', 'target', { role: 'manager', scopeId: null });
+    expect(revokeRole).toHaveBeenCalledWith(db, 'me', 'target', { role: 'member', scopeId: S1 });
+    expect(result).toEqual({ ok: true, message: 'Les rôles ont été mis à jour.' });
+  });
+
+  it('takes nothing back when the new role is refused', async () => {
+    vi.mocked(assignRole).mockClear();
+    vi.mocked(revokeRole).mockClear();
+    vi.mocked(assignRole).mockRejectedValue(new AccessError('outranked'));
+    const body = new FormData();
+    body.set('intent', 'replace');
+    body.set('assignment', `editor:${S1}`);
+    body.append('revoke', 'manager:global');
+
+    await action({
+      request: new Request('http://localhost:5173/admin/utilisateurs/target', {
+        method: 'POST',
+        body,
+      }),
+      params: { id: 'target' },
+    } as never);
+
+    expect(revokeRole).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['nothing chosen', ''],
     ['an unknown role', 'owner:global'],

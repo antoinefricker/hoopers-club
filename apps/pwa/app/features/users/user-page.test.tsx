@@ -49,13 +49,22 @@ const base: UserPageProps = {
 
 /** Renders the page and records the form data of each submission. */
 function renderPage(overrides: Partial<UserPageProps> = {}) {
-  const submissions: Record<string, string>[] = [];
+  const submissions: Record<string, string | string[]>[] = [];
   const Stub = createRoutesStub([
     {
       path: '/admin/utilisateurs/:id',
       Component: () => <UserPage {...base} {...overrides} />,
       action: async ({ request }) => {
-        submissions.push(Object.fromEntries(await request.formData()) as Record<string, string>);
+        const form = await request.formData();
+        // A key sent several times (the roles to take back) comes as a list.
+        submissions.push(
+          Object.fromEntries(
+            [...new Set(form.keys())].map((key) => {
+              const values = form.getAll(key) as string[];
+              return [key, values.length > 1 ? values : values[0]!];
+            }),
+          ),
+        );
         return null;
       },
     },
@@ -116,7 +125,7 @@ describe('UserPage', () => {
 
   it('offers the roles it is given, then the scopes of the chosen role, and gives the pair', async () => {
     const person = userEvent.setup();
-    const submissions = renderPage();
+    const submissions = renderPage({ assignments: [] });
 
     const role = screen.getByLabelText('Rôle à ajouter');
     expect(
@@ -141,7 +150,7 @@ describe('UserPage', () => {
 
   it('keeps an admin global', async () => {
     const person = userEvent.setup();
-    const submissions = renderPage();
+    const submissions = renderPage({ assignments: [] });
 
     await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'admin');
     expect(screen.getByLabelText('Périmètre du rôle à ajouter')).toBeDisabled();
@@ -151,6 +160,52 @@ describe('UserPage', () => {
     await vi.waitFor(() =>
       expect(submissions).toEqual([{ intent: 'assign', assignment: 'admin:global' }]),
     );
+  });
+
+  it('asks before adding a role that a role held already covers, and adds nothing when the old one is kept', async () => {
+    const person = userEvent.setup();
+    const submissions = renderPage();
+
+    await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'editor');
+    await person.selectOptions(screen.getByLabelText('Périmètre du rôle à ajouter'), 'scope-2');
+    await person.click(screen.getByRole('button', { name: 'Ajouter' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '« Éditeur · Jeunes » est déjà couvert par « Gestionnaire · global ».',
+    );
+    await person.click(screen.getByRole('button', { name: 'Garder l’ancien' }));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(submissions).toEqual([]);
+  });
+
+  it('replaces the roles it overlaps in one request when the new one is kept', async () => {
+    const person = userEvent.setup();
+    const submissions = renderPage();
+
+    await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'editor');
+    await person.selectOptions(screen.getByLabelText('Périmètre du rôle à ajouter'), 'scope-2');
+    await person.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await person.click(screen.getByRole('button', { name: 'Garder le nouveau' }));
+
+    await vi.waitFor(() =>
+      expect(submissions).toEqual([
+        { intent: 'replace', assignment: 'editor:scope-2', revoke: 'manager:global' },
+      ]),
+    );
+  });
+
+  it('does not offer to keep the new role when an overlapping role cannot be taken back', async () => {
+    const person = userEvent.setup();
+    renderPage();
+
+    // « Administrateur · global » covers both roles held, and the editor one cannot be removed.
+    await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'admin');
+    await person.click(screen.getByRole('button', { name: 'Ajouter' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Vous ne pouvez pas retirer ces rôles.');
+    expect(screen.getByRole('button', { name: 'Garder les anciens' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Garder le nouveau' })).not.toBeInTheDocument();
   });
 
   it('does not add anything until a role is chosen', async () => {

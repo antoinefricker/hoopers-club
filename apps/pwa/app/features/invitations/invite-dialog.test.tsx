@@ -17,6 +17,7 @@ const options: AssignmentChoice[] = [
     ],
   },
   { role: 'manager', label: 'Gestionnaire', scopes: [{ value: 'global', label: 'Global' }] },
+  { role: 'member', label: 'Membre', scopes: [{ value: 'global', label: 'Global' }] },
 ];
 
 /** The dialog sits on another page, and posts to the invitations route. */
@@ -90,15 +91,15 @@ describe('InviteDialog', () => {
     await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'editor');
     await person.selectOptions(screen.getByLabelText('Périmètre du rôle à ajouter'), 'scope-1');
     await person.click(screen.getByRole('button', { name: 'Ajouter' }));
-    await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'manager');
+    await person.selectOptions(screen.getByLabelText('Rôle à ajouter'), 'member');
     await person.click(screen.getByRole('button', { name: 'Ajouter' }));
 
     await person.click(screen.getByRole('button', { name: 'Envoyer l’invitation' }));
 
     await vi.waitFor(() =>
       expect(submissions[0]?.filter(([name]) => name === 'assignment')).toEqual([
-        ['assignment', 'manager:global'],
         ['assignment', 'editor:scope-1'],
+        ['assignment', 'member:global'],
       ]),
     );
   });

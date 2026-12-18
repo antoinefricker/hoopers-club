@@ -128,6 +128,14 @@ export function UserPage({
           }))}
           onAdd={(assignment) => submit({ intent: 'assign', assignment }, { method: 'post' })}
           onRemove={(assignment) => submit({ intent: 'revoke', assignment }, { method: 'post' })}
+          onReplace={(assignment, removed) => {
+            // One request, so that the new role is not lost when the old ones are taken back.
+            const form = new FormData();
+            form.set('intent', 'replace');
+            form.set('assignment', assignment);
+            removed.forEach((value) => form.append('revoke', value));
+            submit(form, { method: 'post' });
+          }}
           emptyMessage="Aucun rôle supplémentaire."
         />
 

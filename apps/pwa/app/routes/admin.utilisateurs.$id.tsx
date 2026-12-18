@@ -104,6 +104,21 @@ export async function action({ request, params }: Route.ActionArgs) {
         );
         return { ok: true, message: 'Le rôle a été retiré.' };
 
+      case 'replace': {
+        // Keeps a new role over the roles it overlaps: gives it first, so that nothing is lost if
+        // it is refused, then takes the others back.
+        await assignRole(
+          database.db,
+          actor.userId,
+          params.id,
+          readAssignment(form.get('assignment')),
+        );
+        for (const value of form.getAll('revoke')) {
+          await revokeRole(database.db, actor.userId, params.id, readAssignment(value));
+        }
+        return { ok: true, message: 'Les rôles ont été mis à jour.' };
+      }
+
       case 'save-profile':
         await updateProfile(database.db, actor.userId, params.id, {
           name: form.get('name') ?? '',
