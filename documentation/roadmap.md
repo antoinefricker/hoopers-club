@@ -32,6 +32,9 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 012 | Push notifications             | 009        |             |
 | 013 | Observability and hardening    | 002        |             |
 | 014 | Scope slugs and display labels | 003        | yes         |
+| 023 | Plays: engine and data         | 003        |             |
+| 024 | Plays: administration          | 023        |             |
+| 025 | Plays: public block and seed   | 024, 007   |             |
 
 The table is in the order of implementation, and the numbers only name the plans. Posts come after the deployment: the first release ships a public site made of pages, with its menus and its header, and the blog follows. Infrastructure only needs the scaffold technically, but it is sequenced after the menus and the site header so that the first deployment ships a complete public site.
 
@@ -167,3 +170,15 @@ Sentry (EU region), `pino` logging, security headers and CSP, and a review of ra
 - An admin-only section, `/admin/redirections`, that lists the redirects recorded by the pages module (search and pagination), creates them by hand, edits their old address and target page (drafts excluded), and deletes them.
 - A new core module `packages/core/src/redirects/`.
 - No schema. Reference: [021-redirects-admin-12-2026.md](plans/021-redirects-admin-12-2026.md).
+
+### 023 Plays: engine and data
+
+The animation engine of [phoopers](https://github.com/antoinefricker/phoopers) (headless, shared by the server and the browser), the `plays` table, and the rules, queries and mutations that follow the access model of the posts. No screen. The detailed scope is in [plan 023](plans/023-plays-engine-and-data-12-2026.md).
+
+### 024 Plays: administration
+
+The library list and the play editor (court, players, keyframes, steps, screens, branches, playback) in the administration, rewritten in the project's French-only components, with the tabbed publication and access panel like pages and posts.
+
+### 025 Plays: public block and seed
+
+A `play` layout block that shows a published play, with its player, on any page; a picker in the block editor; sample plays in the demo seed; and `documentation/plays.md`.
