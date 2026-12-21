@@ -13,8 +13,7 @@ const S2 = '22222222-2222-4222-8222-222222222222';
 const existing: PlayFormValues = {
   ...emptyPlayValues('none'),
   title: 'Horns',
-  court: 'nba',
-  extent: 'half',
+  document: { ...emptyPlayValues('none').document, court: 'nba', extent: 'half' },
   publicationStatus: 'published',
   version: 7,
 };
@@ -67,8 +66,7 @@ describe('PlayForm', () => {
     expect(screen.getByRole('heading', { name: 'Modifier le système' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Système' })).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByLabelText('Titre', { selector: 'input' })).toHaveValue('Horns');
-    expect(screen.getByLabelText('Terrain')).toHaveValue('nba');
-    expect(screen.getByLabelText('Surface')).toHaveValue('half');
+    expect(screen.getByRole('img', { name: /Schéma du système/ })).toBeVisible();
     expect(screen.getByLabelText('État')).toHaveValue('published');
     expect(screen.getByRole('tab', { name: /Publication et accès/ })).toHaveTextContent('Publié');
   });
@@ -89,16 +87,16 @@ describe('PlayForm', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
     await expect.poll(() => posted.length).toBe(1);
-    expect(posted[0]).toEqual({
+    expect({ ...posted[0], data: undefined }).toEqual({
+      data: undefined,
       intent: 'save',
       expectedVersion: '7',
       title: 'Horns',
-      court: 'nba',
-      extent: 'half',
       publicationStatus: 'published',
       scope: 'none',
       minRole: 'public',
     });
+    expect(JSON.parse(String(posted[0]?.data))).toMatchObject({ court: 'nba', extent: 'half' });
   });
 
   it('locks the status for someone who cannot publish, and still posts its current value', async () => {
@@ -182,5 +180,48 @@ describe('PlayForm', () => {
 
     await user.click(screen.getByRole('button', { name: 'Supprimer le système' }));
     expect(screen.getByText('Supprimer le système « Horns » ?')).toBeInTheDocument();
+  });
+
+  it('posts the drawing as it was edited, with the other fields', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm();
+    const before = JSON.parse(JSON.stringify(existing.document)) as typeof existing.document;
+
+    await user.click(screen.getByRole('button', { name: 'Mode édition' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Ajouter un attaquant' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted.length).toBe(1);
+    const sent = JSON.parse(String(posted[0]?.data)) as typeof existing.document;
+    expect(sent.players).toHaveLength(before.players.length + 1);
+  });
+
+  it('keeps the name of the drawing in step with the title', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm();
+
+    await user.click(screen.getByRole('tab', { name: 'Système' }));
+    const title = screen.getByLabelText('Titre', { selector: 'input' });
+    await user.clear(title);
+    await user.type(title, 'Flex');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted[0]?.title).toBe('Flex');
+    expect(JSON.parse(String(posted[0]?.data)).name).toBe('Flex');
+    expect(screen.getByRole('img', { name: 'Schéma du système : Flex' })).toBeVisible();
+  });
+
+  it('asks before leaving with a drawing that was changed and not saved', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(screen.getByRole('button', { name: 'Mode édition' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Ajouter un défenseur' }));
+    await user.click(screen.getByRole('link', { name: 'Retour à la liste' }));
+
+    expect(await screen.findByText('Quitter sans enregistrer ?')).toBeInTheDocument();
   });
 });

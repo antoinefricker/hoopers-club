@@ -257,12 +257,8 @@ describe('edit play route', () => {
     const result = await editLoader(args as never);
 
     expect(getPlayForEditing).toHaveBeenCalledWith(db, admin, PLAY_ID);
-    expect(result.values).toMatchObject({
-      title: 'Horns',
-      court: 'nba',
-      extent: 'half',
-      version: 3,
-    });
+    expect(result.values).toMatchObject({ title: 'Horns', version: 3 });
+    expect(result.values.document).toMatchObject({ court: 'nba' });
     expect(result.publicationState).toBe('published');
     expect(result.canChangeScope).toBe(true);
     expect(result.notice).toBeUndefined();

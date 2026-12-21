@@ -1,3 +1,4 @@
+import { emptyPlayDocument } from '@hoopers-club/core/plays/document';
 import type { PlayRecord } from '@hoopers-club/core/plays/types';
 
 import type { PlayFormValues } from './play-form';
@@ -6,8 +7,7 @@ import type { PlayFormValues } from './play-form';
 export function emptyPlayValues(scope: string): PlayFormValues {
   return {
     title: '',
-    court: 'fiba',
-    extent: 'full',
+    document: emptyPlayDocument('fiba'),
     publicationStatus: 'draft',
     scope,
     minRole: 'public',
@@ -19,8 +19,7 @@ export function emptyPlayValues(scope: string): PlayFormValues {
 export function playFormValues(play: PlayRecord): PlayFormValues {
   return {
     title: play.title,
-    court: play.court,
-    extent: play.extent,
+    document: play.data,
     publicationStatus: play.publicationStatus,
     scope: play.scopeId ?? 'none',
     minRole: play.minRole,

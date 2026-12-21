@@ -1,6 +1,7 @@
 import type { Role } from '@hoopers-club/core/access/types';
 import { MAX_TITLE_LENGTH } from '@hoopers-club/core/pages/schemas';
 import type { PublicationStatus } from '@hoopers-club/core/pages/types';
+import type { Play } from '@hoopers-club/core/plays/engine/index';
 import type { ScopeOption } from '@hoopers-club/core/plays/types';
 import { type FormEvent, type ReactElement, useState } from 'react';
 import { Form, useBlocker, useNavigation } from 'react-router';
@@ -29,12 +30,15 @@ import { useFlashToast } from '~/hooks/use-flash-toast';
 import { ROLE_LABELS } from '../access/roles';
 import type { PublicationState } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
+import { EditorContextProvider } from './editor/editor-context-provider';
+import { PlayEditor } from './editor/play-editor';
+import { useEditorContext } from './editor/use-editor-context';
 
 /** The fields of the form, as the strings the inputs hold. */
 export type PlayFormValues = {
   title: string;
-  court: 'fiba' | 'nba';
-  extent: 'full' | 'half';
+  /** The drawing: its court, its variants and its animation. */
+  document: Play;
   publicationStatus: PublicationStatus;
   /** `none` or a scope id. */
   scope: string;
@@ -87,10 +91,18 @@ const TABS: { value: PlayTab; label: string }[] = [
 const tabContent = 'mt-4 data-[state=inactive]:hidden';
 
 /**
- * The play form: its title, its court and its audience, saved by one button. Render it with
+ * The play form: its title, its drawing and its audience, saved by one button. Render it with
  * `key={values.version}`: a new version starts the form over from what was saved.
  */
-export function PlayForm({
+export function PlayForm(props: PlayFormProps): ReactElement {
+  return (
+    <EditorContextProvider initialPlay={props.values.document}>
+      <PlayFormBody {...props} />
+    </EditorContextProvider>
+  );
+}
+
+function PlayFormBody({
   mode,
   values,
   scopeOptions,
@@ -111,7 +123,11 @@ export function PlayForm({
   // A play that exists opens with every panel closed; a new play starts on its required fields.
   const [tab, setTab] = useState<PlayTab | ''>(mode === 'edit' ? '' : 'play');
   const [scope, setScope] = useState(values.scope);
-  const [dirty, setDirty] = useState(false);
+  const [formDirty, setFormDirty] = useState(false);
+  // The drawing lives in the editor, outside the form's fields: it is posted as one field, and a
+  // change to it counts as unsaved like any other.
+  const { play, renamePlay } = useEditorContext();
+  const dirty = formDirty || play !== values.document;
 
   // Leaving with unsaved changes asks first. Saving goes to the same address, so it passes.
   const blocker = useBlocker(
@@ -140,12 +156,13 @@ export function PlayForm({
     <div className="grid gap-6">
       <Form
         method="post"
-        onChange={() => setDirty(true)}
+        onChange={() => setFormDirty(true)}
         onInvalidCapture={revealInvalid}
         className="grid gap-6"
       >
         <input type="hidden" name="intent" value="save" />
         <input type="hidden" name="expectedVersion" value={values.version} />
+        <input type="hidden" name="data" value={JSON.stringify(play)} />
 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -188,33 +205,9 @@ export function PlayForm({
                     required
                     maxLength={MAX_TITLE_LENGTH}
                     defaultValue={values.title}
+                    // The drawing carries the name too, which its court is labelled with.
+                    onChange={(event) => renamePlay(event.currentTarget.value)}
                   />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-12">
-                  <div className="grid content-start gap-2 sm:col-span-3">
-                    <Label htmlFor="play-court">Terrain</Label>
-                    <NativeSelect
-                      id="play-court"
-                      name="court"
-                      defaultValue={values.court}
-                      className="w-full"
-                    >
-                      <option value="fiba">FIBA</option>
-                      <option value="nba">NBA</option>
-                    </NativeSelect>
-                  </div>
-                  <div className="grid content-start gap-2 sm:col-span-3">
-                    <Label htmlFor="play-extent">Surface</Label>
-                    <NativeSelect
-                      id="play-extent"
-                      name="extent"
-                      defaultValue={values.extent}
-                      className="w-full"
-                    >
-                      <option value="full">Terrain entier</option>
-                      <option value="half">Demi-terrain</option>
-                    </NativeSelect>
-                  </div>
                 </div>
               </div>
             </TabsContent>
@@ -306,6 +299,13 @@ export function PlayForm({
             </TabsContent>
           </Tabs>
         </Callout>
+
+        <section aria-labelledby="play-drawing" className="grid gap-3">
+          <h2 id="play-drawing" className="text-lg font-semibold">
+            Dessin
+          </h2>
+          <PlayEditor />
+        </section>
 
         <div>
           <Button type="submit" disabled={saving}>
