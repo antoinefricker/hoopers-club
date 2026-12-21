@@ -5,6 +5,7 @@ import {
 } from '@hoopers-club/core/media/memory-storage.server';
 import { schema } from '@hoopers-club/db';
 import { seedDemoAccounts } from '@hoopers-club/db/seed-admin';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildExport, type OriginalReader } from './export';
@@ -130,6 +131,34 @@ describe.skipIf(!hasDatabase)('import and export on a database', () => {
     );
   });
 
+  it('imports the sample play and shows it in a block of the coaches page', async () => {
+    const [play] = await database.db.select().from(schema.plays);
+    expect(play).toMatchObject({
+      title: 'Horns : entrée et écran',
+      publicationStatus: 'published',
+      minRole: 'editor',
+    });
+    expect(play!.scopeId).not.toBeNull();
+    // The document takes the id and the name of the row, not the ones of the sample.
+    expect(play!.data).toMatchObject({ id: play!.id, name: play!.title });
+
+    const blocks = await database.db
+      .select()
+      .from(schema.layoutBlocks)
+      .where(eq(schema.layoutBlocks.type, 'play'));
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]!.data).toEqual({ playId: play!.id });
+  });
+
+  it('writes a play block with the title of the play and no id', () => {
+    const pages = exported.get('pages.json') as string;
+    expect(pages).toContain('"play": "Horns : entrée et écran"');
+    expect(pages).not.toContain('playId');
+    const plays = JSON.parse(exported.get('plays.json') as string);
+    expect(plays[0].document).not.toHaveProperty('id');
+    expect(plays[0].document).not.toHaveProperty('name');
+  });
+
   it('points a menu item at a post and the blog route', async () => {
     const items = await database.db.select().from(schema.menuItems);
     const post = items.find((item) => item.targetType === 'post');
@@ -152,6 +181,29 @@ describe.skipIf(!hasDatabase)('import and export on a database', () => {
 });
 
 describe('a file with a wrong reference', () => {
+  it('refuses a play block with an unknown play, and two plays with the same title', async () => {
+    const files = await readFiles(DATA_DIRECTORY);
+    const pages = JSON.parse(files.get('pages.json') as string);
+    const find = (list: Record<string, any>[]): Record<string, any> | undefined => {
+      for (const page of list) {
+        const found =
+          page.blocks.find((b: Record<string, any>) => b.type === 'play') ?? find(page.children);
+        if (found) return found;
+      }
+    };
+    find(pages)!.play = 'no-such-play';
+    files.set('pages.json', JSON.stringify(pages));
+    expect(() => parseSeed(files)).toThrow(/the play "no-such-play" is not in plays\.json/);
+
+    files.set('pages.json', dataFiles.get('pages.json')!);
+    const plays = JSON.parse(files.get('plays.json') as string);
+    files.set('plays.json', JSON.stringify([...plays, plays[0]]));
+    expect(() => parseSeed(files)).toThrow(/this title is used twice/);
+
+    files.set('plays.json', JSON.stringify([{ ...plays[0], scope: 'no-such-scope' }]));
+    expect(() => parseSeed(files)).toThrow(/no-such-scope/);
+  });
+
   it('is refused before anything is written', async () => {
     const files = await readFiles(DATA_DIRECTORY);
     const pages = JSON.parse(files.get('pages.json') as string);

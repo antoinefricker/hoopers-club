@@ -1,0 +1,285 @@
+[
+  {
+    "title": "Horns : entrée et écran",
+    "status": "published",
+    "scope": "2026-coachs",
+    "minRole": "editor",
+    "document": {
+      "branches": [
+        {
+          "forkStepId": null,
+          "id": "horns-root",
+          "name": "Base",
+          "parentId": null,
+          "screens": [
+            {
+              "beneficiaryId": "o1",
+              "duration": 1.5,
+              "id": "screen-4",
+              "screenerId": "o4",
+              "t": 2
+            },
+            { "beneficiaryId": "o1", "duration": 1.5, "id": "screen-5", "screenerId": "o5", "t": 2 }
+          ],
+          "steps": [
+            { "id": "horns-step-screen", "name": "Double high screen", "t": 2 },
+            { "id": "horns-step-entry", "name": "Entry pass", "t": 4 }
+          ],
+          "tracks": {
+            "ball": [
+              { "attachedTo": "o1", "t": 0 },
+              { "attachedTo": "o1", "t": 4 },
+              { "attachedTo": "o2", "t": 5 },
+              { "attachedTo": "o2", "t": 7 },
+              { "position": { "x": 26.4, "y": 7.5 }, "t": 8 }
+            ],
+            "o1": [
+              { "position": { "x": 16, "y": 7.5 }, "t": 0 },
+              { "position": { "x": 19, "y": 7.5 }, "t": 2 },
+              { "position": { "x": 21, "y": 9.5 }, "t": 4 },
+              { "position": { "x": 21.5, "y": 10.5 }, "t": 7 }
+            ],
+            "o2": [
+              {
+                "handleIn": { "x": 24.6, "y": 14 },
+                "handleOut": { "x": 24.6, "y": 14 },
+                "position": { "x": 24.6, "y": 14 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 24.6, "y": 14 },
+                "handleOut": { "x": 24.6, "y": 14 },
+                "position": { "x": 24.6, "y": 14 },
+                "t": 4
+              },
+              {
+                "handleIn": { "x": 24.6, "y": 14 },
+                "handleOut": { "x": 24.6, "y": 14 },
+                "position": { "x": 24.6, "y": 14 },
+                "t": 5
+              },
+              { "position": { "x": 25, "y": 9.4 }, "t": 7 },
+              {
+                "handleIn": { "x": 25, "y": 9.4 },
+                "handleOut": { "x": 25, "y": 9.4 },
+                "position": { "x": 25, "y": 9.4 },
+                "t": 8
+              }
+            ],
+            "o3": [
+              {
+                "handleIn": { "x": 22.5, "y": 1.8 },
+                "handleOut": { "x": 22.5, "y": 1.8 },
+                "position": { "x": 22.5, "y": 1.8 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 22.5, "y": 1.8 },
+                "handleOut": { "x": 22.5, "y": 1.8 },
+                "position": { "x": 22.5, "y": 1.8 },
+                "t": 4
+              },
+              {
+                "handleIn": { "x": 22.5, "y": 1.8 },
+                "handleOut": { "x": 22.5, "y": 1.8 },
+                "position": { "x": 22.5, "y": 1.8 },
+                "t": 8
+              }
+            ],
+            "o4": [
+              { "position": { "x": 20.5, "y": 4 }, "t": 0 },
+              {
+                "handleIn": { "x": 22, "y": 5.2 },
+                "handleOut": { "x": 22, "y": 5.2 },
+                "position": { "x": 22, "y": 5.2 },
+                "t": 2
+              },
+              {
+                "handleIn": { "x": 22, "y": 5.2 },
+                "handleOut": { "x": 22, "y": 5.2 },
+                "position": { "x": 22, "y": 5.2 },
+                "t": 4
+              },
+              {
+                "handleIn": { "x": 22, "y": 5.2 },
+                "handleOut": { "x": 22, "y": 5.2 },
+                "position": { "x": 22, "y": 5.2 },
+                "t": 8
+              }
+            ],
+            "o5": [
+              { "position": { "x": 20.5, "y": 11 }, "t": 0 },
+              {
+                "handleIn": { "x": 22, "y": 9.8 },
+                "handleOut": { "x": 22, "y": 9.8 },
+                "position": { "x": 22, "y": 9.8 },
+                "t": 2
+              },
+              {
+                "handleIn": { "x": 22, "y": 9.8 },
+                "handleOut": { "x": 22, "y": 9.8 },
+                "position": { "x": 22, "y": 9.8 },
+                "t": 4
+              },
+              {
+                "handleIn": { "x": 22, "y": 9.8 },
+                "handleOut": { "x": 22, "y": 9.8 },
+                "position": { "x": 22, "y": 9.8 },
+                "t": 8
+              }
+            ],
+            "x1": [
+              { "position": { "x": 17.4, "y": 7.5 }, "t": 0 },
+              { "position": { "x": 20.3, "y": 7.6 }, "t": 2 },
+              { "position": { "x": 22.2, "y": 8.7 }, "t": 4 },
+              { "position": { "x": 22.5, "y": 9.3 }, "t": 7 }
+            ],
+            "x2": [
+              {
+                "handleIn": { "x": 25.6, "y": 13.1 },
+                "handleOut": { "x": 25.6, "y": 13.1 },
+                "position": { "x": 25.6, "y": 13.1 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 25.6, "y": 13.1 },
+                "handleOut": { "x": 25.6, "y": 13.1 },
+                "position": { "x": 25.6, "y": 13.1 },
+                "t": 4
+              },
+              {
+                "handleIn": { "x": 25.6, "y": 13.1 },
+                "handleOut": { "x": 25.6, "y": 13.1 },
+                "position": { "x": 25.6, "y": 13.1 },
+                "t": 5
+              },
+              { "position": { "x": 26, "y": 10.5 }, "t": 7 },
+              {
+                "handleIn": { "x": 26, "y": 10.5 },
+                "handleOut": { "x": 26, "y": 10.5 },
+                "position": { "x": 26, "y": 10.5 },
+                "t": 8
+              }
+            ],
+            "x3": [
+              {
+                "handleIn": { "x": 23.6, "y": 2.6 },
+                "handleOut": { "x": 23.6, "y": 2.6 },
+                "position": { "x": 23.6, "y": 2.6 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 23.6, "y": 2.6 },
+                "handleOut": { "x": 23.6, "y": 2.6 },
+                "position": { "x": 23.6, "y": 2.6 },
+                "t": 4
+              },
+              {
+                "handleIn": { "x": 23.6, "y": 2.6 },
+                "handleOut": { "x": 23.6, "y": 2.6 },
+                "position": { "x": 23.6, "y": 2.6 },
+                "t": 5
+              },
+              {
+                "handleIn": { "x": 23.6, "y": 2.9 },
+                "handleOut": { "x": 23.6, "y": 2.9 },
+                "position": { "x": 23.6, "y": 2.9 },
+                "t": 8
+              }
+            ],
+            "x4": [
+              { "position": { "x": 21.8, "y": 4.4 }, "t": 0 },
+              {
+                "handleIn": { "x": 23.2, "y": 5.3 },
+                "handleOut": { "x": 23.2, "y": 5.3 },
+                "position": { "x": 23.2, "y": 5.3 },
+                "t": 2
+              },
+              {
+                "handleIn": { "x": 23.2, "y": 5.3 },
+                "handleOut": { "x": 23.2, "y": 5.3 },
+                "position": { "x": 23.2, "y": 5.3 },
+                "t": 4
+              },
+              {
+                "handleIn": { "x": 23.2, "y": 5.3 },
+                "handleOut": { "x": 23.2, "y": 5.3 },
+                "position": { "x": 23.2, "y": 5.3 },
+                "t": 8
+              }
+            ],
+            "x5": [
+              { "position": { "x": 21.8, "y": 10.6 }, "t": 0 },
+              { "position": { "x": 23.2, "y": 9.9 }, "t": 2 },
+              { "position": { "x": 23.4, "y": 9.8 }, "t": 4 },
+              { "position": { "x": 23.6, "y": 10.4 }, "t": 8 }
+            ]
+          }
+        },
+        {
+          "forkStepId": "horns-step-entry",
+          "id": "horns-switch",
+          "name": "Switch to the weak side",
+          "parentId": "horns-root",
+          "screens": [],
+          "steps": [],
+          "tracks": {
+            "ball": [
+              { "attachedTo": "o1", "t": 4 },
+              { "attachedTo": "o3", "t": 5 },
+              { "attachedTo": "o3", "t": 7 },
+              { "position": { "x": 26.4, "y": 7.5 }, "t": 8 }
+            ],
+            "o1": [{ "position": { "x": 21.5, "y": 10.5 }, "t": 7 }],
+            "o3": [
+              {
+                "handleIn": { "x": 22.5, "y": 1.8 },
+                "handleOut": { "x": 22.5, "y": 1.8 },
+                "position": { "x": 22.5, "y": 1.8 },
+                "t": 5
+              },
+              { "position": { "x": 24.4, "y": 4.6 }, "t": 7 },
+              {
+                "handleIn": { "x": 24.4, "y": 4.6 },
+                "handleOut": { "x": 24.4, "y": 4.6 },
+                "position": { "x": 24.4, "y": 4.6 },
+                "t": 8
+              }
+            ],
+            "x1": [{ "position": { "x": 22.5, "y": 9.3 }, "t": 7 }],
+            "x3": [
+              {
+                "handleIn": { "x": 23.6, "y": 2.6 },
+                "handleOut": { "x": 23.6, "y": 2.6 },
+                "position": { "x": 23.6, "y": 2.6 },
+                "t": 5
+              },
+              { "position": { "x": 25.2, "y": 5.6 }, "t": 7 },
+              {
+                "handleIn": { "x": 25.2, "y": 5.6 },
+                "handleOut": { "x": 25.2, "y": 5.6 },
+                "position": { "x": 25.2, "y": 5.6 },
+                "t": 8
+              }
+            ],
+            "x5": [{ "position": { "x": 23.6, "y": 10.4 }, "t": 8 }]
+          }
+        }
+      ],
+      "court": "fiba",
+      "players": [
+        { "id": "o1", "number": "1", "team": "offense" },
+        { "id": "o2", "number": "2", "team": "offense" },
+        { "id": "o3", "number": "3", "team": "offense" },
+        { "id": "o4", "number": "4", "team": "offense" },
+        { "id": "o5", "number": "5", "team": "offense" },
+        { "id": "x1", "number": "1", "team": "defense" },
+        { "id": "x2", "number": "2", "team": "defense" },
+        { "id": "x3", "number": "3", "team": "defense" },
+        { "id": "x4", "number": "4", "team": "defense" },
+        { "id": "x5", "number": "5", "team": "defense" }
+      ],
+      "rootBranchId": "horns-root"
+    }
+  }
+]

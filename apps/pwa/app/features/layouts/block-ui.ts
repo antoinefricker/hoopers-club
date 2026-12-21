@@ -7,6 +7,8 @@ import { GalleryEditor } from './blocks/gallery-editor';
 import { GalleryView } from './blocks/gallery-view';
 import { MarkdownEditor } from './blocks/markdown-editor';
 import { MarkdownView } from './blocks/markdown-view';
+import { PlayEditor } from './blocks/play-editor';
+import { PlayView } from './blocks/play-view';
 import { SeparatorEditor } from './blocks/separator-editor';
 import { SeparatorView } from './blocks/separator-view';
 
@@ -46,5 +48,11 @@ export const blockUi: Record<string, BlockUi> = {
     initialData: () => ({ imageIds: [] }),
     View: GalleryView,
     Editor: GalleryEditor,
+  },
+  play: {
+    label: 'Système de jeu',
+    initialData: () => ({ playId: null }),
+    View: PlayView,
+    Editor: PlayEditor,
   },
 };

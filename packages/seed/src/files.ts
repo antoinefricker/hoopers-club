@@ -1,6 +1,6 @@
 // The shape of the files in `packages/seed/data`. The export writes them, the import reads them
 // through these schemas, and every reference between records is by natural key: a scope by its
-// name, an image by its file name, a page by its path, a post, a category and a tag by their slug.
+// name, an image by its file name, a page by its path, a post, a category and a tag by their slug, a play by its title.
 import { ASSIGNABLE_ROLES, ROLES } from '@hoopers-club/core/access/types';
 import { ROUTE_KEYS } from '@hoopers-club/core/menus/types';
 import { z } from 'zod';
@@ -65,6 +65,12 @@ const blockSchema = z.discriminatedUnion('type', [
     minRole: role,
     /** File names of images of `images.json`, in display order. */
     images: z.array(text),
+  }),
+  z.strictObject({
+    type: z.literal('play'),
+    minRole: role,
+    /** The title of a play of `plays.json`: or null for a block with no play picked. */
+    play: text.nullable(),
   }),
 ]);
 export type SeedBlock = z.infer<typeof blockSchema>;
@@ -164,6 +170,22 @@ export const postsFileSchema = z.array(
 );
 export type SeedPost = z.infer<typeof postsFileSchema>[number];
 
+/**
+ * A play, by its title. The document is the stored play without the `id` and the `name`, which
+ * the server sets from the row.
+ */
+export const playsFileSchema = z.array(
+  z.strictObject({
+    title: text,
+    status: z.enum(['draft', 'published', 'withdrawn']),
+    /** The name of a scope, or null for no scope. */
+    scope: text.nullable(),
+    minRole: role,
+    document: z.record(z.string(), z.unknown()),
+  }),
+);
+export type SeedPlay = z.infer<typeof playsFileSchema>[number];
+
 export const redirectsFileSchema = z.array(z.strictObject({ from: text, page: z.string() }));
 
 /** Every file of the data folder that is JSON, by name. */
@@ -178,6 +200,7 @@ export const JSON_FILES = {
   'categories.json': taxonomyFileSchema,
   'tags.json': taxonomyFileSchema,
   'posts.json': postsFileSchema,
+  'plays.json': playsFileSchema,
   'redirects.json': redirectsFileSchema,
 } as const;
 
@@ -193,4 +216,4 @@ export type SeedFiles = Map<string, string | Buffer>;
  * `packages/core` without being here, so the plan that adds a block type cannot forget its export
  * and its import (a block that carries images needs its references turned into file names).
  */
-export const SEEDED_BLOCK_TYPES = ['markdown', 'separator', 'gallery'] as const;
+export const SEEDED_BLOCK_TYPES = ['markdown', 'separator', 'gallery', 'play'] as const;
