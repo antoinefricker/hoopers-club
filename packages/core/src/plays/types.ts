@@ -58,6 +58,8 @@ export type PlayChoices = {
 export type EditablePlay = PlayRecord &
   PlayChoices & {
     canDelete: boolean;
+    /** Whether the actor may change the scope of the play (a manager). */
+    canChangeScope: boolean;
     issues: Issue[];
   };
 

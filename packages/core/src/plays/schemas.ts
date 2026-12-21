@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ROLES } from '../access/types';
 import { MAX_TITLE_LENGTH } from '../pages/schemas';
 import { PUBLICATION_STATUSES } from '../pages/types';
+import { emptyPlayDocument } from './document';
 import { extentOf, type Play, type PlayId, validatePlay } from './engine';
 import { PlayError } from './errors';
 
@@ -87,4 +88,59 @@ export function parseUpdatePlayInput(raw: unknown): UpdatePlayInput {
   const parsed = updatePlayInputSchema.safeParse(raw);
   if (!parsed.success) throw new PlayError('invalid_input');
   return parsed.data;
+}
+
+/** Something that reads form values by name, like `FormData`. */
+export type FormValues = { get(name: string): unknown };
+
+/**
+ * Reads the play form. Text fields are strings and a blank or `none` scope is no scope. The
+ * document comes from the `data` field (JSON) when the form carries one, which is what the editor
+ * sends; without it the document is `base` (the play as stored) or an empty one, with the court
+ * and the extent of the form. A new play has no `expectedVersion`, so it reads as 1 and
+ * `createPlay` ignores it. Anything that does not match gives `invalid_input` or
+ * `invalid_document`.
+ */
+export function parsePlayForm(form: FormValues, base?: Play): UpdatePlayInput {
+  const text = (name: string) => {
+    const value = form.get(name);
+    return typeof value === 'string' ? value : '';
+  };
+  const scope = text('scope').trim();
+  const version = Number.parseInt(text('expectedVersion') || '1', 10);
+
+  const court = text('court');
+  const extent = text('extent');
+  if (
+    (court !== '' && court !== 'fiba' && court !== 'nba') ||
+    !['', 'full', 'half'].includes(extent)
+  ) {
+    throw new PlayError('invalid_input');
+  }
+
+  let data: unknown;
+  const json = text('data');
+  if (json !== '') {
+    try {
+      data = JSON.parse(json);
+    } catch {
+      throw new PlayError('invalid_document');
+    }
+  } else {
+    const start = base ?? emptyPlayDocument(court === 'nba' ? 'nba' : 'fiba');
+    data = {
+      ...start,
+      ...(court !== '' ? { court } : {}),
+      ...(extent !== '' ? { extent } : {}),
+    };
+  }
+
+  return parseUpdatePlayInput({
+    title: text('title'),
+    publicationStatus: text('publicationStatus'),
+    scopeId: scope === '' || scope === 'none' ? null : scope,
+    minRole: text('minRole'),
+    data,
+    expectedVersion: Number.isFinite(version) ? version : 0,
+  });
 }
