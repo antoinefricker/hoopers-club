@@ -42,7 +42,7 @@ An editor adds a **Système de jeu** block to a page or a post, picks one of the
 ## 2. Block in the web app (`apps/pwa`)
 
 - `features/layouts/blocks/play-view.tsx`: shows the play with the read-only player; nothing when `play` is null.
-- `features/layouts/blocks/play-editor.tsx`: a picker (`NativeSelect`) over the published plays the author may see, with the current choice kept even if it is no longer listed, and a short preview of the title. The loaders that build the layout editor pass the list (`listPublishedPlaysForViewer`).
+- `features/layouts/blocks/play-editor.tsx`: a picker (`NativeSelect`) over the published plays the author may see, with the current choice kept even if it is no longer listed, and a short preview of the title. The list comes from a small resource route, `/admin/systemes/choix` (editor role, `listPublishedPlaysForViewer`), that the picker loads with a fetcher, as the image picker loads `/admin/medias`: the page and post loaders stay untouched.
 - Register both in `block-ui.ts`; add stories (`play-view.stories.tsx`, an entry in `block-editors.stories.tsx`) and tests like the gallery.
 - Add the type to `allowedTypes` in the story fixtures.
 
