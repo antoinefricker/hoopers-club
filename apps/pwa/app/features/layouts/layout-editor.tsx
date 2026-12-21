@@ -16,7 +16,7 @@ import type { Actor } from '@hoopers-club/core/access/types';
 import { MAX_BLOCKS } from '@hoopers-club/core/layouts/constants';
 import { selectableMinRoles } from '@hoopers-club/core/layouts/rules';
 import type { EditableLayout, LayoutSubject } from '@hoopers-club/core/layouts/types';
-import { type ReactElement, useEffect, useMemo, useReducer, useRef } from 'react';
+import { type ReactElement, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import { AddBlockMenu } from './add-block-menu';
 import { BlockCard } from './block-card';
@@ -64,11 +64,31 @@ export function LayoutEditor({
   }, [state.dirty, onDirtyChange]);
 
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  // A block taken with the keyboard is dropped where it is when the person scrolls the page. The
+  // scroll the library makes itself, to keep the block in view, is not a wheel or a touch.
+  const [keyboardDrag, setKeyboardDrag] = useState(false);
+  useEffect(() => {
+    if (!keyboardDrag) return;
+    function dropOnScroll() {
+      const handle = document.activeElement as HTMLElement | null;
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ' }));
+      // The library gives the focus back to the handle once the block is dropped, a frame later.
+      requestAnimationFrame(() => requestAnimationFrame(() => handle?.blur()));
+    }
+    window.addEventListener('wheel', dropOnScroll, { passive: true });
+    window.addEventListener('touchmove', dropOnScroll, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', dropOnScroll);
+      window.removeEventListener('touchmove', dropOnScroll);
+    };
+  }, [keyboardDrag]);
+
   function onDragEnd({ active, over }: DragEndEvent) {
+    setKeyboardDrag(false);
     if (!over || active.id === over.id) return;
     const toIndex = state.blocks.findIndex((block) => block.id === over.id);
     if (toIndex !== -1) dispatch({ type: 'move', id: String(active.id), toIndex });
@@ -78,7 +98,13 @@ export function LayoutEditor({
     <div className="grid gap-4">
       <input type="hidden" name={name} value={JSON.stringify(toSaveInput(state))} />
 
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragStart={({ activatorEvent }) => setKeyboardDrag(activatorEvent.type === 'keydown')}
+        onDragEnd={onDragEnd}
+        onDragCancel={() => setKeyboardDrag(false)}
+      >
         <SortableContext
           items={state.blocks.map((block) => block.id)}
           strategy={verticalListSortingStrategy}
@@ -89,12 +115,11 @@ export function LayoutEditor({
                 key={block.id}
                 block={block}
                 index={index}
-                total={state.blocks.length}
+                instant={keyboardDrag}
                 actor={actor}
                 roles={roles}
                 onChange={(data) => dispatch({ type: 'change', id: block.id, data })}
                 onMinRole={(minRole) => dispatch({ type: 'setMinRole', id: block.id, minRole })}
-                onMove={(toIndex) => dispatch({ type: 'move', id: block.id, toIndex })}
                 onRemove={() => dispatch({ type: 'remove', id: block.id })}
               />
             ))}

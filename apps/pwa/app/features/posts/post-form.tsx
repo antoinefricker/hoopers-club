@@ -14,6 +14,7 @@ import type { PublicationStatus } from '@hoopers-club/core/pages/types';
 import { MAX_CATEGORIES_PER_POST, MAX_TAGS_PER_POST } from '@hoopers-club/core/posts/rules';
 import { MAX_EXCERPT_LENGTH } from '@hoopers-club/core/posts/schemas';
 import type { ScopeOption, TaxonomyItem } from '@hoopers-club/core/posts/types';
+import { Eye } from 'lucide-react';
 import { type FormEvent, type ReactElement, useCallback, useState } from 'react';
 import { Form, Link, useBlocker, useNavigation } from 'react-router';
 
@@ -38,10 +39,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
-import { ROLE_LABELS } from '../access/roles';
 import { ImagePicker, type PickedImage } from '../layouts/image-picker';
 import { LayoutEditor } from '../layouts/layout-editor';
-import { type PublicationState, suggestSlug } from '../pages/publication';
+import { audienceLabel, type PublicationState, suggestSlug } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
 
 /** The fields of the form, as the strings the inputs hold. */
@@ -266,14 +266,19 @@ export function PostForm({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <BackButton to="/admin/articles" />
-            <h1 className="text-3xl font-bold">
-              {mode === 'create' ? 'Nouvel article' : 'Modifier l’article'}
-            </h1>
+            <div>
+              <h1 className="text-3xl font-bold">
+                {mode === 'create' ? 'Nouvel article' : 'Modifier l’article'}
+              </h1>
+              {mode === 'edit' && <p className="text-muted-foreground">{values.title}</p>}
+            </div>
           </div>
           <div className="flex gap-2">
             {publicPath !== undefined && (
-              <Button asChild variant="outline">
-                <Link to={publicPath}>Voir l’article</Link>
+              <Button asChild variant="outline" size="icon">
+                <Link to={publicPath} aria-label="Voir l’article" title="Voir l’article">
+                  <Eye aria-hidden="true" />
+                </Link>
               </Button>
             )}
             {mode === 'edit' && canDelete && (
@@ -453,7 +458,7 @@ export function PostForm({
                     >
                       {roleOptions.map((option) => (
                         <option key={option} value={option}>
-                          {option === 'public' ? 'Public' : `${ROLE_LABELS[option]} et plus`}
+                          {audienceLabel(option)}
                         </option>
                       ))}
                     </NativeSelect>

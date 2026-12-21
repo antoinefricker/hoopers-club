@@ -27,13 +27,13 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
-import { RoleBadge } from '../access/role-badge';
-import { audienceLabel, formatDateTime, publicationState } from '../pages/publication';
+import { ROLE_LABELS } from '../access/roles';
+import { publicationState, publicationWindow } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
-import { ScopeBadge } from '../scopes/scope-badge';
 
 /** What an action answers: a message to show, as a success or as an error. */
 export type PostsActionData = { ok: boolean; message: string } | undefined;
@@ -158,8 +158,6 @@ export function PostsScreen({
             <TableRow>
               <TableHead>Titre</TableHead>
               <TableHead>État</TableHead>
-              <TableHead>Publication</TableHead>
-              <TableHead>Catégories</TableHead>
               <TableHead className="w-[180px] min-w-[180px] max-w-[180px]">Visible par</TableHead>
               <TableHead className="w-[180px] min-w-[180px] max-w-[180px]">Périmètre</TableHead>
               <TableHead className="w-px">
@@ -168,59 +166,68 @@ export function PostsScreen({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {page.posts.map((post) => (
-              <TableRow key={post.id}>
-                <TableCell>
-                  <Link
-                    to={`/admin/articles/${post.id}`}
-                    className="font-medium underline underline-offset-4"
-                  >
-                    {post.title}
-                  </Link>
-                  <p className="text-xs text-muted-foreground">/blog/{post.slug}</p>
-                </TableCell>
-                <TableCell>
-                  <PublicationBadge masculine state={publicationState(post, now)} />
-                </TableCell>
-                <TableCell>
-                  {post.publicationStartDate ? formatDateTime(post.publicationStartDate) : '—'}
-                </TableCell>
-                <TableCell>
-                  {post.categories.length === 0
-                    ? '—'
-                    : post.categories.map((category) => category.label).join(', ')}
-                </TableCell>
-                <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
-                  <RoleBadge level={post.minRole} label={audienceLabel(post.minRole)} />
-                </TableCell>
-                <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
-                  <ScopeBadge label={post.scopeLabel} />
-                </TableCell>
-                <TableCell className="w-px">
-                  <div className="flex justify-end gap-2 whitespace-nowrap">
-                    <Button asChild size="icon-sm" variant="outline">
-                      <Link
-                        to={`/admin/articles/${post.id}`}
-                        title="Modifier"
-                        aria-label={`Modifier l’article ${post.title}`}
-                      >
-                        <Pencil aria-hidden="true" />
-                      </Link>
-                    </Button>
-                    <Button asChild size="icon-sm" variant="outline">
-                      <Link
-                        to={`/blog/${post.slug}`}
-                        title="Voir"
-                        aria-label={`Voir l’article ${post.title}`}
-                      >
-                        <Eye aria-hidden="true" />
-                      </Link>
-                    </Button>
-                    {post.canDelete && <DeletePost id={post.id} title={post.title} />}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
+            {page.posts.map((post) => {
+              const state = publicationState(post, now);
+              return (
+                <TableRow key={post.id}>
+                  <TableCell>
+                    <Link
+                      to={`/admin/articles/${post.id}`}
+                      className="font-medium underline underline-offset-4"
+                    >
+                      {post.title}
+                    </Link>
+                    <p className="text-xs text-muted-foreground">/blog/{post.slug}</p>
+                  </TableCell>
+                  <TableCell>
+                    {/* A published post is the normal case: its badge is the compact one. */}
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <PublicationBadge
+                            masculine
+                            compact={state === 'published'}
+                            state={state}
+                          />
+                        </TooltipTrigger>
+                        {publicationWindow(post) && (
+                          <TooltipContent>{publicationWindow(post)}</TooltipContent>
+                        )}
+                      </Tooltip>
+                    </TooltipProvider>
+                  </TableCell>
+                  <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
+                    {post.minRole !== 'public' && ROLE_LABELS[post.minRole]}
+                  </TableCell>
+                  <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
+                    {post.scopeLabel}
+                  </TableCell>
+                  <TableCell className="w-px">
+                    <div className="flex justify-end gap-2 whitespace-nowrap">
+                      <Button asChild size="icon-sm" variant="outline">
+                        <Link
+                          to={`/admin/articles/${post.id}`}
+                          title="Modifier"
+                          aria-label={`Modifier l’article ${post.title}`}
+                        >
+                          <Pencil aria-hidden="true" />
+                        </Link>
+                      </Button>
+                      <Button asChild size="icon-sm" variant="outline">
+                        <Link
+                          to={`/blog/${post.slug}`}
+                          title="Voir"
+                          aria-label={`Voir l’article ${post.title}`}
+                        >
+                          <Eye aria-hidden="true" />
+                        </Link>
+                      </Button>
+                      {post.canDelete && <DeletePost id={post.id} title={post.title} />}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       )}

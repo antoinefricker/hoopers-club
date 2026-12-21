@@ -27,7 +27,7 @@ export const DEMO = {
    * are left out until somebody signs in.
    */
   menus: {
-    main: ['Accueil', 'Le club', 'Nos équipes', 'Blog', 'Connexion'],
+    main: ['Accueil', 'Le club', 'Nos équipes', 'Blog', 'Contact', 'Connexion'],
     footer: ['Dernière soirée', 'Contact', 'Mentions légales', 'FFBB', 'Connexion'],
   },
   /** What a member sees in the main menu besides the visitor's items. */

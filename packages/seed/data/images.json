@@ -1,6 +1,14 @@
 [
   { "file": "header.png", "altText": "Header", "minRole": "public", "scope": null },
   { "file": "hoopers-club.png", "altText": "Hoopers Club", "minRole": "public", "scope": null },
+  { "file": "photo-01.jpg", "altText": "Photo 01", "minRole": "public", "scope": null },
+  { "file": "photo-02.jpg", "altText": "Photo 02", "minRole": "public", "scope": null },
+  { "file": "photo-03.jpg", "altText": "Photo 03", "minRole": "public", "scope": null },
+  { "file": "photo-04.jpg", "altText": "Photo 04", "minRole": "public", "scope": null },
+  { "file": "photo-05.jpg", "altText": "Photo 05", "minRole": "public", "scope": null },
+  { "file": "photo-06.jpg", "altText": "Photo 06", "minRole": "public", "scope": null },
+  { "file": "photo-07.jpg", "altText": "Photo 07", "minRole": "public", "scope": null },
+  { "file": "photo-08.jpg", "altText": "Photo 08", "minRole": "public", "scope": null },
   {
     "file": "senior-feminines-1.png",
     "altText": "Senior Féminines 1",

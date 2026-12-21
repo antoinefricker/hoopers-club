@@ -30,8 +30,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/comp
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
+import { ROLE_LABELS } from '../access/roles';
 import { applyPlacement, moveEffects, PAGE_TREE, type Placement } from './page-drop';
-import { audienceLabel, publicationState, publicationWindow, scopeLabel } from './publication';
+import { publicationState, publicationWindow, scopeLabel } from './publication';
 import { PublicationBadge } from './publication-badge';
 
 /** What an action answers: a message to show, as a success or as an error. */
@@ -253,22 +254,22 @@ function PageRow({
         </div>
       </TableCell>
       <TableCell>
-        {/* A published page is the normal case: only the other states get a badge. */}
-        {state !== 'published' && (
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <PublicationBadge state={state} />
-              </TooltipTrigger>
-              {window && <TooltipContent>{window}</TooltipContent>}
-            </Tooltip>
-          </TooltipProvider>
-        )}
+        {/* A published page is the normal case: its badge is the compact one. */}
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <PublicationBadge compact={state === 'published'} state={state} />
+            </TooltipTrigger>
+            {window && <TooltipContent>{window}</TooltipContent>}
+          </Tooltip>
+        </TooltipProvider>
       </TableCell>
       <TableCell>
-        <Inheritable inherited={item.minRole === null && item.depth > 1}>
-          {audienceLabel(item.effective.minRole)}
-        </Inheritable>
+        {item.effective.minRole !== 'public' && (
+          <Inheritable inherited={item.minRole === null && item.depth > 1}>
+            {ROLE_LABELS[item.effective.minRole]}
+          </Inheritable>
+        )}
       </TableCell>
       <TableCell>
         {item.effective.scopeId !== null && (

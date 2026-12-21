@@ -93,7 +93,7 @@ describe('BlockTypesScreen', () => {
     expect(within(everyone).getByText('Tous les éditeurs')).toBeInTheDocument();
     const restricted = screen.getByRole('row', { name: /Galerie/ });
     expect(within(restricted).getByText('Jeunes')).toBeInTheDocument();
-    expect(within(restricted).getByText('Gestionnaire et plus')).toBeInTheDocument();
+    expect(within(restricted).getByText('Gestionnaire')).toBeInTheDocument();
   });
 
   it('marks a rule whose block type is no longer registered', () => {
