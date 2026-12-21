@@ -177,7 +177,7 @@ The animation engine of [phoopers](https://github.com/antoinefricker/phoopers) (
 
 ### 024 Plays: administration
 
-The library list and the play editor (court, players, keyframes, steps, screens, branches, playback) in the administration, rewritten in the project's French-only components, with the tabbed publication and access panel like pages and posts.
+The library list and the play editor (court, players, keyframes, steps, screens, branches, playback) in the administration, rewritten in the project's French-only components, with the tabbed publication and access panel like pages and posts. The detailed scope is in [plan 024](plans/024-plays-administration-12-2026.md).
 
 ### 025 Plays: public block and seed
 
