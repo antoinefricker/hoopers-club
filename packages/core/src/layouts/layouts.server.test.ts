@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import type { Actor, Assignment, Role } from '../access/types';
 import { createMemoryStorage } from '../media/memory-storage.server';
+import { emptyPlayDocument } from '../plays/document';
 import { cleanUpAfterTests } from '../test-cleanup';
 import { builtInBlocks } from './blocks';
 import { MAX_BLOCKS, MAX_MARKDOWN_LENGTH } from './constants';
@@ -22,7 +23,8 @@ import { getLayoutForEditing, getLayoutForViewer, listBlockTypeRules } from './q
 import { type BlockDefinition, blockRegistry, createBlockRegistry } from './registry';
 import type { ContentType, LayoutSubject, SaveBlock } from './types';
 
-const { layouts, layoutBlocks, layoutBlockImages, layoutBlockTypes, images, scopes, user } = schema;
+const { layouts, layoutBlocks, layoutBlockImages, layoutBlockTypes, images, plays, scopes, user } =
+  schema;
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
@@ -56,6 +58,7 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
       await cleanUpAfterTests(async () => {
         await db.delete(layouts).where(inArray(layouts.id, layoutIds));
         await db.delete(layoutBlockTypes).where(like(layoutBlockTypes.blockType, `%_${suffix}`));
+        await db.delete(plays).where(like(plays.title, `%-${suffix}`));
         await db.delete(images).where(like(images.filename, `%-${suffix}.png`));
         await db.delete(scopes).where(like(scopes.name, `%-${suffix}`));
         await db.delete(user).where(like(user.id, `%-${suffix}`));
@@ -125,6 +128,26 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
       })
       .returning();
     return image!;
+  }
+
+  async function makePlay(
+    name: string,
+    extra: Partial<typeof plays.$inferInsert> = {},
+  ): Promise<{ id: string; title: string }> {
+    const title = label(name);
+    const [created] = await db
+      .insert(plays)
+      .values({
+        title,
+        court: 'fiba',
+        extent: 'full',
+        publicationStatus: 'published',
+        minRole: 'public',
+        data: { ...emptyPlayDocument('fiba'), name: title },
+        ...extra,
+      })
+      .returning({ id: plays.id, title: plays.title });
+    return created!;
   }
 
   const nobody: LayoutSubject = { scopeId: null };
@@ -315,6 +338,63 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
           (await getLayoutForViewer(db, storage, editorB, layout.id, { scopeId: scopeB })) ?? [];
 
         expect(block?.data).toEqual({ images: [] });
+      });
+    });
+
+    describe('a play', () => {
+      const playOf = async (playId: string | null, as: Actor | null, subject = nobody) => {
+        const layout = await makeLayout([{ type: 'play', data: { playId } }]);
+        const [block] = (await getLayoutForViewer(db, storage, as, layout.id, subject)) ?? [];
+        return block;
+      };
+
+      it('resolves a published play for a visitor, with its title and document', async () => {
+        const play = await makePlay('published');
+
+        const block = await playOf(play.id, null);
+
+        expect(block?.type).toBe('play');
+        expect(block?.data).toMatchObject({ play: { id: play.id, title: play.title } });
+        const { document } = (block?.data as { play: { document: { court: string } } }).play;
+        expect(document.court).toBe('fiba');
+      });
+
+      it('resolves to no play when none is picked', async () => {
+        expect((await playOf(null, admin))?.data).toEqual({ play: null });
+      });
+
+      it('resolves to no play when it was deleted', async () => {
+        expect((await playOf(randomUUID(), admin))?.data).toEqual({ play: null });
+      });
+
+      it('hides a draft and a withdrawn play, even from an admin', async () => {
+        const draft = await makePlay('draft', { publicationStatus: 'draft' });
+        const withdrawn = await makePlay('withdrawn', { publicationStatus: 'withdrawn' });
+
+        expect((await playOf(draft.id, admin))?.data).toEqual({ play: null });
+        expect((await playOf(withdrawn.id, admin))?.data).toEqual({ play: null });
+      });
+
+      it('shows a play restricted to accounts to a signed-in viewer, not to a visitor', async () => {
+        const play = await makePlay('members', { minRole: 'viewer' });
+
+        expect((await playOf(play.id, null))?.data).toEqual({ play: null });
+        expect(await playOf(play.id, viewer)).toMatchObject({ data: { play: { id: play.id } } });
+      });
+
+      it('evaluates a play against its own scope, not the scope of the layout', async () => {
+        const scopeA = await makeScope('play-a');
+        const scopeB = await makeScope('play-b');
+        const play = await makePlay('scoped', { scopeId: scopeA, minRole: 'editor' });
+        const editorB = person('play-editor-b', on('editor', scopeB));
+        const editorA = person('play-editor-a', on('editor', scopeA));
+
+        expect((await playOf(play.id, editorB, { scopeId: scopeB }))?.data).toEqual({
+          play: null,
+        });
+        expect(await playOf(play.id, editorA, { scopeId: scopeB })).toMatchObject({
+          data: { play: { id: play.id } },
+        });
       });
     });
   });
