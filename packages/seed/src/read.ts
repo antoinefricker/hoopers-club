@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import type { z } from 'zod';
 
-import { JSON_FILES, type SeedData, type SeedFiles, type SeedPage } from './files';
+import { JSON_FILES, type SeedBlock, type SeedData, type SeedFiles, type SeedPage } from './files';
 
 /** A problem in the data folder: the message names the file and, when it can, the field. */
 export class SeedDataError extends Error {
@@ -80,6 +80,7 @@ export function parseSeed(files: SeedFiles): ParsedSeed {
     'categories.json': data['categories.json'],
     'tags.json': data['tags.json'],
     'posts.json': data['posts.json'],
+    'plays.json': data['plays.json'],
     'redirects.json': data['redirects.json'],
   } as SeedData;
 
@@ -119,6 +120,19 @@ function checkReferences(data: SeedData, files: SeedFiles) {
       scope(role.scope, `invitations.json (${invitation.email})`);
   }
 
+  const playTitles = new Set<string>();
+  for (const play of data['plays.json']) {
+    const where = `plays.json (${play.title})`;
+    if (playTitles.has(play.title)) throw new SeedDataError(`${where}: this title is used twice.`);
+    playTitles.add(play.title);
+    scope(play.scope, where);
+  }
+  const playBlock = (block: SeedBlock, where: string) => {
+    if (block.type === 'play' && block.play !== null && !playTitles.has(block.play)) {
+      throw new SeedDataError(`${where}: the play "${block.play}" is not in plays.json.`);
+    }
+  };
+
   const paths = new Set<string>();
   walkPages(data['pages.json'], (page, pagePath) => {
     const where = `pages.json (${pagePath === '' ? 'home' : pagePath})`;
@@ -131,6 +145,7 @@ function checkReferences(data: SeedData, files: SeedFiles) {
         throw new SeedDataError(`${where}: the file ${block.file} is missing.`);
       }
       if (block.type === 'gallery') for (const file of block.images) image(file, where);
+      playBlock(block, where);
     }
   });
 
@@ -158,6 +173,7 @@ function checkReferences(data: SeedData, files: SeedFiles) {
         throw new SeedDataError(`${where}: the file ${block.file} is missing.`);
       }
       if (block.type === 'gallery') for (const file of block.images) image(file, where);
+      playBlock(block, where);
     }
   }
 
