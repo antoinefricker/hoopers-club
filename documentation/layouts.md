@@ -6,12 +6,12 @@ Everything below is in `packages/core/src/layouts/` (server and rules) and `apps
 
 ## Data model
 
-| Table                 | What it holds                                                                                                                                                       |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `layouts`             | One row per layout: `content_type` (`page` or `post`), `version` (goes up by one with every save), `created_by`.                                                    |
-| `layout_blocks`       | The blocks of a layout: `type`, `position`, `min_role` (default `public`), `data` (JSONB, shaped by the block type).                                                |
-| `layout_block_images` | The images a block uses, kept in step with the block's data by `saveLayout`. Its foreign key to `images` is `restrict`: an image in use cannot be deleted.          |
-| `layout_block_types`  | The rules that say which block types may be added to a content type (see "Block type rules"). The migrations insert the three built-in types for `page` and `post`. |
+| Table                 | What it holds                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `layouts`             | One row per layout: `content_type` (`page` or `post`), `version` (goes up by one with every save), `created_by`.                                              |
+| `layout_blocks`       | The blocks of a layout: `type`, `position`, `min_role` (default `public`), `data` (JSONB, shaped by the block type).                                          |
+| `layout_block_images` | The images a block uses, kept in step with the block's data by `saveLayout`. Its foreign key to `images` is `restrict`: an image in use cannot be deleted.    |
+| `layout_block_types`  | The rules that say which block types may be added to a content type (see "Block type rules"). The migrations insert the built-in types for `page` and `post`. |
 
 The schema is in `packages/db/src/schema/layouts.ts` and in `database-diagram.mermaid`.
 
@@ -19,11 +19,12 @@ The schema is in `packages/db/src/schema/layouts.ts` and in `database-diagram.me
 
 A block type is a `BlockDefinition` in the registry of core (`registry.ts`): `type`, `label`, `dataSchema` (Zod), `initialData()`, `imageIds(data)` (the images the block uses) and an optional `resolve(data, context)` that turns the stored data into what a viewer receives.
 
-| Type        | Stored data              | What a viewer receives                                                                     |
-| ----------- | ------------------------ | ------------------------------------------------------------------------------------------ |
-| `markdown`  | `{ markdown: string }`   | The same. At most 20 000 characters. Sanitized when rendered (see "Markdown").             |
-| `separator` | `{}`                     | The same.                                                                                  |
-| `gallery`   | `{ imageIds: string[] }` | `{ images: ViewImage[] }`: the images the viewer may see, in order. At most 24, each once. |
+| Type        | Stored data                  | What a viewer receives                                                                                                                                                  |
+| ----------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `markdown`  | `{ markdown: string }`       | The same. At most 20 000 characters. Sanitized when rendered (see "Markdown").                                                                                          |
+| `separator` | `{}`                         | The same.                                                                                                                                                               |
+| `gallery`   | `{ imageIds: string[] }`     | `{ images: ViewImage[] }`: the images the viewer may see, in order. At most 24, each once.                                                                              |
+| `play`      | `{ playId: string \| null }` | `{ play: { id, title, document } \| null }`: the play when it is published and the viewer may see it, otherwise `null` (nothing is rendered). See [plays.md](plays.md). |
 
 Limits are in `constants.ts`: 50 blocks per layout, 20 000 characters of markdown, 24 images per gallery.
 
