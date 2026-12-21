@@ -1,0 +1,118 @@
+import { ChevronsLeft, ChevronsRight, Pause, Play } from 'lucide-react';
+
+import { Button } from '~/components/ui/button';
+import { Slider } from '~/components/ui/slider';
+
+import {
+  adjacentStep,
+  sliderMax,
+  snapToGrid,
+  stepMarks,
+  TIME_GRID_S,
+  TRANSPORT_ROW_HEIGHT_PX,
+} from './transport-math';
+import { usePlayPauseShortcut } from './use-play-pause-shortcut';
+import { usePlaybackContext } from './use-playback-context';
+import { usePlaybackTimeContext } from './use-playback-time-context';
+
+const seconds = new Intl.NumberFormat('fr-FR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+/** The time as a person reads it: « 2,5 s ». */
+export const formatSeconds = (t: number): string => `${seconds.format(t)} s`;
+
+/**
+ * The play and pause button, the buttons that jump to the previous and the next step, and the
+ * scrubber with a dot at each step. Pressing Space plays and pauses, as the button does.
+ */
+export function PlaybackTransport() {
+  const { timeline, end, currentTimeRef, isPlaying, play, pause, seek } = usePlaybackContext();
+  const togglePlayback = isPlaying ? pause : play;
+  // Beside the button it mirrors, so the key and the click cannot come to mean different things.
+  usePlayPauseShortcut(togglePlayback);
+  const { displayTime } = usePlaybackTimeContext();
+  const max = sliderMax(end);
+
+  // The clock's seek() does not pause; stopping playback on any manual move is the transport's job.
+  const scrubTo = (time: number) => {
+    pause();
+    // The playhead lands on the grid too: a time read off it is one a person can say.
+    seek(snapToGrid(time));
+  };
+
+  // Read the live ref, not displayTime: the thumb's value lags by up to a tenth of a second,
+  // and a step inside that window would be skipped or repeated.
+  const jump = (direction: 1 | -1) => {
+    const next = adjacentStep(currentTimeRef.current, timeline.steps, direction, end);
+    if (next !== undefined) scrubTo(next);
+  };
+
+  // Only the steps the playhead can reach: a dot past the end would sit outside the track.
+  const marks = stepMarks(timeline.steps).filter(({ value }) => value <= max);
+
+  return (
+    <div
+      data-testid="transport-row"
+      className="flex items-center gap-3"
+      style={{ minHeight: TRANSPORT_ROW_HEIGHT_PX }}
+    >
+      <div className="flex shrink-0 items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={() => jump(-1)}
+          aria-label="Étape précédente"
+        >
+          <ChevronsLeft aria-hidden="true" />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          onClick={togglePlayback}
+          aria-keyshortcuts="Space"
+          aria-label={isPlaying ? 'Pause' : 'Lecture'}
+        >
+          {isPlaying ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={() => jump(1)}
+          aria-label="Étape suivante"
+        >
+          <ChevronsRight aria-hidden="true" />
+        </Button>
+      </div>
+      <div className="relative min-w-0 flex-1">
+        {/* The dots show where the steps are. They are drawn behind the thumb and carry no name:
+            the caption over the court names the step the playhead has reached. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2">
+          {marks.map(({ value }) => (
+            <span
+              key={value}
+              data-testid="step-mark"
+              className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/40"
+              style={{ left: `${max === 0 ? 0 : (value / max) * 100}%` }}
+            />
+          ))}
+        </div>
+        <Slider
+          min={0}
+          max={max}
+          step={TIME_GRID_S}
+          value={[Math.min(Math.max(displayTime, 0), max)]}
+          // Straight to the grid, never to a step: the step buttons are how to land on one.
+          onValueChange={([time]) => scrubTo(time ?? 0)}
+          thumbLabels={['Position de lecture']}
+        />
+      </div>
+      <span className="w-14 shrink-0 text-right text-sm text-muted-foreground tabular-nums">
+        {formatSeconds(displayTime)}
+      </span>
+    </div>
+  );
+}
