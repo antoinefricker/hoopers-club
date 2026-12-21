@@ -64,6 +64,10 @@ describe('PlayForm', () => {
     renderForm();
 
     expect(screen.getByRole('heading', { name: 'Modifier le système' })).toBeInTheDocument();
+    // The saved title sits under the heading.
+    expect(
+      screen.getByRole('heading', { name: 'Modifier le système' }).nextElementSibling,
+    ).toHaveTextContent('Horns');
     expect(screen.getByRole('tab', { name: 'Système' })).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByLabelText('Titre', { selector: 'input' })).toHaveValue('Horns');
     expect(screen.getByRole('img', { name: /Schéma du système/ })).toBeVisible();
@@ -147,10 +151,10 @@ describe('PlayForm', () => {
       values: { ...existing, minRole: 'editor' },
     });
     expect(options(screen.getByLabelText('Visible par'))).toEqual([
-      'Membre et plus',
-      'Lecteur et plus',
+      'Membre',
+      'Lecteur',
       'Public',
-      'Éditeur et plus',
+      'Éditeur',
     ]);
   });
 

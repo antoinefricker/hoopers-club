@@ -56,9 +56,9 @@ export function scopeLabel(scopeId: string | null, names: ReadonlyMap<string, st
   return scopeId === null ? 'Aucun périmètre' : (names.get(scopeId) ?? 'Périmètre supprimé');
 }
 
-/** The audience of a page: "Public" for everyone, else the role needed. */
+/** The audience of a page: "Public" for everyone, else the name of the role needed. */
 export function audienceLabel(minRole: Role): string {
-  return minRole === 'public' ? 'Public' : `${ROLE_LABELS[minRole]} et plus`;
+  return minRole === 'public' ? 'Public' : ROLE_LABELS[minRole];
 }
 
 const dateTime = new Intl.DateTimeFormat('fr-FR', {

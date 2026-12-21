@@ -2,7 +2,7 @@ import { atLeast, highestRole } from '@hoopers-club/core/access/rules';
 import { redirect } from 'react-router';
 
 import { AccountPage } from '~/features/account/account-page';
-import { accountPageData } from '~/lib/account.server';
+import { accountAction, accountPageData } from '~/lib/account.server';
 import { requireAccess } from '~/lib/session.server';
 
 import type { Route } from './+types/compte';
@@ -22,6 +22,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   return accountPageData(access, request);
 }
 
-export default function Account({ loaderData }: Route.ComponentProps) {
-  return <AccountPage {...loaderData} />;
+export async function action({ request }: Route.ActionArgs) {
+  return accountAction(await requireAccess(request), request);
+}
+
+export default function Account({ loaderData, actionData }: Route.ComponentProps) {
+  return <AccountPage {...loaderData} result={actionData} />;
 }

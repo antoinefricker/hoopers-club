@@ -1,9 +1,21 @@
+import { MAX_BIO_LENGTH } from '@hoopers-club/core/access/schemas';
 import { type FormEvent, useRef, useState } from 'react';
-import { useRevalidator } from 'react-router';
+import { useFetcher, useRevalidator } from 'react-router';
 
+import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '~/components/ui/dialog';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
+import { Textarea } from '~/components/ui/textarea';
 import { authErrorMessage, MIN_PASSWORD_LENGTH } from '~/features/auth/auth-errors';
 import { type ActionResult, useActionToast } from '~/hooks/use-action-toast';
 import { authClient } from '~/lib/auth.client';
@@ -11,16 +23,32 @@ import { authClient } from '~/lib/auth.client';
 /** What a form tells the user after it was sent, shown in a toast. */
 type Feedback = ActionResult | null;
 
-/** Changes the name shown in the administration. */
-export function NameForm({ name }: { name: string }) {
+/**
+ * Changes the name shown in the administration, and the bio when `bio` is given (the bio is saved
+ * by the route, which answers in `fetcher.data`). The `children` sit between the fields and the
+ * save button, so that the button closes the block that holds them.
+ */
+export function NameForm({
+  name,
+  bio,
+  children,
+}: {
+  name: string;
+  bio?: string;
+  children?: React.ReactNode;
+}) {
   const revalidator = useRevalidator();
+  const bioFetcher = useFetcher<ActionResult>();
+  useActionToast(bioFetcher.data);
   const [feedback, setFeedback] = useState<Feedback>(null);
   useActionToast(feedback);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const newName = String(new FormData(event.currentTarget).get('name')).trim();
+    const data = new FormData(event.currentTarget);
+    const newName = String(data.get('name')).trim();
+    const newBio = String(data.get('bio') ?? '').trim();
     setPending(true);
     setFeedback(null);
 
@@ -32,13 +60,18 @@ export function NameForm({ name }: { name: string }) {
       return;
     }
     setFeedback({ ok: true, message: 'Votre nom a été enregistré.' });
+    if (bio !== undefined && newBio !== bio.trim()) {
+      await bioFetcher.submit({ intent: 'save-bio', bio: newBio }, { method: 'post' });
+    }
     await revalidator.revalidate();
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4">
-      <div className="grid gap-2">
-        <Label htmlFor="account-name">Nom</Label>
+    // One field per row, then on a 12-column grid from `lg`: the name takes 6 columns of the first
+    // row. The `children` place themselves on that grid.
+    <form onSubmit={onSubmit} className="grid gap-4 lg:grid-cols-12">
+      <div className="grid gap-2 lg:col-span-6 lg:row-start-1">
+        <Label htmlFor="account-name">Nom affiché</Label>
         <Input
           id="account-name"
           name="name"
@@ -48,26 +81,52 @@ export function NameForm({ name }: { name: string }) {
           maxLength={100}
         />
       </div>
-      <Button type="submit" disabled={pending} className="w-fit">
-        Enregistrer le nom
+      {children}
+      {bio !== undefined && (
+        <div className="grid gap-2 lg:col-span-12 lg:row-start-2">
+          <Label htmlFor="account-bio">Bio</Label>
+          <Textarea
+            id="account-bio"
+            name="bio"
+            defaultValue={bio}
+            maxLength={MAX_BIO_LENGTH}
+            recommendedLength={MAX_BIO_LENGTH}
+            showCount
+          />
+        </div>
+      )}
+      <Button
+        type="submit"
+        disabled={pending}
+        className="order-last w-fit lg:order-none lg:col-span-12"
+      >
+        Enregistrer
       </Button>
     </form>
   );
 }
 
 /**
- * Asks to change the email address. Two confirmations follow, by email: one from the current
- * address, then one from the new address. The answer is the same whether or not the new
- * address already has an account.
+ * Shows the current address and, after it, the button that opens the change of address in a
+ * dialog. Two confirmations follow, by email: one from the current address, then one from the new
+ * address. The answer is the same whether or not the new address already has an account.
+ *
+ * What the request answers is told in the dialog: the page behind cannot be read while it is open.
  */
 export function EmailForm({ email }: { email: string }) {
-  const form = useRef<HTMLFormElement>(null);
+  const [open, setOpen] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
-  useActionToast(feedback);
   const [pending, setPending] = useState(false);
+
+  function onOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) setFeedback(null);
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // The dialog is rendered inside the name form: its submit must not reach that form.
+    event.stopPropagation();
     const newEmail = String(new FormData(event.currentTarget).get('email')).trim().toLowerCase();
 
     if (newEmail === email.toLowerCase()) {
@@ -87,7 +146,6 @@ export function EmailForm({ email }: { email: string }) {
       setFeedback({ ok: false, message: authErrorMessage(error) });
       return;
     }
-    form.current?.reset();
     setFeedback({
       ok: true,
       message: `Si le changement est possible, un email a été envoyé à ${email} : cliquez sur le lien qu’il contient pour approuver le changement. Un second email sera ensuite envoyé à la nouvelle adresse, et l’adresse de votre compte ne changera qu’après cette seconde confirmation.`,
@@ -95,15 +153,59 @@ export function EmailForm({ email }: { email: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} ref={form} className="grid gap-4">
+    <div className="grid gap-4 lg:grid-cols-2 lg:items-end">
       <div className="grid gap-2">
-        <Label htmlFor="account-email">Nouvelle adresse email</Label>
-        <Input id="account-email" name="email" type="email" autoComplete="email" required />
+        <Label htmlFor="account-current-email">Email</Label>
+        <Input id="account-current-email" type="email" value={email} disabled readOnly />
       </div>
-      <Button type="submit" disabled={pending} className="w-fit">
-        Changer d’adresse
-      </Button>
-    </form>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogTrigger asChild>
+          <Button type="button" variant="outline" className="w-fit">
+            Changer d’adresse
+          </Button>
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Changer d’adresse email</DialogTitle>
+            <DialogDescription>
+              Le changement demande deux confirmations par email, pour protéger votre compte.
+            </DialogDescription>
+          </DialogHeader>
+          {feedback?.ok ? (
+            <>
+              <Alert variant="success">
+                <AlertDescription>{feedback.message}</AlertDescription>
+              </Alert>
+              <DialogFooter>
+                <Button type="button" onClick={() => onOpenChange(false)}>
+                  Fermer
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <form onSubmit={onSubmit} className="grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="account-email">Nouvelle adresse email</Label>
+                <Input id="account-email" name="email" type="email" autoComplete="email" required />
+              </div>
+              {feedback && (
+                <Alert variant="destructive">
+                  <AlertDescription>{feedback.message}</AlertDescription>
+                </Alert>
+              )}
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                  Annuler
+                </Button>
+                <Button type="submit" disabled={pending}>
+                  Envoyer la demande
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 

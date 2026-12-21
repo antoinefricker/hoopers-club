@@ -1,5 +1,5 @@
 {
-  "id": "3470c035-af12-47b7-ba4e-583fc62f29e0",
+  "id": "fc0a6a99-6c08-46fd-ab25-fe77c13afab7",
   "prevId": "995c81d8-f015-4cb3-b954-1d01fa632207",
   "version": "7",
   "dialect": "postgresql",
@@ -718,6 +718,12 @@
         },
         "image": {
           "name": "image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bio": {
+          "name": "bio",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -2004,191 +2010,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.plays": {
-      "name": "plays",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "court": {
-          "name": "court",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "extent": {
-          "name": "extent",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "schema_version": {
-          "name": "schema_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "data": {
-          "name": "data",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "publication_status": {
-          "name": "publication_status",
-          "type": "publication_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'draft'"
-        },
-        "scope_id": {
-          "name": "scope_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "min_role": {
-          "name": "min_role",
-          "type": "min_role",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'public'"
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "plays_scope_id_idx": {
-          "name": "plays_scope_id_idx",
-          "columns": [
-            {
-              "expression": "scope_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "plays_library_idx": {
-          "name": "plays_library_idx",
-          "columns": [
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "plays_scope_id_scopes_id_fk": {
-          "name": "plays_scope_id_scopes_id_fk",
-          "tableFrom": "plays",
-          "tableTo": "scopes",
-          "columnsFrom": [
-            "scope_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "plays_created_by_user_id_fk": {
-          "name": "plays_created_by_user_id_fk",
-          "tableFrom": "plays",
-          "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "plays_version_positive": {
-          "name": "plays_version_positive",
-          "value": "\"plays\".\"version\" > 0"
-        },
-        "plays_schema_version_positive": {
-          "name": "plays_schema_version_positive",
-          "value": "\"plays\".\"schema_version\" > 0"
-        },
-        "plays_court_valid": {
-          "name": "plays_court_valid",
-          "value": "\"plays\".\"court\" IN ('fiba', 'nba')"
-        },
-        "plays_extent_valid": {
-          "name": "plays_extent_valid",
-          "value": "\"plays\".\"extent\" IN ('full', 'half')"
-        },
-        "plays_title_not_blank": {
-          "name": "plays_title_not_blank",
-          "value": "char_length(btrim(\"plays\".\"title\")) > 0"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.categories": {

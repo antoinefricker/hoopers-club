@@ -41,7 +41,7 @@ Read in `documentation/backlog.md` before starting: no open item concerns plays.
 
 ## 2. Schema `packages/db/src/schema/plays.ts`
 
-- Table `plays` and migration `0014_plays.sql`, exported from the schema index.
+- Table `plays` and migration `0015_plays.sql`, exported from the schema index.
 - Checks on court, extent, title, version and schema version; indexes on `scope_id` and on the library order.
 - `documentation/database-diagram.mermaid` updated.
 - Tests in `plays.test.ts` for the defaults and each constraint.

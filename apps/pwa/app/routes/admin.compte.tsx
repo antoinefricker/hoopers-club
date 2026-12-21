@@ -1,5 +1,5 @@
 import { AccountPage } from '~/features/account/account-page';
-import { accountPageData } from '~/lib/account.server';
+import { accountAction, accountPageData } from '~/lib/account.server';
 import { requireRole } from '~/lib/session.server';
 
 import type { Route } from './+types/admin.compte';
@@ -14,6 +14,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   return accountPageData(await requireRole(request, 'editor'), request);
 }
 
-export default function AdminAccount({ loaderData }: Route.ComponentProps) {
-  return <AccountPage {...loaderData} embedded />;
+export async function action({ request }: Route.ActionArgs) {
+  return accountAction(await requireRole(request, 'editor'), request);
+}
+
+export default function AdminAccount({ loaderData, actionData }: Route.ComponentProps) {
+  return <AccountPage {...loaderData} result={actionData} embedded />;
 }

@@ -76,7 +76,7 @@ function renderScreen({
 const row = (title: string) => screen.getByRole('row', { name: new RegExp(title) });
 
 describe('PostsScreen', () => {
-  it('lists each post with its address, its state, its categories, its audience and its scope', () => {
+  it('lists each post with its address, its state, its audience and its scope', () => {
     renderScreen({
       posts: [
         item({
@@ -93,11 +93,31 @@ describe('PostsScreen', () => {
 
     const line = within(row('Victoire des U13'));
     expect(line.getByText('/blog/victoire-u13')).toBeInTheDocument();
-    expect(line.getByText('Publié')).toBeInTheDocument();
-    expect(line.getByText('01/12/2026 11:00')).toBeInTheDocument();
-    expect(line.getByText('Communiqués, Matchs')).toBeInTheDocument();
-    expect(line.getByText('Membre et plus')).toBeInTheDocument();
+    // A published post gets the compact badge: the label is only for screen readers.
+    expect(line.getByText('Publié')).toHaveClass('sr-only');
+    expect(line.queryByText('01/12/2026 11:00')).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Publication' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Catégories' })).not.toBeInTheDocument();
+    expect(line.queryByText('Communiqués, Matchs')).not.toBeInTheDocument();
+    expect(line.getByText('Membre')).toBeInTheDocument();
     expect(line.getByText('Jeunes')).toBeInTheDocument();
+  });
+
+  it('shows nothing for a public audience, no scope or a published state, and the scope as plain text otherwise', () => {
+    renderScreen({
+      posts: [
+        item({ id: '1', title: 'Alpha', minRole: 'public', scopeLabel: null }),
+        item({ id: '2', title: 'Bravo', minRole: 'member', scopeLabel: 'Jeunes' }),
+      ],
+    });
+
+    const alpha = within(row('Alpha'));
+    expect(alpha.queryByText('Public')).not.toBeInTheDocument();
+    expect(alpha.queryByText('Aucun périmètre')).not.toBeInTheDocument();
+    const scope = within(row('Bravo')).getByText('Jeunes');
+    expect(scope.closest('[data-slot="badge"]')).toBeNull();
+    const audience = within(row('Bravo')).getByText('Membre');
+    expect(audience.closest('[data-slot="badge"]')).toBeNull();
   });
 
   it('tells draft, withdrawn, scheduled and expired posts apart, with masculine labels', () => {
@@ -114,8 +134,24 @@ describe('PostsScreen', () => {
     expect(within(row('Bravo')).getByText('Retiré')).toBeInTheDocument();
     expect(within(row('Charlie')).getByText('Programmé')).toBeInTheDocument();
     expect(within(row('Delta')).getByText('Expiré')).toBeInTheDocument();
-    // No start date yet: a dash, as for no category.
-    expect(within(row('Alpha')).getAllByText('—')).toHaveLength(2);
+  });
+
+  it('tells the publication dates in a tooltip on the status badge', async () => {
+    renderScreen({
+      posts: [
+        item({
+          title: 'Alpha',
+          publicationStartDate: new Date('2026-12-01T10:00:00Z'),
+          publicationEndDate: new Date('2027-01-01T10:00:00Z'),
+        }),
+      ],
+    });
+
+    await userEvent.hover(within(row('Alpha')).getByText('Publié'));
+
+    expect(
+      (await screen.findAllByText('Du 01/12/2026 11:00 au 01/01/2027 11:00')).length,
+    ).toBeGreaterThan(0);
   });
 
   it('keeps the actions column to the minimum, with a hidden header label', () => {

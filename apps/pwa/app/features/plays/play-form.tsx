@@ -27,8 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
-import { ROLE_LABELS } from '../access/roles';
-import type { PublicationState } from '../pages/publication';
+import { audienceLabel, type PublicationState } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
 import { EditorContextProvider } from './editor/editor-context-provider';
 import { PlayEditor } from './editor/play-editor';
@@ -167,9 +166,12 @@ function PlayFormBody({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <BackButton to="/admin/systemes" />
-            <h1 className="text-3xl font-bold">
-              {mode === 'create' ? 'Nouveau système' : 'Modifier le système'}
-            </h1>
+            <div>
+              <h1 className="text-3xl font-bold">
+                {mode === 'create' ? 'Nouveau système' : 'Modifier le système'}
+              </h1>
+              {mode === 'edit' && <p className="text-muted-foreground">{values.title}</p>}
+            </div>
           </div>
           <div className="flex gap-2">
             {mode === 'edit' && canDelete && (
@@ -284,7 +286,7 @@ function PlayFormBody({
                     >
                       {roleOptions.map((option) => (
                         <option key={option} value={option}>
-                          {option === 'public' ? 'Public' : `${ROLE_LABELS[option]} et plus`}
+                          {audienceLabel(option)}
                         </option>
                       ))}
                     </NativeSelect>

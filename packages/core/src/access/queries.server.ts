@@ -3,11 +3,13 @@ import {
   and,
   asc,
   count,
+  desc,
   eq,
   exists,
   ilike,
   inArray,
   isNull,
+  lte,
   or,
   type SQL,
   sql,
@@ -15,7 +17,14 @@ import {
 
 import { canInviteWith, canManageInvitation, roleRank } from './rules';
 import { hashToken } from './tokens';
-import type { Actor, AssignableRole, Assignment } from './types';
+import {
+  type Actor,
+  type AssignableRole,
+  type Assignment,
+  defaultSortDirection,
+  type InvitationSort,
+  type SortDirection,
+} from './types';
 
 const {
   user,
@@ -63,6 +72,9 @@ export type UserSummary = {
   assignments: AssignmentDetails[];
 };
 
+/** A user with their bio, for the screens that edit it. */
+export type UserDetails = UserSummary & { bio: string | null };
+
 async function assignmentsOf(db: Executor, userIds: string[]) {
   if (userIds.length === 0) return new Map<string, AssignmentDetails[]>();
 
@@ -76,8 +88,14 @@ async function assignmentsOf(db: Executor, userIds: string[]) {
     })
     .from(roleAssignments)
     .leftJoin(scopes, eq(scopes.id, roleAssignments.scopeId))
-    .where(inArray(roleAssignments.userId, userIds))
-    .orderBy(asc(roleAssignments.role), asc(scopes.label));
+    .where(inArray(roleAssignments.userId, userIds));
+  // Highest role first; at the same role, a global assignment above a scoped one, then by scope label.
+  rows.sort(
+    (a, b) =>
+      roleRank(b.role) - roleRank(a.role) ||
+      Number(a.scopeId !== null) - Number(b.scopeId !== null) ||
+      (a.scopeLabel ?? '').localeCompare(b.scopeLabel ?? '', 'fr'),
+  );
 
   const byUser = new Map<string, AssignmentDetails[]>();
   for (const { userId, ...assignment } of rows) {
@@ -87,9 +105,15 @@ async function assignmentsOf(db: Executor, userIds: string[]) {
 }
 
 /** One user with their assignments, or null. */
-export async function getUser(db: Executor, userId: string): Promise<UserSummary | null> {
+export async function getUser(db: Executor, userId: string): Promise<UserDetails | null> {
   const [found] = await db
-    .select({ id: user.id, name: user.name, email: user.email, createdAt: user.createdAt })
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      bio: user.bio,
+      createdAt: user.createdAt,
+    })
     .from(user)
     .where(eq(user.id, userId));
   if (!found) return null;
@@ -273,6 +297,15 @@ export async function countAdmins(db: Executor): Promise<number> {
   return counted?.total ?? 0;
 }
 
+/** Whether the user is the only global admin left. */
+export async function isLastAdmin(db: Executor, userId: string): Promise<boolean> {
+  const held = await getAssignments(db, userId);
+  if (!held.some((assignment) => assignment.role === 'admin' && assignment.scopeId === null)) {
+    return false;
+  }
+  return (await countAdmins(db)) <= 1;
+}
+
 /** One role an invitation gives, with the label of its scope for display. */
 export type InvitationAssignmentDetails = Assignment & { scopeLabel: string | null };
 
@@ -347,6 +380,19 @@ function withStatus(
   };
 }
 
+/** The `order by` of the list: a missing sender goes last, whatever the direction. */
+function invitationOrder(sort: InvitationSort = 'expiration', direction?: SortDirection) {
+  const column =
+    sort === 'email'
+      ? sql`lower(${invitations.email})`
+      : sort === 'inviter'
+        ? sql`lower(${user.name})`
+        : sql`${invitations.expiresAt}`;
+  return (direction ?? defaultSortDirection(sort)) === 'asc'
+    ? sql`${column} asc nulls last`
+    : sql`${column} desc nulls last`;
+}
+
 export type ListInvitationsOptions = {
   /** Matches the email, partially and whatever the case. */
   query?: string;
@@ -354,6 +400,10 @@ export type ListInvitationsOptions = {
   role?: AssignableRole;
   /** Keeps the invitations that give a role on this scope id, or a global one with `'global'`. */
   scope?: string;
+  /** The column to sort by. Latest expiry first by default. */
+  sort?: InvitationSort;
+  /** Defaults to the natural one of the column: see `defaultSortDirection`. */
+  direction?: SortDirection;
   /** 1-based. */
   page?: number;
   pageSize?: number;
@@ -369,7 +419,8 @@ export type InvitationsPage = {
 };
 
 /**
- * The invitations that are not accepted yet and that this user may manage, oldest first and paged:
+ * The invitations that are not accepted yet and that this user may manage, by default latest expiry first
+ * (so the newest or the most recently resent first), and paged:
  * a global manager sees them all, a scoped manager the ones they sent and the ones on their scopes.
  * What a person may manage is decided by the access rules, not by SQL, so the rows are filtered
  * before they are paged.
@@ -397,7 +448,7 @@ export async function listInvitations(
         query ? ilike(invitations.email, likePattern(query)) : undefined,
       ),
     )
-    .orderBy(asc(invitations.createdAt));
+    .orderBy(invitationOrder(options.sort, options.direction), desc(invitations.createdAt));
   const assignmentsById = await invitationAssignmentsOf(
     db,
     rows.map((row) => row.id),
@@ -427,6 +478,46 @@ export async function listInvitations(
     page,
     pageSize,
   };
+}
+
+/**
+ * The ids of the expired invitations this actor may manage, over every page and whatever the
+ * search or the filters of the list. An expired invitation still holds its address until it is
+ * resent or deleted.
+ */
+export async function expiredInvitationIdsManagedBy(
+  db: Executor,
+  actor: Actor,
+  now = new Date(),
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: invitations.id, invitedBy: invitations.invitedBy })
+    .from(invitations)
+    .where(and(isNull(invitations.acceptedAt), lte(invitations.expiresAt, now)));
+  const assignmentsById = await invitationAssignmentsOf(
+    db,
+    rows.map((row) => row.id),
+  );
+  return rows
+    .filter(
+      (row) =>
+        canManageInvitation(actor, {
+          invitedBy: row.invitedBy,
+          assignments: assignmentsById.get(row.id) ?? [],
+        }).allowed,
+    )
+    .map((row) => row.id);
+}
+
+/** How many expired invitations this user may delete at once. */
+export async function countExpiredInvitations(
+  db: Executor,
+  actorId: string,
+  now = new Date(),
+): Promise<number> {
+  const actor = await getActor(db, actorId);
+  if (!actor) return 0;
+  return (await expiredInvitationIdsManagedBy(db, actor, now)).length;
 }
 
 /**

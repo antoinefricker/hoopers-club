@@ -25,7 +25,7 @@ test.describe('sign in with a password', () => {
 
     await expect(page).toHaveURL(/\/compte$/);
     await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
-    await expect(page.getByText(account.email)).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(account.email);
 
     await page.getByRole('button', { name: 'Se déconnecter' }).click();
     await expect(page).toHaveURL(/\/auth\/connexion$/);
@@ -42,7 +42,7 @@ test.describe('sign in with a password', () => {
     await page.goto('/auth/connexion');
     await signInWithPassword(page, email, password);
 
-    await expect(page.getByRole('main').getByText(email, { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(email);
   });
 
   test('a wrong password shows a French error', async ({ page, account }) => {
@@ -90,7 +90,7 @@ test.describe('sign in with a one-time password', () => {
     await page.getByRole('button', { name: 'Se connecter' }).click();
 
     await expect(page).toHaveURL(/\/compte$/);
-    await expect(page.getByText(account.email)).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(account.email);
   });
 
   test('a wrong code shows a French error', async ({ page, account }) => {

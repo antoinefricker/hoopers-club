@@ -17,15 +17,25 @@
       {
         "type": "gallery",
         "minRole": "public",
-        "images": [
-          "soiree-conviviale.png",
-          "senior-masculins-1.png",
-          "senior-feminines-1.png",
-          "u13-masculins.png"
-        ]
+        "images": ["photo-01.jpg", "photo-02.jpg", "photo-03.jpg", "photo-04.jpg", "photo-05.jpg"]
       },
       { "type": "separator", "minRole": "public" },
-      { "type": "markdown", "minRole": "public", "file": "content/home/3.md" }
+      { "type": "markdown", "minRole": "public", "file": "content/home/3.md" },
+      {
+        "type": "gallery",
+        "minRole": "public",
+        "images": ["photo-06.jpg", "photo-07.jpg", "photo-08.jpg"]
+      },
+      { "type": "separator", "minRole": "public" },
+      { "type": "markdown", "minRole": "public", "file": "content/home/6.md" },
+      {
+        "type": "gallery",
+        "minRole": "public",
+        "images": ["senior-masculins-1.png", "senior-feminines-1.png", "u13-masculins.png"]
+      },
+      { "type": "markdown", "minRole": "public", "file": "content/home/8.md" },
+      { "type": "separator", "minRole": "public" },
+      { "type": "markdown", "minRole": "public", "file": "content/home/10.md" }
     ],
     "children": []
   },

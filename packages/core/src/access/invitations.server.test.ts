@@ -13,10 +13,12 @@ import {
   deleteUser,
   INVITATION_VALIDITY_DAYS,
   resendInvitation,
+  revokeExpiredInvitations,
   revokeInvitation,
   updateInvitationAssignments,
 } from './mutations.server';
 import {
+  countExpiredInvitations,
   findInvitationByToken,
   getAssignments,
   getInvitationAssignments,
@@ -293,6 +295,80 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       expect(await codeOf(revokeInvitation(db, editor, own.id))).toBe('insufficient_role');
       expect(await rowOf(elsewhere.id)).toBeDefined();
       expect(await rowOf(plain.id)).toBeDefined();
+    });
+  });
+
+  describe('revokeExpiredInvitations', () => {
+    const past = new Date('2026-01-01T00:00:00Z');
+
+    it('deletes the expired invitations only, and counts them', async () => {
+      const admin = await createUser('rx-admin', [global('admin')]);
+      const old = await createInvitation(
+        db,
+        admin,
+        { email: email('rx-old'), assignments: [] },
+        past,
+      );
+      const fresh = await invite(admin, 'rx-fresh');
+      const accepted = await createInvitation(
+        db,
+        admin,
+        { email: email('rx-done'), assignments: [] },
+        past,
+      );
+      await db
+        .update(invitations)
+        .set({ acceptedAt: new Date('2026-01-02T00:00:00Z') })
+        .where(eq(invitations.id, accepted.id));
+
+      expect(await countExpiredInvitations(db, admin)).toBeGreaterThanOrEqual(1);
+      const deleted = await revokeExpiredInvitations(db, admin);
+
+      expect(deleted).toBeGreaterThanOrEqual(1);
+      expect(await rowOf(old.id)).toBeUndefined();
+      expect(await rowOf(fresh.id)).toBeDefined();
+      expect(await rowOf(accepted.id)).toBeDefined();
+      expect(await countExpiredInvitations(db, admin)).toBe(0);
+    });
+
+    it('only deletes the expired invitations the actor may manage', async () => {
+      const scopeA = await createTestScope('ry-a');
+      const scopeB = await createTestScope('ry-b');
+      const admin = await createUser('ry-admin', [global('admin')]);
+      const scoped = await createUser('ry-scoped', [on('manager', scopeA)]);
+      const own = await createInvitation(
+        db,
+        scoped,
+        { email: email('ry-own'), assignments: [on('editor', scopeA)] },
+        past,
+      );
+      const elsewhere = await createInvitation(
+        db,
+        admin,
+        { email: email('ry-else'), assignments: [on('editor', scopeB)] },
+        past,
+      );
+
+      expect(await countExpiredInvitations(db, scoped)).toBe(1);
+      expect(await revokeExpiredInvitations(db, scoped)).toBe(1);
+
+      expect(await rowOf(own.id)).toBeUndefined();
+      expect(await rowOf(elsewhere.id)).toBeDefined();
+    });
+
+    it('keeps an invitation that is resent before the delete', async () => {
+      const admin = await createUser('rz-admin', [global('admin')]);
+      const created = await createInvitation(
+        db,
+        admin,
+        { email: email('rz-one'), assignments: [] },
+        past,
+      );
+      await resendInvitation(db, admin, created.id);
+
+      await revokeExpiredInvitations(db, admin);
+
+      expect(await rowOf(created.id)).toBeDefined();
     });
   });
 
@@ -578,7 +654,7 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       expect(await listInvitations(db, 'nobody')).toMatchObject({ invitations: [], total: 0 });
     });
 
-    it('pages the invitations a manager may manage, oldest first, counting only those', async () => {
+    it('pages the invitations a manager may manage, latest expiry first, counting only those', async () => {
       const scopeA = await createTestScope('pg-a');
       const scopeB = await createTestScope('pg-b');
       const scoped = await createUser('pg-scoped', [on('manager', scopeA)]);
@@ -603,8 +679,43 @@ describe.skipIf(!process.env.DATABASE_URL)('invitations (database)', () => {
       const second = await listInvitations(db, scoped, { now, page: 2, pageSize: 2 });
 
       expect(first).toMatchObject({ total: 3, page: 1, pageSize: 2 });
-      expect(first.invitations.map((item) => item.email)).toEqual([email('pg-1'), email('pg-2')]);
-      expect(second.invitations.map((item) => item.email)).toEqual([email('pg-3')]);
+      expect(first.invitations.map((item) => item.email)).toEqual([email('pg-3'), email('pg-2')]);
+      expect(second.invitations.map((item) => item.email)).toEqual([email('pg-1')]);
+    });
+
+    it('sorts by address, by sender or by expiry, in both directions', async () => {
+      const admin = await createUser('so-admin', [global('admin')]);
+      const zoe = await createUser('so-zoe', [global('admin')]);
+      const now = new Date('2026-12-10T00:00:00Z');
+      await createInvitation(db, admin, { email: email('so-b'), assignments: [] }, now);
+      await createInvitation(
+        db,
+        zoe,
+        { email: email('so-a'), assignments: [] },
+        new Date(now.getTime() + 1000),
+      );
+      await createInvitation(
+        db,
+        admin,
+        { email: email('so-c'), assignments: [] },
+        new Date(now.getTime() + 2000),
+      );
+      const [a, b, c] = [email('so-a'), email('so-b'), email('so-c')];
+      // Other tests leave invitations behind: keep the three of this one.
+      const emails = async (options: ListInvitationsOptions) =>
+        (
+          await listInvitations(db, admin, { now, pageSize: 1000, query: suffix, ...options })
+        ).invitations
+          .map((item) => item.email)
+          .filter((address) => [a, b, c].includes(address));
+
+      expect(await emails({})).toEqual([c, a, b]);
+      expect(await emails({ sort: 'expiration', direction: 'asc' })).toEqual([b, a, c]);
+      expect(await emails({ sort: 'email' })).toEqual([a, b, c]);
+      expect(await emails({ sort: 'email', direction: 'desc' })).toEqual([c, b, a]);
+      // so-admin sent b and c (the later one first, by creation), so-zoe sent a.
+      expect(await emails({ sort: 'inviter' })).toEqual([c, b, a]);
+      expect(await emails({ sort: 'inviter', direction: 'desc' })).toEqual([a, c, b]);
     });
 
     it('filters by email, by role and by scope, the role and the scope on the same assignment', async () => {

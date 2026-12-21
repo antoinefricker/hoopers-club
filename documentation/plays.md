@@ -17,7 +17,7 @@ The sample `horns` (`packages/core/src/plays/samples/horns.ts`) is a complete pl
 
 ## Data model
 
-Table `plays` (`packages/db/src/schema/plays.ts`, migration `0014_plays.sql`, in `database-diagram.mermaid`).
+Table `plays` (`packages/db/src/schema/plays.ts`, migration `0015_plays.sql`, in `database-diagram.mermaid`).
 
 | Column                                   | Meaning                                                                                                                     |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -81,7 +81,7 @@ A page or a post shows a play through a **layout block** of type `play` ([layout
 - **A viewer receives** `{ play: { id, title, document } | null }`. The block is resolved when the page is read, so a play that is edited, unpublished or deleted changes on the page without saving it. `null` renders nothing.
 - **Who sees it** is decided by the play, not by the page: `getPlayForViewer` applies `canViewPublishedPlay` to the play's own scope and audience. A person who may read the page but not the play gets an empty block. The scope of the play is not compared with the scope of the page when the page is saved: the worst case is an empty block, nothing leaks. (The gallery has the same question for images, still open in the [backlog](backlog.md).)
 - **The editor** is a select of the published plays the author may see, loaded from `/admin/systemes/choix`. A saved choice that is no longer listed stays selected, labelled « Système non publié ou indisponible », so saving the page does not drop it silently.
-- **Enabling.** The block type is enabled for pages and posts by the migration `0015_play_block_type.sql`; an admin can restrict it by scope or role in « Types de blocs ».
+- **Enabling.** The block type is enabled for pages and posts by the migration `0016_play_block_type.sql`; an admin can restrict it by scope or role in « Types de blocs ».
 
 ## Demo data
 

@@ -1,6 +1,6 @@
 {
-  "id": "6fabb264-c58e-4843-995a-0d1979bdf087",
-  "prevId": "3470c035-af12-47b7-ba4e-583fc62f29e0",
+  "id": "e1e06c0b-6cb7-4fcb-b553-e77d6a59e550",
+  "prevId": "fc0a6a99-6c08-46fd-ab25-fe77c13afab7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -47,9 +47,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "invitation_assignments_scope_id_idx": {
           "name": "invitation_assignments_scope_id_idx",
@@ -62,49 +62,49 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "invitation_assignments_invitation_id_invitations_id_fk": {
           "name": "invitation_assignments_invitation_id_invitations_id_fk",
           "tableFrom": "invitation_assignments",
+          "tableTo": "invitations",
           "columnsFrom": [
             "invitation_id"
           ],
-          "tableTo": "invitations",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "invitation_assignments_scope_id_scopes_id_fk": {
           "name": "invitation_assignments_scope_id_scopes_id_fk",
           "tableFrom": "invitation_assignments",
+          "tableTo": "scopes",
           "columnsFrom": [
             "scope_id"
           ],
-          "tableTo": "scopes",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "invitation_assignments_invitation_role_scope_unique": {
           "name": "invitation_assignments_invitation_role_scope_unique",
+          "nullsNotDistinct": true,
           "columns": [
             "invitation_id",
             "role",
             "scope_id"
-          ],
-          "nullsNotDistinct": true
+          ]
         }
       },
       "policies": {},
@@ -177,35 +177,35 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"invitations\".\"accepted_at\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "invitations_invited_by_user_id_fk": {
           "name": "invitations_invited_by_user_id_fk",
           "tableFrom": "invitations",
+          "tableTo": "user",
           "columnsFrom": [
             "invited_by"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "invitations_token_hash_unique": {
           "name": "invitations_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -268,9 +268,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "role_assignments_scope_id_idx": {
           "name": "role_assignments_scope_id_idx",
@@ -283,62 +283,62 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "role_assignments_user_id_user_id_fk": {
           "name": "role_assignments_user_id_user_id_fk",
           "tableFrom": "role_assignments",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "role_assignments_scope_id_scopes_id_fk": {
           "name": "role_assignments_scope_id_scopes_id_fk",
           "tableFrom": "role_assignments",
+          "tableTo": "scopes",
           "columnsFrom": [
             "scope_id"
           ],
-          "tableTo": "scopes",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "role_assignments_created_by_user_id_fk": {
           "name": "role_assignments_created_by_user_id_fk",
           "tableFrom": "role_assignments",
+          "tableTo": "user",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "role_assignments_user_role_scope_unique": {
           "name": "role_assignments_user_role_scope_unique",
+          "nullsNotDistinct": true,
           "columns": [
             "user_id",
             "role",
             "scope_id"
-          ],
-          "nullsNotDistinct": true
+          ]
         }
       },
       "policies": {},
@@ -387,30 +387,30 @@
           "columns": [
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "scopes_label_lower_unique": {
           "name": "scopes_label_lower_unique",
           "columns": [
             {
               "expression": "lower(\"label\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -516,24 +516,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -577,10 +577,10 @@
       "uniqueConstraints": {
         "rate_limit_key_unique": {
           "name": "rate_limit_key_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -653,34 +653,34 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "session_user_id_user_id_fk": {
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "session_token_unique": {
           "name": "session_token_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -722,6 +722,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "bio": {
+          "name": "bio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -743,10 +749,10 @@
       "uniqueConstraints": {
         "user_email_unique": {
           "name": "user_email_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "email"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -808,9 +814,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -849,37 +855,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "layout_block_images_block_id_layout_blocks_id_fk": {
           "name": "layout_block_images_block_id_layout_blocks_id_fk",
           "tableFrom": "layout_block_images",
+          "tableTo": "layout_blocks",
           "columnsFrom": [
             "block_id"
           ],
-          "tableTo": "layout_blocks",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "layout_block_images_image_id_images_id_fk": {
           "name": "layout_block_images_image_id_images_id_fk",
           "tableFrom": "layout_block_images",
+          "tableTo": "images",
           "columnsFrom": [
             "image_id"
           ],
-          "tableTo": "images",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -946,37 +952,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "layout_block_types_scope_id_scopes_id_fk": {
           "name": "layout_block_types_scope_id_scopes_id_fk",
           "tableFrom": "layout_block_types",
+          "tableTo": "scopes",
           "columnsFrom": [
             "scope_id"
           ],
-          "tableTo": "scopes",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "layout_block_types_rule_unique": {
           "name": "layout_block_types_rule_unique",
+          "nullsNotDistinct": true,
           "columns": [
             "content_type",
             "block_type",
             "scope_id",
             "min_role_to_add"
-          ],
-          "nullsNotDistinct": true
+          ]
         }
       },
       "policies": {},
@@ -1065,24 +1071,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "layout_blocks_layout_id_layouts_id_fk": {
           "name": "layout_blocks_layout_id_layouts_id_fk",
           "tableFrom": "layout_blocks",
+          "tableTo": "layouts",
           "columnsFrom": [
             "layout_id"
           ],
-          "tableTo": "layouts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1147,15 +1153,15 @@
         "layouts_created_by_user_id_fk": {
           "name": "layouts_created_by_user_id_fk",
           "tableFrom": "layouts",
+          "tableTo": "user",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1256,9 +1262,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "images_created_at_idx": {
           "name": "images_created_at_idx",
@@ -1271,37 +1277,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "images_scope_id_scopes_id_fk": {
           "name": "images_scope_id_scopes_id_fk",
           "tableFrom": "images",
+          "tableTo": "scopes",
           "columnsFrom": [
             "scope_id"
           ],
-          "tableTo": "scopes",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "images_created_by_user_id_fk": {
           "name": "images_created_by_user_id_fk",
           "tableFrom": "images",
+          "tableTo": "user",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1407,9 +1413,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "menu_items_parent_id_idx": {
           "name": "menu_items_parent_id_idx",
@@ -1422,9 +1428,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "menu_items_page_id_idx": {
           "name": "menu_items_page_id_idx",
@@ -1437,9 +1443,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "menu_items_post_id_idx": {
           "name": "menu_items_post_id_idx",
@@ -1452,63 +1458,63 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "menu_items_menu_id_menus_id_fk": {
           "name": "menu_items_menu_id_menus_id_fk",
           "tableFrom": "menu_items",
+          "tableTo": "menus",
           "columnsFrom": [
             "menu_id"
           ],
-          "tableTo": "menus",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "menu_items_parent_id_menu_items_id_fk": {
           "name": "menu_items_parent_id_menu_items_id_fk",
           "tableFrom": "menu_items",
+          "tableTo": "menu_items",
           "columnsFrom": [
             "parent_id"
           ],
-          "tableTo": "menu_items",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "menu_items_page_id_pages_id_fk": {
           "name": "menu_items_page_id_pages_id_fk",
           "tableFrom": "menu_items",
+          "tableTo": "pages",
           "columnsFrom": [
             "page_id"
           ],
-          "tableTo": "pages",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "menu_items_post_id_posts_id_fk": {
           "name": "menu_items_post_id_posts_id_fk",
           "tableFrom": "menu_items",
+          "tableTo": "posts",
           "columnsFrom": [
             "post_id"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1593,25 +1599,25 @@
         "menus_updated_by_user_id_fk": {
           "name": "menus_updated_by_user_id_fk",
           "tableFrom": "menus",
+          "tableTo": "user",
           "columnsFrom": [
             "updated_by"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "menus_key_unique": {
           "name": "menus_key_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1773,9 +1779,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "pages_scope_id_idx": {
           "name": "pages_scope_id_idx",
@@ -1788,9 +1794,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "pages_seo_image_id_idx": {
           "name": "pages_seo_image_id_idx",
@@ -1803,101 +1809,101 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "pages_layout_id_layouts_id_fk": {
           "name": "pages_layout_id_layouts_id_fk",
           "tableFrom": "pages",
+          "tableTo": "layouts",
           "columnsFrom": [
             "layout_id"
           ],
-          "tableTo": "layouts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "pages_parent_id_pages_id_fk": {
           "name": "pages_parent_id_pages_id_fk",
           "tableFrom": "pages",
+          "tableTo": "pages",
           "columnsFrom": [
             "parent_id"
           ],
-          "tableTo": "pages",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "pages_scope_id_scopes_id_fk": {
           "name": "pages_scope_id_scopes_id_fk",
           "tableFrom": "pages",
+          "tableTo": "scopes",
           "columnsFrom": [
             "scope_id"
           ],
-          "tableTo": "scopes",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "pages_seo_image_id_images_id_fk": {
           "name": "pages_seo_image_id_images_id_fk",
           "tableFrom": "pages",
+          "tableTo": "images",
           "columnsFrom": [
             "seo_image_id"
           ],
-          "tableTo": "images",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "pages_created_by_user_id_fk": {
           "name": "pages_created_by_user_id_fk",
           "tableFrom": "pages",
+          "tableTo": "user",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "pages_layout_id_unique": {
           "name": "pages_layout_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "layout_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "pages_path_unique": {
           "name": "pages_path_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "path"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "pages_parent_id_slug_unique": {
           "name": "pages_parent_id_slug_unique",
+          "nullsNotDistinct": true,
           "columns": [
             "parent_id",
             "slug"
-          ],
-          "nullsNotDistinct": true
+          ]
         }
       },
       "policies": {},
@@ -1972,34 +1978,34 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "redirects_page_id_pages_id_fk": {
           "name": "redirects_page_id_pages_id_fk",
           "tableFrom": "redirects",
+          "tableTo": "pages",
           "columnsFrom": [
             "page_id"
           ],
-          "tableTo": "pages",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "redirects_from_path_unique": {
           "name": "redirects_from_path_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "from_path"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2110,9 +2116,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "plays_library_idx": {
           "name": "plays_library_idx",
@@ -2131,37 +2137,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "plays_scope_id_scopes_id_fk": {
           "name": "plays_scope_id_scopes_id_fk",
           "tableFrom": "plays",
+          "tableTo": "scopes",
           "columnsFrom": [
             "scope_id"
           ],
-          "tableTo": "scopes",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "plays_created_by_user_id_fk": {
           "name": "plays_created_by_user_id_fk",
           "tableFrom": "plays",
+          "tableTo": "user",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2228,15 +2234,15 @@
           "columns": [
             {
               "expression": "lower(\"label\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2244,10 +2250,10 @@
       "uniqueConstraints": {
         "categories_slug_unique": {
           "name": "categories_slug_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "slug"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2283,37 +2289,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "post_categories_post_id_posts_id_fk": {
           "name": "post_categories_post_id_posts_id_fk",
           "tableFrom": "post_categories",
+          "tableTo": "posts",
           "columnsFrom": [
             "post_id"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "post_categories_category_id_categories_id_fk": {
           "name": "post_categories_category_id_categories_id_fk",
           "tableFrom": "post_categories",
+          "tableTo": "categories",
           "columnsFrom": [
             "category_id"
           ],
-          "tableTo": "categories",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2359,37 +2365,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "post_tags_post_id_posts_id_fk": {
           "name": "post_tags_post_id_posts_id_fk",
           "tableFrom": "post_tags",
+          "tableTo": "posts",
           "columnsFrom": [
             "post_id"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "post_tags_tag_id_tags_id_fk": {
           "name": "post_tags_tag_id_tags_id_fk",
           "tableFrom": "post_tags",
+          "tableTo": "tags",
           "columnsFrom": [
             "tag_id"
           ],
-          "tableTo": "tags",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2533,9 +2539,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "posts_seo_image_id_idx": {
           "name": "posts_seo_image_id_idx",
@@ -2548,9 +2554,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "posts_feed_idx": {
           "name": "posts_feed_idx",
@@ -2569,80 +2575,80 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "posts_layout_id_layouts_id_fk": {
           "name": "posts_layout_id_layouts_id_fk",
           "tableFrom": "posts",
+          "tableTo": "layouts",
           "columnsFrom": [
             "layout_id"
           ],
-          "tableTo": "layouts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "posts_scope_id_scopes_id_fk": {
           "name": "posts_scope_id_scopes_id_fk",
           "tableFrom": "posts",
+          "tableTo": "scopes",
           "columnsFrom": [
             "scope_id"
           ],
-          "tableTo": "scopes",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "posts_seo_image_id_images_id_fk": {
           "name": "posts_seo_image_id_images_id_fk",
           "tableFrom": "posts",
+          "tableTo": "images",
           "columnsFrom": [
             "seo_image_id"
           ],
-          "tableTo": "images",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "posts_created_by_user_id_fk": {
           "name": "posts_created_by_user_id_fk",
           "tableFrom": "posts",
+          "tableTo": "user",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "posts_layout_id_unique": {
           "name": "posts_layout_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "layout_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "posts_slug_unique": {
           "name": "posts_slug_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "slug"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2703,15 +2709,15 @@
           "columns": [
             {
               "expression": "lower(\"label\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2719,10 +2725,10 @@
       "uniqueConstraints": {
         "tags_slug_unique": {
           "name": "tags_slug_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "slug"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2789,41 +2795,41 @@
         "site_settings_header_image_id_images_id_fk": {
           "name": "site_settings_header_image_id_images_id_fk",
           "tableFrom": "site_settings",
+          "tableTo": "images",
           "columnsFrom": [
             "header_image_id"
           ],
-          "tableTo": "images",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "site_settings_header_logo_id_images_id_fk": {
           "name": "site_settings_header_logo_id_images_id_fk",
           "tableFrom": "site_settings",
+          "tableTo": "images",
           "columnsFrom": [
             "header_logo_id"
           ],
-          "tableTo": "images",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "site_settings_updated_by_user_id_fk": {
           "name": "site_settings_updated_by_user_id_fk",
           "tableFrom": "site_settings",
+          "tableTo": "user",
           "columnsFrom": [
             "updated_by"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2912,10 +2918,10 @@
     }
   },
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

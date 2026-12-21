@@ -10,6 +10,28 @@ export const MAX_PASSWORD_LENGTH = 128;
 /** The most assignments one invitation can carry. */
 export const MAX_INVITATION_ASSIGNMENTS = 10;
 
+/** The most characters a display name can have. */
+export const MAX_NAME_LENGTH = 100;
+
+/** The display name of a user: trimmed, and never empty. */
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .min(1, { error: 'Saisissez un nom.' })
+  .max(MAX_NAME_LENGTH, {
+    error: `Le nom ne peut pas dépasser ${MAX_NAME_LENGTH} caractères.`,
+  });
+
+/** The most characters a bio can have. */
+export const MAX_BIO_LENGTH = 140;
+
+/** The bio of a user: trimmed, and empty means none. */
+export const bioSchema = z
+  .string()
+  .trim()
+  .max(MAX_BIO_LENGTH, { error: `La bio ne peut pas dépasser ${MAX_BIO_LENGTH} caractères.` })
+  .transform((value) => (value === '' ? null : value));
+
 const ADMIN_IS_GLOBAL = 'Le rôle administrateur est toujours global.';
 
 /** A role on a scope, or globally when `scopeId` is null. */

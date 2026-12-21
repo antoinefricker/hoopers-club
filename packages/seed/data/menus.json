@@ -39,6 +39,7 @@
       ]
     },
     { "label": "Blog", "target": { "type": "route", "route": "blog" }, "children": [] },
+    { "label": "Contact", "target": { "type": "page", "page": "contact" }, "children": [] },
     {
       "label": "Espace membres",
       "target": { "type": "page", "page": "espace-membres" },

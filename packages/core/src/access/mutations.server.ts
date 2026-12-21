@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { type Database, schema } from '@hoopers-club/db';
-import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 
 import {
   AccessError,
@@ -12,14 +12,17 @@ import {
 import {
   countAdmins,
   type Executor,
+  expiredInvitationIdsManagedBy,
   getActor,
   getAssignments,
   getInvitationAssignments,
+  isLastAdmin,
   senderCanStillInvite,
 } from './queries.server';
 import {
   canAssign,
   canDeleteUser,
+  canEditProfile,
   canInviteWith,
   canManageInvitation,
   canManageScopes,
@@ -27,6 +30,8 @@ import {
 } from './rules';
 import {
   acceptInvitationSchema,
+  bioSchema,
+  displayNameSchema,
   invitationSchema,
   scopeInputSchema,
   updateInvitationAssignmentsSchema,
@@ -316,6 +321,53 @@ export async function deleteUser(db: Database, actorId: string, targetId: string
   });
 }
 
+/**
+ * Writes the name and the bio of a user, the ones that are given. The rules decide: see
+ * `canEditProfile`. An empty bio clears it. The input is checked here and a `ZodError` tells why
+ * not.
+ */
+export async function updateProfile(
+  db: Database,
+  actorId: string,
+  targetId: string,
+  input: { name?: unknown; bio?: unknown },
+) {
+  const changes: { name?: string; bio?: string | null } = {};
+  if (input.name !== undefined) changes.name = displayNameSchema.parse(input.name);
+  if (input.bio !== undefined) changes.bio = bioSchema.parse(input.bio);
+
+  await db.transaction(async (tx) => {
+    const actor = await requireActor(tx, actorId);
+    const target = await requireActor(tx, targetId);
+
+    const decision = canEditProfile(actor, target);
+    if (!decision.allowed) throw new AccessError(decision.reason);
+
+    if (Object.keys(changes).length === 0) return;
+    await tx.update(user).set(changes).where(eq(user.id, targetId));
+  });
+}
+
+/** Writes the bio of a user alone: see `updateProfile`. */
+export async function updateBio(db: Database, actorId: string, targetId: string, bio: unknown) {
+  await updateProfile(db, actorId, targetId, { bio });
+}
+
+/**
+ * Deletes the account of the user themselves, for good, with the same effects as `deleteUser`.
+ * Anyone may, except the last global admin: the site must keep one.
+ */
+export async function deleteOwnAccount(db: Database, userId: string) {
+  await db.transaction(async (tx) => {
+    await lockAdmins(tx);
+    await requireActor(tx, userId);
+
+    if (await isLastAdmin(tx, userId)) throw new AccessError('last_admin');
+
+    await tx.delete(user).where(eq(user.id, userId));
+  });
+}
+
 // --- Invitations ----------------------------------------------------------------------------
 
 export type CreatedInvitation = {
@@ -486,6 +538,34 @@ export async function revokeInvitation(db: Database, actorId: string, invitation
   await db.transaction(async (tx) => {
     const invitation = await loadManagedInvitation(tx, actorId, invitationId);
     await tx.delete(invitations).where(eq(invitations.id, invitation.id));
+  });
+}
+
+/**
+ * Deletes the expired invitations the actor may manage (see `canManageInvitation`) and answers how
+ * many were deleted. An invitation resent or accepted in the meantime is no longer expired and is
+ * kept.
+ */
+export async function revokeExpiredInvitations(
+  db: Database,
+  actorId: string,
+  now = new Date(),
+): Promise<number> {
+  return db.transaction(async (tx) => {
+    const actor = await requireActor(tx, actorId);
+    const ids = await expiredInvitationIdsManagedBy(tx, actor, now);
+    if (ids.length === 0) return 0;
+    const deleted = await tx
+      .delete(invitations)
+      .where(
+        and(
+          inArray(invitations.id, ids),
+          isNull(invitations.acceptedAt),
+          lte(invitations.expiresAt, now),
+        ),
+      )
+      .returning({ id: invitations.id });
+    return deleted.length;
   });
 }
 

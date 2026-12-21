@@ -76,7 +76,7 @@ describe('PlaysScreen', () => {
     expect(line.getByText('FIBA · Demi-terrain')).toBeInTheDocument();
     expect(line.getByText('Publié')).toBeInTheDocument();
     expect(line.getByText('01/12/2026 11:30')).toBeInTheDocument();
-    expect(line.getByText('Membre et plus')).toBeInTheDocument();
+    expect(line.getByText('Membre')).toBeInTheDocument();
     expect(line.getByText('Jeunes')).toBeInTheDocument();
   });
 
