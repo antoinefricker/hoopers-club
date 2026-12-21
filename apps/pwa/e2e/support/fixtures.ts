@@ -115,6 +115,10 @@ async function deletePostsOf(database: Database, runId: string) {
 }
 
 /** Deletes the images whose alternative text carries the run id: rows first, then the files. */
+async function deletePlaysOf(database: Database, runId: string) {
+  await database.pool.query('delete from plays where title like $1', [`%${runId}%`]);
+}
+
 async function deleteImagesOf(database: Database, runId: string) {
   // The header of the site keeps its images alive, so it lets go of the ones of this test first.
   await database.pool.query(
@@ -179,6 +183,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
     // Posts and pages first: they hold their layouts, and the images that their blocks use.
     await deletePostsOf(database, runId);
+    await deletePlaysOf(database, runId);
     await deletePagesOf(database, runId);
     // Images next: a scope cannot be deleted while an image is on it.
     await deleteImagesOf(database, runId);

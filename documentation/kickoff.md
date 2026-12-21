@@ -60,13 +60,13 @@ hoopers-club/
 │   │   │   │   ├── auth.connexion.tsx, auth.deconnexion.ts, auth.invitation.$token.tsx, auth.reinitialiser-mot-de-passe.tsx
 │   │   │   │   ├── compte.tsx                ← account page of the signed-in user (editors and above are sent to admin.compte.tsx)
 │   │   │   │   ├── admin.tsx, admin._index.tsx, admin.utilisateurs._index.tsx, admin.utilisateurs.$id.tsx, admin.invitations.tsx, admin.perimetres.tsx, admin.compte.tsx
-│   │   │   │   ├── admin.pages._index.tsx, admin.pages.nouvelle.tsx, admin.pages.$id.tsx, admin.types-de-blocs.tsx
+│   │   │   │   ├── admin.pages._index.tsx, admin.pages.nouvelle.tsx, admin.pages.$id.tsx, admin.systemes._index.tsx, admin.systemes.nouveau.tsx, admin.systemes.$id.tsx, admin.systemes.choix.tsx, admin.types-de-blocs.tsx
 │   │   │   │   ├── admin.*.tsx               ← pages, articles, categories, menus, …
 │   │   │   │   ├── api.auth.$.ts             ← Better Auth handler
 │   │   │   │   ├── api.push.subscribe.ts     ← push subscription
 │   │   │   │   └── sitemap[.]xml.ts, rss[.]xml.ts, healthz.ts   ← resource routes
 │   │   │   ├── features/                 ← UI per domain: components, form schemas
-│   │   │   │   └── access/ account/ admin/ auth/ invitations/ scopes/ users/ layouts/ pages/ posts/ menus/ media/ push/
+│   │   │   │   └── access/ account/ admin/ auth/ invitations/ scopes/ users/ layouts/ pages/ posts/ menus/ media/ plays/ push/
 │   │   │   ├── components/ui/            ← shadcn/ui and cross-feature UI
 │   │   │   ├── emails/                   ← React Email templates (French)
 │   │   │   ├── lib/                      ← auth.server.ts, auth.client.ts, session.server.ts, safe-redirect.ts, password.server.ts, rate-limit.server.ts, env.server.ts, mail.server.ts, storage.server.ts, logger.server.ts
@@ -80,7 +80,7 @@ hoopers-club/
 ├── packages/
 │   ├── db/                               ← Drizzle schema, migrations, drizzle.config.ts, seed
 │   ├── core/                             ← framework-agnostic domain modules, shared by pwa and worker
-│   │   └── access/ pages/ posts/ menus/ media/ push/ ffbb/
+│   │   └── access/ pages/ posts/ menus/ media/ plays/ push/ ffbb/
 │   │       └── queries.server.ts, mutations.server.ts, schemas.ts, types.ts   (access also has rules.ts, errors.ts, tokens.ts)
 │   └── config/                           ← tsconfig, eslint, prettier
 ├── documentation/
@@ -131,7 +131,7 @@ It also includes an administration area.
 
 The product is French only: the interface and the content are in French. There is no i18n library, no locale in URLs and no `hreflang`, and validation messages, authentication errors and email templates are written in French.
 
-The first release covers layouts, access, pages, posts (with push notifications), menus and media. The FFBB module (calendar synchronization) is planned for a later release.
+The first release covers layouts, access, pages, posts (with push notifications), menus, media and plays. The FFBB module (calendar synchronization) is planned for a later release.
 
 # Main modules
 
@@ -144,6 +144,7 @@ Each block defines a specific content type; here is a non-exhaustive list:
 - text formatted in markdown
 - separator
 - image gallery
+- a play (an animated basketball system, see the Plays module)
 - …
 
 Each Layout instance is defined by the content type (Post, Page, etc.) that "carries" it. To define which blocks may appear for a given content type, the administrator has an association area. The system must allow additional modules to create new blocks, which will be configured in this area.
@@ -353,3 +354,16 @@ The Media module is a library of images used by `seoImage` fields and by layout 
 - an image that a block uses cannot be deleted, and cannot be made more restricted than the least restricted block that uses it; the refusal says how many blocks use it
 - `seoImage` and the banner and logo of the site header must be public images, and an image that a page or the header uses as such cannot be restricted or deleted
 - every image is addressed as `/medias/:id/:variant`: a public image redirects to the CDN, a restricted one to a presigned URL valid for 60 seconds after the rank check, with `401` for a visitor, `403` for a signed-in user whose rank is too low and `404` for an unknown id or variant; the routes, the limits and the error codes are described in [media-routes.md](media-routes.md)
+
+## 7. Plays module
+
+The Plays module holds the basketball plays (« systèmes de jeu ») that coaches draw and show: a court, players, a ball, and their movements over time, with steps, screens and variants.
+
+- a play is one document stored as JSON, with a title, a status (`draft`, `published`, `withdrawn`), an optional scope and a minimum role (« Visible par »); it has no owner, and `createdBy` is only the trace of its author
+- the animation engine is pure TypeScript shared by the server (validation on save) and the browser (editor and player); a play with problems can be kept as a draft but not published
+- access follows the posts, without dates: `editor` on the scope creates and edits, `manager` publishes and deletes, and a published play is read by whoever its audience reaches
+- the administration has a library list and a drawing editor with a timeline, in « Systèmes de jeu »; saving is the save of the form, with the version check of the other modules
+- a layout block of type `play` shows a published play with its player on a page or a post; the block stores only the id, and the viewer receives the play only if they may see it
+- the interface is French only, and the code of the editor comes from the phoopers project, ported without its accounts and storage
+
+The reference, with the document, the rules, the editor and the block, is [plays.md](plays.md).

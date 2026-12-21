@@ -7,6 +7,7 @@
 - [Pages](pages.md): the page tree, scope and role inheritance, publication, redirects, public answers and SEO.
 - [Posts](posts.md): posts, categories and tags, the public blog, the RSS feed and the sitemap.
 - [Menus](menus.md): the two menus of the public site, who edits them, the targets, who sees which item and the editor.
+- [Plays](plays.md): the play document and its engine, who may edit and read a play, the editor, the `play` block and the demo data.
 - [Media routes](media-routes.md): how images are served and managed, with the status codes and examples.
 - [Resources](resources.md)
 - [Implementation plans](plans/index.md): one detailed plan per roadmap item, written just before implementation.

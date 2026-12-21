@@ -5,6 +5,7 @@ import { type BlockEditorProps } from '../block-ui';
 import { editorActor, sampleMarkdown } from '../story-fixtures';
 import { GalleryEditor } from './gallery-editor';
 import { MarkdownEditor } from './markdown-editor';
+import { PlayEditor } from './play-editor';
 import { SeparatorEditor } from './separator-editor';
 
 /** Keeps the data in state, as the layout editor does, so that a story can be edited. */
@@ -51,4 +52,9 @@ export const Separator: Story = {
  */
 export const Gallery: Story = {
   args: { Editor: GalleryEditor, initial: { imageIds: [] }, blockMinRole: 'viewer' },
+};
+
+/** The list of plays comes from `/admin/systemes/choix`, which Storybook does not serve: the select stays disabled. */
+export const Play: Story = {
+  args: { Editor: PlayEditor, initial: { playId: null }, blockMinRole: 'public' },
 };

@@ -13,6 +13,7 @@ import { uploadImage } from '@hoopers-club/core/media/mutations.server';
 import type { ImageStorage } from '@hoopers-club/core/media/storage.server';
 import { saveMenu } from '@hoopers-club/core/menus/mutations.server';
 import { createPage } from '@hoopers-club/core/pages/mutations.server';
+import { createPlay } from '@hoopers-club/core/plays/mutations.server';
 import { createCategory, createPost, createTag } from '@hoopers-club/core/posts/mutations.server';
 import { updateSiteSettings } from '@hoopers-club/core/site/mutations.server';
 import { type Database, schema } from '@hoopers-club/db';
@@ -23,7 +24,7 @@ import type { SeedBlock, SeedMenuItem, SeedPage } from './files';
 import { type ParsedSeed, SeedDataError, walkPages } from './read';
 
 export type ImportResult =
-  | { status: 'imported'; pages: number; posts: number; images: number }
+  | { status: 'imported'; pages: number; posts: number; images: number; plays: number }
   | { status: 'skipped'; reason: string };
 
 /**
@@ -101,6 +102,19 @@ export async function runImport(
     headerLogoId: imageOf(site.headerLogo),
   });
 
+  // Plays, before the pages whose blocks show them.
+  const playId = new Map<string, string>();
+  for (const play of data['plays.json']) {
+    const created = await createPlay(db, actor, {
+      title: play.title,
+      publicationStatus: play.status,
+      scopeId: scopeOf(play.scope),
+      minRole: play.minRole,
+      data: play.document,
+    });
+    playId.set(play.title, created.id);
+  }
+
   // Pages, parents first.
   const pageId = new Map<string, string>();
   const blockOf = (block: SeedBlock) => ({
@@ -112,7 +126,9 @@ export async function runImport(
         ? { markdown: files.get(block.file) as string }
         : block.type === 'gallery'
           ? { imageIds: block.images.map((file) => imageId.get(file)!) }
-          : {},
+          : block.type === 'play'
+            ? { playId: block.play === null ? null : playId.get(block.play)! }
+            : {},
   });
   const createTree = async (pages: readonly SeedPage[], parentId: string | null) => {
     for (const page of pages) {
@@ -240,5 +256,6 @@ export async function runImport(
     pages: pageCount,
     posts: data['posts.json'].length,
     images: data['images.json'].length,
+    plays: data['plays.json'].length,
   };
 }

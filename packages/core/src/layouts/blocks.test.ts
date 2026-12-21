@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { galleryBlock } from './blocks/gallery';
 import { markdownBlock } from './blocks/markdown';
+import { playBlock } from './blocks/play';
 import { separatorBlock } from './blocks/separator';
 import { MAX_GALLERY_IMAGES, MAX_MARKDOWN_LENGTH } from './constants';
 
@@ -11,6 +12,7 @@ describe.each([
   ['markdown', markdownBlock],
   ['separator', separatorBlock],
   ['gallery', galleryBlock],
+  ['play', playBlock],
 ])('the %s block', (type, block) => {
   it('is named after its type and has a French label', () => {
     expect(block.type).toBe(type);
@@ -101,5 +103,28 @@ describe('the gallery block', () => {
   it('returns the images it uses, in order', () => {
     const imageIds = ids(3);
     expect(galleryBlock.imageIds({ imageIds })).toEqual(imageIds);
+  });
+});
+
+describe('the play block', () => {
+  it('starts with no play, which is not rendered', () => {
+    expect(playBlock.initialData()).toEqual({ playId: null });
+    expect(playBlock.dataSchema.safeParse({ playId: null }).success).toBe(true);
+  });
+
+  it('accepts the id of a play and refuses anything else', () => {
+    expect(playBlock.dataSchema.safeParse({ playId: randomUUID() }).success).toBe(true);
+    expect(playBlock.dataSchema.safeParse({ playId: 'not-an-id' }).success).toBe(false);
+    expect(playBlock.dataSchema.safeParse({ playId: 12 }).success).toBe(false);
+    expect(playBlock.dataSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('uses no image', () => {
+    expect(playBlock.imageIds({ playId: randomUUID() })).toEqual([]);
+  });
+
+  it('resolves to no play without touching the database when none is picked', async () => {
+    const context = { db: null, storage: null, viewer: null, subject: { scopeId: null } };
+    expect(await playBlock.resolve?.({ playId: null }, context as never)).toEqual({ play: null });
   });
 });

@@ -55,6 +55,7 @@ describe('admin layout loader', () => {
       permissions: {
         pages: true,
         posts: true,
+        plays: true,
         taxonomy: false,
         media: true,
         users: true,
@@ -99,7 +100,7 @@ describe('dashboard', () => {
     expect(requireRole).toHaveBeenCalledWith(request, 'editor');
   });
 
-  it('offers an editor the site, their account, the pages, the posts and the media library', async () => {
+  it('offers an editor the site, their account, the pages, the posts, the plays and the media library', async () => {
     signedInAs([{ role: 'editor', scopeId: null }]);
 
     await renderDashboard();
@@ -110,6 +111,7 @@ describe('dashboard', () => {
       '/admin/compte',
       '/admin/pages',
       '/admin/articles',
+      '/admin/systemes',
       '/admin/medias',
     ]);
     expect(screen.getByRole('heading', { name: 'Accéder au site' })).toBeInTheDocument();
@@ -170,13 +172,14 @@ describe('dashboard', () => {
       '/admin/compte',
       '/admin/pages',
       '/admin/articles',
+      '/admin/systemes',
       '/admin/categories',
       '/admin/medias',
       '/admin/menus',
       '/admin/utilisateurs',
       '/admin/invitations',
     ]);
-    expect(within(links[7]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
+    expect(within(links[8]!).getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
     // The cards are grouped under the titles of the menu.
     expect(screen.getByRole('heading', { level: 2, name: 'Contenus' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Accès' })).toBeInTheDocument();
@@ -192,6 +195,7 @@ describe('dashboard', () => {
       '/admin/compte',
       '/admin/pages',
       '/admin/articles',
+      '/admin/systemes',
       '/admin/categories',
       '/admin/medias',
       '/admin/entete',

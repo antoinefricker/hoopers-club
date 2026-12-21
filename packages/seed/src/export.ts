@@ -11,7 +11,7 @@ import { DEMO_ACCOUNTS, LOCAL_ADMIN_EMAIL } from '@hoopers-club/db/seed-admin';
 import { asc } from 'drizzle-orm';
 import * as prettier from 'prettier';
 
-import type { SeedBlock, SeedFiles, SeedMenuItem, SeedPage, SeedPost } from './files';
+import type { SeedBlock, SeedFiles, SeedMenuItem, SeedPage, SeedPlay, SeedPost } from './files';
 import { fileSlug } from './slug';
 
 /** Reads the bytes of an original image from the bucket that holds it. */
@@ -158,6 +158,27 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
     ),
   );
 
+  // Plays, by title. The `id` and the `name` of the document are the row's, so they are left out.
+  const playRows = await db.select().from(schema.plays);
+  const titleOfPlay = new Map(playRows.map((play) => [play.id, play.title]));
+  files.set(
+    'plays.json',
+    json(
+      playRows
+        .map((play): SeedPlay => {
+          const { id: _id, name: _name, ...document } = play.data as Record<string, unknown>;
+          return {
+            title: play.title,
+            status: play.publicationStatus,
+            scope: scopeOf(play.scopeId),
+            minRole: play.minRole,
+            document: sortKeys(document) as Record<string, unknown>,
+          };
+        })
+        .sort((a, b) => byText(a.title, b.title)),
+    ),
+  );
+
   // Pages: the tree in display order, with the blocks of each one.
   const pageRows = await db.select().from(schema.pages);
   const blockRows = await db
@@ -198,6 +219,14 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
               minRole: block.minRole,
               images: imagesOfBlock.get(block.id)!,
             };
+          case 'play': {
+            const playId = (block.data as { playId: string | null }).playId;
+            const title = playId === null ? null : titleOfPlay.get(playId);
+            if (title === undefined) {
+              throw new Error(`A play block points to a play that was deleted.`);
+            }
+            return { type: 'play', minRole: block.minRole, play: title };
+          }
           default:
             throw new Error(
               `The block type "${block.type}" has no mapping in the demo export. Add it to packages/seed.`,
@@ -322,6 +351,22 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
   );
 
   return formatFiles(files);
+}
+
+/**
+ * The keys of every object in alphabetical order. The database keeps a document's keys in its own
+ * order, so without this the file would change from one export to the next.
+ */
+function sortKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([a], [b]) => byText(a, b))
+        .map(([key, child]) => [key, sortKeys(child)]),
+    );
+  }
+  return value;
 }
 
 type JsonValue = unknown;

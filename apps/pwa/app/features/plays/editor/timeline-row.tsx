@@ -1,0 +1,603 @@
+import { useSortable } from '@dnd-kit/sortable';
+import type {
+  EntityId,
+  PlayerId,
+  ScreenEvent,
+  ScreenId,
+} from '@hoopers-club/core/plays/engine/index';
+import { spanKindAt } from '@hoopers-club/core/plays/engine/index';
+import { Eye, EyeOff, GripVertical, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+
+import { Button } from '~/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
+
+import { BallSymbolBadge, PlayerSymbolBadge } from '../view/player-symbol';
+import { GUTTER_WIDTH, TIME_GRID_S } from '../view/transport-math';
+import { useHiddenEntitiesContext } from '../view/use-hidden-entities-context';
+import { usePlaybackContext } from '../view/use-playback-context';
+import { BarActionButton } from './bar/bar-action-button';
+import { BarHandle } from './bar/bar-handle';
+import { TimeMarker } from './bar/time-marker';
+import { TrackBar } from './bar/track-bar';
+import { ConfirmDelete } from './confirm-delete';
+import { constrainRetime } from './constraints';
+import { entityName } from './entity-name';
+import { RenamePlayer } from './rename-player';
+import { TimeWindow } from './time-window';
+import type { TimelineRowModel } from './timeline-geometry';
+import {
+  barResize,
+  CELL_PADDING_PX,
+  cellPx,
+  leftPx,
+  markerLeftPx,
+  markerWidthPx,
+  rowsOf,
+  spanPx,
+} from './timeline-geometry';
+import { snapRadiusSeconds, xOfTime } from './timeline-scale';
+import type { Selection } from './use-editor-context';
+import { useEditorContext } from './use-editor-context';
+import { useTimeDrag } from './use-time-drag';
+import { useTimelineViewportContext } from './use-timeline-viewport-context';
+
+// Re-exported so the editor's own files keep one import site; the value is shared with the
+// transport, whose buttons fill the same gutter.
+export { GUTTER_WIDTH as LABEL_WIDTH } from '../view/transport-math';
+
+interface Props {
+  row: TimelineRowModel;
+  duration: number;
+  screens: ScreenEvent[];
+  selection: Selection;
+  onSelectKeyframe: (entityId: EntityId, t: number) => void;
+  onKeyframeRetimed: (entityId: EntityId, fromT: number, toT: number) => void;
+}
+
+// A screen shorter than this cannot be grabbed, and `setScreenDuration` refuses a non-positive one.
+// One grid cell: every authored time falls on the grid, so the shortest screen is the distance
+// between two of them.
+export const MIN_SCREEN_DURATION = TIME_GRID_S;
+// The row is 2rem tall; the badge leaves a little air above and below.
+const ROW_SYMBOL_PX = 24;
+// Between a keyframe marker and the caption of the bar it sits on.
+const MARKER_CAPTION_GAP_PX = 4;
+// Every stretch of the ball's row is orange; a player's dribble has a tint of its own, distinct from
+// the blue of a screen.
+const BALL_BACKGROUND = 'color-mix(in srgb, #f97316 20%, transparent)';
+const DRIBBLE_BACKGROUND = 'color-mix(in srgb, #14b8a6 20%, transparent)';
+
+export function TimelineRow({
+  row,
+  duration,
+  screens,
+  selection,
+  onSelectKeyframe,
+  onKeyframeRetimed,
+}: Props) {
+  const { play, moveKeyframe, setScreenDuration, removeScreen } = useEditorContext();
+  const { branchId, timeline } = usePlaybackContext();
+  const { pxPerCell } = useTimelineViewportContext();
+  const trackRef = useRef<HTMLDivElement>(null);
+  const ownTrack = play.branches.find((b) => b.id === branchId)?.tracks[row.entityId] ?? [];
+  const { bind, consumeDrag } = useTimeDrag(trackRef, duration);
+  // A child branch's timeline carries its ancestors' screens too. Like their keyframes and steps,
+  // they belong to the ancestor: shown, but not editable from here.
+  const ownScreenIds = new Set(
+    play.branches.find((b) => b.id === branchId)?.screens.map((s) => s.id),
+  );
+  // The dialog stays mounted for Mantine's exit transition; `target` outlives the close so the body
+  // does not blank mid-transition, and `count` re-keys it per open (see ConfirmDelete).
+  const [removing, setRemoving] = useState<{
+    target: ScreenId | null;
+    opened: boolean;
+    count: number;
+  }>({
+    target: null,
+    opened: false,
+    count: 0,
+  });
+  // Through the same helper as the row's own name, so a player the coach renamed is named that
+  // way in the screen dialog too rather than falling back to a bare number.
+  const nameOfPlayer = (id: string) => {
+    const player = timeline.players.find((p) => p.id === id);
+
+    return player === undefined ? id : entityName(player);
+  };
+
+  // The keyframe markers sit above the bars and fill the cell that begins at their time, so one at
+  // the start of a screen, which is where a screen is usually set, covered the first letters of
+  // its caption. The caption starts after the right edge of whatever starts within a cell of the
+  // bar's start, with a small gap, and at the bar's own padding when nothing does.
+  const markerClearance = (screenT: number): number => {
+    const cell = xOfTime(TIME_GRID_S, pxPerCell);
+    let rightEdge = 0;
+    for (const keyframe of row.keyframes) {
+      if (Math.abs(keyframe.t - screenT) < TIME_GRID_S - 1e-9) {
+        rightEdge = Math.max(rightEdge, xOfTime(keyframe.t - screenT, pxPerCell) + cell);
+      }
+    }
+
+    return rightEdge === 0 ? 0 : rightEdge + MARKER_CAPTION_GAP_PX;
+  };
+  const { hidden, toggleHidden, isolate } = useHiddenEntitiesContext();
+  const { removePlayer, renamePlayer, selection: editorSelection, select } = useEditorContext();
+  // The dialog stays mounted for Mantine's exit transition, and `count` re-keys it per open,
+  // the same shape the screen removal above uses.
+  const [removingPlayer, setRemovingPlayer] = useState<{ opened: boolean; count: number }>({
+    opened: false,
+    count: 0,
+  });
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Same shape as the removal above: kept mounted for the exit transition, re-keyed per open so
+  // the field starts from the player's current name without an effect writing state.
+  const [renaming, setRenaming] = useState<{ opened: boolean; count: number }>({
+    opened: false,
+    count: 0,
+  });
+  const removingScreen = screens.find((s) => s.id === removing.target);
+  const isBall = row.team === 'ball';
+  // The ball is not sortable: it leads the list and is not a player. `disabled` keeps the row
+  // in the layout and out of the reordering, the way its delete control is rendered hidden.
+  const {
+    attributes: sortableAttributes,
+    listeners: sortableListeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: row.entityId, disabled: isBall });
+  // The gutter draws the same token the court does rather than restating it as text, so a row
+  // is recognised by the symbol the coach already reads on the floor. The badge carries the
+  // name a screen reader needs, which the bare number never did — both teams used to read "2".
+  // `entityName` is shared with the court and the selection bar, so a renamed player reads the
+  // same everywhere and the fallback cannot drift between them.
+  const rowName = entityName(row);
+  // A selected keyframe names its entity, so its row reads as selected too.
+  const rowSelected = editorSelection?.entityId === row.entityId;
+
+  return (
+    <div
+      data-testid={`timeline-row-${row.entityId}`}
+      data-selected={rowSelected ? 'true' : undefined}
+      ref={setNodeRef}
+      // On the press, not the click: the timeline captures the pointer to scrub, which would
+      // retarget the click away from the row. The controls keep their own meaning, and a marker
+      // binds its own press and stops it, so only the row's bare surface selects.
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        if (!event.currentTarget.contains(event.target as Node)) return;
+        if ((event.target as HTMLElement).closest('button, a, input, textarea, select') !== null)
+          return;
+        select({ kind: 'entity', entityId: row.entityId });
+      }}
+      style={{
+        // Mostly transparent (40% of the colour), and on the colour rather than on the row, so the
+        // markers, the names and the grid lines behind keep their full strength: enough to mark
+        // the row, not enough to compete with what is on it.
+        background: rowSelected ? 'color-mix(in srgb, var(--muted) 60%, transparent)' : undefined,
+        display: 'flex',
+        alignItems: 'center',
+        height: '2rem',
+        // One line under every row, across the gutter and the track, so each entity's row reads as
+        // a band of its own. Inside the 2rem (the box is border-box), so the rows keep their pitch.
+        borderBottom: '1px solid var(--border)',
+        // Written by dnd-kit while a row is in flight, undefined at rest. Only y is used: the
+        // drag is restricted to the vertical axis, so `@dnd-kit/utilities` would be a fourth
+        // package to turn one number into one string.
+        transform: transform === null ? undefined : `translate3d(0, ${transform.y}px, 0)`,
+        transition: transition ?? undefined,
+        // Lifted over its neighbours while dragged, or the rows below paint across it.
+        zIndex: isDragging ? 20 : undefined,
+        position: isDragging ? 'relative' : undefined,
+      }}
+    >
+      {/* Outside the window below it, and so outside the scroll: a coach at t = 14 s can still
+          rename or hide a player without scrolling back to the start of the play. */}
+      <div
+        data-testid={`row-gutter-${row.entityId}`}
+        style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center' }}
+      >
+        {/* Leads the gutter, where a hand reaches to pick a row up. The listeners go on the
+            handle alone rather than the row, so a drag starts here and nowhere else — the rest
+            of the row is markers to grab and controls to press. */}
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          ref={setActivatorNodeRef}
+          aria-label={`Réordonner ${rowName}`}
+          style={{ cursor: 'grab', touchAction: 'none', visibility: isBall ? 'hidden' : 'visible' }}
+          {...sortableAttributes}
+          {...sortableListeners}
+        >
+          <GripVertical aria-hidden="true" />
+        </Button>
+        {/* `minWidth: 0` on both, or the name refuses to shrink below its text and pushes the
+            hide and remove controls out of the gutter instead of ellipsing. */}
+        <div
+          style={{
+            flexGrow: 1,
+            flexShrink: 1,
+            flexBasis: 'auto',
+            minWidth: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+          }}
+        >
+          {isBall ? (
+            <BallSymbolBadge sizePx={ROW_SYMBOL_PX} name={rowName} />
+          ) : (
+            <PlayerSymbolBadge
+              team={row.team === 'defense' ? 'defense' : 'offense'}
+              number={row.number}
+              sizePx={ROW_SYMBOL_PX}
+              name={rowName}
+            />
+          )}
+          {/* Beside the symbol, not instead of it: the symbol says which side, the name says
+              which player. The gutter is narrow — about 82px are left here — so a long name
+              ellipses and carries the whole of itself in `title`. Hidden from assistive
+              technology because the badge beside it already carries the very same string as its
+              accessible name, and a screen reader would otherwise read every row twice. */}
+          <span
+            title={rowName}
+            aria-hidden
+            data-testid={`row-name-${row.entityId}`}
+            className="truncate text-xs"
+            style={{ minWidth: 0 }}
+          >
+            {rowName}
+          </span>
+        </div>
+        {/* The name goes in the label, not just "Hide": eleven rows would otherwise offer a
+            voice-control user eleven identical buttons. `aria-pressed` carries the state, which
+            the icon alone shows only to those who can see it.
+            Alt and not Ctrl: on macOS Ctrl+click IS the secondary click, so the browser opens a
+            context menu and the modified click never arrives. Alt is the solo modifier in the
+            drawing tools a coach is likely to have met, and it is free on every platform. */}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className="ml-1"
+          aria-pressed={hidden.has(row.entityId)}
+          aria-label={hidden.has(row.entityId) ? `Afficher ${rowName}` : `Masquer ${rowName}`}
+          onClick={(event) =>
+            event.altKey
+              ? isolate(
+                  row.entityId,
+                  rowsOf(timeline).map((r) => r.entityId),
+                )
+              : toggleHidden(row.entityId)
+          }
+        >
+          {hidden.has(row.entityId) ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+        </Button>
+        {/* On a player's row only: the ball is neither named nor removed, having no record in
+            `play.players` to hold either. It keeps the space so every row's controls line up.
+            A menu rather than two more buttons: the gutter is 180px and already holds four
+            controls, and a fifth would take the width the name needs — measured, "Attaquant 1"
+            is 55px of the 82 left beside the symbol. Trading the delete button for this one
+            costs nothing and buys the rename an obvious home.
+            Every entry is named after the player, or eleven rows would offer a voice-control
+            user eleven identical commands. */}
+        {/* Portalled, which is Mantine's default and is load-bearing here: the row lives inside
+            the tracks' scroll area, and a dropdown rendered in place is clipped by it — measured
+            at 57px of the menu cut off below the viewport's edge. jsdom has no layout, so no
+            test can see this; it is why the menu is opened in a browser before it is believed. */}
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="mr-1"
+              aria-label={`Actions pour ${rowName}`}
+              style={{ visibility: isBall ? 'hidden' : 'visible' }}
+            >
+              <MoreHorizontal aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" data-testid={`row-menu-${row.entityId}`}>
+            <DropdownMenuItem
+              onSelect={() => setRenaming((r) => ({ opened: true, count: r.count + 1 }))}
+            >
+              <Pencil aria-hidden="true" />
+              Renommer {rowName}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => setRemovingPlayer((r) => ({ opened: true, count: r.count + 1 }))}
+            >
+              <Trash2 aria-hidden="true" />
+              Retirer le joueur {rowName}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      {/* The track is as wide as the play is long and the window clips it, so a row that runs
+          past the fold is scrolled to rather than squeezed. The window carries the inset a
+          marker on the last time needs at the end, as the ruler's and the playhead's do: the
+          three have to agree, or the playhead drifts from the markers. */}
+      <TimeWindow
+        testId={`timeline-window-${row.entityId}`}
+        contentRef={trackRef}
+        overhangEndPx={pxPerCell}
+      >
+        <div
+          data-testid={`timeline-track-${row.entityId}`}
+          style={{ position: 'relative', width: '100%', height: '100%' }}
+        >
+          {screens.map((screen) => (
+            <TrackBar
+              key={screen.id}
+              testId={`screen-bar-${screen.id}`}
+              inherited={!ownScreenIds.has(screen.id)}
+              left={leftPx(screen.t, pxPerCell)}
+              width={spanPx(screen.t, screen.t + screen.duration, pxPerCell)}
+              // The offense's blue: a block reads as belonging to the attack rather than carrying
+              // a colour of its own.
+              background="color-mix(in srgb, #3b82f6 20%, transparent)"
+              handleWidth={cellPx(pxPerCell)}
+              messageClearPx={markerClearance(screen.t)}
+              endHandle={
+                ownScreenIds.has(screen.id) ? (
+                  <BarHandle
+                    testId={`screen-handle-${screen.id}`}
+                    label="Durée de l’écran"
+                    bind={bind({
+                      current: screen.t + screen.duration,
+                      // The handle fills the bar's last cell, and the end it sets is its right edge.
+                      anchor: 'end',
+                      inset: CELL_PADDING_PX,
+                      // The edge cannot go left of the screen's own start: it floors at a minimum duration.
+                      resolve: (rawT) => Math.max(rawT, screen.t + MIN_SCREEN_DURATION),
+                      ...barResize(screen.t, screen.t + screen.duration, pxPerCell),
+                      commit: (end) => setScreenDuration(screen.id, end - screen.t),
+                    })}
+                  />
+                ) : null
+              }
+              actions={
+                ownScreenIds.has(screen.id)
+                  ? [
+                      <BarActionButton
+                        key="remove"
+                        testId={`screen-remove-${screen.id}`}
+                        label="Retirer l’écran"
+                        icon={<X size={12} aria-hidden="true" />}
+                        // The bar's own colour, as the step label bar's controls wear theirs.
+                        iconColor="#3b82f6"
+                        hoverBackground="color-mix(in srgb, #3b82f6 32%, transparent)"
+                        width={cellPx(pxPerCell)}
+                        onClick={() =>
+                          setRemoving((r) => ({
+                            target: screen.id,
+                            opened: true,
+                            count: r.count + 1,
+                          }))
+                        }
+                      />,
+                    ]
+                  : []
+              }
+              // What the block IS, which nothing said before: a bar carried no meaning on its own,
+              // and the beneficiary only appeared in the removal dialog. The row already names the
+              // screener, so the message names the other half. Elided by the bar when it is too
+              // narrow — the full text stays in the DOM, and an ellipsis is a painting, so a
+              // screen reader reads all of it either way.
+              message={`Écran pour ${nameOfPlayer(screen.beneficiaryId)}`}
+            />
+          ))}
+          {isBall &&
+            row.keyframes.map((k, index) => {
+              const next = row.keyframes[index + 1];
+              if (next === undefined) return null;
+
+              // Where the stretch sits on the row, as a bar's own box: its time and its width.
+              const left = leftPx(k.t, pxPerCell);
+              const width = spanPx(k.t, next.t, pxPerCell);
+
+              // Held, and by the same player at both ends: a pass has two attached ends too, but
+              // to different players, and the ball is in the air between them with nothing to
+              // tint. Tinting it read as possession and contradicted the row's own hollow marker.
+              if (k.attachedTo !== undefined && k.attachedTo === next.attachedTo) {
+                return (
+                  <TrackBar
+                    key={`${k.t}-possession`}
+                    testId={`possession-${k.t}`}
+                    left={left}
+                    width={width}
+                    background={BALL_BACKGROUND}
+                    // The holder, named as their own row is. Past the marker that opens the
+                    // stretch, as a flight's name is.
+                    messageClearPx={xOfTime(TIME_GRID_S, pxPerCell) + MARKER_CAPTION_GAP_PX}
+                    message={nameOfPlayer(k.attachedTo)}
+                  />
+                );
+              }
+
+              // Everything else on the ball's row is the ball travelling. Landing in a pair of
+              // hands makes it a pass; leaving one for a point on the court makes it a shot. A
+              // stretch that is loose at BOTH ends — a bounce, a roll, two authored positions —
+              // was shot by nobody, so it carries no name rather than claiming a shot no one took.
+              const isPass = next.attachedTo !== undefined;
+              const name = isPass ? 'Passe' : k.attachedTo === undefined ? undefined : 'Tir';
+              if (name === undefined) return null;
+
+              return (
+                <TrackBar
+                  key={`${k.t}-flight`}
+                  testId={`flight-${k.t}`}
+                  left={left}
+                  width={width}
+                  background={BALL_BACKGROUND}
+                  // Past the marker that opens the flight, which fills the first cell of the box
+                  // and sits above it. A flight can be a fraction of a second wide, so the word
+                  // gives way rather than running over the possession on either side of it.
+                  messageClearPx={xOfTime(TIME_GRID_S, pxPerCell) + MARKER_CAPTION_GAP_PX}
+                  message={name}
+                />
+              );
+            })}
+          {/* A dribble is the player moving while holding the ball, so it is read off the ball's own
+              stretches: those held by this player at both ends, and where they move. A player's own
+              keyframes would not do, since one can span a pass and be held for only part of it. */}
+          {!isBall &&
+            (timeline.anchors['ball'] ?? []).map((k, index, ballKeyframes) => {
+              const next = ballKeyframes[index + 1];
+              if (
+                next === undefined ||
+                k.attachedTo !== row.entityId ||
+                next.attachedTo !== row.entityId
+              )
+                return null;
+              if (spanKindAt(timeline, row.entityId as PlayerId, (k.t + next.t) / 2) !== 'dribble')
+                return null;
+
+              return (
+                <TrackBar
+                  key={`${k.t}-dribble`}
+                  testId={`dribble-${k.t}`}
+                  left={leftPx(k.t, pxPerCell)}
+                  width={spanPx(k.t, next.t, pxPerCell)}
+                  background={DRIBBLE_BACKGROUND}
+                  messageClearPx={xOfTime(TIME_GRID_S, pxPerCell) + MARKER_CAPTION_GAP_PX}
+                  message={'Dribble'}
+                />
+              );
+            })}
+          {row.keyframes.map((k, index) => {
+            const selected =
+              selection?.kind === 'keyframe' &&
+              selection.entityId === row.entityId &&
+              selection.t === k.t;
+            const hollow = isBall && k.attachedTo === undefined;
+            // A child branch's anchors include its ancestors' keyframes and the synthesised one at
+            // its fork instant. They are not in this branch's own track, so there is nothing here
+            // to retime: the marker is shown but, like the pre-fork part of the court, is locked.
+            const owned = ownTrack.some((own) => own.t === k.t);
+
+            return (
+              <TimeMarker
+                // Keyed by position, not by time: a retime changes `k.t`, and a key change would
+                // remount the button and drop the focus the keyboard nudge needs to keep. The
+                // constraints forbid a keyframe crossing its neighbour, so the order never moves.
+                key={index}
+                data-kind={hollow ? 'position' : 'attached'}
+                aria-pressed={selected}
+                // Shape and colour carry the ball's possession on screen; neither reaches
+                // assistive technology, and `data-kind` is not exposed, so the name says it.
+                aria-label={
+                  isBall
+                    ? hollow
+                      ? `Ballon libre à ${k.t} s`
+                      : `Ballon tenu à ${k.t} s`
+                    : `Position à ${k.t} s`
+                }
+                onClick={() => {
+                  if (!consumeDrag()) onSelectKeyframe(row.entityId, k.t);
+                }}
+                data-inherited={owned ? undefined : 'true'}
+                {...(owned
+                  ? bind({
+                      current: k.t,
+                      // The block's left edge is its time, not its middle: measuring the grab from
+                      // the middle would shift it half a cell on the first move.
+                      anchor: 'start',
+                      inset: CELL_PADDING_PX,
+                      resolve: (rawT, snap) =>
+                        constrainRetime(
+                          play,
+                          branchId,
+                          row.entityId,
+                          k.t,
+                          rawT,
+                          timeline.steps,
+                          snap ? snapRadiusSeconds(pxPerCell) : 0,
+                        ),
+                      place: (element, value) => {
+                        element.style.left = markerLeftPx(value, pxPerCell);
+                      },
+                      restore: (element) => {
+                        element.style.left = markerLeftPx(k.t, pxPerCell);
+                      },
+                      commit: (value) => {
+                        moveKeyframe(branchId, row.entityId, k.t, value);
+                        onKeyframeRetimed(row.entityId, k.t, value);
+                      },
+                    })
+                  : {})}
+                selected={selected}
+                style={{
+                  position: 'absolute',
+                  zIndex: 10,
+                  top: '50%',
+                  left: markerLeftPx(k.t, pxPerCell),
+                  touchAction: owned ? 'none' : undefined,
+                  // The cell that begins at its time, less a padding on each side, so the block sits
+                  // inside the interval the keyframe occupies on the grid, at every zoom.
+                  width: markerWidthPx(pxPerCell),
+                  cursor: owned ? 'grab' : 'pointer',
+                  transform: 'translateY(-50%)',
+                }}
+              />
+            );
+          })}
+        </div>
+      </TimeWindow>
+      {!isBall && (
+        <RenamePlayer
+          key={`rename-${renaming.count}`}
+          opened={renaming.opened}
+          current={row.label ?? ''}
+          // The name WITHOUT the one the coach gave: the placeholder says what clearing the
+          // field gives back, so passing `rowName` showed them their own name as the thing
+          // they would fall back to.
+          fallback={entityName({ ...row, label: undefined })}
+          onRename={(label) => renamePlayer(row.entityId as PlayerId, label)}
+          onClose={() => setRenaming((r) => ({ ...r, opened: false }))}
+        />
+      )}
+      {!isBall && (
+        <ConfirmDelete
+          key={`player-${removingPlayer.count}`}
+          opened={removingPlayer.opened}
+          title={`Retirer le joueur ${rowName} ?`}
+          body={`Le joueur ${rowName} sera retiré de toutes les variantes, avec chaque écran auquel il participe.`}
+          confirmLabel="Retirer"
+          onConfirm={() => {
+            // A selection pointing at this player would outlive it, so it goes too. One
+            // pointing at anyone else is none of this row's business.
+            if (editorSelection?.entityId === row.entityId) select(null);
+            removePlayer(row.entityId as PlayerId);
+            setRemovingPlayer((r) => ({ ...r, opened: false }));
+          }}
+          onClose={() => setRemovingPlayer((r) => ({ ...r, opened: false }))}
+        />
+      )}
+      <ConfirmDelete
+        key={removing.count}
+        opened={removing.opened}
+        title="Retirer cet écran ?"
+        body={`L’écran posé par ${removingScreen === undefined ? '' : nameOfPlayer(removingScreen.screenerId)} pour ${removingScreen === undefined ? '' : nameOfPlayer(removingScreen.beneficiaryId)} sera retiré.`}
+        confirmLabel="Retirer"
+        onConfirm={() => {
+          if (removing.target !== null) removeScreen(removing.target);
+          setRemoving((r) => ({ ...r, opened: false }));
+        }}
+        onClose={() => setRemoving((r) => ({ ...r, opened: false }))}
+      />
+    </div>
+  );
+}

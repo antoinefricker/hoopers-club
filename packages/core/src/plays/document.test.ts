@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+
+import { emptyPlayDocument } from './document';
+import { validatePlay } from './engine';
+import { documentColumns, normalizeDocument, parsePlayDocument, parsePlayForm } from './schemas';
+
+const form = (fields: Record<string, string>) => ({
+  get: (name: string) => fields[name] ?? null,
+});
+
+const base = {
+  title: 'Horns',
+  publicationStatus: 'draft',
+  scope: 'none',
+  minRole: 'public',
+  expectedVersion: '4',
+};
+
+describe('emptyPlayDocument', () => {
+  it('has one branch, nothing on the court and no issue', () => {
+    const play = emptyPlayDocument('nba', 'half');
+    expect(play.players).toEqual([]);
+    expect(play.branches).toHaveLength(1);
+    expect(play.rootBranchId).toBe(play.branches[0]!.id);
+    expect(validatePlay(play)).toEqual([]);
+    expect(documentColumns(parsePlayDocument(play))).toEqual({ court: 'nba', extent: 'half' });
+  });
+
+  it('gets the id and the name of the row when it is stored', () => {
+    const play = normalizeDocument(emptyPlayDocument('fiba'), 'row-id', 'Horns');
+    expect(play.id).toBe('row-id');
+    expect(play.name).toBe('Horns');
+  });
+});
+
+describe('parsePlayForm', () => {
+  it('builds an empty drawing with the court and the extent of the form', () => {
+    const input = parsePlayForm(form({ ...base, court: 'nba', extent: 'half' }));
+    expect(input).toMatchObject({
+      title: 'Horns',
+      scopeId: null,
+      expectedVersion: 4,
+      data: { court: 'nba', extent: 'half', players: [] },
+    });
+  });
+
+  it('keeps the stored drawing and only changes the court and the extent', () => {
+    const stored = { ...emptyPlayDocument('fiba'), duration: 12 };
+    const input = parsePlayForm(form({ ...base, court: 'nba', extent: 'half' }), stored);
+    expect(input.data).toMatchObject({
+      rootBranchId: stored.rootBranchId,
+      duration: 12,
+      court: 'nba',
+      extent: 'half',
+    });
+  });
+
+  it('keeps the stored court when the form says none', () => {
+    const stored = emptyPlayDocument('nba', 'half');
+    expect(parsePlayForm(form(base), stored).data).toMatchObject({ court: 'nba', extent: 'half' });
+  });
+
+  it('prefers the drawing of the form to the stored one', () => {
+    const drawn = { ...emptyPlayDocument('fiba'), duration: 30 };
+    const input = parsePlayForm(
+      form({ ...base, data: JSON.stringify(drawn) }),
+      emptyPlayDocument('fiba'),
+    );
+    expect(input.data).toMatchObject({ duration: 30 });
+  });
+
+  it('reads a scope id, and none as no scope', () => {
+    const scope = '11111111-1111-4111-8111-111111111111';
+    expect(parsePlayForm(form({ ...base, scope })).scopeId).toBe(scope);
+    expect(parsePlayForm(form({ ...base, scope: '' })).scopeId).toBeNull();
+  });
+
+  it('reads a missing version as 1', () => {
+    expect(parsePlayForm(form({ ...base, expectedVersion: '' })).expectedVersion).toBe(1);
+  });
+
+  it.each([
+    ['an unknown court', { court: 'ncaa' }, 'invalid_input'],
+    ['an unknown extent', { extent: 'quarter' }, 'invalid_input'],
+    ['a drawing that is not JSON', { data: '{nope' }, 'invalid_document'],
+    ['an empty title', { title: ' ' }, 'invalid_input'],
+  ])('refuses %s', (_name, change, code) => {
+    expect(() => parsePlayForm(form({ ...base, ...change }))).toThrowError(
+      expect.objectContaining({ code }),
+    );
+  });
+});

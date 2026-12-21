@@ -194,7 +194,8 @@
             "type": "markdown",
             "minRole": "public",
             "file": "content/coin-des-coachs/systemes/0.md"
-          }
+          },
+          { "type": "play", "minRole": "editor", "play": "Horns : entrée et écran" }
         ],
         "children": []
       }

@@ -24,6 +24,8 @@ erDiagram
     scopes |o--o{ posts : "scopes"
     images |o--o{ posts : "SEO image of"
     user |o--o{ posts : "created by"
+    scopes |o--o{ plays : "scopes"
+    user |o--o{ plays : "created by"
     posts ||--o{ post_categories : "classified by"
     categories ||--o{ post_categories : "classifies"
     posts ||--o{ post_tags : "tagged by"
@@ -234,6 +236,22 @@ erDiagram
         text seo_title
         text seo_description
         uuid seo_image_id FK "a public image; restrict on delete"
+        integer version "goes up with every save"
+        text created_by FK "set null on delete"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    plays {
+        uuid id PK
+        text title
+        text court "fiba or nba, copied from the document"
+        text extent "full or half, copied from the document"
+        integer schema_version "format version of the document"
+        jsonb data "the play document of the engine"
+        publication_status publication_status "draft, published or withdrawn"
+        uuid scope_id FK "null means no scope; restrict on delete"
+        min_role min_role "public by default, never null"
         integer version "goes up with every save"
         text created_by FK "set null on delete"
         timestamptz created_at
