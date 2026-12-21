@@ -77,7 +77,7 @@ export const sampleLayout: EditableLayout = {
   id: 'story-layout',
   contentType: 'page',
   version: 3,
-  allowedTypes: ['markdown', 'separator', 'gallery'],
+  allowedTypes: ['markdown', 'separator', 'gallery', 'play'],
   blocks: [
     { id: 'b1', type: 'markdown', minRole: 'public', data: { markdown: sampleMarkdown } },
     { id: 'b2', type: 'separator', minRole: 'public', data: {} },
