@@ -214,7 +214,7 @@ test.describe('site header', () => {
     await page.goto('/admin/medias');
     await page.getByRole('button', { name: `Modifier l’image ${image.file}` }).click();
     const edit = page.getByRole('dialog');
-    await edit.getByLabel('Visible par').selectOption({ label: 'Gestionnaires +' });
+    await edit.getByLabel('Visible par').selectOption({ label: 'Gestionnaire' });
     await edit.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(
       toasts(
@@ -249,7 +249,7 @@ test.describe('site header', () => {
     await page
       .getByRole('dialog')
       .getByLabel('Visible par')
-      .selectOption({ label: 'Gestionnaires +' });
+      .selectOption({ label: 'Gestionnaire' });
     await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
     await expect(toasts(page, 'modifications ont été enregistrées', 'success')).toBeVisible();
   });

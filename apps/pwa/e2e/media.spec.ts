@@ -127,7 +127,7 @@ test.describe('media library', () => {
       .first()
       .click();
     const edit = managerPage.getByRole('dialog');
-    await edit.getByLabel('Visible par').selectOption({ label: 'Gestionnaires +' });
+    await edit.getByLabel('Visible par').selectOption({ label: 'Gestionnaire' });
     await edit.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(
       toasts(managerPage, 'modifications ont été enregistrées', 'success'),

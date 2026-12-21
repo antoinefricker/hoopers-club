@@ -52,8 +52,13 @@ test.describe('building and publishing a page', () => {
     expect(await blockOrder(page)).toEqual(['Texte', 'Séparateur', GALLERY]);
 
     // The handle moves a block with the keyboard, and so does a real drag with the mouse.
-    await page.getByRole('button', { name: 'Déplacer le bloc 3' }).focus();
+    const handle = page.getByRole('button', { name: 'Déplacer le bloc 3' });
+    await handle.focus();
     await page.keyboard.press('Space');
+    // The library listens to the arrows only once the block is taken.
+    await expect(handle).toHaveAttribute('aria-pressed', 'true');
+    // The library measures the blocks once the block is taken: an arrow pressed at once is lost.
+    await page.waitForTimeout(300);
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Space');
     await expect.poll(() => blockOrder(page)).toEqual(['Texte', GALLERY, 'Séparateur']);
