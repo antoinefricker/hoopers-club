@@ -67,7 +67,7 @@ export function Court({ court, side }: Props) {
       <g
         data-testid="court"
         fill="none"
-        stroke="var(--mantine-color-white)"
+        stroke="#ffffff"
         strokeWidth={LINE_WIDTH}
         clipPath={side === undefined ? undefined : 'url(#court-markings-clip)'}
       >

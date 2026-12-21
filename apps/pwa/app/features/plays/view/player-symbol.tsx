@@ -56,32 +56,21 @@ export function PlayerSymbol({ team, number }: Props) {
           graphic, while its number falls from 4.51:1 to 3.28:1 — the same footing as the
           offense's white on blue at 3.56:1, and under the 4.5:1 AA floor for both. */}
       {team === 'offense' ? (
-        <circle
-          r={TOKEN_SIZE / 2}
-          fill="var(--mantine-color-blue-6)"
-          stroke="var(--mantine-color-white)"
-          strokeWidth={TOKEN_RIM}
-        />
+        <circle r={TOKEN_SIZE / 2} fill="#228be6" stroke="#ffffff" strokeWidth={TOKEN_RIM} />
       ) : (
         <rect
           width={DIAMOND_SIDE}
           height={DIAMOND_SIDE}
           x={-DIAMOND_SIDE / 2}
           y={-DIAMOND_SIDE / 2}
-          fill="var(--mantine-color-red-6)"
-          stroke="var(--mantine-color-white)"
+          fill="#fa5252"
+          stroke="#ffffff"
           strokeWidth={TOKEN_RIM}
           transform="rotate(45)"
         />
       )}
 
-      <text
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize={0.5}
-        fill="var(--mantine-color-white)"
-        dy={0}
-      >
+      <text textAnchor="middle" dominantBaseline="central" fontSize={0.5} fill="#ffffff" dy={0}>
         {number}
       </text>
     </>
@@ -119,14 +108,7 @@ export function PlayerSymbolBadge({
 // Centred on the origin, in court metres, like PlayerSymbol: a plain disc with the same white
 // rim the player tokens carry, which is what separates it from the floor.
 export function BallSymbol({ r = BALL_RADIUS }: { r?: number }) {
-  return (
-    <circle
-      r={r}
-      fill="var(--mantine-color-orange-6)"
-      stroke="var(--mantine-color-white)"
-      strokeWidth={TOKEN_RIM}
-    />
-  );
+  return <circle r={r} fill="#fd7e14" stroke="#ffffff" strokeWidth={TOKEN_RIM} />;
 }
 
 // The ball has no number, so it is its own badge rather than a case inside PlayerSymbol.

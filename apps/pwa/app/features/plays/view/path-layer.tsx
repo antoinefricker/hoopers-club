@@ -62,11 +62,7 @@ export function PathLayer() {
             key={player.id}
             data-testid="player-path"
             data-player-id={player.id}
-            stroke={
-              player.team === 'offense'
-                ? 'var(--mantine-color-blue-6)'
-                : 'var(--mantine-color-red-6)'
-            }
+            stroke={player.team === 'offense' ? '#228be6' : '#fa5252'}
           >
             {player.segments.map((segment) => (
               <path
@@ -92,9 +88,7 @@ export function PathLayer() {
             y1={mark.y1}
             x2={mark.x2}
             y2={mark.y2}
-            stroke={
-              mark.team === 'defense' ? 'var(--mantine-color-red-6)' : 'var(--mantine-color-blue-6)'
-            }
+            stroke={mark.team === 'defense' ? '#fa5252' : '#228be6'}
             strokeWidth={0.16}
           />
         ))}
@@ -105,7 +99,7 @@ export function PathLayer() {
           key={`ball-${index}`}
           data-testid="ball-path"
           d={segment.d}
-          stroke="var(--mantine-color-orange-6)"
+          stroke="#fd7e14"
           strokeDasharray="0.3 0.2"
           markerEnd="url(#arrowhead)"
         />
