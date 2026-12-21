@@ -12,11 +12,12 @@ const quote: BlockDefinition<{ text: string }> = {
 };
 
 describe('the block registry', () => {
-  it('holds the three built-in blocks, in display order', () => {
-    expect(blockRegistry.types()).toEqual(['markdown', 'separator', 'gallery']);
+  it('holds the four built-in blocks, in display order', () => {
+    expect(blockRegistry.types()).toEqual(['markdown', 'separator', 'gallery', 'play']);
     expect(blockRegistry.get('markdown')?.label).toBe('Texte');
     expect(blockRegistry.get('separator')?.label).toBe('Séparateur');
     expect(blockRegistry.get('gallery')?.label).toBe("Galerie d'images");
+    expect(blockRegistry.get('play')?.label).toBe('Système de jeu');
   });
 
   it('gives nothing for a type that is not registered', () => {
