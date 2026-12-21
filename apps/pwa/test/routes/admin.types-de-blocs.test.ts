@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type * as accessQueries from '@hoopers-club/core/access/queries.server';
 import { listScopes } from '@hoopers-club/core/access/queries.server';
 import type { Actor } from '@hoopers-club/core/access/types';
 import { LayoutError } from '@hoopers-club/core/layouts/errors';
@@ -15,7 +16,11 @@ import { action, loader } from '../../app/routes/admin.types-de-blocs';
 
 vi.mock('~/lib/session.server', () => ({ requireRole: vi.fn() }));
 vi.mock('~/lib/db.server', () => ({ database: { db: { marker: 'db' } } }));
-vi.mock('@hoopers-club/core/access/queries.server', () => ({ listScopes: vi.fn() }));
+// The block registry reads plays, which reuse constants of this module: keep them.
+vi.mock('@hoopers-club/core/access/queries.server', async (importOriginal) => ({
+  ...(await importOriginal<typeof accessQueries>()),
+  listScopes: vi.fn(),
+}));
 vi.mock('@hoopers-club/core/layouts/queries.server', () => ({ listBlockTypeRules: vi.fn() }));
 vi.mock('@hoopers-club/core/layouts/mutations.server', () => ({
   createBlockTypeRule: vi.fn(),

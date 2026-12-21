@@ -107,6 +107,27 @@ test.describe('the demo set', () => {
     await other.close();
   });
 
+  test('the systems page shows the sample play to an editor of its scope, with its player', async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    await signIn(page, accounts.editor);
+    await page.goto(pages.systems.path);
+    await expect(page.getByRole('img', { name: /Schéma du système/ })).toBeVisible();
+    await expect(page.getByText('Horns : entrée et écran')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lecture' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Variantes' })).toBeVisible();
+
+    // The coach of another team does not reach the page, so does not see the play either.
+    const other = await browser.newContext({ baseURL });
+    const otherPage = await other.newPage();
+    await signIn(otherPage, accounts.coachSm1);
+    const response = await otherPage.goto(pages.systems.path);
+    expect(response?.status()).toBe(403);
+    await other.close();
+  });
+
   test('the blocks of the members page follow the role of the viewer', async ({
     page,
     browser,

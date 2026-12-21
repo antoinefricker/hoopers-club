@@ -1,0 +1,88 @@
+import { hornsPlay } from '@hoopers-club/core/plays/samples/horns';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { PlayView } from './play-view';
+
+beforeEach(() => {
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('PlayView', () => {
+  it('draws the court under the name of the play', () => {
+    render(<PlayView play={hornsPlay} />);
+
+    expect(
+      screen.getByRole('img', { name: `Schéma du système : ${hornsPlay.name}` }),
+    ).toBeVisible();
+    expect(screen.getAllByTestId('token')).toHaveLength(hornsPlay.players.length);
+  });
+
+  it('turns a half court a quarter so the basket is up', () => {
+    render(<PlayView play={{ ...hornsPlay, extent: 'half' }} />);
+
+    expect(screen.getByTestId('court-turn')).toHaveAttribute('transform', 'rotate(-90)');
+  });
+
+  it('leaves a full court as it is', () => {
+    render(<PlayView play={hornsPlay} />);
+
+    expect(screen.getByTestId('court-turn')).not.toHaveAttribute('transform');
+  });
+
+  it('lists the variants and switches to the one picked', async () => {
+    render(<PlayView play={hornsPlay} />);
+    const tree = screen.getByRole('navigation', { name: 'Variantes du système' });
+    const [root, variant] = Array.from(tree.querySelectorAll('button'));
+
+    expect(root).toHaveAttribute('aria-current', 'true');
+    await userEvent.click(variant!);
+
+    expect(variant).toHaveAttribute('aria-current', 'true');
+    expect(root).not.toHaveAttribute('aria-current');
+  });
+
+  it('shows no list of variants for a play with a single branch', () => {
+    const [root] = hornsPlay.branches;
+    render(<PlayView play={{ ...hornsPlay, branches: [root!] }} />);
+
+    expect(screen.queryByRole('navigation', { name: 'Variantes du système' })).toBeNull();
+  });
+
+  it('plays and pauses from the button', async () => {
+    render(<PlayView play={hornsPlay} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lecture' }));
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(screen.getByRole('button', { name: 'Lecture' })).toBeVisible();
+  });
+
+  it('jumps to the next step and names it over the court', async () => {
+    render(<PlayView play={hornsPlay} />);
+    const caption = screen.getByTestId('step-caption');
+    expect(caption).toHaveTextContent('');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Étape suivante' }));
+
+    expect(caption).toHaveTextContent('Double high screen');
+    expect(screen.getByText('2,0 s')).toBeVisible();
+  });
+
+  it('marks each step on the scrubber', () => {
+    render(<PlayView play={hornsPlay} />);
+
+    expect(screen.getAllByTestId('step-mark').length).toBeGreaterThan(0);
+  });
+
+  it('names the scrubber for assistive technology', () => {
+    render(<PlayView play={hornsPlay} />);
+
+    expect(screen.getByRole('slider', { name: 'Position de lecture' })).toBeVisible();
+  });
+});

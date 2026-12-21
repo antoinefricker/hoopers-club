@@ -12,6 +12,7 @@ import { rolesAtOrBelow } from '../posts/rules';
 import type { Play } from './engine';
 import { PlayError } from './errors';
 import {
+  canChangePlayScope,
   canCreatePlay,
   canDeleteOwnDraft,
   canDeletePlay,
@@ -220,6 +221,7 @@ export async function getPlayForEditing(
     canPublish: canPublishPlay(actor, subject).allowed,
     canDelete:
       canDeletePlay(actor, subject).allowed || canDeleteOwnDraft(actor, subject, play).allowed,
+    canChangeScope: canChangePlayScope(actor, subject, subject).allowed,
     issues: documentIssues(play.data),
   };
 }
