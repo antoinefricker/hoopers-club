@@ -1,10 +1,12 @@
 import { ChevronsLeft, ChevronsRight, Pause, Play } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { Button } from '~/components/ui/button';
 import { Slider } from '~/components/ui/slider';
 
 import {
   adjacentStep,
+  SCROLLBAR_GUTTER_PX,
   sliderMax,
   snapToGrid,
   stepMarks,
@@ -23,11 +25,23 @@ const seconds = new Intl.NumberFormat('fr-FR', {
 /** The time as a person reads it: « 2,5 s ». */
 export const formatSeconds = (t: number): string => `${seconds.format(t)} s`;
 
+type PlaybackTransportProps = {
+  /** Controls drawn first in the row, before the buttons that move the playhead. */
+  leading?: ReactNode;
+  /**
+   * Wraps the scrubber, for a timeline that scales and scrolls the axis. Left out, the scrubber
+   * spans the row and shows the whole play.
+   */
+  frame?: (scrubber: ReactNode) => ReactNode;
+  /** The width the buttons take, so the scrubber starts where the rows below begin their axis. */
+  gutterWidth?: string;
+};
+
 /**
  * The play and pause button, the buttons that jump to the previous and the next step, and the
  * scrubber with a dot at each step. Pressing Space plays and pauses, as the button does.
  */
-export function PlaybackTransport() {
+export function PlaybackTransport({ leading, frame, gutterWidth }: PlaybackTransportProps = {}) {
   const { timeline, end, currentTimeRef, isPlaying, play, pause, seek } = usePlaybackContext();
   const togglePlayback = isPlaying ? pause : play;
   // Beside the button it mirrors, so the key and the click cannot come to mean different things.
@@ -52,13 +66,46 @@ export function PlaybackTransport() {
   // Only the steps the playhead can reach: a dot past the end would sit outside the track.
   const marks = stepMarks(timeline.steps).filter(({ value }) => value <= max);
 
+  const scrubber = (
+    <div className="relative min-w-0 flex-1">
+      {/* The dots show where the steps are. They are drawn behind the thumb and carry no name:
+            the caption over the court names the step the playhead has reached. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2">
+        {marks.map(({ value }) => (
+          <span
+            key={value}
+            data-testid="step-mark"
+            className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/40"
+            style={{ left: `${max === 0 ? 0 : (value / max) * 100}%` }}
+          />
+        ))}
+      </div>
+      <Slider
+        min={0}
+        max={max}
+        step={TIME_GRID_S}
+        value={[Math.min(Math.max(displayTime, 0), max)]}
+        // Straight to the grid, never to a step: the step buttons are how to land on one.
+        onValueChange={([time]) => scrubTo(time ?? 0)}
+        thumbLabels={['Position de lecture']}
+      />
+    </div>
+  );
+
   return (
     <div
       data-testid="transport-row"
-      className="flex items-center gap-3"
-      style={{ minHeight: TRANSPORT_ROW_HEIGHT_PX }}
+      className={frame === undefined ? 'flex items-center gap-3' : 'flex items-center'}
+      // Framed, the scrubber shares its axis with the tracks below: no gap and no readout between
+      // the buttons and the axis, and the same gutter at the end that the tracks keep for their
+      // scrollbar.
+      style={{
+        height: TRANSPORT_ROW_HEIGHT_PX,
+        paddingRight: frame === undefined ? undefined : SCROLLBAR_GUTTER_PX,
+      }}
     >
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2" style={{ width: gutterWidth }}>
+        {leading}
         <Button
           type="button"
           variant="outline"
@@ -87,32 +134,12 @@ export function PlaybackTransport() {
           <ChevronsRight aria-hidden="true" />
         </Button>
       </div>
-      <div className="relative min-w-0 flex-1">
-        {/* The dots show where the steps are. They are drawn behind the thumb and carry no name:
-            the caption over the court names the step the playhead has reached. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2">
-          {marks.map(({ value }) => (
-            <span
-              key={value}
-              data-testid="step-mark"
-              className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/40"
-              style={{ left: `${max === 0 ? 0 : (value / max) * 100}%` }}
-            />
-          ))}
-        </div>
-        <Slider
-          min={0}
-          max={max}
-          step={TIME_GRID_S}
-          value={[Math.min(Math.max(displayTime, 0), max)]}
-          // Straight to the grid, never to a step: the step buttons are how to land on one.
-          onValueChange={([time]) => scrubTo(time ?? 0)}
-          thumbLabels={['Position de lecture']}
-        />
-      </div>
-      <span className="w-14 shrink-0 text-right text-sm text-muted-foreground tabular-nums">
-        {formatSeconds(displayTime)}
-      </span>
+      {frame === undefined ? scrubber : frame(scrubber)}
+      {frame === undefined && (
+        <span className="w-14 shrink-0 text-right text-sm text-muted-foreground tabular-nums">
+          {formatSeconds(displayTime)}
+        </span>
+      )}
     </div>
   );
 }
