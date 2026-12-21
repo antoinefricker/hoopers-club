@@ -15,6 +15,7 @@ import { canManageSiteSettings } from '@hoopers-club/core/site/rules';
 export type AdminPermissions = {
   pages: boolean;
   posts: boolean;
+  plays: boolean;
   taxonomy: boolean;
   media: boolean;
   users: boolean;
@@ -31,6 +32,7 @@ export type AdminNavItem = {
     | 'dashboard'
     | 'pages'
     | 'posts'
+    | 'plays'
     | 'taxonomy'
     | 'media'
     | 'users'
@@ -59,6 +61,7 @@ export function adminPermissions(actor: Actor): AdminPermissions {
   return {
     pages: atLeast(highestRole(actor.assignments), 'editor'),
     posts: atLeast(highestRole(actor.assignments), 'editor'),
+    plays: atLeast(highestRole(actor.assignments), 'editor'),
     taxonomy: canManageTaxonomy(actor),
     media: atLeast(highestRole(actor.assignments), 'editor'),
     users: manager,
@@ -74,7 +77,7 @@ export function adminPermissions(actor: Actor): AdminPermissions {
 const CONTENT_SECTION = 'Contenus';
 const ACCESS_SECTION = 'Accès';
 
-/** The navigation items for these permissions, in display order: the content sections (pages, posts, taxonomy, media, site banner, menus, block types, redirects) are grouped under "Contenus" and the access ones (users, invitations, scopes) under "Accès". */
+/** The navigation items for these permissions, in display order: the content sections (pages, posts, plays, taxonomy, media, site banner, menus, block types, redirects) are grouped under "Contenus" and the access ones (users, invitations, scopes) under "Accès". */
 export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
   const items: AdminNavItem[] = [
     {
@@ -100,6 +103,15 @@ export function adminNavigation(permissions: AdminPermissions): AdminNavItem[] {
       section: CONTENT_SECTION,
       to: '/admin/articles',
       description: 'Écrire et publier les articles du blog, avec leurs catégories et étiquettes.',
+    });
+  }
+  if (permissions.plays) {
+    items.push({
+      key: 'plays',
+      label: 'Systèmes de jeu',
+      section: CONTENT_SECTION,
+      to: '/admin/systemes',
+      description: 'Dessiner les systèmes de jeu, les animer et choisir qui peut les voir.',
     });
   }
   if (permissions.taxonomy) {

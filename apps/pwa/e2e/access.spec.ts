@@ -69,6 +69,7 @@ test.describe('who can enter the administration', () => {
       'Accéder au site',
       'Pages',
       'Articles',
+      'Systèmes de jeu',
       'Médias',
     ]);
     const popupPromise = page.waitForEvent('popup');
@@ -102,6 +103,7 @@ test.describe('who can enter the administration', () => {
       'Accéder au site',
       'Pages',
       'Articles',
+      'Systèmes de jeu',
       'Catégories et étiquettes',
       'Médias',
       'Menus',
@@ -125,6 +127,7 @@ test.describe('who can enter the administration', () => {
       'Accéder au site',
       'Pages',
       'Articles',
+      'Systèmes de jeu',
       'Catégories et étiquettes',
       'Médias',
       'Bannière',

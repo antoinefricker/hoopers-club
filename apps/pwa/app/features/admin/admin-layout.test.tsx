@@ -34,6 +34,7 @@ function renderAdmin(permissions: Parameters<typeof adminNavigation>[0], path = 
 const none = {
   pages: false,
   posts: false,
+  plays: false,
   taxonomy: false,
   media: false,
   users: false,
@@ -58,6 +59,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: false,
       posts: false,
+      plays: false,
       taxonomy: false,
       media: false,
       users: true,
@@ -91,6 +93,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: false,
       posts: false,
+      plays: false,
       taxonomy: false,
       media: false,
       users: true,
@@ -117,6 +120,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: true,
       posts: true,
+      plays: true,
       taxonomy: true,
       media: true,
       users: false,
@@ -140,6 +144,7 @@ describe('AdminLayout', () => {
       {
         pages: true,
         posts: true,
+        plays: true,
         taxonomy: true,
         media: true,
         users: true,
@@ -166,6 +171,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: true,
       posts: true,
+      plays: true,
       taxonomy: true,
       media: true,
       users: true,
@@ -189,6 +195,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: false,
       posts: false,
+      plays: false,
       taxonomy: false,
       media: false,
       users: true,
@@ -214,6 +221,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: true,
       posts: true,
+      plays: true,
       taxonomy: true,
       media: true,
       users: true,
@@ -233,6 +241,7 @@ describe('AdminLayout', () => {
     ).toEqual([
       'Pages',
       'Articles',
+      'Systèmes de jeu',
       'Catégories et étiquettes',
       'Médias',
       'Bannière',
@@ -247,6 +256,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: false,
       posts: false,
+      plays: false,
       taxonomy: false,
       media: false,
       users: true,
@@ -265,6 +275,7 @@ describe('AdminLayout', () => {
     renderAdmin({
       pages: true,
       posts: true,
+      plays: true,
       taxonomy: true,
       media: true,
       users: true,

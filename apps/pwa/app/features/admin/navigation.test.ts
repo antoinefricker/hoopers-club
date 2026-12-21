@@ -18,6 +18,7 @@ describe('adminPermissions', () => {
       {
         pages: boolean;
         posts: boolean;
+        plays: boolean;
         taxonomy: boolean;
         media: boolean;
         users: boolean;
@@ -36,6 +37,7 @@ describe('adminPermissions', () => {
       {
         pages: true,
         posts: true,
+        plays: true,
         taxonomy: false,
         media: true,
         users: false,
@@ -53,6 +55,7 @@ describe('adminPermissions', () => {
       {
         pages: true,
         posts: true,
+        plays: true,
         taxonomy: false,
         media: true,
         users: false,
@@ -70,6 +73,7 @@ describe('adminPermissions', () => {
       {
         pages: true,
         posts: true,
+        plays: true,
         taxonomy: true,
         media: true,
         users: true,
@@ -87,6 +91,7 @@ describe('adminPermissions', () => {
       {
         pages: true,
         posts: true,
+        plays: true,
         taxonomy: false,
         media: true,
         users: true,
@@ -104,6 +109,7 @@ describe('adminPermissions', () => {
       {
         pages: true,
         posts: true,
+        plays: true,
         taxonomy: true,
         media: true,
         users: true,
@@ -126,6 +132,7 @@ describe('adminNavigation', () => {
       'Tableau de bord',
       'Pages',
       'Articles',
+      'Systèmes de jeu',
       'Médias',
     ]);
   });
@@ -135,6 +142,7 @@ describe('adminNavigation', () => {
       'Tableau de bord',
       'Pages',
       'Articles',
+      'Systèmes de jeu',
       'Catégories et étiquettes',
       'Médias',
       'Menus',
@@ -148,6 +156,7 @@ describe('adminNavigation', () => {
       'Tableau de bord',
       'Pages',
       'Articles',
+      'Systèmes de jeu',
       'Catégories et étiquettes',
       'Médias',
       'Bannière',
@@ -164,6 +173,7 @@ describe('adminNavigation', () => {
     const items = adminNavigation({
       pages: true,
       posts: true,
+      plays: true,
       taxonomy: true,
       media: true,
       users: true,
@@ -179,6 +189,7 @@ describe('adminNavigation', () => {
       '/admin',
       '/admin/pages',
       '/admin/articles',
+      '/admin/systemes',
       '/admin/categories',
       '/admin/medias',
       '/admin/entete',
@@ -195,6 +206,7 @@ describe('adminNavigation', () => {
     const items = adminNavigation({
       pages: false,
       posts: false,
+      plays: false,
       taxonomy: false,
       media: false,
       users: false,
@@ -209,10 +221,11 @@ describe('adminNavigation', () => {
     expect(items.map((item) => item.key)).toEqual(['dashboard', 'scopes']);
   });
 
-  it('groups pages, posts, media, block types, the site header, menus and redirections under "Contenus" and users, invitations and scopes under "Accès"', () => {
+  it('groups pages, posts, plays, media, block types, the site header, menus and redirections under "Contenus" and users, invitations and scopes under "Accès"', () => {
     const items = adminNavigation({
       pages: true,
       posts: true,
+      plays: true,
       taxonomy: true,
       media: true,
       users: true,
@@ -227,6 +240,7 @@ describe('adminNavigation', () => {
     expect(items.filter((item) => item.section === 'Contenus').map((item) => item.label)).toEqual([
       'Pages',
       'Articles',
+      'Systèmes de jeu',
       'Catégories et étiquettes',
       'Médias',
       'Bannière',
