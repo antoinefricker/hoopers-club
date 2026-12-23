@@ -3,6 +3,7 @@ import type { BlockTypeRuleSummary, ContentType } from '@hoopers-club/core/layou
 import { Trash2 } from 'lucide-react';
 import { Form } from 'react-router';
 
+import { HelpDialog } from '~/components/help-dialog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -53,14 +54,14 @@ export function BlockTypesScreen({ rules, blockTypes, scopes, result }: BlockTyp
   useActionToast(result);
   return (
     <div className="grid gap-8">
-      <div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <h1 className="text-3xl font-bold">Types de blocs</h1>
-        <p className="mt-2 text-muted-foreground">
+        <HelpDialog label="Aide sur les types de blocs" title="Les types de blocs">
           Une règle autorise un type de bloc dans un type de contenu, pour tous les périmètres ou
           pour un seul, et peut le réserver à un rôle. Les règles ne font qu’ajouter des droits :
           supprimer une règle ne supprime aucun bloc existant, mais plus personne ne peut en ajouter
           de ce type.
-        </p>
+        </HelpDialog>
       </div>
 
       {(Object.keys(CONTENT_TYPE_LABELS) as ContentType[]).map((contentType) => (

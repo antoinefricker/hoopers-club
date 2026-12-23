@@ -74,17 +74,51 @@ describe('PlaysScreen', () => {
     const line = within(row('Horns'));
     expect(line.getByRole('link', { name: 'Horns' })).toHaveAttribute('href', '/admin/systemes/p1');
     expect(line.getByText('FIBA · Demi-terrain')).toBeInTheDocument();
-    expect(line.getByText('Publié')).toBeInTheDocument();
+    // A published play gets the compact badge: the label is only for screen readers.
+    expect(line.getByText('Publié')).toHaveClass('sr-only');
     expect(line.getByText('01/12/2026 11:30')).toBeInTheDocument();
     expect(line.getByText('Membre')).toBeInTheDocument();
     expect(line.getByText('Jeunes')).toBeInTheDocument();
   });
 
+  it('shows the audience and the scope as plain text, and nothing for a public play with no scope', () => {
+    renderScreen({
+      plays: [
+        item({ id: 'a', title: 'Ouvert' }),
+        item({ id: 'b', title: 'Réservé', minRole: 'editor', scopeId: 's1', scopeLabel: 'Jeunes' }),
+      ],
+    });
+
+    const open = within(row('Ouvert'));
+    expect(open.queryByText('Public')).not.toBeInTheDocument();
+    expect(open.queryByText('Aucun périmètre')).not.toBeInTheDocument();
+    const cells = within(row('Réservé')).getAllByRole('cell');
+    expect(cells[3]).toHaveTextContent(/^Éditeur$/);
+    expect(cells[4]).toHaveTextContent(/^Jeunes$/);
+  });
+
+  it('shows a play that is not published with its full badge', () => {
+    renderScreen({
+      plays: [
+        item({ id: 'a', title: 'Alpha', publicationStatus: 'draft' }),
+        item({ id: 'b', title: 'Bravo', publicationStatus: 'withdrawn' }),
+      ],
+    });
+
+    expect(within(row('Alpha')).getByText('Brouillon')).not.toHaveClass('sr-only');
+    expect(within(row('Bravo')).getByText('Retiré')).not.toHaveClass('sr-only');
+  });
+
   it('sizes the audience and scope columns and hides the label of the actions column', () => {
     renderScreen();
 
-    expect(screen.getByRole('columnheader', { name: 'Visible par' })).toHaveClass('w-[180px]');
-    expect(screen.getByRole('columnheader', { name: 'Périmètre' })).toHaveClass('w-[180px]');
+    for (const name of ['Visible par', 'Périmètre']) {
+      expect(screen.getByRole('columnheader', { name })).toHaveClass(
+        'w-[180px]',
+        'min-w-[180px]',
+        'max-w-[180px]',
+      );
+    }
     const actions = screen.getByRole('columnheader', { name: 'Actions' });
     expect(actions).toHaveClass('w-px');
     expect(within(actions).getByText('Actions')).toHaveClass('sr-only');

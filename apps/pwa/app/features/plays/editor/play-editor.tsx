@@ -47,7 +47,9 @@ export function PlayEditor(): ReactElement {
           outlive the drawing they pointed into. */}
       <PlaybackContextProvider key={play.id} play={play}>
         <HiddenEntitiesContextProvider>
-          <div className="grid gap-3">
+          {/* A column that may shrink below its content: the timeline is as wide as the play, and
+              a track sized to it would push the whole page past the window. */}
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <Toolbar />
             <TimeRegion />
             {mode === 'edit' && <SelectionActions />}

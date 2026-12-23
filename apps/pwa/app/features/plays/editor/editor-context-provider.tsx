@@ -1,3 +1,4 @@
+import { DEFAULT_PLAY_DURATION } from '@hoopers-club/core/plays/document';
 import type {
   BranchId,
   Play,
@@ -11,28 +12,32 @@ import { type ReactNode, useCallback, useMemo, useState } from 'react';
 
 import { LINEUPS } from './lineups';
 import * as mutations from './mutations';
+import { openedPlay } from './opened-play';
 import { EditorContext, type EditorContextValue, type Selection } from './use-editor-context';
 
 interface Props {
   initialPlay: Play;
+  /**
+   * The mode the editor opens in. A screen that remounts the editor after a save passes the mode
+   * it had, with `onModeChange` to learn it, so a save does not drop the coach out of Edit mode.
+   */
+  initialMode?: 'play' | 'edit';
+  onModeChange?: (mode: 'play' | 'edit') => void;
   children: ReactNode;
 }
 
 const newId = <T extends string>(): T => crypto.randomUUID() as T;
 
-/**
- * How long a brand-new system is, in seconds.
- *
- * A floor, not a cap. Without it the timeline of a system nobody has animated yet has no width
- * at all, and there is nowhere to drop the first keyframe.
- */
-export const NEW_PLAY_DURATION = 8;
-
 // Not split by update rate, unlike playback: an edit lands once per gesture, never per frame.
 // Ids are minted here so every mutation stays a pure function of its arguments.
-export function EditorContextProvider({ initialPlay, children }: Props) {
-  const [play, setPlay] = useState(initialPlay);
-  const [mode, setMode] = useState<'play' | 'edit'>('play');
+export function EditorContextProvider({
+  initialPlay,
+  initialMode = 'play',
+  onModeChange,
+  children,
+}: Props) {
+  const [play, setPlay] = useState(() => openedPlay(initialPlay));
+  const [mode, setMode] = useState<'play' | 'edit'>(initialMode);
   const [selection, setSelection] = useState<Selection>(null);
   const [placingScreen, setPlacingScreen] = useState(false);
   const issues = useMemo(() => validatePlay(play), [play]);
@@ -43,10 +48,14 @@ export function EditorContextProvider({ initialPlay, children }: Props) {
   }, []);
   // An armed screen placement waits for the next court click. Leaving Edit mode strands it, so
   // returning would consume a click the coach means as a fresh gesture.
-  const changeMode = useCallback<EditorContextValue['setMode']>((next) => {
-    setMode(next);
-    setPlacingScreen(false);
-  }, []);
+  const changeMode = useCallback<EditorContextValue['setMode']>(
+    (next) => {
+      setMode(next);
+      setPlacingScreen(false);
+      onModeChange?.(next);
+    },
+    [onModeChange],
+  );
   const renamePlay = useCallback<EditorContextValue['renamePlay']>((name) => {
     const trimmed = name.trim();
     if (trimmed === '') return;
@@ -148,7 +157,7 @@ export function EditorContextProvider({ initialPlay, children }: Props) {
       const seats = LINEUPS[options.lineup];
       setPlay(() =>
         mutations.createPlay(
-          { ...options, duration: NEW_PLAY_DURATION },
+          { ...options, duration: DEFAULT_PLAY_DURATION },
           {
             playId: newId<PlayId>(),
             rootBranchId: newId<BranchId>(),

@@ -228,4 +228,46 @@ describe('PlayForm', () => {
 
     expect(await screen.findByText('Quitter sans enregistrer ?')).toBeInTheDocument();
   });
+
+  it('puts a ball on the court of a system that was started empty, ready to be moved', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(screen.getByRole('button', { name: 'Mode édition' }));
+
+    expect(await screen.findByLabelText('Déplacer le ballon')).toBeInTheDocument();
+  });
+
+  it('does not count opening a system as a change', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(screen.getByRole('link', { name: 'Retour à la liste' }));
+
+    expect(await screen.findByText('Liste')).toBeInTheDocument();
+    expect(screen.queryByText('Quitter sans enregistrer ?')).not.toBeInTheDocument();
+  });
+
+  it('lets every grid around the timeline shrink below it, so the page keeps the window width', async () => {
+    // The timeline is as wide as the play. In a grid whose column is `auto` that width becomes the
+    // column's, and the whole page grows past the window instead of the timeline scrolling.
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(screen.getByRole('button', { name: 'Mode édition' }));
+
+    const grids: Element[] = [];
+    for (
+      let node = screen.getByTestId('timeline-viewport').parentElement;
+      node !== null && node.tagName !== 'MAIN' && node !== document.body;
+      node = node.parentElement
+    ) {
+      if (node.classList.contains('grid') && !node.className.includes('sm:grid-cols')) {
+        grids.push(node);
+      }
+    }
+
+    expect(grids.length).toBeGreaterThan(0);
+    for (const grid of grids) expect(grid.className).toContain('grid-cols-[minmax(0,1fr)]');
+  });
 });

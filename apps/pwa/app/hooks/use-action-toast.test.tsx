@@ -47,4 +47,14 @@ describe('useActionToast', () => {
     rerender(<Probe result={{ ok: true, message: 'Enregistré.' }} />);
     expect(toast.success).toHaveBeenCalledTimes(2);
   });
+
+  it('does not repeat when the screen is mounted again with the same result', () => {
+    // A route that keys its form on the saved version remounts it once the loader has revalidated,
+    // while `actionData` is still the same object.
+    const result = { ok: true, message: 'Enregistré.' };
+    const first = render(<Probe key="1" result={result} />);
+    first.unmount();
+    render(<Probe key="2" result={result} />);
+    expect(toast.success).toHaveBeenCalledTimes(1);
+  });
 });
