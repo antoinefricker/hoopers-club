@@ -75,8 +75,10 @@ describe('PlayForm', () => {
     expect(screen.getByRole('tab', { name: /Publication et accès/ })).toHaveTextContent('Publié');
   });
 
-  it('opens a new play on its first tab, as a draft', () => {
+  it('opens a new play on its first tab, as a draft', async () => {
     renderForm({ mode: 'create', values: emptyPlayValues('none'), canDelete: false });
+    // The court dialog opens first; cancelling it keeps the default full court.
+    await userEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
 
     expect(screen.getByRole('heading', { name: 'Nouveau système' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Système' })).toHaveAttribute('aria-selected', 'true');
@@ -101,6 +103,27 @@ describe('PlayForm', () => {
       minRole: 'public',
     });
     expect(JSON.parse(String(posted[0]?.data))).toMatchObject({ court: 'nba', extent: 'half' });
+  });
+
+  it('asks a new system for its court first, and posts the choice', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm({ mode: 'create', values: emptyPlayValues('none') });
+
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau système' });
+    expect(within(dialog).getByRole('radio', { name: 'Terrain FIBA entier' })).toBeChecked();
+    await user.click(within(dialog).getByRole('radio', { name: 'Demi-terrain FIBA' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le dessin' }));
+
+    await user.type(screen.getByLabelText('Titre'), 'Horns');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted.length).toBe(1);
+    expect(JSON.parse(String(posted[0]?.data))).toMatchObject({ court: 'fiba', extent: 'half' });
+  });
+
+  it('does not ask for a court when editing a system that exists', () => {
+    renderForm();
+    expect(screen.queryByRole('dialog', { name: 'Nouveau système' })).not.toBeInTheDocument();
   });
 
   it('locks the status for someone who cannot publish, and still posts its current value', async () => {

@@ -29,6 +29,7 @@ import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { audienceLabel, type PublicationState } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
+import { CreatePlayDialog } from './editor/create-play-dialog';
 import { EditorContextProvider } from './editor/editor-context-provider';
 import { openedPlay } from './editor/opened-play';
 import { PlayEditor } from './editor/play-editor';
@@ -138,6 +139,8 @@ function PlayFormBody({
   const [tab, setTab] = useState<PlayTab | ''>(mode === 'edit' ? '' : 'play');
   const [scope, setScope] = useState(values.scope);
   const [formDirty, setFormDirty] = useState(false);
+  // A new system starts by asking for its court and its starting lineup.
+  const [choosingCourt, setChoosingCourt] = useState(mode === 'create');
   // The drawing lives in the editor, outside the form's fields: it is posted as one field, and a
   // change to it counts as unsaved like any other.
   const { play, renamePlay } = useEditorContext();
@@ -168,6 +171,13 @@ function PlayFormBody({
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      {mode === 'create' && (
+        <CreatePlayDialog
+          opened={choosingCourt}
+          onClose={() => setChoosingCourt(false)}
+          hideDiscardWarning
+        />
+      )}
       <Form
         method="post"
         onChange={() => setFormDirty(true)}

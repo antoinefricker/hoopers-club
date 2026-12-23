@@ -19,6 +19,8 @@ import { useEditorContext } from './use-editor-context';
 type CreatePlayDialogProps = {
   opened: boolean;
   onClose: () => void;
+  /** For a system that is being created: nothing is open, so nothing is about to be replaced. */
+  hideDiscardWarning?: boolean;
 };
 
 /**
@@ -49,7 +51,11 @@ const LINEUP_LABELS: Record<LineupKind, string> = {
  * Submitting it is a deliberate enough act that a second dialog in front of it would only be in
  * the way, so it is also the confirmation for discarding the drawing that is open.
  */
-export function CreatePlayDialog({ opened, onClose }: CreatePlayDialogProps) {
+export function CreatePlayDialog({
+  opened,
+  onClose,
+  hideDiscardWarning = false,
+}: CreatePlayDialogProps) {
   const { play, createPlay } = useEditorContext();
   const [courtKey, setCourtKey] = useState(`${play.court}-${play.extent ?? 'full'}`);
   const [lineup, setLineup] = useState<LineupKind>('empty');
@@ -65,9 +71,11 @@ export function CreatePlayDialog({ opened, onClose }: CreatePlayDialogProps) {
     <Dialog open={opened} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Nouveau dessin</DialogTitle>
+          <DialogTitle>{hideDiscardWarning ? 'Nouveau système' : 'Nouveau dessin'}</DialogTitle>
           <DialogDescription>
-            Le dessin ouvert, avec toutes ses variantes, sera remplacé. Le système garde son nom.
+            {hideDiscardWarning
+              ? 'Choisissez le terrain et le placement de départ du dessin.'
+              : 'Le dessin ouvert, avec toutes ses variantes, sera remplacé. Le système garde son nom.'}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
@@ -99,7 +107,7 @@ export function CreatePlayDialog({ opened, onClose }: CreatePlayDialogProps) {
             Annuler
           </Button>
           <Button type="button" onClick={submit}>
-            Remplacer le dessin
+            {hideDiscardWarning ? 'Créer le dessin' : 'Remplacer le dessin'}
           </Button>
         </DialogFooter>
       </DialogContent>
