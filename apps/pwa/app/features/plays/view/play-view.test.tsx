@@ -71,6 +71,8 @@ describe('PlayView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Étape suivante' }));
 
     expect(caption).toHaveTextContent('Double high screen');
+    // The caption starts with the `hidden` class: it only shows if an inline display overrides it.
+    expect(caption.style.display).toBe('block');
     expect(screen.getByText('2,0 s')).toBeVisible();
   });
 

@@ -30,7 +30,9 @@ export function StepCaption() {
       node.textContent = name;
       // The caption carries a background and padding, so an empty one would sit on the floor
       // as a blank tile instead of disappearing.
-      node.style.display = name === '' ? 'none' : '';
+      // 'block', not '': the `hidden` class is still on the element, so clearing the inline style
+      // would hand control back to it and the caption would never show.
+      node.style.display = name === '' ? 'none' : 'block';
     };
 
     paint(currentTimeRef.current);
