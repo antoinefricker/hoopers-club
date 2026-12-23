@@ -85,7 +85,7 @@ A page or a post shows a play through a **layout block** of type `play` ([layout
 
 ## Demo data
 
-`packages/seed/data/plays.json` holds the sample play « Horns : entrée et écran » (published, scope `2026-coachs`, visible by editors), and the page `coin-des-coachs/systemes` carries a `play` block that names it by title. The export sorts the keys of each document alphabetically, because the database does not keep their order. See `make db-seed` and `make db-export-seed`.
+`packages/seed/data/plays.json` holds six sample plays, sorted by title. Four belong to a team through its scope: « Horns : entrée et écran » (`2026-coachs`, visible by editors, shown by the `play` block of the page `coin-des-coachs/systemes`, which names it by title), « Remise en jeu sous le panier : option écran » (`2026-sm1`), « Pick and roll côté fort » (`2026-sf1`) and « Contre-attaque en trois lignes » (`2026-u13-m`), the last three published and visible by members. Two belong to no scope: « Échauffement : passes en triangle » (published, public) and « Remise en jeu latérale » (draft, editors). The export sorts the keys of each document alphabetically, because the database does not keep their order. See `make db-seed` and `make db-export-seed`.
 
 ## Tests
 
