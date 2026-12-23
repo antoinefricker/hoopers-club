@@ -51,11 +51,17 @@ function renderScreen(
 }
 
 describe('BlockTypesScreen', () => {
-  it('explains that rules only add and that deleting one keeps the blocks', () => {
+  it('explains that rules only add and that deleting one keeps the blocks, in a help dialog', async () => {
+    const user = userEvent.setup();
     renderScreen();
 
+    // Not a paragraph under the title: the explanation is behind the help button.
+    expect(screen.queryByText(/Les règles ne font qu’ajouter des droits/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Aide sur les types de blocs' }));
     expect(screen.getByText(/Les règles ne font qu’ajouter des droits/)).toBeInTheDocument();
     expect(screen.getByText(/ne supprime aucun bloc existant/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByText(/Les règles ne font qu’ajouter des droits/)).not.toBeInTheDocument();
   });
 
   it('has one table per content type with its own rules', () => {
