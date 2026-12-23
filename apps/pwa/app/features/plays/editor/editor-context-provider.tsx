@@ -1,3 +1,4 @@
+import { DEFAULT_PLAY_DURATION, withDurationFloor } from '@hoopers-club/core/plays/document';
 import type {
   BranchId,
   Play,
@@ -20,18 +21,10 @@ interface Props {
 
 const newId = <T extends string>(): T => crypto.randomUUID() as T;
 
-/**
- * How long a brand-new system is, in seconds.
- *
- * A floor, not a cap. Without it the timeline of a system nobody has animated yet has no width
- * at all, and there is nowhere to drop the first keyframe.
- */
-export const NEW_PLAY_DURATION = 8;
-
 // Not split by update rate, unlike playback: an edit lands once per gesture, never per frame.
 // Ids are minted here so every mutation stays a pure function of its arguments.
 export function EditorContextProvider({ initialPlay, children }: Props) {
-  const [play, setPlay] = useState(initialPlay);
+  const [play, setPlay] = useState(() => withDurationFloor(initialPlay));
   const [mode, setMode] = useState<'play' | 'edit'>('play');
   const [selection, setSelection] = useState<Selection>(null);
   const [placingScreen, setPlacingScreen] = useState(false);
@@ -148,7 +141,7 @@ export function EditorContextProvider({ initialPlay, children }: Props) {
       const seats = LINEUPS[options.lineup];
       setPlay(() =>
         mutations.createPlay(
-          { ...options, duration: NEW_PLAY_DURATION },
+          { ...options, duration: DEFAULT_PLAY_DURATION },
           {
             playId: newId<PlayId>(),
             rootBranchId: newId<BranchId>(),

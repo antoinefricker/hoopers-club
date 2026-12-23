@@ -1,3 +1,4 @@
+import { emptyPlayDocument } from '@hoopers-club/core/plays/document';
 import {
   fixturePlay,
   P1,
@@ -48,6 +49,36 @@ describe('EditorContextProvider', () => {
     await userEvent.click(screen.getByRole('button', { name: 'add' }));
 
     expect(screen.getByTestId('count')).toHaveTextContent(String(fixturePlay.players.length + 1));
+  });
+});
+
+describe('the length of an opened system', () => {
+  function Length() {
+    const { play } = useEditorContext();
+    return <output data-testid="duration">{play.duration}</output>;
+  }
+
+  it.each([[undefined], [0]])(
+    'is the default one when the stored system is empty and has a length of %s',
+    (duration) => {
+      render(
+        <EditorContextProvider initialPlay={{ ...emptyPlayDocument('fiba'), duration }}>
+          <Length />
+        </EditorContextProvider>,
+      );
+
+      expect(screen.getByTestId('duration')).toHaveTextContent('8');
+    },
+  );
+
+  it('is kept when the stored system has one', () => {
+    render(
+      <EditorContextProvider initialPlay={{ ...fixturePlay, duration: 12 }}>
+        <Length />
+      </EditorContextProvider>,
+    );
+
+    expect(screen.getByTestId('duration')).toHaveTextContent('12');
   });
 });
 
