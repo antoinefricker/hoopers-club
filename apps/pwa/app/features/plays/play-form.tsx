@@ -3,7 +3,7 @@ import { MAX_TITLE_LENGTH } from '@hoopers-club/core/pages/schemas';
 import type { PublicationStatus } from '@hoopers-club/core/pages/types';
 import type { Play } from '@hoopers-club/core/plays/engine/index';
 import type { ScopeOption } from '@hoopers-club/core/plays/types';
-import { type FormEvent, type ReactElement, useState } from 'react';
+import { type FormEvent, type ReactElement, useMemo, useState } from 'react';
 import { Form, useBlocker, useNavigation } from 'react-router';
 
 import { BackButton } from '~/components/back-button';
@@ -30,6 +30,7 @@ import { useFlashToast } from '~/hooks/use-flash-toast';
 import { audienceLabel, type PublicationState } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
 import { EditorContextProvider } from './editor/editor-context-provider';
+import { openedPlay } from './editor/opened-play';
 import { PlayEditor } from './editor/play-editor';
 import { useEditorContext } from './editor/use-editor-context';
 
@@ -100,18 +101,22 @@ const tabContent = 'mt-4 data-[state=inactive]:hidden';
  * `key={values.version}`: a new version starts the form over from what was saved.
  */
 export function PlayForm(props: PlayFormProps): ReactElement {
+  // What the editor opens with, kept to tell later whether the drawing was changed.
+  const opened = useMemo(() => openedPlay(props.values.document), [props.values.document]);
+
   return (
     <EditorContextProvider
-      initialPlay={props.values.document}
+      initialPlay={opened}
       {...(props.editorMode ? { initialMode: props.editorMode } : {})}
       {...(props.onEditorModeChange ? { onModeChange: props.onEditorModeChange } : {})}
     >
-      <PlayFormBody {...props} />
+      <PlayFormBody {...props} opened={opened} />
     </EditorContextProvider>
   );
 }
 
 function PlayFormBody({
+  opened,
   mode,
   values,
   scopeOptions,
@@ -123,7 +128,7 @@ function PlayFormBody({
   canDelete = false,
   notice,
   result,
-}: PlayFormProps): ReactElement {
+}: PlayFormProps & { opened: Play }): ReactElement {
   useActionToast(result);
   useFlashToast(notice, 'creee');
   const navigation = useNavigation();
@@ -136,7 +141,7 @@ function PlayFormBody({
   // The drawing lives in the editor, outside the form's fields: it is posted as one field, and a
   // change to it counts as unsaved like any other.
   const { play, renamePlay } = useEditorContext();
-  const dirty = formDirty || play !== values.document;
+  const dirty = formDirty || play !== opened;
 
   // Leaving with unsaved changes asks first. Saving goes to the same address, so it passes.
   const blocker = useBlocker(

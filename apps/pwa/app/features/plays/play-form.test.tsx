@@ -228,4 +228,23 @@ describe('PlayForm', () => {
 
     expect(await screen.findByText('Quitter sans enregistrer ?')).toBeInTheDocument();
   });
+
+  it('puts a ball on the court of a system that was started empty, ready to be moved', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(screen.getByRole('button', { name: 'Mode édition' }));
+
+    expect(await screen.findByLabelText('Déplacer le ballon')).toBeInTheDocument();
+  });
+
+  it('does not count opening a system as a change', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(screen.getByRole('link', { name: 'Retour à la liste' }));
+
+    expect(await screen.findByText('Liste')).toBeInTheDocument();
+    expect(screen.queryByText('Quitter sans enregistrer ?')).not.toBeInTheDocument();
+  });
 });

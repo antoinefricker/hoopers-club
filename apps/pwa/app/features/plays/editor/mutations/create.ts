@@ -7,6 +7,7 @@ import type {
   Player,
   PlayerId,
   PlayId,
+  Vec2,
 } from '@hoopers-club/core/plays/engine/index';
 import { extentOf } from '@hoopers-club/core/plays/engine/index';
 
@@ -41,6 +42,40 @@ export interface CreatePlayIds {
 }
 
 /**
+ * The ball at rest at t=0. Loose rather than held, because the coach decides who has it, and in
+ * the middle of what is on screen, because that is where the eye lands — stepped aside when a
+ * player already stands there, which half-court three-on-three does exactly.
+ */
+function looseBall(
+  choice: { court: Play['court']; extent: CourtExtent },
+  placed: Vec2[],
+): Keyframe {
+  return { t: 0, position: freeSpot(choice, displayedCentre(choice), placed, BALL_CLEARANCE) };
+}
+
+/**
+ * The play with a ball on its court. A document that starts empty has no ball keyframe, and the
+ * ball is drawn, and can be picked up, only once its track has one: without it there is nothing
+ * on the court to drag.
+ *
+ * Only the root branch is given one: a variant reads the ball from the branch it forks from.
+ */
+export function ensureBall(play: Play): Play {
+  const root = play.branches.find((branch) => branch.id === play.rootBranchId);
+  if (root === undefined || (root.tracks.ball?.length ?? 0) > 0) return play;
+
+  const placed = play.players.flatMap((player) => root.tracks[player.id]?.[0]?.position ?? []);
+  const ball = looseBall({ court: play.court, extent: extentOf(play) }, placed);
+
+  return {
+    ...play,
+    branches: play.branches.map((branch) =>
+      branch === root ? { ...branch, tracks: { ...branch.tracks, ball: [ball] } } : branch,
+    ),
+  };
+}
+
+/**
  * Builds a whole system from a name, a court and a starting placement.
  *
  * Everything is written in one pass rather than through `addPlayer` ten times, so the result is
@@ -63,13 +98,11 @@ export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play
     });
   }
 
-  // Loose rather than held, because the coach decides who has it, and in the middle of what is
-  // on screen, because that is where the eye lands — stepped aside when the chosen placement
-  // already stands there, which half-court three-on-three does exactly.
-  const choice = { court, extent };
-  const placed = players.flatMap((player) => tracks[player.id]?.[0]?.position ?? []);
   tracks.ball = [
-    { t: 0, position: freeSpot(choice, displayedCentre(choice), placed, BALL_CLEARANCE) },
+    looseBall(
+      { court, extent },
+      players.flatMap((p) => tracks[p.id]?.[0]?.position ?? []),
+    ),
   ];
 
   const root: Branch = {

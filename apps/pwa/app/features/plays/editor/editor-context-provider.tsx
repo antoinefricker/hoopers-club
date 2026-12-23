@@ -1,4 +1,4 @@
-import { DEFAULT_PLAY_DURATION, withDurationFloor } from '@hoopers-club/core/plays/document';
+import { DEFAULT_PLAY_DURATION } from '@hoopers-club/core/plays/document';
 import type {
   BranchId,
   Play,
@@ -12,6 +12,7 @@ import { type ReactNode, useCallback, useMemo, useState } from 'react';
 
 import { LINEUPS } from './lineups';
 import * as mutations from './mutations';
+import { openedPlay } from './opened-play';
 import { EditorContext, type EditorContextValue, type Selection } from './use-editor-context';
 
 interface Props {
@@ -35,7 +36,7 @@ export function EditorContextProvider({
   onModeChange,
   children,
 }: Props) {
-  const [play, setPlay] = useState(() => withDurationFloor(initialPlay));
+  const [play, setPlay] = useState(() => openedPlay(initialPlay));
   const [mode, setMode] = useState<'play' | 'edit'>(initialMode);
   const [selection, setSelection] = useState<Selection>(null);
   const [placingScreen, setPlacingScreen] = useState(false);
