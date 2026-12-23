@@ -67,6 +67,12 @@ type PlayFormProps = {
   canDelete?: boolean;
   /** A confirmation to show above the form, like "Le système a été créé.". */
   notice?: string;
+  /**
+   * The editor mode to open in, and how to learn of a change. The route keeps it, since saving
+   * remounts the form (`key={values.version}`) and the mode would otherwise go back to Play.
+   */
+  editorMode?: 'play' | 'edit';
+  onEditorModeChange?: (mode: 'play' | 'edit') => void;
   result: PlayFormResult;
 };
 
@@ -95,7 +101,11 @@ const tabContent = 'mt-4 data-[state=inactive]:hidden';
  */
 export function PlayForm(props: PlayFormProps): ReactElement {
   return (
-    <EditorContextProvider initialPlay={props.values.document}>
+    <EditorContextProvider
+      initialPlay={props.values.document}
+      {...(props.editorMode ? { initialMode: props.editorMode } : {})}
+      {...(props.onEditorModeChange ? { onModeChange: props.onEditorModeChange } : {})}
+    >
       <PlayFormBody {...props} />
     </EditorContextProvider>
   );

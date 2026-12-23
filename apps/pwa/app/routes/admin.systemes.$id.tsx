@@ -2,6 +2,7 @@ import { PlayError } from '@hoopers-club/core/plays/errors';
 import { deletePlay, updatePlay } from '@hoopers-club/core/plays/mutations.server';
 import { getPlayForEditing } from '@hoopers-club/core/plays/queries.server';
 import { parsePlayForm } from '@hoopers-club/core/plays/schemas';
+import { useState } from 'react';
 import { data, redirect } from 'react-router';
 
 import { playFormValues } from '~/features/plays/form-values';
@@ -65,6 +66,9 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function EditPlay({ loaderData, actionData }: Route.ComponentProps) {
+  // Kept here, above the keyed form, so that a save (which remounts it) leaves the mode alone.
+  const [editorMode, setEditorMode] = useState<'play' | 'edit'>('play');
+
   return (
     <PlayForm
       // A new version starts the form over from what was saved.
@@ -79,6 +83,8 @@ export default function EditPlay({ loaderData, actionData }: Route.ComponentProp
       publicationState={loaderData.publicationState}
       canDelete={loaderData.canDelete}
       {...(loaderData.notice ? { notice: loaderData.notice } : {})}
+      editorMode={editorMode}
+      onEditorModeChange={setEditorMode}
       result={actionData}
     />
   );

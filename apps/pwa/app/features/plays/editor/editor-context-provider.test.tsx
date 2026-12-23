@@ -82,6 +82,25 @@ describe('the length of an opened system', () => {
   });
 });
 
+describe('the mode of the editor', () => {
+  it('opens in the mode it is given, and reports a change', async () => {
+    const changes: string[] = [];
+    render(
+      <EditorContextProvider
+        initialPlay={fixturePlay}
+        initialMode="edit"
+        onModeChange={(mode) => changes.push(mode)}
+      >
+        <Probe />
+      </EditorContextProvider>,
+    );
+
+    expect(screen.getByTestId('mode')).toHaveTextContent('edit');
+    await userEvent.click(screen.getByRole('button', { name: 'edit' }));
+    expect(changes).toEqual(['edit']);
+  });
+});
+
 describe('forkBranch', () => {
   it('returns null and leaves the play unchanged when the fork is refused', async () => {
     let forked: BranchId | null | undefined;
