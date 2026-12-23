@@ -52,6 +52,7 @@ export function TimelineScrollbar() {
     <div
       ref={stripRef}
       data-testid="timeline-scrollbar"
+      className="timeline-scrollbar"
       aria-hidden
       onScroll={(event) => {
         pendingRef.current.push(event.currentTarget.scrollLeft);

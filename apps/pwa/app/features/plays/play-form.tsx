@@ -167,12 +167,12 @@ function PlayFormBody({
       : (scopeOptions.find((item) => item.id === scope)?.label ?? '');
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Form
         method="post"
         onChange={() => setFormDirty(true)}
         onInvalidCapture={revealInvalid}
-        className="grid gap-6"
+        className="grid grid-cols-[minmax(0,1fr)] gap-6"
       >
         <input type="hidden" name="intent" value="save" />
         <input type="hidden" name="expectedVersion" value={values.version} />
@@ -317,7 +317,7 @@ function PlayFormBody({
           </Tabs>
         </Callout>
 
-        <section aria-labelledby="play-drawing" className="grid gap-3">
+        <section aria-labelledby="play-drawing" className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <h2 id="play-drawing" className="text-lg font-semibold">
             Dessin
           </h2>
