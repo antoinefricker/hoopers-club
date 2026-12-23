@@ -67,28 +67,33 @@ export function PlaybackTransport({ leading, frame, gutterWidth }: PlaybackTrans
   const marks = stepMarks(timeline.steps).filter(({ value }) => value <= max);
 
   const scrubber = (
-    <div className="relative min-w-0 flex-1">
-      {/* The dots show where the steps are. They are drawn behind the thumb and carry no name:
+    // The outer box takes the room the row or the frame gives it and centres the inner one. The
+    // marks are placed against the inner box, which is exactly as tall as the slider: against a
+    // box that grew with its frame, half of its height is below the slider's track.
+    <div className="flex min-w-0 flex-1 flex-col justify-center">
+      <div className="relative">
+        {/* The dots show where the steps are. They are drawn behind the thumb and carry no name:
             the caption over the court names the step the playhead has reached. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2">
-        {marks.map(({ value }) => (
-          <span
-            key={value}
-            data-testid="step-mark"
-            className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/40"
-            style={{ left: `${max === 0 ? 0 : (value / max) * 100}%` }}
-          />
-        ))}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2">
+          {marks.map(({ value }) => (
+            <span
+              key={value}
+              data-testid="step-mark"
+              className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/40"
+              style={{ left: `${max === 0 ? 0 : (value / max) * 100}%` }}
+            />
+          ))}
+        </div>
+        <Slider
+          min={0}
+          max={max}
+          step={TIME_GRID_S}
+          value={[Math.min(Math.max(displayTime, 0), max)]}
+          // Straight to the grid, never to a step: the step buttons are how to land on one.
+          onValueChange={([time]) => scrubTo(time ?? 0)}
+          thumbLabels={['Position de lecture']}
+        />
       </div>
-      <Slider
-        min={0}
-        max={max}
-        step={TIME_GRID_S}
-        value={[Math.min(Math.max(displayTime, 0), max)]}
-        // Straight to the grid, never to a step: the step buttons are how to land on one.
-        onValueChange={([time]) => scrubTo(time ?? 0)}
-        thumbLabels={['Position de lecture']}
-      />
     </div>
   );
 

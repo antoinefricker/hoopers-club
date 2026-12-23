@@ -80,6 +80,21 @@ describe('PlayView', () => {
     expect(screen.getAllByTestId('step-mark').length).toBeGreaterThan(0);
   });
 
+  it('draws the marks in a box exactly as tall as the slider, so they sit on its track', () => {
+    // The scrubber is also framed in a column that centres it, where a box that grows would
+    // stand the slider at its top and the marks, at half of the box's height, far below it.
+    render(<PlayView play={hornsPlay} />);
+
+    const mark = screen.getAllByTestId('step-mark')[0]!;
+    const box = mark.parentElement!.parentElement!;
+    const slider = screen
+      .getByRole('slider', { name: 'Position de lecture' })
+      .closest('[data-slot="slider"]');
+
+    expect(slider?.parentElement).toBe(box);
+    expect(box.className).not.toMatch(/flex-1/);
+  });
+
   it('names the scrubber for assistive technology', () => {
     render(<PlayView play={hornsPlay} />);
 
