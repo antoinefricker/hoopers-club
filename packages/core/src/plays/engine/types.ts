@@ -164,6 +164,8 @@ export type IssueCode =
   | 'ball-keyframe-missing-position'
   | 'ball-keyframe-position-and-attachment'
   | 'player-keyframe-has-attachment'
+  | 'unknown-entity-track'
+  | 'player-holds-several-balls'
   | 'keyframe-times-not-monotonic'
   | 'duplicate-id'
   | 'unknown-player-reference'

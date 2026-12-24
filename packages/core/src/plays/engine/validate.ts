@@ -1,5 +1,7 @@
+import { ballsOf, isBallId } from './ball';
 import { EASING_PRESETS } from './easing';
-import type { Branch, Issue, IssueCode, Keyframe, Play, PlayerId } from './types';
+import { resolveBranch } from './resolve';
+import type { Branch, BranchId, Issue, IssueCode, Keyframe, Play, PlayerId } from './types';
 
 function issue(code: IssueCode, message: string, entityId?: string): Issue {
   return entityId === undefined ? { code, message } : { code, message, entityId };
@@ -49,7 +51,7 @@ function checkKeyframes(
   fork: number | undefined,
   issues: Issue[],
 ): void {
-  const isBall = entity === 'ball';
+  const isBall = isBallId(entity);
   let previous = Number.NEGATIVE_INFINITY;
 
   for (const keyframe of keyframes) {
@@ -114,6 +116,46 @@ function checkKeyframes(
   }
 }
 
+/**
+ * Reports each player who holds two balls at once, on the branch as it plays out (inherited
+ * keyframes included). A hold is a span between two keyframes attached to the same player, or
+ * what follows the last keyframe when it is attached: the ball stays there to the end of the
+ * play. Only an overlap of positive length counts, so a swap at an instant is not a breach.
+ */
+function checkOneBallPerPlayer(play: Play, branchId: BranchId, issues: Issue[]): void {
+  const timeline = resolveBranch(play, branchId);
+  const holds = new Map<string, { from: number; to: number; ball: string }[]>();
+  const add = (player: string, ball: string, from: number, to: number) => {
+    if (to <= from) return;
+    holds.set(player, [...(holds.get(player) ?? []), { from, to, ball }]);
+  };
+
+  for (const { id } of ballsOf(play)) {
+    for (const span of timeline.spans[id] ?? []) {
+      if (span.attachedTo !== null) add(span.attachedTo, id, span.fromT, span.toT);
+    }
+    const last = timeline.anchors[id]?.at(-1);
+    if (last?.attachedTo !== undefined) add(last.attachedTo, id, last.t, timeline.duration);
+  }
+
+  for (const [player, intervals] of holds) {
+    const overlaps = intervals.some((a, i) =>
+      intervals.some(
+        (b, j) => j > i && a.ball !== b.ball && Math.min(a.to, b.to) > Math.max(a.from, b.from),
+      ),
+    );
+    if (overlaps) {
+      issues.push(
+        issue(
+          'player-holds-several-balls',
+          `${player} holds several balls at once on branch ${branchId}`,
+          player,
+        ),
+      );
+    }
+  }
+}
+
 function collectIssues(play: Play, issues: Issue[]): void {
   const knownPlayers = new Set<string>(play.players.map((p) => p.id));
   // How long the play is, as the timeline reads it: its last keyframe, or the length the system
@@ -134,6 +176,9 @@ function collectIssues(play: Play, issues: Issue[]): void {
   for (const id of duplicates(play.players.map((p) => p.id))) {
     issues.push(issue('duplicate-id', `duplicate player id ${id}`, id));
   }
+  for (const id of duplicates(ballsOf(play).map((b) => b.id))) {
+    issues.push(issue('duplicate-id', `duplicate ball id ${id}`, id));
+  }
   for (const id of duplicates(play.branches.map((b) => b.id))) {
     issues.push(issue('duplicate-id', `duplicate branch id ${id}`, id));
   }
@@ -148,6 +193,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
     issues.push(issue('unknown-root-branch', `root branch ${play.rootBranchId} not found`));
   }
   const branchIds = new Set<string>(play.branches.map((b) => b.id));
+  const knownBalls = new Set<string>(ballsOf(play).map((b) => b.id));
 
   for (const branch of play.branches) {
     const isRoot = branch.id === play.rootBranchId;
@@ -218,8 +264,20 @@ function collectIssues(play: Play, issues: Issue[]): void {
     });
 
     for (const [entity, keyframes] of Object.entries(branch.tracks)) {
+      if (!knownPlayers.has(entity) && !knownBalls.has(entity)) {
+        issues.push(
+          issue(
+            'unknown-entity-track',
+            `track ${entity} is neither a player nor a ball`,
+            branch.id,
+          ),
+        );
+      }
       checkKeyframes(entity, keyframes, knownPlayers, branch.id, fork, issues);
     }
+
+    // The timeline of a branch whose fork cannot be found is not one to reason about.
+    if (isRoot || fork !== undefined) checkOneBallPerPlayer(play, branch.id, issues);
   }
 }
 
