@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { hornsPlay } from '../samples/horns';
 import { fixturePlay, P1, P2, ROOT, STEP_ENTRY, SWITCH } from './__fixtures__/play';
 import { resolveBranch } from './resolve';
 import type { Branch, BranchId, Keyframe, Play, PlayerId, Step, StepId } from './types';
@@ -497,5 +498,45 @@ describe('several balls', () => {
       expect.objectContaining({ code: 'player-holds-several-balls', entityId: P1 }),
     );
     expect(validatePlay(play).map((i) => i.code)).not.toContain('player-holds-several-balls');
+  });
+});
+
+describe('the one-ball rule on plays it cannot resolve', () => {
+  const codes = (play: Play) => validatePlay(play).map((i) => i.code);
+
+  it('skips a root branch whose parent is missing, and reports only the dangling parent', () => {
+    const play = withRoot((b) => ({ ...b, parentId: 'ghost' as BranchId }));
+
+    expect(codes(play)).toContain('dangling-parent-branch');
+    expect(codes(play)).not.toContain('malformed-play');
+  });
+
+  it('skips a child whose fork step is in an intermediate branch with a missing parent', () => {
+    const MID = 'mid' as BranchId;
+    const play: Play = {
+      ...fixturePlay,
+      branches: [
+        ...fixturePlay.branches.map((b) => (b.id === SWITCH ? { ...b, parentId: MID } : b)),
+        {
+          id: MID,
+          parentId: 'ghost' as BranchId,
+          forkStepId: STEP_ENTRY,
+          name: 'Mid',
+          tracks: { ball: [] },
+          steps: [{ id: STEP_ENTRY, t: 2, name: 'Entry pass' }],
+          screens: [],
+        },
+      ],
+    };
+
+    expect(codes(play)).toContain('dangling-parent-branch');
+    expect(codes(play)).not.toContain('malformed-play');
+  });
+
+  it('finds neither rule breached on the horns sample nor on a single-ball play', () => {
+    for (const play of [hornsPlay, fixturePlay]) {
+      expect(codes(play)).not.toContain('player-holds-several-balls');
+      expect(codes(play)).not.toContain('unknown-entity-track');
+    }
   });
 });

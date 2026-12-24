@@ -1,7 +1,16 @@
 import { ballsOf, isBallId } from './ball';
 import { EASING_PRESETS } from './easing';
 import { resolveBranch } from './resolve';
-import type { Branch, BranchId, Issue, IssueCode, Keyframe, Play, PlayerId } from './types';
+import type {
+  Branch,
+  BranchId,
+  Issue,
+  IssueCode,
+  Keyframe,
+  Play,
+  PlayerId,
+  ResolvedTimeline,
+} from './types';
 
 function issue(code: IssueCode, message: string, entityId?: string): Issue {
   return entityId === undefined ? { code, message } : { code, message, entityId };
@@ -123,7 +132,14 @@ function checkKeyframes(
  * play. Only an overlap of positive length counts, so a swap at an instant is not a breach.
  */
 function checkOneBallPerPlayer(play: Play, branchId: BranchId, issues: Issue[]): void {
-  const timeline = resolveBranch(play, branchId);
+  let timeline: ResolvedTimeline;
+  try {
+    timeline = resolveBranch(play, branchId);
+  } catch {
+    // A branch that cannot be resolved (a missing parent, a cycle, a fork that is not found) has
+    // no timeline to judge. Its own structural issue is reported elsewhere.
+    return;
+  }
   const holds = new Map<string, { from: number; to: number; ball: string }[]>();
   const add = (player: string, ball: string, from: number, to: number) => {
     if (to <= from) return;
@@ -276,8 +292,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
       checkKeyframes(entity, keyframes, knownPlayers, branch.id, fork, issues);
     }
 
-    // The timeline of a branch whose fork cannot be found is not one to reason about.
-    if (isRoot || fork !== undefined) checkOneBallPerPlayer(play, branch.id, issues);
+    checkOneBallPerPlayer(play, branch.id, issues);
   }
 }
 
