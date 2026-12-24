@@ -161,7 +161,7 @@ export function TimelineRow({
   } = useEditorContext();
   // The dialog stays mounted for Mantine's exit transition, and `count` re-keys it per open,
   // the same shape the screen removal above uses.
-  const [removingPlayer, setRemovingPlayer] = useState<{ opened: boolean; count: number }>({
+  const [removingRow, setRemovingRow] = useState<{ opened: boolean; count: number }>({
     opened: false,
     count: 0,
   });
@@ -308,6 +308,7 @@ export function TimelineRow({
             event.altKey
               ? isolate(
                   row.entityId,
+                  // Only the set of ids matters to an isolate, so the row order is not passed.
                   rowsOf(timeline).map((r) => r.entityId),
                 )
               : toggleHidden(row.entityId)
@@ -347,7 +348,7 @@ export function TimelineRow({
             </DropdownMenuItem>
             <DropdownMenuItem
               variant="destructive"
-              onSelect={() => setRemovingPlayer((r) => ({ opened: true, count: r.count + 1 }))}
+              onSelect={() => setRemovingRow((r) => ({ opened: true, count: r.count + 1 }))}
             >
               <Trash2 aria-hidden="true" />
               {isBall ? `Supprimer ${rowName}` : `Retirer le joueur ${rowName}`}
@@ -592,8 +593,8 @@ export function TimelineRow({
         onClose={() => setRenaming((r) => ({ ...r, opened: false }))}
       />
       <ConfirmDelete
-        key={`entity-${removingPlayer.count}`}
-        opened={removingPlayer.opened}
+        key={`entity-${removingRow.count}`}
+        opened={removingRow.opened}
         title={isBall ? `Supprimer ${rowName} ?` : `Retirer le joueur ${rowName} ?`}
         body={
           isBall
@@ -612,9 +613,9 @@ export function TimelineRow({
           } else {
             removePlayer(row.entityId as PlayerId);
           }
-          setRemovingPlayer((r) => ({ ...r, opened: false }));
+          setRemovingRow((r) => ({ ...r, opened: false }));
         }}
-        onClose={() => setRemovingPlayer((r) => ({ ...r, opened: false }))}
+        onClose={() => setRemovingRow((r) => ({ ...r, opened: false }))}
       />
       <ConfirmDelete
         key={removing.count}

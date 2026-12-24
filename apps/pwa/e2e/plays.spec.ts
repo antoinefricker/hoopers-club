@@ -72,7 +72,8 @@ test.describe('drawing and publishing a play', () => {
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Supprimer le système' })
       .click();
-    await expect(managerPage).toHaveURL(/\/admin\/systemes\?/);
+    // The flash toast removes `?deleted=1` once it has shown, so the address may have no query.
+    await expect(managerPage).toHaveURL(/\/admin\/systemes(\?|$)/);
     await expect(toasts(managerPage, undefined, 'success').first()).toBeVisible();
     await managerPage.getByLabel('Rechercher par titre').fill(runId);
     await expect(playRow(managerPage, `${title} (copie)`)).toHaveCount(0);

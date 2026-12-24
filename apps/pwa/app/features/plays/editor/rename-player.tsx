@@ -38,11 +38,13 @@ const COPY = {
 } as const;
 
 /**
- * Renames one player, or one ball: the two share the dialog, only its words differ. Callers render it always and change its `key` on each open, so the field
- * starts from the player's current name every time without an effect writing state.
+ * Renames one player, or one ball: the two share the dialog, only its words differ. Callers
+ * render it always and change its `key` on each open, so the field starts from the entity's
+ * current name every time without an effect writing state.
  *
  * Clearing the field is how a coach takes a name back: the mutation drops the property and the
- * row returns to the side and the number, which is why the placeholder shows exactly that.
+ * row returns to its default name (the side and the number for a player, « Ballon N » for a
+ * ball), which is why the placeholder shows exactly that.
  */
 export function RenamePlayer({
   kind = 'player',
