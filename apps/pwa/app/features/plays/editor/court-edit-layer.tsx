@@ -92,7 +92,8 @@ export function CourtEditLayer() {
 
       for (const node of nodes) {
         const id = node.dataset['entity'] as EntityId;
-        const position = id === 'ball' ? state.ball.position : state.players[id]?.position;
+        const position =
+          id === 'ball' ? state.ball.position : state.players[id as PlayerId]?.position;
         if (position !== undefined) {
           // The ball's target follows the ball as drawn, offset into its carrier's hands, not
           // the carrier's centre, which belongs to the player's own target.

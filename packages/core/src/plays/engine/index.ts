@@ -1,8 +1,11 @@
+export { ballLabel, ballsOf, isBallId, MAX_BALLS, rowOrderOf } from './ball';
 export { pointOnCubic } from './curve';
 export { extentOf, OUT_OF_BOUNDS_MARGIN } from './extent';
 export { contentEnd, resolveBranch } from './resolve';
 export { ballCarryAt, ballStateAt, duration, spanKindAt, stateAt, stepsOf } from './sample';
 export type {
+  Ball,
+  BallId,
   BallState,
   Branch,
   BranchId,

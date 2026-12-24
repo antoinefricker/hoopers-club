@@ -20,6 +20,7 @@ describe('emptyPlayDocument', () => {
   it('has one branch, nothing on the court and no issue', () => {
     const play = emptyPlayDocument('nba', 'half');
     expect(play.players).toEqual([]);
+    expect(play.balls).toEqual([{ id: 'ball', number: 1 }]);
     expect(play.branches).toHaveLength(1);
     expect(play.rootBranchId).toBe(play.branches[0]!.id);
     expect(validatePlay(play)).toEqual([]);

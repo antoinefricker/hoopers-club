@@ -17,6 +17,7 @@ export function emptyPlayDocument(court: Play['court'], extent: CourtExtent = 'f
     court,
     extent,
     players: [],
+    balls: [{ id: 'ball', number: 1 }],
     branches: [
       {
         id: rootBranchId,

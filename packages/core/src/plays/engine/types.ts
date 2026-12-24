@@ -9,7 +9,10 @@ export type BranchId = string & { readonly __brand: 'BranchId' };
 export type StepId = string & { readonly __brand: 'StepId' };
 export type ScreenId = string & { readonly __brand: 'ScreenId' };
 
-export type EntityId = PlayerId | 'ball';
+/** The first ball is `ball`, which is how a play written with a single ball names it. Others are `ball-<uuid>`. */
+export type BallId = 'ball' | `ball-${string}`;
+
+export type EntityId = PlayerId | BallId;
 
 export type EasingPreset = 'linear' | 'easeIn' | 'easeOut' | 'easeInOut';
 export type CubicBezierEasing = { x1: number; y1: number; x2: number; y2: number };
@@ -28,6 +31,17 @@ export interface Player {
    * or empty while they have not named one, which is the usual case: the views then fall back
    * to the side and the number, so a row is never nameless.
    */
+  label?: string;
+}
+
+export interface Ball {
+  id: BallId;
+  /**
+   * The number on the ball's badge. It belongs to the ball: it does not change when rows are
+   * reordered or another ball is removed. The next ball gets the highest number plus one.
+   */
+  number: number;
+  /** The coach's own name for this ball. Absent or empty: the views fall back to « Ballon N ». */
   label?: string;
 }
 
@@ -87,6 +101,17 @@ export interface Play {
    */
   duration?: number;
   players: Player[];
+  /**
+   * The balls of the system. Absent means one ball called `ball`, which is how a play written
+   * before this field reads: use `ballsOf` rather than reading it.
+   */
+  balls?: Ball[];
+  /**
+   * The order of the rows of the timeline, players and balls together. Absent means the balls
+   * first, then the players in `players` order. Display only: use `rowOrderOf`, which reconciles
+   * it with the entities that exist.
+   */
+  rowOrder?: EntityId[];
   branches: Branch[];
   rootBranchId: BranchId;
 }
