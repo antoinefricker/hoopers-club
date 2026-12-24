@@ -2,6 +2,7 @@ import { fixturePlay, P1, P2, ROOT } from '@hoopers-club/core/plays/engine/__fix
 import { resolveBranch, spanKindAt } from '@hoopers-club/core/plays/engine/index';
 import { describe, expect, it } from 'vitest';
 
+import { B2, threeBalls } from '../../editor/test-utils/several-balls';
 import { ballPathSegments, dribblePathD, playerPathSegments, polylineD, wavyPathD } from './paths';
 
 const timeline = resolveBranch(fixturePlay, ROOT);
@@ -69,6 +70,28 @@ describe('ballPathSegments', () => {
         expect(Number.isFinite(Number(token))).toBe(true);
       }
     }
+  });
+});
+
+describe('ballPathSegments for one ball of several', () => {
+  const several = resolveBranch(threeBalls, threeBalls.rootBranchId);
+
+  it('follows the ball it is asked for, and no other', () => {
+    // B2 rolls loose from (20, 4) to (24, 4): one flight, along the top of the court.
+    const segments = ballPathSegments(several, B2);
+
+    expect(segments).toHaveLength(1);
+    expect(segments[0]?.inFlight).toBe(true);
+    expect(segments[0]?.d.startsWith('M 20 4')).toBe(true);
+    expect(segments[0]?.d.endsWith('L 24 4')).toBe(true);
+  });
+
+  it('reads the first ball by default, as a play with one ball always did', () => {
+    expect(ballPathSegments(several)).toEqual(ballPathSegments(several, 'ball'));
+  });
+
+  it('draws nothing for a ball the play does not list', () => {
+    expect(ballPathSegments({ ...several, balls: [] }, 'ball')).toEqual([]);
   });
 });
 

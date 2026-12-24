@@ -5,20 +5,26 @@ import {
   ROOT,
   SWITCH,
 } from '@hoopers-club/core/plays/engine/__fixtures__/play';
-import type { Play } from '@hoopers-club/core/plays/engine/index';
+import type { Keyframe, Play } from '@hoopers-club/core/plays/engine/index';
+import { holderAt, resolveBranch } from '@hoopers-club/core/plays/engine/index';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CourtEditLayer } from './court-edit-layer';
+import { PlayEditor } from './play-editor';
 import {
   dragToken,
+  enterEditMode,
   readProbe,
   renderEditor,
   SeekTo,
   SelectBranch,
   trackOf,
 } from './test-utils/render-editor';
+import { B2, B3, threeBalls, withBalls } from './test-utils/several-balls';
+import { stubViewportWidth } from './test-utils/viewport';
 
 // The layer is an SVG fragment, so give it the svg it will have in PlayCanvas.
 const layer = (
@@ -213,6 +219,185 @@ describe('CourtEditLayer', () => {
         t: 0,
         position: { x: 14, y: 7.5 },
       });
+    });
+  });
+
+  describe('several balls', () => {
+    const REFUSED = 'Ce joueur tient déjà un ballon.';
+    const CENTRE = { x: 14, y: 7.5 };
+
+    // The layer reports a refused drop; the editor shows it over the court. This stands in for it.
+    // (The probe is an `output`, a status too, so the hint is found by its words.)
+    function HintedLayer() {
+      const [hint, setHint] = useState<string | null>(null);
+
+      return (
+        <>
+          <svg>
+            <CourtEditLayer onHint={setHint} />
+          </svg>
+          {hint !== null && <p role="status">{hint}</p>}
+        </>
+      );
+    }
+
+    // P2 stands at the court centre, where a drop lands in jsdom, for the whole play.
+    const centreP2 = (play: Play): Play => ({
+      ...play,
+      branches: play.branches.map((b) =>
+        b.id === ROOT ? { ...b, tracks: { ...b.tracks, [P2]: [{ t: 0, position: CENTRE }] } } : b,
+      ),
+    });
+    const twoBalls = (ball: Keyframe[], second: Keyframe[]) =>
+      centreP2(withBalls({ ball, [B2]: second }));
+
+    it('gives each ball its own hit target, named by its number', () => {
+      renderEditor(threeBalls, layer);
+
+      expect(screen.getByTestId('edit-token-ball')).toHaveAttribute(
+        'aria-label',
+        'Déplacer le ballon',
+      );
+      expect(screen.getByTestId(`edit-token-${B2}`)).toHaveAttribute(
+        'aria-label',
+        'Déplacer le ballon 2',
+      );
+      expect(screen.getByTestId(`edit-token-${B3}`)).toHaveAttribute(
+        'aria-label',
+        'Déplacer le ballon 3',
+      );
+    });
+
+    it('writes a drag of the second ball into its own track only', async () => {
+      renderEditor(threeBalls, layer);
+      const before = readProbe().play;
+
+      await dragToken(B2);
+
+      const after = readProbe().play;
+      expect(trackOf(after, ROOT, B2)[0]).toEqual({ t: 0, position: CENTRE });
+      expect(trackOf(after, ROOT, 'ball')).toEqual(trackOf(before, ROOT, 'ball'));
+      expect(trackOf(after, ROOT, B3)).toEqual(trackOf(before, ROOT, B3));
+    });
+
+    it('shows the copy of the ball being dragged, and of no other ball', async () => {
+      renderEditor(threeBalls, layer);
+      const token = screen.getByTestId(`edit-token-${B2}`);
+
+      await userEvent.setup().pointer([
+        { keys: '[MouseLeft>]', target: token },
+        { target: token, coords: { clientX: 80, clientY: 60 } },
+      ]);
+
+      const ghost = (id: string) => document.querySelector(`[data-ghost-of="${id}"]`);
+      expect(ghost(B2)).toHaveAttribute('display', 'inline');
+      expect(ghost('ball')).toHaveAttribute('display', 'none');
+      expect(ghost(B2)?.querySelector('[data-testid="ball-badge"]')).toHaveTextContent('2');
+    });
+
+    it('refuses a drop on a player who already holds another ball, and says why', async () => {
+      // P2 holds B3 from 0 to 1.
+      renderEditor(centreP2(threeBalls), <HintedLayer />);
+      const before = trackOf(readProbe().play, ROOT, B2);
+
+      await dragToken(B2);
+
+      expect(trackOf(readProbe().play, ROOT, B2)).toEqual(before);
+      expect(screen.getByText(REFUSED)).toHaveAttribute('role', 'status');
+    });
+
+    it('refuses a drop whose hold would run into the other ball later on', async () => {
+      // P2 holds nothing at 1: the first ball is in the air until they catch it at 3. B2 next
+      // goes to P1 at 4, so a drop on P2 at 1 makes them hold it until 3.5, over the catch.
+      const play = twoBalls(
+        [
+          { t: 0, position: { x: 5, y: 5 } },
+          { t: 3, attachedTo: P2 },
+          { t: 6, attachedTo: P2 },
+        ],
+        [
+          { t: 0, position: { x: 20, y: 3 } },
+          { t: 4, attachedTo: P1 },
+        ],
+      );
+      expect(holderAt(resolveBranch(play, ROOT), 'ball', 1)).toBeNull();
+      renderEditor(
+        play,
+        <>
+          <HintedLayer />
+          <SeekTo t={1} />
+        </>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'seek 1' }));
+      const before = trackOf(readProbe().play, ROOT, B2);
+
+      await dragToken(B2);
+
+      expect(trackOf(readProbe().play, ROOT, B2)).toEqual(before);
+      expect(screen.getByText(REFUSED)).toHaveAttribute('role', 'status');
+    });
+
+    it('accepts a swap: the other ball leaves the player as this one arrives', async () => {
+      // P2 holds the first ball until 1, then passes it to P1. B2 reaches P2 at 1.
+      const play = twoBalls(
+        [
+          { t: 0, attachedTo: P2 },
+          { t: 1, attachedTo: P2 },
+          { t: 1.5, attachedTo: P1 },
+        ],
+        [{ t: 0, position: { x: 20, y: 3 } }],
+      );
+      renderEditor(
+        play,
+        <>
+          <HintedLayer />
+          <SeekTo t={1} />
+        </>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'seek 1' }));
+
+      await dragToken(B2);
+
+      expect(trackOf(readProbe().play, ROOT, B2)).toContainEqual({ t: 1, attachedTo: P2 });
+      expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
+    });
+
+    it('takes the hint away at the next press on the court', async () => {
+      renderEditor(centreP2(threeBalls), <HintedLayer />);
+      await dragToken(B2);
+      expect(screen.getByText(REFUSED)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByTestId(`edit-token-${P1}`));
+
+      expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
+    });
+
+    it('shows the hint beside the court in the editor', async () => {
+      stubViewportWidth(1440);
+      renderEditor(centreP2(threeBalls), <PlayEditor />, { wrapPlayback: false });
+      await enterEditMode();
+
+      await dragToken(B2);
+
+      expect(await screen.findByText(REFUSED)).toHaveAttribute('role', 'status');
+    });
+
+    it('offers no ball to drag in a play with no ball', () => {
+      renderEditor({ ...threeBalls, balls: [] }, layer);
+
+      expect(screen.queryByTestId('edit-token-ball')).not.toBeInTheDocument();
+      expect(screen.queryByTestId(`edit-token-${B2}`)).not.toBeInTheDocument();
+      expect(screen.getByTestId(`edit-token-${P1}`)).toBeInTheDocument();
+    });
+
+    it('edits a play whose first ball was removed', async () => {
+      const play = withBalls({ [B2]: [{ t: 0, position: { x: 20, y: 3 } }] });
+      renderEditor(play, layer);
+
+      expect(screen.queryByTestId('edit-token-ball')).not.toBeInTheDocument();
+      await dragToken(B2);
+
+      expect(trackOf(readProbe().play, ROOT, B2)).toEqual([{ t: 0, position: CENTRE }]);
     });
   });
 });

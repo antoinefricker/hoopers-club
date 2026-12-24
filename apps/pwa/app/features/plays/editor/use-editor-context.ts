@@ -36,6 +36,8 @@ export interface EditorContextValue {
   /** The system's own name, as saved. Trimmed; a name of nothing but spaces changes nothing. */
   renamePlay: (name: string) => void;
   addPlayer: (team: 'offense' | 'defense') => void;
+  /** One more ball, numbered after the others, its row first. Does nothing at `MAX_BALLS`. */
+  addBall: () => void;
   removePlayer: (playerId: PlayerId) => void;
   /** The coach's own name for a player. An empty one takes the name back rather than storing it. */
   renamePlayer: (playerId: PlayerId, label: string) => void;

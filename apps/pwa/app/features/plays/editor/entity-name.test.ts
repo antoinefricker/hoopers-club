@@ -34,4 +34,12 @@ describe('entityName', () => {
   it('lets the coach name the ball too', () => {
     expect(entityName({ team: 'ball', number: '', label: 'Le ballon' })).toBe('Le ballon');
   });
+
+  it('numbers every ball after the first, as its row does', () => {
+    // The same words as `ballLabel`: the court, the timeline and the problems list agree.
+    expect(entityName({ team: 'ball', number: '1' })).toBe('Ballon');
+    expect(entityName({ team: 'ball', number: '2' })).toBe('Ballon 2');
+    expect(entityName({ team: 'ball', number: '12', label: '  ' })).toBe('Ballon 12');
+    expect(entityName({ team: 'ball', number: '3', label: ' Le rouge ' })).toBe('Le rouge');
+  });
 });

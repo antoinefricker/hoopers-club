@@ -35,6 +35,9 @@ import { useModeShortcut } from './use-mode-shortcut';
  */
 export function PlayEditor(): ReactElement {
   const { play, mode, selection } = useEditorContext();
+  // Why the last gesture on the court was refused. The court is an svg, so its edit layer reports
+  // the words and they are drawn here, over the floor.
+  const [courtHint, setCourtHint] = useState<string | null>(null);
   useModeShortcut();
   const view = useMemo(
     () => ({ editing: mode === 'edit', selectedEntityId: selection?.entityId }),
@@ -56,10 +59,20 @@ export function PlayEditor(): ReactElement {
               style={{ background: FLOOR }}
             >
               <PlayCanvas extent={extentOf(play)} playName={play.name}>
-                {mode === 'edit' && <CourtEditLayer />}
+                {mode === 'edit' && <CourtEditLayer onHint={setCourtHint} />}
               </PlayCanvas>
               {/* Outside the svg on purpose: its descendants are presentational. */}
               <StepCaption />
+              {mode === 'edit' && courtHint !== null && (
+                // Top right, clear of the step caption on the left. Polite: it explains a
+                // gesture that changed nothing, it does not interrupt.
+                <p
+                  role="status"
+                  className="pointer-events-none absolute top-2 right-2 rounded-md bg-background px-2 py-1 text-sm shadow-lg"
+                >
+                  {courtHint}
+                </p>
+              )}
             </div>
           </div>
         </HiddenEntitiesContextProvider>

@@ -1,6 +1,18 @@
-import type { EntityId, Player, PlayerId } from '@hoopers-club/core/plays/engine/index';
-import { ballCarryAt, stateAt } from '@hoopers-club/core/plays/engine/index';
-import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import type {
+  Ball,
+  BallId,
+  EntityId,
+  Play,
+  Player,
+  PlayerId,
+} from '@hoopers-club/core/plays/engine/index';
+import {
+  ballCarryAt,
+  isBallId,
+  stateAt,
+  validatePlay,
+} from '@hoopers-club/core/plays/engine/index';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   BallSymbol,
@@ -13,7 +25,7 @@ import { snapToGrid } from '../view/transport-math';
 import { CourtTurnContext } from '../view/use-court-turn-context';
 import { usePlaybackContext } from '../view/use-playback-context';
 import { entityName } from './entity-name';
-import { forkTimeOf } from './mutations';
+import { forkTimeOf, holdBall as holdBallIn } from './mutations';
 import { courtPointFromEvent, dropTargetAt } from './pointer';
 import { useEditorContext } from './use-editor-context';
 import { DRAG_SLOP_PX } from './use-time-drag';
@@ -29,10 +41,31 @@ const FADED_FILTER = 'grayscale(1)';
 // over its carrier, and anything much wider covers the carrier and makes it hard to select.
 const BALL_HIT_RADIUS = 0.3;
 
-/** The symbol a hit target takes the outline of: a disc, a square turned 45° or the ball's disc. */
+/** The symbol a hit target takes the outline of: a disc, a square turned 45° or a ball's disc. */
 type HitShape = Player['team'] | 'ball';
 
+/** What the court says when a ball is dropped on a player who would then hold two at once. */
+export const HOLDS_A_BALL_ALREADY = 'Ce joueur tient déjà un ballon.';
+
 const translate = (x: number, y: number): string => `translate(${x} ${y})`;
+
+const ballTargetLabel = (ball: Ball): string =>
+  ball.number > 1 ? `Déplacer le ballon ${ball.number}` : 'Déplacer le ballon';
+
+// How many times the validator says `playerId` holds several balls (once per branch at most).
+const severalBallsOf = (play: Play, playerId: PlayerId): number =>
+  validatePlay(play).filter(
+    (issue) => issue.code === 'player-holds-several-balls' && issue.entityId === playerId,
+  ).length;
+
+interface Props {
+  /**
+   * Told what to show beside the court after a gesture: why a drop was refused, or `null` to
+   * take the last word back (the next press, or leaving the court). The court is an svg, so the
+   * text itself is drawn by the editor around it.
+   */
+  onHint?: (hint: string | null) => void;
+}
 
 /**
  * The edit layer: one transparent hit target per entity, laid over the 1b token layer, and a ghost
@@ -40,7 +73,7 @@ const translate = (x: number, y: number): string => `translate(${x} ${y})`;
  * attribute on the ghost, because every commit re-resolves the branch and rebuilds each span's
  * arc-length table.
  */
-export function CourtEditLayer() {
+export function CourtEditLayer({ onHint }: Props = {}) {
   const {
     play,
     selection,
@@ -78,7 +111,13 @@ export function CourtEditLayer() {
   const hitPlayers = timeline.players.filter(
     (player) => (timeline.anchors[player.id]?.length ?? 0) > 0,
   );
-  const hasBall = (timeline.anchors['ball']?.length ?? 0) > 0;
+  // Every ball the timeline lists, drawn or not by the same rule as the token layer.
+  const hitBalls = timeline.balls.filter((ball) => (timeline.anchors[ball.id]?.length ?? 0) > 0);
+
+  // A hint is about the gesture that was just made: it goes with the court that showed it, so
+  // leaving edit mode takes it away. `onHint` is a state setter in the editor, so this cleanup
+  // runs on unmount only.
+  useEffect(() => () => onHint?.(null), [onHint]);
 
   // Keep each hit target on its token as the clock runs, exactly as the 1b token layer does.
   useLayoutEffect(() => {
@@ -92,14 +131,18 @@ export function CourtEditLayer() {
 
       for (const node of nodes) {
         const id = node.dataset['entity'] as EntityId;
-        // Only the first ball has a hit target for now; section 5 of plan 026 makes it per ball.
-        const position =
-          id === 'ball' ? state.balls.ball.position : state.players[id as PlayerId]?.position;
-        if (position !== undefined) {
-          // The ball's target follows the ball as drawn, offset into its carrier's hands, not
+        if (isBallId(id)) {
+          const position = state.balls[id]?.position;
+          if (position === undefined) continue;
+          // A ball's target follows the ball as drawn, offset into its carrier's hands, not
           // the carrier's centre, which belongs to the player's own target.
-          const held = id === 'ball' ? HELD_BALL_OFFSET * ballCarryAt(timeline, 'ball', time) : 0;
+          const held = HELD_BALL_OFFSET * ballCarryAt(timeline, id, time);
           node.setAttribute('transform', translate(position.x + held, position.y + held));
+        } else {
+          const position = state.players[id]?.position;
+          if (position !== undefined) {
+            node.setAttribute('transform', translate(position.x, position.y));
+          }
         }
       }
     };
@@ -136,11 +179,12 @@ export function CourtEditLayer() {
 
   const onPointerDown = (event: React.PointerEvent<SVGGElement>) => {
     const entityId = event.currentTarget.dataset['entity'] as EntityId;
+    onHint?.(null);
 
     // Choosing the beneficiary of a screen: the click is the gesture, not the start of a drag.
     // The mutation owns the rules (no self-screen, no unknown player, nothing before the fork).
     if (placingScreen) {
-      if (selection !== null && selection.entityId !== 'ball' && entityId !== 'ball') {
+      if (selection !== null && !isBallId(selection.entityId) && !isBallId(entityId)) {
         addScreen(
           branchId,
           snapToGrid(currentTimeRef.current),
@@ -192,15 +236,30 @@ export function CourtEditLayer() {
     const time = snapToGrid(currentTimeRef.current);
     const point = pointOf(event);
 
-    if (drag.entityId === 'ball') {
-      // Two outcomes: onto a player they hold it, onto open court it is released.
-      const target = dropTargetAt(timeline, currentTimeRef.current, point, BALL_SNAP_RADIUS);
-      if (target === null) releaseBall(branchId, 'ball', time, point);
-      else holdBall(branchId, 'ball', time, target);
+    if (isBallId(drag.entityId)) {
+      dropBall(drag.entityId, time, point);
       return;
     }
 
     setKeyframe(branchId, drag.entityId, time, point);
+  };
+
+  // Two outcomes: onto a player they hold it, onto open court it is released. A hold that would
+  // leave the player with two balls at once is refused. It is judged on the play the hold
+  // writes, not on who holds what at the drop instant: the hold runs on until shortly before
+  // the ball's next keyframe, and can reach a ball the player only catches later.
+  const dropBall = (ballId: BallId, time: number, point: { x: number; y: number }) => {
+    const target = dropTargetAt(timeline, currentTimeRef.current, point, BALL_SNAP_RADIUS);
+    if (target === null) {
+      releaseBall(branchId, ballId, time, point);
+      return;
+    }
+    const held = holdBallIn(play, branchId, ballId, time, target);
+    if (held !== play && severalBallsOf(held, target) > severalBallsOf(play, target)) {
+      onHint?.(HOLDS_A_BALL_ALREADY);
+      return;
+    }
+    holdBall(branchId, ballId, time, target);
   };
 
   const onPointerCancel = () => {
@@ -255,7 +314,7 @@ export function CourtEditLayer() {
       {hitPlayers.map((player) =>
         hitTarget(player.id as PlayerId, player.team, `Déplacer le joueur ${entityName(player)}`),
       )}
-      {hasBall && hitTarget('ball', 'ball', 'Déplacer le ballon')}
+      {hitBalls.map((ball) => hitTarget(ball.id, 'ball', ballTargetLabel(ball)))}
       {/* One copy of each token's own symbol, all hidden, and the drag shows the one it took. The
           court's turn is undone on each, as it is on the tokens themselves, so a number still
           reads upright. Nothing here takes the pointer: the hit targets above do. */}
@@ -265,11 +324,11 @@ export function CourtEditLayer() {
             <PlayerSymbol team={player.team} number={player.number} />
           </g>
         ))}
-        {hasBall && (
-          <g data-ghost-of="ball" display="none" transform={upright}>
-            <BallSymbol />
+        {hitBalls.map((ball) => (
+          <g key={ball.id} data-ghost-of={ball.id} display="none" transform={upright}>
+            <BallSymbol number={ball.number} />
           </g>
-        )}
+        ))}
       </g>
     </g>
   );

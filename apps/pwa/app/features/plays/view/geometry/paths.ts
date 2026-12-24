@@ -1,4 +1,5 @@
 import type {
+  BallId,
   PlayerId,
   PreparedSpan,
   ResolvedTimeline,
@@ -47,13 +48,20 @@ export const polylineD = (points: readonly Vec2[]): string => {
 };
 
 /**
- * The ball is SAMPLED rather than read from its spans: a span substitutes {0,0} for an
+ * A ball is SAMPLED rather than read from its spans: a span substitutes {0,0} for an
  * attached endpoint, so drawing from control points would mean reimplementing the
  * sampler's carrier resolution. Segments break wherever the ball changes between held
  * and in flight, so a pass can be drawn dashed and a dribble cannot.
+ *
+ * One ball at a time, the first by default. A ball the timeline does not list (removed, or a
+ * play with no ball) has no path.
  */
-export function ballPathSegments(timeline: ResolvedTimeline, samplesPerSecond = 20): BallSegment[] {
-  if (timeline.duration <= 0) {
+export function ballPathSegments(
+  timeline: ResolvedTimeline,
+  ballId: BallId = 'ball',
+  samplesPerSecond = 20,
+): BallSegment[] {
+  if (timeline.duration <= 0 || !timeline.balls.some((ball) => ball.id === ballId)) {
     return [];
   }
 
@@ -64,8 +72,9 @@ export function ballPathSegments(timeline: ResolvedTimeline, samplesPerSecond = 
 
   for (let i = 0; i <= count; i += 1) {
     const t = (timeline.duration * i) / count;
-    const inFlight = ballStateAt(timeline, 'ball', t) === 'inFlight';
-    const position = stateAt(timeline, t).balls.ball.position;
+    const inFlight = ballStateAt(timeline, ballId, t) === 'inFlight';
+    const position = stateAt(timeline, t).balls[ballId]?.position;
+    if (position === undefined) return [];
 
     if (current === undefined) {
       current = inFlight;

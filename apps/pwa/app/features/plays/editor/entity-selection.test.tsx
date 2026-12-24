@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BALL_RADIUS, DIAMOND_SIDE, TOKEN_SIZE } from '../view/player-symbol';
 import { PlayEditor } from './play-editor';
 import { enterEditMode, readProbe, renderEditor } from './test-utils/render-editor';
+import { B2, threeBalls } from './test-utils/several-balls';
 import { stubViewportWidth } from './test-utils/viewport';
 
 beforeEach(() => stubViewportWidth(1440));
@@ -93,6 +94,35 @@ describe('selecting an entity on the court', () => {
 
     expect(row(P2)).toHaveAttribute('data-selected', 'true');
     expect(token(P2)).toHaveAttribute('data-selected', 'true');
+  });
+});
+
+describe('selecting one ball of several', () => {
+  const ballToken = (id: string) =>
+    document.querySelector(`[data-testid="ball-token"][data-token-of="${id}"]`);
+
+  it('selects the ball pressed on the court, and marks its token and no other', async () => {
+    renderEditor(threeBalls, <PlayEditor />, { wrapPlayback: false });
+    await enterEditMode();
+
+    await userEvent.click(screen.getByTestId(`edit-token-${B2}`));
+
+    expect(readProbe().selection).toEqual({ kind: 'entity', entityId: B2 });
+    expect(ballToken(B2)).toHaveAttribute('data-selected', 'true');
+    expect(ballToken('ball')).not.toHaveAttribute('data-selected');
+  });
+
+  it('moves the mark from one ball to the next', async () => {
+    renderEditor(threeBalls, <PlayEditor />, { wrapPlayback: false });
+    await enterEditMode();
+
+    await userEvent.click(screen.getByTestId('row-gutter-ball'));
+    expect(ballToken('ball')).toHaveAttribute('data-selected', 'true');
+
+    await userEvent.click(screen.getByTestId(`edit-token-${B2}`));
+    expect(ballToken('ball')).not.toHaveAttribute('data-selected');
+    expect(row('ball')).not.toHaveAttribute('data-selected');
+    expect(ballToken(B2)).toHaveAttribute('data-selected', 'true');
   });
 });
 

@@ -1,4 +1,5 @@
 import type {
+  BallId,
   BranchId,
   Play,
   PlayerId,
@@ -54,6 +55,11 @@ export function EditorContextProvider({ initialPlay, children }: Props) {
   }, []);
   const addPlayer = useCallback<EditorContextValue['addPlayer']>((team) => {
     setPlay((current) => mutations.addPlayer(current, team, newId<PlayerId>()));
+  }, []);
+  // `ball-` first, so the id reads as a ball wherever it is checked (`isBallId`).
+  const addBall = useCallback<EditorContextValue['addBall']>(() => {
+    const id: BallId = `ball-${crypto.randomUUID()}`;
+    setPlay((current) => mutations.addBall(current, id));
   }, []);
   const removePlayer = useCallback<EditorContextValue['removePlayer']>((playerId) => {
     setPlay((current) => mutations.removePlayer(current, playerId));
@@ -185,6 +191,7 @@ export function EditorContextProvider({ initialPlay, children }: Props) {
       issues,
       renamePlay,
       addPlayer,
+      addBall,
       removePlayer,
       renamePlayer,
       movePlayer,
@@ -217,6 +224,7 @@ export function EditorContextProvider({ initialPlay, children }: Props) {
       issues,
       renamePlay,
       addPlayer,
+      addBall,
       removePlayer,
       renamePlayer,
       movePlayer,

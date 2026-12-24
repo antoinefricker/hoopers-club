@@ -39,8 +39,13 @@ export function PathLayer() {
     });
 
     // A held ball rides its carrier, so drawing it would paint over the carrier's own symbol
-    // (hiding a dribble's wave). Only the pass is a ball symbol.
-    const pass = ballPathSegments(timeline).filter((segment) => segment.inFlight);
+    // (hiding a dribble's wave). Only the pass is a ball symbol. Each ball has its own, so that
+    // hiding one ball takes its flights and no other ball's.
+    const pass = timeline.balls.flatMap((ball) =>
+      ballPathSegments(timeline, ball.id)
+        .filter((segment) => segment.inFlight)
+        .map((segment, index) => ({ key: `${ball.id}-${index}`, ballId: ball.id, d: segment.d })),
+    );
 
     // Drawn for the whole play, not only while a screen is live: a paused frame should read as a
     // complete diagram, and a screen is as much a part of the set as the cuts around it.
@@ -92,18 +97,21 @@ export function PathLayer() {
             strokeWidth={0.16}
           />
         ))}
-      {/* The ball's flights go with the ball: hiding it left its dashed arrows on the court,
+      {/* A ball's flights go with the ball: hiding it left its dashed arrows on the court,
           where the point of hiding it was to clear them. */}
-      {(hidden.has('ball') ? [] : pass).map((segment, index) => (
-        <path
-          key={`ball-${index}`}
-          data-testid="ball-path"
-          d={segment.d}
-          stroke="#fd7e14"
-          strokeDasharray="0.3 0.2"
-          markerEnd="url(#arrowhead)"
-        />
-      ))}
+      {pass
+        .filter((segment) => !hidden.has(segment.ballId))
+        .map((segment) => (
+          <path
+            key={segment.key}
+            data-testid="ball-path"
+            data-ball-id={segment.ballId}
+            d={segment.d}
+            stroke="#fd7e14"
+            strokeDasharray="0.3 0.2"
+            markerEnd="url(#arrowhead)"
+          />
+        ))}
     </g>
   );
 }
