@@ -35,7 +35,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 023 | Plays: engine and data         | 003        |             |
 | 024 | Plays: administration          | 023        |             |
 | 025 | Plays: public block and seed   | 024, 007   |             |
-| 026 | Plays: multiple balls          | 024        |             |
+| 026 | Plays: multiple balls          | 024        | yes         |
 
 The table is in the order of implementation, and the numbers only name the plans. Posts come after the deployment: the first release ships a public site made of pages, with its menus and its header, and the blog follows. Infrastructure only needs the scaffold technically, but it is sequenced after the menus and the site header so that the first deployment ships a complete public site.
 

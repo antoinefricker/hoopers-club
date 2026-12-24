@@ -1,6 +1,6 @@
 # Plan 026 — Plays: multiple balls
 
-Status: not started
+Status: done
 
 Source: the request to draw drills in which every player dribbles their own ball, with partners who pass. Today a play has exactly one ball. Builds on plans [023](023-plays-engine-and-data-12-2026.md), [024](024-plays-administration-12-2026.md) and [025](025-plays-public-block-12-2026.md), which are merged.
 
@@ -134,7 +134,7 @@ No other open item concerns this change. No roadmap sentence has to be removed.
 
 ## 7. Documentation
 
-- [ ] `documentation/plays.md`: the ball section becomes « the balls »: the document (`balls`, `rowOrder`), the one-ball-per-player rule, the hold rule and `PASS_LEAD`, how to add a ball.
+- [x] `documentation/plays.md`: the ball section becomes « the balls »: the document (`balls`, `rowOrder`), the one-ball-per-player rule, the hold rule and `PASS_LEAD`, how to add a ball.
 - [ ] `documentation/plays-glossary.md`: sections 16, 17, 21 to 23, 29 and 32 and the table of terms: the ball row is no longer unique and no longer without a menu or handle; a ball has a number badge from the second one. Recapture the figures that show the ball row and the court (they are captured from the interface).
 - [ ] Update `documentation/plans/index.md` (row 026) and `documentation/roadmap.md` (table row and a scope section) at the plan commit, and set the status to « In progress » then « Done » as the work lands.
 - [ ] Commit: `docs: document several balls in a play`.
