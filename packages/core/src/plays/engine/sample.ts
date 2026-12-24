@@ -86,11 +86,32 @@ function playerPositionAt(
   return last?.position ?? first.position;
 }
 
+/**
+ * Who has a ball once its track has run out, at or after its last keyframe: the player that
+ * keyframe is attached to, or nobody when it is a position.
+ *
+ * A track holds no more keyframes to say the ball moved on, so a ball caught last stays with
+ * its carrier for the rest of the play, wherever he goes. Clamping the time to the keyframe, as
+ * every track does, would leave it where he stood when he caught it.
+ */
+function carrierAfterEnd(
+  timeline: ResolvedTimeline,
+  ballId: BallId,
+  rawT: number,
+): PlayerId | null {
+  const anchors = timeline.anchors[ballId] ?? [];
+  const last = anchors[anchors.length - 1];
+  if (last === undefined || Number.isNaN(rawT) || rawT < last.t) return null;
+  return last.attachedTo ?? null;
+}
+
 function ballPositionAt(timeline: ResolvedTimeline, ballId: BallId, rawT: number): Vec2 {
   const anchors = timeline.anchors[ballId] ?? [];
   const spans = timeline.spans[ballId] ?? [];
   const first = anchors[0];
   if (first === undefined) return ORIGIN;
+  const carrier = carrierAfterEnd(timeline, ballId, rawT);
+  if (carrier !== null) return playerPositionAt(timeline, carrier, rawT) ?? ORIGIN;
   const t = clampTime(anchors, rawT);
 
   // An attached endpoint has no position of its own: it is its carrier's position then.
@@ -126,6 +147,8 @@ export function holderAt(
   ballId: BallId,
   rawT: number,
 ): PlayerId | null {
+  const carrier = carrierAfterEnd(timeline, ballId, rawT);
+  if (carrier !== null) return carrier;
   const anchors = timeline.anchors[ballId] ?? [];
   const spans = timeline.spans[ballId] ?? [];
   const t = clampTime(anchors, rawT);

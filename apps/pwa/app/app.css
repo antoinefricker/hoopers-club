@@ -168,3 +168,21 @@
     @apply font-sans;
   }
 }
+
+/*
+ * The timeline's horizontal scrollbar. Drawn by the page rather than left to the platform: an
+ * overlay scrollbar (macOS with a trackpad) stays invisible until the strip is scrolled, and the
+ * strip is the only sign that the timeline goes on past the panel.
+ */
+.timeline-scrollbar::-webkit-scrollbar {
+  height: 12px;
+}
+.timeline-scrollbar::-webkit-scrollbar-track {
+  background: var(--muted);
+  border-radius: 6px;
+}
+.timeline-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--muted-foreground);
+  border-radius: 6px;
+  border: 2px solid var(--muted);
+}

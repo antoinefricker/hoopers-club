@@ -31,10 +31,9 @@ import {
 import { useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
-import { RoleBadge } from '../access/role-badge';
-import { audienceLabel, formatDateTime } from '../pages/publication';
+import { ROLE_LABELS } from '../access/roles';
+import { formatDateTime } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
-import { ScopeBadge } from '../scopes/scope-badge';
 
 /** What an action answers: a message to show, as a success or as an error. */
 export type PlaysActionData = { ok: boolean; message: string } | undefined;
@@ -181,14 +180,20 @@ export function PlaysScreen({ page, filters, scopes, deleted, result }: PlaysScr
                   </p>
                 </TableCell>
                 <TableCell>
-                  <PublicationBadge masculine state={play.publicationStatus} />
+                  {/* A published play is the normal case: its badge is the compact one, as in the
+                      lists of pages and posts. */}
+                  <PublicationBadge
+                    masculine
+                    compact={play.publicationStatus === 'published'}
+                    state={play.publicationStatus}
+                  />
                 </TableCell>
                 <TableCell>{formatDateTime(play.updatedAt)}</TableCell>
                 <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
-                  <RoleBadge level={play.minRole} label={audienceLabel(play.minRole)} />
+                  {play.minRole !== 'public' && ROLE_LABELS[play.minRole]}
                 </TableCell>
                 <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
-                  <ScopeBadge label={play.scopeLabel} />
+                  {play.scopeLabel}
                 </TableCell>
                 <TableCell className="w-px">
                   <div className="flex justify-end gap-2 whitespace-nowrap">

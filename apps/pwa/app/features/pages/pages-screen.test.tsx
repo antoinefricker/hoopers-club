@@ -132,6 +132,18 @@ describe('PagesScreen', () => {
     expect(within(row('U13')).queryByText('(hérité)')).not.toBeInTheDocument();
   });
 
+  it('sizes the audience and scope columns, in the header and in the cells', () => {
+    renderScreen({ items: [item({ title: 'Le club', path: 'club' })] });
+
+    const sized = ['w-[180px]', 'min-w-[180px]', 'max-w-[180px]'];
+    const headers = screen.getAllByRole('columnheader').map((header) => header.textContent);
+    for (const name of ['Visible par', 'Périmètre']) {
+      expect(screen.getByRole('columnheader', { name })).toHaveClass(...sized);
+      const cell = within(row('Le club')).getAllByRole('cell')[headers.indexOf(name)];
+      expect(cell).toHaveClass(...sized);
+    }
+  });
+
   it('shows the address of a page under its title', () => {
     renderScreen({ items: [item({ title: 'Équipes', path: 'club/equipes' })] });
 

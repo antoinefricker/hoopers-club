@@ -138,8 +138,8 @@ export function PagesScreen({
               <TableRow>
                 <TableHead>Titre</TableHead>
                 <TableHead>État</TableHead>
-                <TableHead className="w-[180px]">Visible par</TableHead>
-                <TableHead className="w-[180px]">Périmètre</TableHead>
+                <TableHead className="w-[180px] min-w-[180px] max-w-[180px]">Visible par</TableHead>
+                <TableHead className="w-[180px] min-w-[180px] max-w-[180px]">Périmètre</TableHead>
                 <TableHead className="w-px text-right">
                   <span className="sr-only">Actions</span>
                 </TableHead>
@@ -264,14 +264,14 @@ function PageRow({
           </Tooltip>
         </TooltipProvider>
       </TableCell>
-      <TableCell>
+      <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
         {item.effective.minRole !== 'public' && (
           <Inheritable inherited={item.minRole === null && item.depth > 1}>
             {ROLE_LABELS[item.effective.minRole]}
           </Inheritable>
         )}
       </TableCell>
-      <TableCell>
+      <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
         {item.effective.scopeId !== null && (
           <Inheritable inherited={item.scopeMode === 'inherit' && item.depth > 1}>
             {scopeLabel(item.effective.scopeId, names)}

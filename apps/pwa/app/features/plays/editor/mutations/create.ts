@@ -10,7 +10,7 @@ import type {
   PlayId,
   Vec2,
 } from '@hoopers-club/core/plays/engine/index';
-import { extentOf } from '@hoopers-club/core/plays/engine/index';
+import { ballsOf, extentOf } from '@hoopers-club/core/plays/engine/index';
 
 import type { CourtChoice } from '../bounds';
 import { displayedCentre, freeSpot } from '../bounds';
@@ -52,6 +52,34 @@ export interface CreatePlayIds {
   rootBranchId: BranchId;
   offense: PlayerId[];
   defense: PlayerId[];
+}
+
+/**
+ * The play with a ball on its court. A document that starts empty has no ball keyframe, and the
+ * ball is drawn, and can be picked up, only once its track has one: without it there is nothing
+ * on the court to drag.
+ *
+ * Only the root branch is given one: a variant reads the ball from the branch it forks from.
+ * Nothing is added when the play no longer lists the first ball (the coach removed it), or the
+ * track would name a ball the play does not have.
+ */
+export function ensureBall(play: Play): Play {
+  const root = play.branches.find((branch) => branch.id === play.rootBranchId);
+  if (root === undefined || (root.tracks.ball?.length ?? 0) > 0) return play;
+  if (!ballsOf(play).some((ball) => ball.id === 'ball')) return play;
+
+  const placed = play.players.flatMap((player) => root.tracks[player.id]?.[0]?.position ?? []);
+  const ball: Keyframe = {
+    t: 0,
+    position: looseBallSpot({ court: play.court, extent: extentOf(play) }, placed),
+  };
+
+  return {
+    ...play,
+    branches: play.branches.map((branch) =>
+      branch === root ? { ...branch, tracks: { ...branch.tracks, ball: [ball] } } : branch,
+    ),
+  };
 }
 
 /**

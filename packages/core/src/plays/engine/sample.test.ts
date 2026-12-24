@@ -128,6 +128,52 @@ describe('stateAt', () => {
   });
 });
 
+describe('a ball held at the end of its track', () => {
+  const withBall = (ball: Play['branches'][number]['tracks']['ball']): ResolvedTimeline => {
+    const root = fixturePlay.branches[0]!;
+    return resolveBranch(
+      {
+        ...fixturePlay,
+        branches: [{ ...root, tracks: { ...root.tracks, ball } }, ...fixturePlay.branches.slice(1)],
+      },
+      ROOT,
+    );
+  };
+
+  it('follows its carrier once he moves on, after the last ball keyframe', () => {
+    const caught = withBall([
+      { t: 0, attachedTo: P1 },
+      { t: 2, attachedTo: P2 },
+    ]);
+
+    for (const t of [2, 3, 4]) {
+      const state = stateAt(caught, t);
+      expect(state.balls.ball.attachedTo).toBe(P2);
+      expect(state.balls.ball.position).toEqual(state.players[P2]?.position);
+    }
+    expect(stateAt(caught, 3).balls.ball.position).not.toEqual(
+      stateAt(caught, 2).balls.ball.position,
+    );
+  });
+
+  it('follows its carrier when the ball has a single keyframe', () => {
+    const held = withBall([{ t: 0, attachedTo: P1 }]);
+
+    const state = stateAt(held, 3);
+    expect(state.balls.ball.position).toEqual(state.players[P1]?.position);
+    expect(state.balls.ball.position).not.toEqual(stateAt(held, 0).balls.ball.position);
+  });
+
+  it('stays where it was released after the last ball keyframe', () => {
+    const loose = withBall([
+      { t: 0, attachedTo: P1 },
+      { t: 2, position: { x: 6, y: 6 } },
+    ]);
+
+    expect(stateAt(loose, 4).balls.ball.position).toEqual({ x: 6, y: 6 });
+  });
+});
+
 describe('easing affects distance covered', () => {
   it('covers equal distance in equal time under linear easing', () => {
     const at = (t: number) => stateAt(timeline, t).players[P2]?.position ?? { x: 0, y: 0 };

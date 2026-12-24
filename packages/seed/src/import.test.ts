@@ -132,7 +132,9 @@ describe.skipIf(!hasDatabase)('import and export on a database', () => {
   });
 
   it('imports the sample play and shows it in a block of the coaches page', async () => {
-    const [play] = await database.db.select().from(schema.plays);
+    const play = (await database.db.select().from(schema.plays)).find(
+      (row) => row.title === 'Horns : entrée et écran',
+    );
     expect(play).toMatchObject({
       title: 'Horns : entrée et écran',
       publicationStatus: 'published',
@@ -148,6 +150,19 @@ describe.skipIf(!hasDatabase)('import and export on a database', () => {
       .where(eq(schema.layoutBlocks.type, 'play'));
     expect(blocks).toHaveLength(1);
     expect(blocks[0]!.data).toEqual({ playId: play!.id });
+  });
+
+  it('imports plays for teams through their scope and plays for nobody in particular', async () => {
+    const rows = await database.db.select().from(schema.plays);
+    expect(rows).toHaveLength(6);
+
+    const scoped = rows.filter((row) => row.scopeId !== null);
+    const unscoped = rows.filter((row) => row.scopeId === null);
+    expect(scoped.length).toBeGreaterThanOrEqual(3);
+    expect(unscoped.length).toBeGreaterThanOrEqual(2);
+    // The scoped ones are spread over several teams, and the unscoped ones are not all alike.
+    expect(new Set(scoped.map((row) => row.scopeId)).size).toBeGreaterThanOrEqual(3);
+    expect(new Set(unscoped.map((row) => row.publicationStatus)).size).toBeGreaterThan(1);
   });
 
   it('writes a play block with the title of the play and no id', () => {

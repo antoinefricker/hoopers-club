@@ -1,6 +1,6 @@
 export { addBall, moveRow, removeBall, renameBall } from './balls';
 export type { CreatePlayIds, CreatePlayOptions } from './create';
-export { BALL_CLEARANCE, clearPlay, createPlay } from './create';
+export { BALL_CLEARANCE, clearPlay, createPlay, ensureBall } from './create';
 export { forkTimeOf, stepCeiling } from './fork';
 export {
   attachBall,

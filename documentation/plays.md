@@ -82,7 +82,7 @@ Under **Systèmes de jeu** in the administration, for `editor` and above:
 - `/admin/systemes/nouveau` and `/admin/systemes/:id`: the form. It is kept in line with the page and post forms: the tabs « Système » and « Publication et accès » in one callout (a new play opens on the first tab, an existing one with every tab closed), the back button, the delete button and the leave guard when the drawing or a field changed. A save after someone else's save is refused with a conflict message, and nothing is overwritten.
 - `/admin/systemes/choix`: not a screen, the list that the block picker loads (see below).
 
-The **drawing** is the « Dessin » section of the form (`features/plays/editor/`). The editor state lives in the browser (`EditorContextProvider`); the form posts the drawing as a hidden `data` field, so the save is the ordinary save of the form and a play is never half saved.
+The **drawing** is the « Dessin » section of the form (`features/plays/editor/`). The names of its parts (keyframe, step, screen bar, variant…) are fixed in the [glossary](plays-glossary.md). The editor state lives in the browser (`EditorContextProvider`); the form posts the drawing as a hidden `data` field, so the save is the ordinary save of the form and a play is never half saved.
 
 - **Mode lecture / Mode édition** (Alt+Shift+E). Reading shows the court with its transport; editing adds the timeline and the tools.
 - **The timeline** has one row for each ball and one for each player, in the order of `rowOrder`, and any row can be dragged: drag a keyframe to move it in time, click the court at the playhead to add a position, drag a token to move it. The step ruler holds the steps; a step can be renamed, moved and removed. A screen is placed from a selected player.
@@ -104,7 +104,7 @@ A page or a post shows a play through a **layout block** of type `play` ([layout
 
 ## Demo data
 
-`packages/seed/data/plays.json` holds the sample play « Horns : entrée et écran » (published, scope `2026-coachs`, visible by editors), and the page `coin-des-coachs/systemes` carries a `play` block that names it by title. The export sorts the keys of each document alphabetically, because the database does not keep their order. See `make db-seed` and `make db-export-seed`.
+`packages/seed/data/plays.json` holds six sample plays, sorted by title. Four belong to a team through its scope: « Horns : entrée et écran » (`2026-coachs`, visible by editors, shown by the `play` block of the page `coin-des-coachs/systemes`, which names it by title), « Remise en jeu sous le panier : option écran » (`2026-sm1`), « Pick and roll côté fort » (`2026-sf1`) and « Contre-attaque en trois lignes » (`2026-u13-m`), the last three published and visible by members. Two belong to no scope: « Échauffement : passes en triangle » (published, public) and « Remise en jeu latérale » (draft, editors). The export sorts the keys of each document alphabetically, because the database does not keep their order. See `make db-seed` and `make db-export-seed`.
 
 ## Tests
 

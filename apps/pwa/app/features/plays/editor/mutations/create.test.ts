@@ -1,3 +1,4 @@
+import { emptyPlayDocument } from '@hoopers-club/core/plays/document';
 import type {
   Branch,
   BranchId,
@@ -10,8 +11,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { LineupKind } from '../lineups';
 import { LINEUPS } from '../lineups';
+import { addBall, removeBall } from './balls';
 import type { CreatePlayIds, CreatePlayOptions } from './create';
-import { clearPlay, createPlay } from './create';
+import { clearPlay, createPlay, ensureBall } from './create';
 
 const idsFor = (lineup: LineupKind): CreatePlayIds => ({
   playId: 'new-play' as PlayId,
@@ -95,6 +97,31 @@ describe('createPlay', () => {
     for (const lineup of ['empty', 'fiveOnFive', 'threeOnThree'] as const) {
       expect(validatePlay(createPlay(options({ lineup }), idsFor(lineup)))).toEqual([]);
     }
+  });
+});
+
+describe('ensureBall', () => {
+  it('puts a loose ball on a play that has none, as an empty document does', () => {
+    const play = emptyPlayDocument('fiba', 'half');
+    const root = ensureBall(play).branches[0]!;
+
+    expect(root.tracks.ball).toHaveLength(1);
+    expect(root.tracks.ball![0]).toMatchObject({ t: 0 });
+    expect(root.tracks.ball![0]!.attachedTo).toBeUndefined();
+    expect(root.tracks.ball![0]!.position).toBeDefined();
+  });
+
+  it('keeps a play that already has a ball as it is', () => {
+    const play = createPlay(options(), idsFor('empty'));
+
+    expect(ensureBall(play)).toBe(play);
+  });
+
+  it('does not bring back a first ball the coach removed', () => {
+    const play = removeBall(addBall(createPlay(options(), idsFor('empty')), 'ball-2'), 'ball');
+
+    expect(ensureBall(play)).toBe(play);
+    expect(validatePlay(ensureBall(play))).toEqual([]);
   });
 });
 

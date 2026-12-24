@@ -1,5 +1,112 @@
 [
   {
+    "title": "Contre-attaque en trois lignes",
+    "status": "published",
+    "scope": "2026-u13-m",
+    "minRole": "member",
+    "document": {
+      "branches": [
+        {
+          "forkStepId": null,
+          "id": "contre-root",
+          "name": "Base",
+          "parentId": null,
+          "screens": [],
+          "steps": [
+            { "id": "contre-step-1", "name": "Rebond", "t": 0 },
+            { "id": "contre-step-2", "name": "Passe de sortie", "t": 1 },
+            { "id": "contre-step-3", "name": "Course en trois lignes", "t": 3 },
+            { "id": "contre-step-4", "name": "Finition", "t": 6 }
+          ],
+          "tracks": {
+            "ball": [
+              { "attachedTo": "o4", "t": 0 },
+              { "attachedTo": "o4", "t": 1 },
+              { "attachedTo": "o1", "t": 2 },
+              { "attachedTo": "o1", "t": 3 },
+              { "attachedTo": "o2", "t": 4 },
+              { "attachedTo": "o2", "t": 5 },
+              { "attachedTo": "o3", "t": 6 },
+              { "attachedTo": "o3", "t": 6.5 },
+              { "position": { "x": 26.4, "y": 7.5 }, "t": 7 }
+            ],
+            "o1": [
+              {
+                "handleIn": { "x": 6, "y": 2 },
+                "handleOut": { "x": 6, "y": 2 },
+                "position": { "x": 6, "y": 2 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 6, "y": 2 },
+                "handleOut": { "x": 6, "y": 2 },
+                "position": { "x": 6, "y": 2 },
+                "t": 1
+              },
+              { "position": { "x": 14, "y": 2.5 }, "t": 3 },
+              { "position": { "x": 24, "y": 2.5 }, "t": 5 },
+              {
+                "handleIn": { "x": 24, "y": 2.5 },
+                "handleOut": { "x": 24, "y": 2.5 },
+                "position": { "x": 24, "y": 2.5 },
+                "t": 7
+              }
+            ],
+            "o2": [
+              { "position": { "x": 10, "y": 7.5 }, "t": 0 },
+              { "position": { "x": 12, "y": 7.5 }, "t": 2 },
+              { "position": { "x": 19, "y": 7.5 }, "t": 4 },
+              { "position": { "x": 23, "y": 7.5 }, "t": 5 },
+              {
+                "handleIn": { "x": 23, "y": 7.5 },
+                "handleOut": { "x": 23, "y": 7.5 },
+                "position": { "x": 23, "y": 7.5 },
+                "t": 7
+              }
+            ],
+            "o3": [
+              { "position": { "x": 10, "y": 13 }, "t": 0 },
+              { "position": { "x": 15, "y": 13 }, "t": 3 },
+              { "position": { "x": 24, "y": 12.5 }, "t": 5 },
+              { "position": { "x": 25.8, "y": 9 }, "t": 6 },
+              {
+                "handleIn": { "x": 25.8, "y": 9 },
+                "handleOut": { "x": 25.8, "y": 9 },
+                "position": { "x": 25.8, "y": 9 },
+                "t": 7
+              }
+            ],
+            "o4": [
+              {
+                "handleIn": { "x": 3, "y": 7.5 },
+                "handleOut": { "x": 3, "y": 7.5 },
+                "position": { "x": 3, "y": 7.5 },
+                "t": 0
+              },
+              { "position": { "x": 3.5, "y": 7.5 }, "t": 1 },
+              { "position": { "x": 12, "y": 7.5 }, "t": 4 },
+              { "position": { "x": 19, "y": 7.5 }, "t": 7 }
+            ],
+            "o5": [
+              { "position": { "x": 5, "y": 10 }, "t": 0 },
+              { "position": { "x": 11, "y": 9 }, "t": 4 },
+              { "position": { "x": 17, "y": 9.5 }, "t": 7 }
+            ]
+          }
+        }
+      ],
+      "court": "fiba",
+      "players": [
+        { "id": "o1", "number": "1", "team": "offense" },
+        { "id": "o2", "number": "2", "team": "offense" },
+        { "id": "o3", "number": "3", "team": "offense" },
+        { "id": "o4", "number": "4", "team": "offense" },
+        { "id": "o5", "number": "5", "team": "offense" }
+      ],
+      "rootBranchId": "contre-root"
+    }
+  },
+  {
     "title": "Horns : entrée et écran",
     "status": "published",
     "scope": "2026-coachs",
@@ -280,6 +387,556 @@
         { "id": "x5", "number": "5", "team": "defense" }
       ],
       "rootBranchId": "horns-root"
+    }
+  },
+  {
+    "title": "Pick and roll côté fort",
+    "status": "published",
+    "scope": "2026-sf1",
+    "minRole": "member",
+    "document": {
+      "branches": [
+        {
+          "forkStepId": null,
+          "id": "pnr-root",
+          "name": "Base",
+          "parentId": null,
+          "screens": [
+            {
+              "beneficiaryId": "o1",
+              "duration": 1.5,
+              "id": "pnr-screen-1",
+              "screenerId": "o5",
+              "t": 2
+            }
+          ],
+          "steps": [
+            { "id": "pnr-step-1", "name": "Placement", "t": 0 },
+            { "id": "pnr-step-2", "name": "Écran sur le porteur", "t": 2 },
+            { "id": "pnr-step-3", "name": "Passe au rouleur", "t": 4 },
+            { "id": "pnr-step-4", "name": "Finition", "t": 6 }
+          ],
+          "tracks": {
+            "ball": [
+              { "attachedTo": "o1", "t": 0 },
+              { "attachedTo": "o1", "t": 4 },
+              { "attachedTo": "o5", "t": 5 },
+              { "attachedTo": "o5", "t": 6 },
+              { "position": { "x": 26.4, "y": 7.5 }, "t": 7 }
+            ],
+            "o1": [
+              {
+                "handleIn": { "x": 19, "y": 7.5 },
+                "handleOut": { "x": 19, "y": 7.5 },
+                "position": { "x": 19, "y": 7.5 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 19, "y": 7.5 },
+                "handleOut": { "x": 19, "y": 7.5 },
+                "position": { "x": 19, "y": 7.5 },
+                "t": 1
+              },
+              { "position": { "x": 21.5, "y": 5.5 }, "t": 3 },
+              { "position": { "x": 22.5, "y": 4.5 }, "t": 4 },
+              {
+                "handleIn": { "x": 22.5, "y": 4.5 },
+                "handleOut": { "x": 22.5, "y": 4.5 },
+                "position": { "x": 22.5, "y": 4.5 },
+                "t": 7
+              }
+            ],
+            "o2": [
+              {
+                "handleIn": { "x": 25, "y": 1.5 },
+                "handleOut": { "x": 25, "y": 1.5 },
+                "position": { "x": 25, "y": 1.5 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 25, "y": 1.5 },
+                "handleOut": { "x": 25, "y": 1.5 },
+                "position": { "x": 25, "y": 1.5 },
+                "t": 7
+              }
+            ],
+            "o3": [
+              {
+                "handleIn": { "x": 21, "y": 13 },
+                "handleOut": { "x": 21, "y": 13 },
+                "position": { "x": 21, "y": 13 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 21, "y": 13 },
+                "handleOut": { "x": 21, "y": 13 },
+                "position": { "x": 21, "y": 13 },
+                "t": 7
+              }
+            ],
+            "o4": [
+              {
+                "handleIn": { "x": 25.5, "y": 13.5 },
+                "handleOut": { "x": 25.5, "y": 13.5 },
+                "position": { "x": 25.5, "y": 13.5 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 25.5, "y": 13.5 },
+                "handleOut": { "x": 25.5, "y": 13.5 },
+                "position": { "x": 25.5, "y": 13.5 },
+                "t": 7
+              }
+            ],
+            "o5": [
+              { "position": { "x": 21, "y": 10 }, "t": 0 },
+              {
+                "handleIn": { "x": 20, "y": 8.8 },
+                "handleOut": { "x": 20, "y": 8.8 },
+                "position": { "x": 20, "y": 8.8 },
+                "t": 2
+              },
+              {
+                "handleIn": { "x": 20, "y": 8.8 },
+                "handleOut": { "x": 20, "y": 8.8 },
+                "position": { "x": 20, "y": 8.8 },
+                "t": 3
+              },
+              { "position": { "x": 24, "y": 8 }, "t": 4 },
+              { "position": { "x": 25.6, "y": 7.5 }, "t": 6 },
+              {
+                "handleIn": { "x": 25.6, "y": 7.5 },
+                "handleOut": { "x": 25.6, "y": 7.5 },
+                "position": { "x": 25.6, "y": 7.5 },
+                "t": 7
+              }
+            ]
+          }
+        }
+      ],
+      "court": "fiba",
+      "players": [
+        { "id": "o1", "number": "1", "team": "offense" },
+        { "id": "o2", "number": "2", "team": "offense" },
+        { "id": "o3", "number": "3", "team": "offense" },
+        { "id": "o4", "number": "4", "team": "offense" },
+        { "id": "o5", "number": "5", "team": "offense" }
+      ],
+      "rootBranchId": "pnr-root"
+    }
+  },
+  {
+    "title": "Remise en jeu latérale",
+    "status": "draft",
+    "scope": null,
+    "minRole": "editor",
+    "document": {
+      "branches": [
+        {
+          "forkStepId": null,
+          "id": "laterale-root",
+          "name": "Base",
+          "parentId": null,
+          "screens": [
+            {
+              "beneficiaryId": "o3",
+              "duration": 1.5,
+              "id": "laterale-screen-1",
+              "screenerId": "o5",
+              "t": 1
+            }
+          ],
+          "steps": [
+            { "id": "laterale-step-1", "name": "Placement", "t": 0 },
+            { "id": "laterale-step-2", "name": "Écran aveugle", "t": 1 },
+            { "id": "laterale-step-3", "name": "Passe en retrait", "t": 3 },
+            { "id": "laterale-step-4", "name": "Tir à trois points", "t": 5 }
+          ],
+          "tracks": {
+            "ball": [
+              { "attachedTo": "o1", "t": 0 },
+              { "attachedTo": "o1", "t": 3 },
+              { "attachedTo": "o3", "t": 4 },
+              { "attachedTo": "o3", "t": 5 },
+              { "position": { "x": 26.4, "y": 7.5 }, "t": 6 }
+            ],
+            "o1": [
+              {
+                "handleIn": { "x": 21, "y": 0.2 },
+                "handleOut": { "x": 21, "y": 0.2 },
+                "position": { "x": 21, "y": 0.2 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 21, "y": 0.2 },
+                "handleOut": { "x": 21, "y": 0.2 },
+                "position": { "x": 21, "y": 0.2 },
+                "t": 4
+              },
+              { "position": { "x": 21, "y": 2 }, "t": 5 },
+              {
+                "handleIn": { "x": 21, "y": 2 },
+                "handleOut": { "x": 21, "y": 2 },
+                "position": { "x": 21, "y": 2 },
+                "t": 6
+              }
+            ],
+            "o2": [
+              {
+                "handleIn": { "x": 23, "y": 4 },
+                "handleOut": { "x": 23, "y": 4 },
+                "position": { "x": 23, "y": 4 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 23, "y": 4 },
+                "handleOut": { "x": 23, "y": 4 },
+                "position": { "x": 23, "y": 4 },
+                "t": 3
+              },
+              { "position": { "x": 22, "y": 4.5 }, "t": 5 },
+              {
+                "handleIn": { "x": 22, "y": 4.5 },
+                "handleOut": { "x": 22, "y": 4.5 },
+                "position": { "x": 22, "y": 4.5 },
+                "t": 6
+              }
+            ],
+            "o3": [
+              {
+                "handleIn": { "x": 22.5, "y": 9 },
+                "handleOut": { "x": 22.5, "y": 9 },
+                "position": { "x": 22.5, "y": 9 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 22.5, "y": 9 },
+                "handleOut": { "x": 22.5, "y": 9 },
+                "position": { "x": 22.5, "y": 9 },
+                "t": 1
+              },
+              { "position": { "x": 21, "y": 3.5 }, "t": 2.5 },
+              { "position": { "x": 20, "y": 4.5 }, "t": 4 },
+              {
+                "handleIn": { "x": 20, "y": 4.5 },
+                "handleOut": { "x": 20, "y": 4.5 },
+                "position": { "x": 20, "y": 4.5 },
+                "t": 6
+              }
+            ],
+            "o4": [
+              {
+                "handleIn": { "x": 25, "y": 6.5 },
+                "handleOut": { "x": 25, "y": 6.5 },
+                "position": { "x": 25, "y": 6.5 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 25, "y": 6.5 },
+                "handleOut": { "x": 25, "y": 6.5 },
+                "position": { "x": 25, "y": 6.5 },
+                "t": 6
+              }
+            ],
+            "o5": [
+              {
+                "handleIn": { "x": 22.5, "y": 6 },
+                "handleOut": { "x": 22.5, "y": 6 },
+                "position": { "x": 22.5, "y": 6 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 22.5, "y": 6 },
+                "handleOut": { "x": 22.5, "y": 6 },
+                "position": { "x": 22.5, "y": 6 },
+                "t": 1
+              },
+              {
+                "handleIn": { "x": 22.5, "y": 6 },
+                "handleOut": { "x": 22.5, "y": 6 },
+                "position": { "x": 22.5, "y": 6 },
+                "t": 6
+              }
+            ]
+          }
+        }
+      ],
+      "court": "fiba",
+      "players": [
+        { "id": "o1", "number": "1", "team": "offense" },
+        { "id": "o2", "number": "2", "team": "offense" },
+        { "id": "o3", "number": "3", "team": "offense" },
+        { "id": "o4", "number": "4", "team": "offense" },
+        { "id": "o5", "number": "5", "team": "offense" }
+      ],
+      "rootBranchId": "laterale-root"
+    }
+  },
+  {
+    "title": "Remise en jeu sous le panier : option écran",
+    "status": "published",
+    "scope": "2026-sm1",
+    "minRole": "member",
+    "document": {
+      "branches": [
+        {
+          "forkStepId": null,
+          "id": "remise-root",
+          "name": "Base",
+          "parentId": null,
+          "screens": [
+            {
+              "beneficiaryId": "o2",
+              "duration": 1.5,
+              "id": "remise-screen-1",
+              "screenerId": "o4",
+              "t": 1
+            }
+          ],
+          "steps": [
+            { "id": "remise-step-1", "name": "Placement", "t": 0 },
+            { "id": "remise-step-2", "name": "Écran de l'intérieur", "t": 1 },
+            { "id": "remise-step-3", "name": "Passe d'entrée", "t": 3 },
+            { "id": "remise-step-4", "name": "Tir", "t": 5 }
+          ],
+          "tracks": {
+            "ball": [
+              { "attachedTo": "o1", "t": 0 },
+              { "attachedTo": "o1", "t": 3 },
+              { "attachedTo": "o2", "t": 4 },
+              { "attachedTo": "o2", "t": 5 },
+              { "position": { "x": 26.4, "y": 7.5 }, "t": 6 }
+            ],
+            "o1": [
+              {
+                "handleIn": { "x": 27.5, "y": 7.5 },
+                "handleOut": { "x": 27.5, "y": 7.5 },
+                "position": { "x": 27.5, "y": 7.5 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 27.5, "y": 7.5 },
+                "handleOut": { "x": 27.5, "y": 7.5 },
+                "position": { "x": 27.5, "y": 7.5 },
+                "t": 6
+              }
+            ],
+            "o2": [
+              {
+                "handleIn": { "x": 25, "y": 3 },
+                "handleOut": { "x": 25, "y": 3 },
+                "position": { "x": 25, "y": 3 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 25, "y": 3 },
+                "handleOut": { "x": 25, "y": 3 },
+                "position": { "x": 25, "y": 3 },
+                "t": 1
+              },
+              { "position": { "x": 21, "y": 6.5 }, "t": 2.5 },
+              {
+                "handleIn": { "x": 21, "y": 6.5 },
+                "handleOut": { "x": 21, "y": 6.5 },
+                "position": { "x": 21, "y": 6.5 },
+                "t": 4
+              },
+              { "position": { "x": 23.5, "y": 7.5 }, "t": 5 },
+              {
+                "handleIn": { "x": 23.5, "y": 7.5 },
+                "handleOut": { "x": 23.5, "y": 7.5 },
+                "position": { "x": 23.5, "y": 7.5 },
+                "t": 6
+              }
+            ],
+            "o3": [
+              {
+                "handleIn": { "x": 24, "y": 12 },
+                "handleOut": { "x": 24, "y": 12 },
+                "position": { "x": 24, "y": 12 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 24, "y": 12 },
+                "handleOut": { "x": 24, "y": 12 },
+                "position": { "x": 24, "y": 12 },
+                "t": 6
+              }
+            ],
+            "o4": [
+              { "position": { "x": 23, "y": 8.5 }, "t": 0 },
+              {
+                "handleIn": { "x": 22.5, "y": 5.5 },
+                "handleOut": { "x": 22.5, "y": 5.5 },
+                "position": { "x": 22.5, "y": 5.5 },
+                "t": 1
+              },
+              {
+                "handleIn": { "x": 22.5, "y": 5.5 },
+                "handleOut": { "x": 22.5, "y": 5.5 },
+                "position": { "x": 22.5, "y": 5.5 },
+                "t": 6
+              }
+            ],
+            "o5": [
+              {
+                "handleIn": { "x": 20, "y": 7.5 },
+                "handleOut": { "x": 20, "y": 7.5 },
+                "position": { "x": 20, "y": 7.5 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 20, "y": 7.5 },
+                "handleOut": { "x": 20, "y": 7.5 },
+                "position": { "x": 20, "y": 7.5 },
+                "t": 6
+              }
+            ]
+          }
+        }
+      ],
+      "court": "fiba",
+      "players": [
+        { "id": "o1", "number": "1", "team": "offense" },
+        { "id": "o2", "number": "2", "team": "offense" },
+        { "id": "o3", "number": "3", "team": "offense" },
+        { "id": "o4", "number": "4", "team": "offense" },
+        { "id": "o5", "number": "5", "team": "offense" }
+      ],
+      "rootBranchId": "remise-root"
+    }
+  },
+  {
+    "title": "Échauffement : passes en triangle",
+    "status": "published",
+    "scope": null,
+    "minRole": "public",
+    "document": {
+      "branches": [
+        {
+          "forkStepId": null,
+          "id": "triangle-root",
+          "name": "Base",
+          "parentId": null,
+          "screens": [],
+          "steps": [
+            { "id": "triangle-step-1", "name": "Placement", "t": 0 },
+            { "id": "triangle-step-2", "name": "Passe et suis", "t": 1 },
+            { "id": "triangle-step-3", "name": "Deuxième passe", "t": 3 },
+            { "id": "triangle-step-4", "name": "Retour", "t": 5 }
+          ],
+          "tracks": {
+            "ball": [
+              { "attachedTo": "o1", "t": 0 },
+              { "attachedTo": "o1", "t": 1 },
+              { "attachedTo": "o3", "t": 2 },
+              { "attachedTo": "o3", "t": 3 },
+              { "attachedTo": "o2", "t": 4 },
+              { "attachedTo": "o2", "t": 5 },
+              { "attachedTo": "o1", "t": 6 },
+              { "attachedTo": "o1", "t": 7 }
+            ],
+            "o1": [
+              {
+                "handleIn": { "x": 20, "y": 3 },
+                "handleOut": { "x": 20, "y": 3 },
+                "position": { "x": 20, "y": 3 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 20, "y": 3 },
+                "handleOut": { "x": 20, "y": 3 },
+                "position": { "x": 20, "y": 3 },
+                "t": 1
+              },
+              { "position": { "x": 24, "y": 7.5 }, "t": 2 },
+              {
+                "handleIn": { "x": 24, "y": 7.5 },
+                "handleOut": { "x": 24, "y": 7.5 },
+                "position": { "x": 24, "y": 7.5 },
+                "t": 3
+              },
+              { "position": { "x": 20, "y": 12 }, "t": 4 },
+              {
+                "handleIn": { "x": 20, "y": 12 },
+                "handleOut": { "x": 20, "y": 12 },
+                "position": { "x": 20, "y": 12 },
+                "t": 5
+              },
+              { "position": { "x": 20, "y": 3 }, "t": 6 },
+              {
+                "handleIn": { "x": 20, "y": 3 },
+                "handleOut": { "x": 20, "y": 3 },
+                "position": { "x": 20, "y": 3 },
+                "t": 7
+              }
+            ],
+            "o2": [
+              {
+                "handleIn": { "x": 20, "y": 12 },
+                "handleOut": { "x": 20, "y": 12 },
+                "position": { "x": 20, "y": 12 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 20, "y": 12 },
+                "handleOut": { "x": 20, "y": 12 },
+                "position": { "x": 20, "y": 12 },
+                "t": 3
+              },
+              { "position": { "x": 20, "y": 3 }, "t": 4 },
+              {
+                "handleIn": { "x": 20, "y": 3 },
+                "handleOut": { "x": 20, "y": 3 },
+                "position": { "x": 20, "y": 3 },
+                "t": 5
+              },
+              { "position": { "x": 24, "y": 7.5 }, "t": 6 },
+              {
+                "handleIn": { "x": 24, "y": 7.5 },
+                "handleOut": { "x": 24, "y": 7.5 },
+                "position": { "x": 24, "y": 7.5 },
+                "t": 7
+              }
+            ],
+            "o3": [
+              {
+                "handleIn": { "x": 24, "y": 7.5 },
+                "handleOut": { "x": 24, "y": 7.5 },
+                "position": { "x": 24, "y": 7.5 },
+                "t": 0
+              },
+              {
+                "handleIn": { "x": 24, "y": 7.5 },
+                "handleOut": { "x": 24, "y": 7.5 },
+                "position": { "x": 24, "y": 7.5 },
+                "t": 1
+              },
+              { "position": { "x": 20, "y": 12 }, "t": 2 },
+              {
+                "handleIn": { "x": 20, "y": 12 },
+                "handleOut": { "x": 20, "y": 12 },
+                "position": { "x": 20, "y": 12 },
+                "t": 5
+              },
+              { "position": { "x": 20, "y": 12 }, "t": 6 },
+              {
+                "handleIn": { "x": 20, "y": 12 },
+                "handleOut": { "x": 20, "y": 12 },
+                "position": { "x": 20, "y": 12 },
+                "t": 7
+              }
+            ]
+          }
+        }
+      ],
+      "court": "fiba",
+      "players": [
+        { "id": "o1", "number": "1", "team": "offense" },
+        { "id": "o2", "number": "2", "team": "offense" },
+        { "id": "o3", "number": "3", "team": "offense" }
+      ],
+      "rootBranchId": "triangle-root"
     }
   }
 ]

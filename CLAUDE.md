@@ -71,6 +71,9 @@ The source of truth for the stack, architecture, access model and module specifi
 
 - List screens (tables of the administration):
   - The "Visible par" (audience) and "Périmètre" (scope) columns are 180px wide.
+  - Their cells are plain text, as in the pages list: the role label (`ROLE_LABELS`) and the name of the scope. A public audience and a missing scope leave the cell empty: never « Public », « Aucun périmètre » or a badge. A value taken from a parent is shown with `Inheritable` (pages).
+  - The width is set on the header and on the cells: `w-[180px] min-w-[180px] max-w-[180px]`.
+  - The « État » cell is the shared `PublicationBadge` (`apps/pwa/app/features/pages/publication-badge.tsx`): compact (icon only, label for screen readers) when the item is published, full for any other state. An item that has publication dates shows them in a tooltip (`publicationWindow`).
   - The actions column has no visible header label and takes the minimum width: its header and cells are `w-px` and the buttons stay on one line. Keep an `sr-only` "Actions" label in the header for screen readers.
   - A numeric column (a counter) is 90px wide, set on its header (`w-[90px] min-w-[90px] max-w-[90px]`), so that the text columns get the rest of the table.
   - The search field of a list has no validation: no search button. Its label is visible only when the field is shown next to other fields that have a label (filters, for example), so that the row is aligned; alone, it has no visible label. It always keeps an `aria-label` for screen readers.

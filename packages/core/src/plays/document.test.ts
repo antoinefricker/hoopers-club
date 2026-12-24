@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { emptyPlayDocument } from './document';
+import { DEFAULT_PLAY_DURATION, emptyPlayDocument, withDurationFloor } from './document';
 import { validatePlay } from './engine';
 import { documentColumns, normalizeDocument, parsePlayDocument, parsePlayForm } from './schemas';
 
@@ -27,10 +27,32 @@ describe('emptyPlayDocument', () => {
     expect(documentColumns(parsePlayDocument(play))).toEqual({ court: 'nba', extent: 'half' });
   });
 
+  it('has a length, so that its timeline has room for a first step', () => {
+    expect(emptyPlayDocument('fiba').duration).toBe(DEFAULT_PLAY_DURATION);
+  });
+
   it('gets the id and the name of the row when it is stored', () => {
     const play = normalizeDocument(emptyPlayDocument('fiba'), 'row-id', 'Horns');
     expect(play.id).toBe('row-id');
     expect(play.name).toBe('Horns');
+  });
+});
+
+describe('withDurationFloor', () => {
+  it.each([[undefined], [0]])('gives an empty play of length %s the default length', (duration) => {
+    const play = { ...emptyPlayDocument('fiba'), duration };
+    expect(withDurationFloor(play).duration).toBe(DEFAULT_PLAY_DURATION);
+  });
+
+  it('keeps a length that is already set', () => {
+    const play = { ...emptyPlayDocument('fiba'), duration: 12 };
+    expect(withDurationFloor(play)).toBe(play);
+  });
+
+  it('keeps a play that is animated and has no length, which ends where its animation does', () => {
+    const play = { ...emptyPlayDocument('fiba'), duration: undefined };
+    play.branches[0]!.tracks.ball = [{ t: 4, position: { x: 1, y: 1 } }];
+    expect(withDurationFloor(play)).toBe(play);
   });
 });
 

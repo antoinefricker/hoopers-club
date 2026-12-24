@@ -75,8 +75,10 @@ describe('PlayForm', () => {
     expect(screen.getByRole('tab', { name: /Publication et accès/ })).toHaveTextContent('Publié');
   });
 
-  it('opens a new play on its first tab, as a draft', () => {
+  it('opens a new play on its first tab, as a draft', async () => {
     renderForm({ mode: 'create', values: emptyPlayValues('none'), canDelete: false });
+    // The court dialog opens first; cancelling it keeps the default full court.
+    await userEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
 
     expect(screen.getByRole('heading', { name: 'Nouveau système' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Système' })).toHaveAttribute('aria-selected', 'true');
@@ -101,6 +103,27 @@ describe('PlayForm', () => {
       minRole: 'public',
     });
     expect(JSON.parse(String(posted[0]?.data))).toMatchObject({ court: 'nba', extent: 'half' });
+  });
+
+  it('asks a new system for its court first, and posts the choice', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm({ mode: 'create', values: emptyPlayValues('none') });
+
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau système' });
+    expect(within(dialog).getByRole('radio', { name: 'Terrain FIBA entier' })).toBeChecked();
+    await user.click(within(dialog).getByRole('radio', { name: 'Demi-terrain FIBA' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le dessin' }));
+
+    await user.type(screen.getByLabelText('Titre'), 'Horns');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted.length).toBe(1);
+    expect(JSON.parse(String(posted[0]?.data))).toMatchObject({ court: 'fiba', extent: 'half' });
+  });
+
+  it('does not ask for a court when editing a system that exists', () => {
+    renderForm();
+    expect(screen.queryByRole('dialog', { name: 'Nouveau système' })).not.toBeInTheDocument();
   });
 
   it('locks the status for someone who cannot publish, and still posts its current value', async () => {
@@ -227,5 +250,47 @@ describe('PlayForm', () => {
     await user.click(screen.getByRole('link', { name: 'Retour à la liste' }));
 
     expect(await screen.findByText('Quitter sans enregistrer ?')).toBeInTheDocument();
+  });
+
+  it('puts a ball on the court of a system that was started empty, ready to be moved', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(screen.getByRole('button', { name: 'Mode édition' }));
+
+    expect(await screen.findByLabelText('Déplacer le ballon')).toBeInTheDocument();
+  });
+
+  it('does not count opening a system as a change', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(screen.getByRole('link', { name: 'Retour à la liste' }));
+
+    expect(await screen.findByText('Liste')).toBeInTheDocument();
+    expect(screen.queryByText('Quitter sans enregistrer ?')).not.toBeInTheDocument();
+  });
+
+  it('lets every grid around the timeline shrink below it, so the page keeps the window width', async () => {
+    // The timeline is as wide as the play. In a grid whose column is `auto` that width becomes the
+    // column's, and the whole page grows past the window instead of the timeline scrolling.
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(screen.getByRole('button', { name: 'Mode édition' }));
+
+    const grids: Element[] = [];
+    for (
+      let node = screen.getByTestId('timeline-viewport').parentElement;
+      node !== null && node.tagName !== 'MAIN' && node !== document.body;
+      node = node.parentElement
+    ) {
+      if (node.classList.contains('grid') && !node.className.includes('sm:grid-cols')) {
+        grids.push(node);
+      }
+    }
+
+    expect(grids.length).toBeGreaterThan(0);
+    for (const grid of grids) expect(grid.className).toContain('grid-cols-[minmax(0,1fr)]');
   });
 });

@@ -135,7 +135,7 @@ No other open item concerns this change. No roadmap sentence has to be removed.
 ## 7. Documentation
 
 - [x] `documentation/plays.md`: the ball section becomes « the balls »: the document (`balls`, `rowOrder`), the one-ball-per-player rule, the hold rule and `PASS_LEAD`, how to add a ball.
-- [ ] `documentation/plays-glossary.md`: sections 16, 17, 21 to 23, 29 and 32 and the table of terms: the ball row is no longer unique and no longer without a menu or handle; a ball has a number badge from the second one. Recapture the figures that show the ball row and the court (they are captured from the interface). Deferred: the file is not on this branch (it is on `fix/plays-debug`), so this is tracked in the Plays section of `documentation/backlog.md`.
+- [ ] `documentation/plays-glossary.md`: sections 16, 17, 21 to 23, 29 and 32 and the table of terms: the ball row is no longer unique and no longer without a menu or handle; a ball has a number badge from the second one. Recapture the figures that show the ball row and the court (they are captured from the interface). Deferred: the file was not on this branch while the plan was implemented (it arrived with the merge of `main`), so this is tracked in the Plays section of `documentation/backlog.md`.
 - [x] Update `documentation/plans/index.md` (row 026) and `documentation/roadmap.md` (table row and a scope section) at the plan commit, and set the status to « In progress » then « Done » as the work lands.
 - [x] Commit: `docs: document several balls in a play`.
 
