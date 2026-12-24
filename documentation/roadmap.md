@@ -35,6 +35,7 @@ A detailed plan is written in `documentation/plans/` just before its implementat
 | 023 | Plays: engine and data         | 003        |             |
 | 024 | Plays: administration          | 023        |             |
 | 025 | Plays: public block and seed   | 024, 007   |             |
+| 026 | Plays: multiple balls          | 024        |             |
 
 The table is in the order of implementation, and the numbers only name the plans. Posts come after the deployment: the first release ships a public site made of pages, with its menus and its header, and the blog follows. Infrastructure only needs the scaffold technically, but it is sequenced after the menus and the site header so that the first deployment ships a complete public site.
 
@@ -182,3 +183,7 @@ The library list and the play editor (court, players, keyframes, steps, screens,
 ### 025 Plays: public block and seed
 
 A `play` layout block that shows a published play, with its player, on any page; a picker in the block editor; sample plays in the demo seed; and `documentation/plays.md`.
+
+### 026 Plays: multiple balls
+
+A play holds several balls, added one at a time. Each ball is an entity like a player, with its own track, its own timeline row (reorderable like any row) and an orange number badge from the second one. At most one ball per player, enforced by `validatePlay`. A drop on a player now means « holds it until a pass, a shot or another drop ». No schema: the document gains two optional fields. The detailed scope is in [plan 026](plans/026-multiple-balls-12-2026.md).
