@@ -215,7 +215,47 @@ describe('the hold rule', () => {
     const once = holdBall(withBall([{ t: 0, position: { x: 5, y: 5 } }]), ROOT, 'ball', 0.4, P1);
     const twice = holdBall(once, ROOT, 'ball', 0.4, P1);
 
+    expect(track(once, ROOT, 'ball')).toEqual([
+      { t: 0, position: { x: 5, y: 5 } },
+      { t: 0.2, position: { x: 5, y: 5 } },
+      { t: 0.4, attachedTo: P1 },
+    ]);
     expect(track(twice, ROOT, 'ball')).toEqual(track(once, ROOT, 'ball'));
+  });
+
+  it('keeps the lead after a hold that ends well before the drop', () => {
+    const play = holdBall(
+      withBall([
+        { t: 0, attachedTo: P1 },
+        { t: 4, attachedTo: P1 },
+      ]),
+      ROOT,
+      'ball',
+      6,
+      P2,
+    );
+
+    expect(read(play)).toEqual(['A@0', 'A@4', 'A@5.5', 'B@6']);
+  });
+
+  it('keeps the lead after a ball that rested well before the drop', () => {
+    const play = holdBall(
+      withBall([
+        { t: 0, position: { x: 5, y: 5 } },
+        { t: 4, position: { x: 5, y: 5 } },
+      ]),
+      ROOT,
+      'ball',
+      6,
+      P1,
+    );
+
+    expect(track(play, ROOT, 'ball')).toEqual([
+      { t: 0, position: { x: 5, y: 5 } },
+      { t: 4, position: { x: 5, y: 5 } },
+      { t: 5.5, position: { x: 5, y: 5 } },
+      { t: 6, attachedTo: P1 },
+    ]);
   });
 
   it('never writes at a used time, before the previous keyframe or after the next', () => {

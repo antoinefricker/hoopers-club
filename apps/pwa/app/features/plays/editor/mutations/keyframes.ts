@@ -100,10 +100,14 @@ function closeBefore(
   const index = track.findLastIndex((k) => k.t < t);
   const previous = track[index];
   if (previous === undefined || skip(previous)) return play;
-  // The previous keyframe already ends a hold (or a rest) when the one before it is the same:
-  // closing it again would add a keyframe each time the same drop is repeated.
+  // The previous keyframe is already the closing one when it sits inside the lead window and the
+  // one before it is the same hold (or rest), which is what an earlier drop closer than
+  // `PASS_LEAD` leaves. Closing it again would add a keyframe each time that drop is repeated.
+  // A hold that ends earlier than the window still gets its lead.
   const before = track[index - 1];
-  if (before !== undefined && sameRest(before, previous)) return play;
+  const alreadyClosed =
+    previous.t >= t - PASS_LEAD && before !== undefined && sameRest(before, previous);
+  if (alreadyClosed) return play;
   const at = closingTime(previous.t, t);
 
   return at === undefined ? play : writeKeyframe(play, branchId, ballId, restingAs(previous, at));
