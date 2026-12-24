@@ -63,7 +63,7 @@ Under **Systèmes de jeu** in the administration, for `editor` and above:
 - `/admin/systemes/nouveau` and `/admin/systemes/:id`: the form. It is kept in line with the page and post forms: the tabs « Système » and « Publication et accès » in one callout (a new play opens on the first tab, an existing one with every tab closed), the back button, the delete button and the leave guard when the drawing or a field changed. A save after someone else's save is refused with a conflict message, and nothing is overwritten.
 - `/admin/systemes/choix`: not a screen, the list that the block picker loads (see below).
 
-The **drawing** is the « Dessin » section of the form (`features/plays/editor/`). The editor state lives in the browser (`EditorContextProvider`); the form posts the drawing as a hidden `data` field, so the save is the ordinary save of the form and a play is never half saved.
+The **drawing** is the « Dessin » section of the form (`features/plays/editor/`). The names of its parts (keyframe, step, screen bar, variant…) are fixed in the [glossary](plays-glossary.md). The editor state lives in the browser (`EditorContextProvider`); the form posts the drawing as a hidden `data` field, so the save is the ordinary save of the form and a play is never half saved.
 
 - **Mode lecture / Mode édition** (Alt+Shift+E). Reading shows the court with its transport; editing adds the timeline and the tools.
 - **The timeline** has one row for the ball and one for each player: drag a keyframe to move it in time, click the court at the playhead to add a position, drag a token to move it. The step ruler holds the steps; a step can be renamed, moved and removed. A screen is placed from a selected player.
