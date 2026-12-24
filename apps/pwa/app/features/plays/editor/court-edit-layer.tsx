@@ -9,8 +9,8 @@ import type {
 import {
   ballCarryAt,
   isBallId,
+  severalBallHolders,
   stateAt,
-  validatePlay,
 } from '@hoopers-club/core/plays/engine/index';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -25,7 +25,7 @@ import { snapToGrid } from '../view/transport-math';
 import { CourtTurnContext } from '../view/use-court-turn-context';
 import { usePlaybackContext } from '../view/use-playback-context';
 import { entityName } from './entity-name';
-import { forkTimeOf, holdBall as holdBallIn } from './mutations';
+import { forkTimeOf, holdBall as holdBallIn, releaseBall as releaseBallIn } from './mutations';
 import { courtPointFromEvent, dropTargetAt } from './pointer';
 import { useEditorContext } from './use-editor-context';
 import { DRAG_SLOP_PX } from './use-time-drag';
@@ -52,11 +52,12 @@ const translate = (x: number, y: number): string => `translate(${x} ${y})`;
 const ballTargetLabel = (ball: Ball): string =>
   ball.number > 1 ? `Déplacer le ballon ${ball.number}` : 'Déplacer le ballon';
 
-// How many times the validator says `playerId` holds several balls (once per branch at most).
-const severalBallsOf = (play: Play, playerId: PlayerId): number =>
-  validatePlay(play).filter(
-    (issue) => issue.code === 'player-holds-several-balls' && issue.entityId === playerId,
-  ).length;
+// How many players hold several balls at once, over every branch, as a drop of `ballId` judges it:
+// a hold to the end of another ball does not count, that ball not having been given away yet. So
+// the first drop of a swap pass is not refused because of the second, which is still to draw;
+// the validator still counts that hold, and reports the play until the second drop is made.
+const severalBallsFor = (play: Play, ballId: BallId): number =>
+  severalBallHolders(play, { openHoldsOf: ballId }).length;
 
 interface Props {
   /**
@@ -264,20 +265,25 @@ export function CourtEditLayer({ onHint }: Props = {}) {
     setKeyframe(branchId, drag.entityId, time, point);
   };
 
-  // Two outcomes: onto a player they hold it, onto open court it is released. A hold that would
-  // leave the player with two balls at once is refused. It is judged on the play the hold
-  // writes, not on who holds what at the drop instant: the hold runs on until shortly before
-  // the ball's next keyframe, and can reach a ball the player only catches later.
+  // Two outcomes: onto a player they hold it, onto open court it is released. A drop that would
+  // leave anyone with two balls at once is refused: the player it lands on, but also the one
+  // who had it, whose hold runs on until shortly before the drop (rule 1) and can reach a ball
+  // they catch meanwhile. It is judged on the play the drop writes, not on who holds what at the
+  // drop instant: the new hold runs on until shortly before the ball's next keyframe, and can
+  // reach a ball the player only catches later.
   const dropBall = (ballId: BallId, time: number, point: { x: number; y: number }) => {
     const target = dropTargetAt(timeline, currentTimeRef.current, point, BALL_SNAP_RADIUS);
-    if (target === null) {
-      releaseBall(branchId, ballId, time, point);
-      return;
-    }
-    const held = holdBallIn(play, branchId, ballId, time, target);
-    if (held !== play && severalBallsOf(held, target) > severalBallsOf(play, target)) {
+    const dropped =
+      target === null
+        ? releaseBallIn(play, branchId, ballId, time, point)
+        : holdBallIn(play, branchId, ballId, time, target);
+    if (dropped !== play && severalBallsFor(dropped, ballId) > severalBallsFor(play, ballId)) {
       hintAtRef.current = currentTimeRef.current;
       onHint?.(HOLDS_A_BALL_ALREADY);
+      return;
+    }
+    if (target === null) {
+      releaseBall(branchId, ballId, time, point);
       return;
     }
     holdBall(branchId, ballId, time, target);

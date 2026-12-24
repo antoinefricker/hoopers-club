@@ -5,11 +5,11 @@ import {
   ROOT,
   SWITCH,
 } from '@hoopers-club/core/plays/engine/__fixtures__/play';
-import type { Keyframe, Play } from '@hoopers-club/core/plays/engine/index';
-import { holderAt, resolveBranch } from '@hoopers-club/core/plays/engine/index';
+import type { BallId, Keyframe, Play, PlayerId } from '@hoopers-club/core/plays/engine/index';
+import { holderAt, resolveBranch, validatePlay } from '@hoopers-club/core/plays/engine/index';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CourtEditLayer } from './court-edit-layer';
@@ -17,6 +17,7 @@ import { PlayEditor } from './play-editor';
 import {
   dragToken,
   enterEditMode,
+  LivePlayback,
   readProbe,
   renderEditor,
   SeekTo,
@@ -361,6 +362,147 @@ describe('CourtEditLayer', () => {
 
       expect(trackOf(readProbe().play, ROOT, B2)).toContainEqual({ t: 1, attachedTo: P2 });
       expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
+    });
+
+    describe('a swap pass drawn with two drops', () => {
+      const FAR = { x: 20, y: 7.5 };
+
+      // Places a player at 2: at the centre, where the next drop lands, or away from it. One
+      // write per click, each on the play the last one left.
+      function Place({ id, to }: { id: PlayerId; to: 'centre' | 'away' }) {
+        const { setKeyframe } = useEditorContext();
+
+        return (
+          <button
+            type="button"
+            onClick={() => setKeyframe(ROOT, id, 2, to === 'centre' ? CENTRE : FAR)}
+          >
+            {to} {id}
+          </button>
+        );
+      }
+
+      const centre = async (at: PlayerId, away: PlayerId) => {
+        await userEvent.click(screen.getByRole('button', { name: `away ${away}` }));
+        await userEvent.click(screen.getByRole('button', { name: `centre ${at}` }));
+      };
+
+      // P1 holds the first ball and P2 the second, each from a single keyframe: to the end.
+      const holdingToTheEnd = twoBalls([{ t: 0, attachedTo: P1 }], [{ t: 0, attachedTo: P2 }]);
+      const severalBalls = () =>
+        validatePlay(readProbe().play).filter((i) => i.code === 'player-holds-several-balls');
+
+      const swap = async (first: { ball: string; on: PlayerId; from: PlayerId }) => {
+        // The live play, so the second drop sees where the players were moved to.
+        renderEditor(
+          holdingToTheEnd,
+          <LivePlayback>
+            <HintedLayer />
+            <SeekTo t={2} />
+            {[P1, P2].map((id) => (
+              <Fragment key={id}>
+                <Place id={id} to="centre" />
+                <Place id={id} to="away" />
+              </Fragment>
+            ))}
+          </LivePlayback>,
+          { wrapPlayback: false },
+        );
+        await userEvent.click(screen.getByRole('button', { name: 'seek 2' }));
+        await centre(first.on, first.from);
+
+        await dragToken(first.ball);
+
+        expect(trackOf(readProbe().play, ROOT, first.ball as BallId)).toContainEqual({
+          t: 2,
+          attachedTo: first.on,
+        });
+        expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
+        // Until the other ball goes back, the player holds both: the play says so.
+        expect(severalBalls()).not.toEqual([]);
+
+        const second = first.ball === 'ball' ? B2 : 'ball';
+        await centre(first.from, first.on);
+        await dragToken(second);
+
+        expect(trackOf(readProbe().play, ROOT, second)).toContainEqual({
+          t: 2,
+          attachedTo: first.from,
+        });
+        expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
+        expect(severalBalls()).toEqual([]);
+      };
+
+      it('accepts the first ball given first', async () => {
+        await swap({ ball: 'ball', on: P2, from: P1 });
+      });
+
+      it('accepts the second ball given first', async () => {
+        await swap({ ball: B2, on: P1, from: P2 });
+      });
+    });
+
+    it('still refuses a ball on a player who holds another one until later', async () => {
+      // P2 holds the first ball from 0 to 4: a second one dropped at 2 would be held with it.
+      const play = twoBalls(
+        [
+          { t: 0, attachedTo: P2 },
+          { t: 4, attachedTo: P2 },
+        ],
+        [{ t: 0, position: { x: 20, y: 3 } }],
+      );
+      renderEditor(
+        play,
+        <>
+          <HintedLayer />
+          <SeekTo t={2} />
+        </>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'seek 2' }));
+      const before = trackOf(readProbe().play, ROOT, B2);
+
+      await dragToken(B2);
+
+      expect(trackOf(readProbe().play, ROOT, B2)).toEqual(before);
+      expect(screen.getByText(REFUSED)).toHaveAttribute('role', 'status');
+    });
+
+    // The first ball leaves P1 at 0 and lands at 4; P1 catches the second ball from 1 to 2. A
+    // drop of the first ball at 3 makes P1 keep it until 2.5 (rule 1), over that catch.
+    const previousHolderPlay = (base: (play: Play) => Play) =>
+      base(
+        withBalls({
+          ball: [
+            { t: 0, attachedTo: P1 },
+            { t: 4, position: { x: 24, y: 4 } },
+          ],
+          [B2]: [
+            { t: 0, position: { x: 20, y: 3 } },
+            { t: 1, attachedTo: P1 },
+            { t: 2, attachedTo: P1 },
+            { t: 2.2, position: { x: 20, y: 3 } },
+          ],
+        }),
+      );
+
+    it.each([
+      ['held by another player', centreP2],
+      ['released on the court', (play: Play) => play],
+    ])('refuses a drop that makes the previous holder keep two balls: %s', async (_case, base) => {
+      renderEditor(
+        previousHolderPlay(base),
+        <>
+          <HintedLayer />
+          <SeekTo t={3} />
+        </>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'seek 3' }));
+      const before = trackOf(readProbe().play, ROOT, 'ball');
+
+      await dragToken('ball');
+
+      expect(trackOf(readProbe().play, ROOT, 'ball')).toEqual(before);
+      expect(screen.getByText(REFUSED)).toHaveAttribute('role', 'status');
     });
 
     it('takes the hint away at the next press on the court', async () => {

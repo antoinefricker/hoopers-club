@@ -4,7 +4,7 @@ import { hornsPlay } from '../samples/horns';
 import { fixturePlay, P1, P2, ROOT, STEP_ENTRY, SWITCH } from './__fixtures__/play';
 import { resolveBranch } from './resolve';
 import type { Branch, BranchId, Keyframe, Play, PlayerId, Step, StepId } from './types';
-import { validatePlay } from './validate';
+import { severalBallHolders, validatePlay } from './validate';
 
 const codesFor = (play: Play) => validatePlay(play).map((issue) => issue.code);
 
@@ -498,6 +498,68 @@ describe('several balls', () => {
       expect.objectContaining({ code: 'player-holds-several-balls', entityId: P1 }),
     );
     expect(validatePlay(play).map((i) => i.code)).not.toContain('player-holds-several-balls');
+  });
+});
+
+describe('severalBallHolders', () => {
+  const BALL_2 = 'ball-2' as const;
+  const rootWith = (ball1: Keyframe[], ball2: Keyframe[]): Play => ({
+    ...fixturePlay,
+    branches: fixturePlay.branches
+      .filter((b) => b.id === ROOT)
+      .map((b) => ({ ...b, tracks: { ...b.tracks, ball: ball1, [BALL_2]: ball2 } })),
+    balls: [
+      { id: 'ball', number: 1 },
+      { id: BALL_2, number: 2 },
+    ],
+  });
+
+  it('names each player and branch the validator reports', () => {
+    const play = rootWith(
+      [
+        { t: 0, attachedTo: P1 },
+        { t: 4, attachedTo: P1 },
+      ],
+      [
+        { t: 0, attachedTo: P1 },
+        { t: 3, attachedTo: P1 },
+      ],
+    );
+
+    expect(severalBallHolders(play)).toEqual([{ branchId: ROOT, playerId: P1 }]);
+    expect(
+      severalBallHolders(rootWith([{ t: 0, attachedTo: P1 }], [{ t: 0, attachedTo: P2 }])),
+    ).toEqual([]);
+  });
+
+  it('can leave out the holds to the end of every ball but one', () => {
+    // Both balls are held by P2 to the end (4): ball 2 from 0, ball 1 from 2.
+    const play = rootWith(
+      [
+        { t: 0, attachedTo: P1 },
+        { t: 2, attachedTo: P2 },
+      ],
+      [{ t: 0, attachedTo: P2 }],
+    );
+
+    expect(severalBallHolders(play)).toEqual([{ branchId: ROOT, playerId: P2 }]);
+    // Ball 2's hold to the end is left out: it may still be given away.
+    expect(severalBallHolders(play, { openHoldsOf: 'ball' })).toEqual([]);
+    // Ball 1's own hold to the end still counts against a closed hold of ball 2.
+    const closed = rootWith(
+      [
+        { t: 0, attachedTo: P1 },
+        { t: 2, attachedTo: P2 },
+      ],
+      [
+        { t: 0, attachedTo: P2 },
+        { t: 3, attachedTo: P2 },
+        { t: 4, position: { x: 9, y: 9 } },
+      ],
+    );
+    expect(severalBallHolders(closed, { openHoldsOf: 'ball' })).toEqual([
+      { branchId: ROOT, playerId: P2 },
+    ]);
   });
 });
 

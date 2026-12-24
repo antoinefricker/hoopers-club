@@ -40,4 +40,5 @@ export type {
   Vec2,
 } from './types';
 export { COURT_DIMENSIONS } from './types';
-export { validatePlay } from './validate';
+export type { HoldCountOptions } from './validate';
+export { severalBallHolders, validatePlay } from './validate';
