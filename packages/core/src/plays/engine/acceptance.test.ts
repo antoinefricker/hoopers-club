@@ -23,8 +23,8 @@ describe('acceptance', () => {
         const state = stateAt(timeline, t);
         expect(Number.isFinite(state.players[P1]?.position.x)).toBe(true);
         expect(Number.isFinite(state.players[P1]?.position.y)).toBe(true);
-        expect(Number.isFinite(state.ball.position.x)).toBe(true);
-        expect(Number.isFinite(state.ball.position.y)).toBe(true);
+        expect(Number.isFinite(state.balls.ball.position.x)).toBe(true);
+        expect(Number.isFinite(state.balls.ball.position.y)).toBe(true);
       }
     }
   });
@@ -66,11 +66,11 @@ describe('acceptance', () => {
 
     expect(spanKindAt(timeline, P1, 0.5)).toBe('dribble');
     expect(spanKindAt(timeline, P2, 0.5)).toBe('move');
-    expect(ballStateAt(timeline, 1.5)).toBe('inFlight');
-    expect(ballStateAt(timeline, 3)).toBe('held');
+    expect(ballStateAt(timeline, 'ball', 1.5)).toBe('inFlight');
+    expect(ballStateAt(timeline, 'ball', 3)).toBe('held');
     // A pass is told from a shot by its arrival: it ends attached to a teammate.
-    expect(stateAt(timeline, 1.5).ball.attachedTo).toBeNull();
-    expect(stateAt(timeline, 2).ball.attachedTo).toBe(P2);
+    expect(stateAt(timeline, 1.5).balls.ball.attachedTo).toBeNull();
+    expect(stateAt(timeline, 2).balls.ball.attachedTo).toBe(P2);
   });
 
   it('4. distinguishes a shot: a held ball released to a free position', () => {
@@ -81,10 +81,10 @@ describe('acceptance', () => {
     ]);
     const timeline = resolveBranch(play, ROOT);
 
-    expect(ballStateAt(timeline, 1)).toBe('held');
-    expect(ballStateAt(timeline, 2.5)).toBe('inFlight');
-    expect(stateAt(timeline, 3).ball.attachedTo).toBeNull();
-    expect(stateAt(timeline, 3).ball.position).toEqual({ x: 14, y: 7.5 });
+    expect(ballStateAt(timeline, 'ball', 1)).toBe('held');
+    expect(ballStateAt(timeline, 'ball', 2.5)).toBe('inFlight');
+    expect(stateAt(timeline, 3).balls.ball.attachedTo).toBeNull();
+    expect(stateAt(timeline, 3).balls.ball.position).toEqual({ x: 14, y: 7.5 });
   });
 
   it('5. replays the ancestor opening then diverges without a discontinuity', () => {

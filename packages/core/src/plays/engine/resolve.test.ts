@@ -266,6 +266,70 @@ describe('resolveBranch fork continuity', () => {
     expect(timeline.anchors.ball).toEqual([]);
     expect(timeline.spans.ball).toEqual([]);
   });
+
+  it('provides an empty track for every ball of the play that has none', () => {
+    const play: Play = {
+      ...forkedPlay({ [P1]: [{ t: 0, position: { x: 1, y: 1 } }] }, {}),
+      balls: [
+        { id: 'ball', number: 1 },
+        { id: 'ball-2', number: 2 },
+      ],
+    };
+    const timeline = resolveBranch(play, ROOT);
+
+    expect(timeline.anchors['ball-2']).toEqual([]);
+    expect(timeline.spans['ball-2']).toEqual([]);
+    expect(timeline.balls).toEqual(play.balls);
+  });
+
+  it('starts a ball in flight at the fork where the parent has it, leaving the other ball alone', () => {
+    const play: Play = {
+      ...forkedPlay(
+        {
+          [P1]: [
+            { t: 0, position: { x: 0, y: 0 } },
+            { t: 4, position: { x: 0, y: 0 } },
+          ],
+          [P2]: [
+            { t: 0, position: { x: 10, y: 0 } },
+            { t: 4, position: { x: 10, y: 0 } },
+          ],
+          ball: [
+            { t: 0, attachedTo: P1 },
+            { t: 4, attachedTo: P1 },
+          ],
+          'ball-2': [
+            { t: 0, attachedTo: P2 },
+            { t: 4, position: { x: 10, y: 8 } },
+          ],
+        },
+        { ball: [{ t: 6, attachedTo: P1 }], 'ball-2': [{ t: 6, position: { x: 2, y: 2 } }] },
+      ),
+      balls: [
+        { id: 'ball', number: 1 },
+        { id: 'ball-2', number: 2 },
+      ],
+    };
+    const parent = stateAt(resolveBranch(play, ROOT), 2);
+    const child = resolveBranch(play, SWITCH);
+    const synthesised = atFork(child.anchors['ball-2']);
+
+    expect(synthesised?.attachedTo).toBeUndefined();
+    expect(synthesised?.position?.x).toBeCloseTo(10, 6);
+    expect(synthesised?.position?.y).toBeCloseTo(4, 6);
+    expect(atFork(child.anchors.ball)).toEqual({ t: 2, attachedTo: P1 });
+
+    const forked = stateAt(child, 2);
+    expect(forked.balls['ball-2']?.position.x).toBeCloseTo(
+      parent.balls['ball-2']?.position.x ?? NaN,
+      9,
+    );
+    expect(forked.balls['ball-2']?.position.y).toBeCloseTo(
+      parent.balls['ball-2']?.position.y ?? NaN,
+      9,
+    );
+    expect(forked.balls.ball).toEqual(parent.balls.ball);
+  });
 });
 
 describe('resolveBranch ancestor opening', () => {
@@ -287,9 +351,10 @@ describe('resolveBranch ancestor opening', () => {
           9,
         );
       }
-      expect(b.ball.position.x, `ball.x @${t}`).toBeCloseTo(a.ball.position.x, 9);
-      expect(b.ball.position.y, `ball.y @${t}`).toBeCloseTo(a.ball.position.y, 9);
-      expect(b.ball.attachedTo).toBe(a.ball.attachedTo);
+      expect(Object.keys(b.balls)).toEqual(Object.keys(a.balls));
+      expect(b.balls.ball.position.x, `ball.x @${t}`).toBeCloseTo(a.balls.ball.position.x, 9);
+      expect(b.balls.ball.position.y, `ball.y @${t}`).toBeCloseTo(a.balls.ball.position.y, 9);
+      expect(b.balls.ball.attachedTo).toBe(a.balls.ball.attachedTo);
     }
   }
 
@@ -387,7 +452,7 @@ describe('resolveBranch ancestor opening', () => {
       ...play,
       branches: [{ ...root, steps: [{ id: FORK, t: 4, name: 'Fork' }] }, ...play.branches.slice(1)],
     };
-    const expected = stateAt(resolveBranch(shifted, ROOT), 4).ball.position;
+    const expected = stateAt(resolveBranch(shifted, ROOT), 4).balls.ball.position;
     const synthesised = resolveBranch(shifted, SWITCH).anchors.ball?.find(
       (k) => k.t === 4,
     )?.position;

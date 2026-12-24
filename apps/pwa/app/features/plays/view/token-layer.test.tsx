@@ -77,9 +77,9 @@ function expectTokensAt(container: HTMLElement, timeline: typeof rootTimeline, t
   // A held ball is drawn down-right of its carrier so the token does not swallow it. The offset
   // is scaled by the carry rather than switched on `attachedTo`, so it survives a release and a
   // catch without a jump, and is spent by the time a shot reaches a point on the court.
-  const held = HELD_BALL_OFFSET * ballCarryAt(timeline, t);
-  expect(ball.x).toBeCloseTo(state.ball.position.x + held, 5);
-  expect(ball.y).toBeCloseTo(state.ball.position.y + held, 5);
+  const held = HELD_BALL_OFFSET * ballCarryAt(timeline, 'ball', t);
+  expect(ball.x).toBeCloseTo(state.balls.ball.position.x + held, 5);
+  expect(ball.y).toBeCloseTo(state.balls.ball.position.y + held, 5);
 }
 
 afterEach(() => {
@@ -120,8 +120,8 @@ describe('TokenLayer', () => {
     const { container } = renderTokens();
     const ball = positionOf(container.querySelector('[data-testid="ball-token"]'));
 
-    const sampled = stateAt(rootTimeline, 0).ball;
-    const held = HELD_BALL_OFFSET * ballCarryAt(rootTimeline, 0);
+    const sampled = stateAt(rootTimeline, 0).balls.ball;
+    const held = HELD_BALL_OFFSET * ballCarryAt(rootTimeline, 'ball', 0);
     expect(ball.x).toBeCloseTo(sampled.position.x + held, 5);
     expect(ball.y).toBeCloseTo(sampled.position.y + held, 5);
     expect(ball.x !== 0 || ball.y !== 0).toBe(true);
@@ -146,8 +146,8 @@ describe('TokenLayer', () => {
       const drawn = Math.hypot(after.x - before.x, after.y - before.y);
 
       // What the ball itself covers over the same two frames, offset aside.
-      const sampledBefore = stateAt(rootTimeline, instant - frame).ball.position;
-      const sampledAfter = stateAt(rootTimeline, instant + frame).ball.position;
+      const sampledBefore = stateAt(rootTimeline, instant - frame).balls.ball.position;
+      const sampledAfter = stateAt(rootTimeline, instant + frame).balls.ball.position;
       const travelled = Math.hypot(
         sampledAfter.x - sampledBefore.x,
         sampledAfter.y - sampledBefore.y,
@@ -254,7 +254,7 @@ describe('TokenLayer', () => {
       const timeline = resolveBranch(noBall, noBall.rootBranchId);
 
       expect(timeline.anchors['ball'] ?? []).toHaveLength(0);
-      expect(stateAt(timeline, 0).ball.position).toEqual({ x: 0, y: 0 });
+      expect(stateAt(timeline, 0).balls.ball.position).toEqual({ x: 0, y: 0 });
     });
 
     it('draws no ball token, so there is no phantom ball at the court corner', () => {

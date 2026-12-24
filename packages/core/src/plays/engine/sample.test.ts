@@ -2,8 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import { fixturePlay, P1, P2, ROOT, SWITCH } from './__fixtures__/play';
 import { resolveBranch } from './resolve';
-import { ballCarryAt, ballStateAt, duration, spanKindAt, stateAt, stepsOf } from './sample';
-import type { Play, ResolvedTimeline, StepId } from './types';
+import {
+  ballCarryAt,
+  ballStateAt,
+  duration,
+  holderAt,
+  spanKindAt,
+  stateAt,
+  stepsOf,
+} from './sample';
+import type { BallId, Play, PlayerId, ResolvedTimeline, StepId } from './types';
 import { distance } from './vec2';
 
 const timeline = resolveBranch(fixturePlay, ROOT);
@@ -22,15 +30,15 @@ describe('stateAt', () => {
   it('derives the ball position from its carrier while attached', () => {
     const state = stateAt(timeline, 0.5);
 
-    expect(state.ball.attachedTo).toBe(P1);
-    expect(state.ball.position).toEqual(state.players[P1]?.position);
+    expect(state.balls.ball.attachedTo).toBe(P1);
+    expect(state.balls.ball.position).toEqual(state.players[P1]?.position);
   });
 
   it('puts the ball in flight between two different carriers', () => {
     const state = stateAt(timeline, 1.5);
 
-    expect(state.ball.attachedTo).toBeNull();
-    expect(ballStateAt(timeline, 1.5)).toBe('inFlight');
+    expect(state.balls.ball.attachedTo).toBeNull();
+    expect(ballStateAt(timeline, 'ball', 1.5)).toBe('inFlight');
   });
 
   it('reports screens that are live at the sampled time', () => {
@@ -40,7 +48,7 @@ describe('stateAt', () => {
 
   it('assigns a span boundary instant to the span that starts there', () => {
     expect(stateAt(timeline, 2).players[P1]?.position).toEqual({ x: 8, y: 5 });
-    expect(stateAt(timeline, 2).ball.attachedTo).toBe(P2);
+    expect(stateAt(timeline, 2).balls.ball.attachedTo).toBe(P2);
   });
 
   it('samples a single-keyframe track as a stationary entity', () => {
@@ -57,8 +65,8 @@ describe('stateAt', () => {
     const empty: ResolvedTimeline = { ...timeline, anchors: { ball: [] }, spans: { ball: [] } };
     const state = stateAt(empty, 1);
 
-    expect(Number.isFinite(state.ball.position.x)).toBe(true);
-    expect(Number.isFinite(state.ball.position.y)).toBe(true);
+    expect(Number.isFinite(state.balls.ball.position.x)).toBe(true);
+    expect(Number.isFinite(state.balls.ball.position.y)).toBe(true);
   });
 
   it('survives a zero-duration span without producing NaN', () => {
@@ -116,7 +124,7 @@ describe('stateAt', () => {
     };
     const state = stateAt(orphan, 1);
 
-    expect(Number.isFinite(state.ball.position.x)).toBe(true);
+    expect(Number.isFinite(state.balls.ball.position.x)).toBe(true);
   });
 });
 
@@ -150,16 +158,18 @@ describe('ball flight', () => {
     const mid = stateAt(timeline, 1.5);
     const p1 = stateAt(timeline, 1.5).players[P1]?.position;
 
-    expect(mid.ball.position.x).toBeGreaterThan(3);
-    expect(mid.ball.position.y).toBeGreaterThan(2);
-    expect(stateAt(timeline, 1).ball.position).toEqual(stateAt(timeline, 1).players[P1]?.position);
+    expect(mid.balls.ball.position.x).toBeGreaterThan(3);
+    expect(mid.balls.ball.position.y).toBeGreaterThan(2);
+    expect(stateAt(timeline, 1).balls.ball.position).toEqual(
+      stateAt(timeline, 1).players[P1]?.position,
+    );
     expect(p1).toBeDefined();
   });
 
   it('never returns NaN for a non-finite time', () => {
     const state = stateAt(timeline, Number.NaN);
 
-    expect(Number.isFinite(state.ball.position.x)).toBe(true);
+    expect(Number.isFinite(state.balls.ball.position.x)).toBe(true);
     expect(Number.isFinite(state.players[P1]?.position.x)).toBe(true);
   });
 });
@@ -190,33 +200,33 @@ describe('ballCarryAt', () => {
   const shot = resolveBranch(shotPlay, ROOT);
 
   it('is 1 while the ball is held', () => {
-    expect(ballCarryAt(shot, 0)).toBe(1);
-    expect(ballCarryAt(shot, 0.5)).toBe(1);
-    expect(ballCarryAt(shot, 2.5)).toBe(1);
+    expect(ballCarryAt(shot, 'ball', 0)).toBe(1);
+    expect(ballCarryAt(shot, 'ball', 0.5)).toBe(1);
+    expect(ballCarryAt(shot, 'ball', 2.5)).toBe(1);
   });
 
   it('stays 1 across a pass, since both ends of the flight are carried', () => {
     // The ball leaves one pair of hands for another, so it is drawn against a token the whole
     // way and the carry never dips.
-    expect(ballCarryAt(shot, 1)).toBe(1);
-    expect(ballCarryAt(shot, 1.5)).toBe(1);
-    expect(ballCarryAt(shot, 1.999)).toBe(1);
+    expect(ballCarryAt(shot, 'ball', 1)).toBe(1);
+    expect(ballCarryAt(shot, 'ball', 1.5)).toBe(1);
+    expect(ballCarryAt(shot, 'ball', 1.999)).toBe(1);
   });
 
   it('eases from 1 to 0 across a shot, reaching 0 at the target', () => {
     // The far end is a position on the court, not a player, so the carry has to be spent by
     // the time the ball gets there or the ball would land beside its target.
-    expect(ballCarryAt(shot, 3)).toBe(1);
-    expect(ballCarryAt(shot, 4)).toBe(0);
-    const mid = ballCarryAt(shot, 3.5);
+    expect(ballCarryAt(shot, 'ball', 3)).toBe(1);
+    expect(ballCarryAt(shot, 'ball', 4)).toBe(0);
+    const mid = ballCarryAt(shot, 'ball', 3.5);
     expect(mid).toBeGreaterThan(0);
     expect(mid).toBeLessThan(1);
   });
 
   it('decreases monotonically through the shot', () => {
-    let previous = ballCarryAt(shot, 3);
+    let previous = ballCarryAt(shot, 'ball', 3);
     for (let t = 3; t <= 4; t += 0.05) {
-      const carry = ballCarryAt(shot, t);
+      const carry = ballCarryAt(shot, 'ball', t);
       expect(carry).toBeLessThanOrEqual(previous + 1e-9);
       previous = carry;
     }
@@ -241,7 +251,7 @@ describe('ballCarryAt', () => {
       ),
     };
 
-    expect(ballCarryAt(resolveBranch(loose, ROOT), 2)).toBe(0);
+    expect(ballCarryAt(resolveBranch(loose, ROOT), 'ball', 2)).toBe(0);
   });
 
   it('never jumps: the drawn ball moves no further in a frame than the ball itself', () => {
@@ -252,10 +262,10 @@ describe('ballCarryAt', () => {
     // fast, so the question is only whether the offset adds motion of its own.
     const OFFSET = 0.3182;
     const frame = 1 / 60;
-    const sampled = (t: number) => stateAt(shot, t).ball.position;
+    const sampled = (t: number) => stateAt(shot, t).balls.ball.position;
     const drawn = (t: number) => {
       const { x, y } = sampled(t);
-      const o = OFFSET * ballCarryAt(shot, t);
+      const o = OFFSET * ballCarryAt(shot, 'ball', t);
       return { x: x + o, y: y + o };
     };
 
@@ -301,8 +311,8 @@ describe('cross-branch continuity', () => {
     };
     const parent = resolveBranch(play, ROOT);
     const child = resolveBranch(play, SWITCH);
-    const a = stateAt(parent, 1.5).ball.position;
-    const b = stateAt(child, 1.5).ball.position;
+    const a = stateAt(parent, 1.5).balls.ball.position;
+    const b = stateAt(child, 1.5).balls.ball.position;
 
     expect(distance(a, b)).toBeLessThan(1e-6);
   });
@@ -350,5 +360,117 @@ describe('moving versus standing still', () => {
 
     expect(stateAt(creeping, 2).players[P1]?.moving).toBe(true);
     expect(spanKindAt(creeping, P1, 2)).toBe('dribble');
+  });
+});
+
+describe('several balls', () => {
+  const P3 = 'p3' as PlayerId;
+  const BALL_2: BallId = 'ball-2';
+  // P1 holds the ball, passes it to P2 between 1 and 2; P3 holds ball 2 while walking, then
+  // shoots it between 3 and 4. Each ball has its own track, sampled on its own.
+  const twoBalls: Play = {
+    ...fixturePlay,
+    players: [...fixturePlay.players, { id: P3, team: 'offense', number: '3' }],
+    balls: [
+      { id: 'ball', number: 1 },
+      { id: BALL_2, number: 2 },
+    ],
+    branches: [
+      {
+        id: ROOT,
+        parentId: null,
+        forkStepId: null,
+        name: 'Base',
+        steps: [],
+        screens: [],
+        tracks: {
+          [P1]: [
+            { t: 0, position: { x: 0, y: 0 } },
+            { t: 4, position: { x: 10, y: 0 } },
+          ],
+          [P2]: [{ t: 0, position: { x: 5, y: 5 } }],
+          [P3]: [
+            { t: 0, position: { x: 0, y: 10 } },
+            { t: 4, position: { x: 8, y: 10 } },
+          ],
+          ball: [
+            { t: 0, attachedTo: P1 },
+            { t: 1, attachedTo: P1 },
+            { t: 2, attachedTo: P2 },
+            { t: 4, attachedTo: P2 },
+          ],
+          [BALL_2]: [
+            { t: 0, attachedTo: P3 },
+            { t: 3, attachedTo: P3 },
+            { t: 4, position: { x: 26.4, y: 7.5 } },
+          ],
+        },
+      },
+    ],
+  };
+  const timeline = resolveBranch(twoBalls, ROOT);
+
+  it('lists the balls of the play on the timeline', () => {
+    expect(timeline.balls).toEqual(twoBalls.balls);
+    expect(resolveBranch(fixturePlay, ROOT).balls).toEqual([{ id: 'ball', number: 1 }]);
+  });
+
+  it('samples every ball, and never counts a ball as a player', () => {
+    const state = stateAt(timeline, 0.5);
+
+    expect(Object.keys(state.balls).sort()).toEqual(['ball', BALL_2]);
+    expect(Object.keys(state.players).sort()).toEqual([P1, P2, P3]);
+  });
+
+  it('moves two balls held by two players independently', () => {
+    const state = stateAt(timeline, 0.5);
+
+    expect(state.balls.ball.position).toEqual(state.players[P1]?.position);
+    expect(state.balls[BALL_2]?.position).toEqual(state.players[P3]?.position);
+    expect(state.balls[BALL_2]?.position).not.toEqual(state.balls.ball.position);
+  });
+
+  it('keeps a ball with its holder while another ball is passed', () => {
+    const state = stateAt(timeline, 1.5);
+
+    expect(state.balls.ball.attachedTo).toBeNull();
+    expect(state.balls[BALL_2]?.attachedTo).toBe(P3);
+    expect(ballStateAt(timeline, 'ball', 1.5)).toBe('inFlight');
+    expect(ballStateAt(timeline, BALL_2, 1.5)).toBe('held');
+    expect(holderAt(timeline, 'ball', 1.5)).toBeNull();
+    expect(holderAt(timeline, 'ball', 2.5)).toBe(P2);
+    expect(holderAt(timeline, BALL_2, 1.5)).toBe(P3);
+  });
+
+  it('carries each ball on its own', () => {
+    expect(ballCarryAt(timeline, 'ball', 3.5)).toBe(1);
+    const shot = ballCarryAt(timeline, BALL_2, 3.5);
+    expect(shot).toBeGreaterThan(0);
+    expect(shot).toBeLessThan(1);
+    expect(stateAt(timeline, 4).balls[BALL_2]).toEqual({
+      position: { x: 26.4, y: 7.5 },
+      attachedTo: null,
+    });
+  });
+
+  it('calls a moving holder a dribbler whichever ball they hold', () => {
+    expect(spanKindAt(timeline, P1, 0.5)).toBe('dribble');
+    expect(spanKindAt(timeline, P3, 0.5)).toBe('dribble');
+    expect(spanKindAt(timeline, P3, 2.5)).toBe('dribble');
+    expect(spanKindAt(timeline, P1, 2.5)).toBe('move');
+    expect(spanKindAt(timeline, P3, 3.5)).toBe('move');
+  });
+
+  it('places a ball of the play that has no track yet at the origin, held by no one', () => {
+    const third: BallId = 'ball-3';
+    const withThird = resolveBranch(
+      { ...twoBalls, balls: [...(twoBalls.balls ?? []), { id: third, number: 3 }] },
+      ROOT,
+    );
+
+    expect(stateAt(withThird, 1).balls[third]).toEqual({
+      position: { x: 0, y: 0 },
+      attachedTo: null,
+    });
   });
 });

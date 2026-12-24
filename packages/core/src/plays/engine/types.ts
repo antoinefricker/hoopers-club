@@ -132,6 +132,8 @@ export interface PreparedSpan {
 export interface ResolvedTimeline {
   branchId: BranchId;
   players: Player[];
+  /** The balls of the play (`ballsOf`). `anchors` and `spans` hold an entry for each, empty or not. */
+  balls: Ball[];
   court: Play['court'];
   spans: Record<EntityId, PreparedSpan[]>;
   anchors: Record<EntityId, Keyframe[]>;
@@ -146,7 +148,8 @@ export type SpanKind = 'idle' | 'move' | 'dribble';
 export interface PlayState {
   t: number;
   players: Record<PlayerId, { position: Vec2; moving: boolean }>;
-  ball: { position: Vec2; attachedTo: PlayerId | null };
+  /** One entry for every ball of the timeline. */
+  balls: Record<BallId, { position: Vec2; attachedTo: PlayerId | null }>;
   activeScreens: ScreenEvent[];
 }
 

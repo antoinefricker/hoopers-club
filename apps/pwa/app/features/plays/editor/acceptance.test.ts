@@ -93,17 +93,22 @@ describe('building a play from an empty court', () => {
     // The ball. `attachedTo` is only non-null across a span whose two ends name the SAME player, so
     // the pass (0 to 3) and the shot (3 to 5) both read as in flight; who holds the ball is read
     // off its position at the keyframes instead: with 1 at t = 0, with 2 at t = 3.
-    expect(stateAt(root, 0).ball.position).toEqual(stateAt(root, 0).players[o1]?.position);
-    expect(stateAt(root, 3).ball.position).toEqual({ x: 23, y: 2.5 });
-    expect(stateAt(root, 3).ball.position).toEqual(stateAt(root, 3).players[o2]?.position);
-    expect(stateAt(root, 3).ball.position).not.toEqual(stateAt(root, 3).players[o1]?.position);
+    expect(stateAt(root, 0).balls.ball.position).toEqual(stateAt(root, 0).players[o1]?.position);
+    expect(stateAt(root, 3).balls.ball.position).toEqual({ x: 23, y: 2.5 });
+    expect(stateAt(root, 3).balls.ball.position).toEqual(stateAt(root, 3).players[o2]?.position);
+    expect(stateAt(root, 3).balls.ball.position).not.toEqual(
+      stateAt(root, 3).players[o1]?.position,
+    );
     // Mid-pass the ball is neither with 1 nor with 2.
-    const pass = stateAt(root, 1.5).ball;
+    const pass = stateAt(root, 1.5).balls.ball;
     expect(pass.attachedTo).toBeNull();
     expect(pass.position).not.toEqual(stateAt(root, 1.5).players[o1]?.position);
     expect(pass.position).not.toEqual(stateAt(root, 1.5).players[o2]?.position);
     // Loose at the shot position.
-    expect(stateAt(root, 5).ball).toEqual({ position: { x: 26.4, y: 7.5 }, attachedTo: null });
+    expect(stateAt(root, 5).balls.ball).toEqual({
+      position: { x: 26.4, y: 7.5 },
+      attachedTo: null,
+    });
 
     // Anchors on the players' own tracks.
     expect(stateAt(root, 2).players[o1]?.position).toEqual({ x: 20, y: 9.5 });

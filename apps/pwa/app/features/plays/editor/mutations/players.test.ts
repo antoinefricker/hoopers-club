@@ -102,7 +102,7 @@ describe('removePlayer', () => {
     expect(releasedAt.length).toBeGreaterThan(0);
 
     for (const t of releasedAt) {
-      expect(stateAt(after, t).ball.position).toEqual(stateAt(before, t).ball.position);
+      expect(stateAt(after, t).balls.ball.position).toEqual(stateAt(before, t).balls.ball.position);
     }
   });
 
@@ -115,7 +115,7 @@ describe('removePlayer', () => {
 
     for (const t of [0.25, 0.5, 0.75]) {
       expect(
-        distance(stateAt(after, t).ball.position, stateAt(before, t).ball.position),
+        distance(stateAt(after, t).balls.ball.position, stateAt(before, t).balls.ball.position),
       ).toBeLessThan(0.01);
     }
   });

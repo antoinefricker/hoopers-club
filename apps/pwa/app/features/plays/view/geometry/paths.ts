@@ -64,8 +64,8 @@ export function ballPathSegments(timeline: ResolvedTimeline, samplesPerSecond = 
 
   for (let i = 0; i <= count; i += 1) {
     const t = (timeline.duration * i) / count;
-    const inFlight = ballStateAt(timeline, t) === 'inFlight';
-    const position = stateAt(timeline, t).ball.position;
+    const inFlight = ballStateAt(timeline, 'ball', t) === 'inFlight';
+    const position = stateAt(timeline, t).balls.ball.position;
 
     if (current === undefined) {
       current = inFlight;

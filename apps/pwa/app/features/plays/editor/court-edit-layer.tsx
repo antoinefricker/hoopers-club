@@ -92,12 +92,13 @@ export function CourtEditLayer() {
 
       for (const node of nodes) {
         const id = node.dataset['entity'] as EntityId;
+        // Only the first ball has a hit target for now; section 5 of plan 026 makes it per ball.
         const position =
-          id === 'ball' ? state.ball.position : state.players[id as PlayerId]?.position;
+          id === 'ball' ? state.balls.ball.position : state.players[id as PlayerId]?.position;
         if (position !== undefined) {
           // The ball's target follows the ball as drawn, offset into its carrier's hands, not
           // the carrier's centre, which belongs to the player's own target.
-          const held = id === 'ball' ? HELD_BALL_OFFSET * ballCarryAt(timeline, time) : 0;
+          const held = id === 'ball' ? HELD_BALL_OFFSET * ballCarryAt(timeline, 'ball', time) : 0;
           node.setAttribute('transform', translate(position.x + held, position.y + held));
         }
       }

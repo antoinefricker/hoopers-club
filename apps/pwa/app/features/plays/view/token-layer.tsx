@@ -67,10 +67,10 @@ export function TokenLayer() {
         // boolean stepped the whole offset in at a catch and out at a release, teleporting the
         // ball by 0.45m on a frame where it had barely moved. The carry is spent to zero by the
         // end of a shot, so the ball still lands on its target rather than beside it.
-        const held = HELD_BALL_OFFSET * ballCarryAt(timeline, t);
+        const held = HELD_BALL_OFFSET * ballCarryAt(timeline, 'ball', t);
         ballRef.current.setAttribute(
           'transform',
-          translate(state.ball.position.x + held, state.ball.position.y + held),
+          translate(state.balls.ball.position.x + held, state.balls.ball.position.y + held),
         );
       }
     };
