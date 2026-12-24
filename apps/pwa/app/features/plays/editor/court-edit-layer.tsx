@@ -48,7 +48,7 @@ export function CourtEditLayer() {
     placingScreen,
     setPlacingScreen,
     setKeyframe,
-    attachBall,
+    holdBall,
     releaseBall,
     addScreen,
   } = useEditorContext();
@@ -193,10 +193,10 @@ export function CourtEditLayer() {
     const point = pointOf(event);
 
     if (drag.entityId === 'ball') {
-      // Two outcomes: onto a player it is attached to them, onto open court it is released.
+      // Two outcomes: onto a player they hold it, onto open court it is released.
       const target = dropTargetAt(timeline, currentTimeRef.current, point, BALL_SNAP_RADIUS);
-      if (target === null) releaseBall(branchId, time, point);
-      else attachBall(branchId, time, target);
+      if (target === null) releaseBall(branchId, 'ball', time, point);
+      else holdBall(branchId, 'ball', time, target);
       return;
     }
 

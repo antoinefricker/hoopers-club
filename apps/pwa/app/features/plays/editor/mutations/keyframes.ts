@@ -1,4 +1,5 @@
 import type {
+  BallId,
   Branch,
   BranchId,
   EntityId,
@@ -7,6 +8,7 @@ import type {
   PlayerId,
   Vec2,
 } from '@hoopers-club/core/plays/engine/index';
+import { isBallId } from '@hoopers-club/core/plays/engine/index';
 
 import { writable } from './fork';
 
@@ -37,14 +39,110 @@ export const setKeyframe = (
   position: Vec2,
 ): Play => writeKeyframe(play, branchId, entityId, { t, position });
 
-export function attachBall(play: Play, branchId: BranchId, t: number, playerId: PlayerId): Play {
+/**
+ * Writes one keyframe attaching the ball to a player, and nothing else. The drop gesture uses
+ * `holdBall`, which also closes the holds on both sides.
+ */
+export function attachBall(
+  play: Play,
+  branchId: BranchId,
+  ballId: BallId,
+  t: number,
+  playerId: PlayerId,
+): Play {
   if (!play.players.some((p) => p.id === playerId)) return play;
 
-  return writeKeyframe(play, branchId, 'ball', { t, attachedTo: playerId });
+  return writeKeyframe(play, branchId, ballId, { t, attachedTo: playerId });
 }
 
-export const releaseBall = (play: Play, branchId: BranchId, t: number, position: Vec2): Play =>
-  writeKeyframe(play, branchId, 'ball', { t, position });
+/** How long a pass or a shot flies, in seconds, when a drop closes the hold before it. */
+export const PASS_LEAD = 0.5;
+
+// Where a closing keyframe goes between `from` and `to`: `PASS_LEAD` before `to`, so the ball
+// flies for that long, or halfway when the gap is shorter. A gap of exactly `PASS_LEAD` needs no closing
+// keyframe: the neighbour already is one, which is what makes the same drop made twice a no-op.
+function closingTime(from: number, to: number): number | undefined {
+  const gap = to - from;
+  if (gap === PASS_LEAD) return undefined;
+  const t = gap > PASS_LEAD ? to - PASS_LEAD : from + gap / 2;
+
+  // Guards against a gap so small that halving it lands on a neighbour.
+  return t > from && t < to ? t : undefined;
+}
+
+// The state a keyframe holds the ball in, without its curve: who has it, or where it lies.
+const restingAs = (keyframe: Keyframe, t: number): Keyframe =>
+  keyframe.attachedTo !== undefined
+    ? { t, attachedTo: keyframe.attachedTo }
+    : { t, position: keyframe.position };
+
+const ownTrack = (play: Play, branchId: BranchId, ballId: BallId): readonly Keyframe[] =>
+  play.branches.find((b) => b.id === branchId)?.tracks[ballId] ?? [];
+
+// Rule 1 of the hold: whoever had the ball before `t` (or the place it lay) keeps it until
+// `PASS_LEAD` before `t`, so it flies for that long rather than across the whole gap. Measured
+// against the branch's own track, so nothing is written in the span a variant inherits.
+function closeBefore(
+  play: Play,
+  branchId: BranchId,
+  ballId: BallId,
+  t: number,
+  skip: (previous: Keyframe) => boolean,
+): Play {
+  const previous = ownTrack(play, branchId, ballId).findLast((k) => k.t < t);
+  if (previous === undefined || skip(previous)) return play;
+  const at = closingTime(previous.t, t);
+
+  return at === undefined ? play : writeKeyframe(play, branchId, ballId, restingAs(previous, at));
+}
+
+/**
+ * The drop of a ball on a player: they hold it from `t` until the next change.
+ *
+ * One keyframe is not a hold: the ball is held between two keyframes naming the same player, so
+ * a single drop used to give a pass that was never held. Besides `{ t, attachedTo }`, this writes
+ * a closing keyframe on each side that needs one: the previous holder (or the place the ball
+ * lay) keeps it until `PASS_LEAD` before `t`, and the new holder keeps it until `PASS_LEAD`
+ * before the next keyframe of the ball, when that one is not theirs. A gap shorter than
+ * `PASS_LEAD` puts the closing keyframe halfway, so it never lands on a used time.
+ */
+export function holdBall(
+  play: Play,
+  branchId: BranchId,
+  ballId: BallId,
+  t: number,
+  playerId: PlayerId,
+): Play {
+  const held = attachBall(play, branchId, ballId, t, playerId);
+  if (held === play) return play;
+
+  const closed = closeBefore(held, branchId, ballId, t, (k) => k.attachedTo === playerId);
+
+  const next = ownTrack(closed, branchId, ballId).find((k) => k.t > t);
+  if (next === undefined || next.attachedTo === playerId) return closed;
+  const at = closingTime(t, next.t);
+
+  return at === undefined
+    ? closed
+    : writeKeyframe(closed, branchId, ballId, { t: at, attachedTo: playerId });
+}
+
+/**
+ * A shot or a loose drop: the ball lies at `position` from `t`. Whoever held it before keeps it
+ * until `PASS_LEAD` before `t` (rule 1 of `holdBall`); nothing is closed after it.
+ */
+export function releaseBall(
+  play: Play,
+  branchId: BranchId,
+  ballId: BallId,
+  t: number,
+  position: Vec2,
+): Play {
+  const released = writeKeyframe(play, branchId, ballId, { t, position });
+  if (released === play) return play;
+
+  return closeBefore(released, branchId, ballId, t, (k) => k.attachedTo === undefined);
+}
 
 export function removeKeyframe(
   play: Play,
@@ -55,7 +153,7 @@ export function removeKeyframe(
   const branch = play.branches.find((b) => b.id === branchId);
   const current = branch?.tracks[entityId] ?? [];
   if (!current.some((k) => k.t === t)) return play;
-  if (entityId !== 'ball' && current.length <= 1) return play;
+  if (!isBallId(entityId) && current.length <= 1) return play;
 
   return mapBranch(play, branchId, (b) => ({
     ...b,

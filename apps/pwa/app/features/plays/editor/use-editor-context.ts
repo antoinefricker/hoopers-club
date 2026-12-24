@@ -1,4 +1,5 @@
 import type {
+  BallId,
   BranchId,
   EntityId,
   Issue,
@@ -41,8 +42,9 @@ export interface EditorContextValue {
   /** Where a player sits in the roster, which is the order of the timeline's rows. */
   movePlayer: (playerId: PlayerId, toIndex: number) => void;
   setKeyframe: (branchId: BranchId, entityId: EntityId, t: number, position: Vec2) => void;
-  attachBall: (branchId: BranchId, t: number, playerId: PlayerId) => void;
-  releaseBall: (branchId: BranchId, t: number, position: Vec2) => void;
+  /** A drop of a ball on a player: they hold it until the next pass, shot or drop. */
+  holdBall: (branchId: BranchId, ballId: BallId, t: number, playerId: PlayerId) => void;
+  releaseBall: (branchId: BranchId, ballId: BallId, t: number, position: Vec2) => void;
   moveKeyframe: (branchId: BranchId, entityId: EntityId, fromT: number, toT: number) => void;
   removeKeyframe: (branchId: BranchId, entityId: EntityId, t: number) => void;
   addStep: (branchId: BranchId, t: number, name: string) => void;

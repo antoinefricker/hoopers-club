@@ -87,6 +87,10 @@ describe('createPlay', () => {
     expect(play.branches[0]?.name).toBe('Flex');
   });
 
+  it('lists the one ball it places', () => {
+    expect(createPlay(options(), idsFor('empty')).balls).toEqual([{ id: 'ball', number: 1 }]);
+  });
+
   it('builds a valid play from every lineup', () => {
     for (const lineup of ['empty', 'fiveOnFive', 'threeOnThree'] as const) {
       expect(validatePlay(createPlay(options({ lineup }), idsFor(lineup)))).toEqual([]);
@@ -155,6 +159,22 @@ describe('clearPlay', () => {
     expect(root?.screens).toEqual([]);
     // The same court a freshly created one has: the ball alone, at the centre of what is shown.
     expect(root?.tracks).toEqual({ ball: [{ t: 0, position: { x: 14, y: 7.5 } }] });
+  });
+
+  it('keeps only the first ball and forgets the row order', () => {
+    const before = {
+      ...peopled(),
+      balls: [
+        { id: 'ball' as const, number: 1, label: 'Rouge' },
+        { id: 'ball-two' as const, number: 2 },
+      ],
+      rowOrder: ['ball-two' as const],
+    };
+    const after = clearPlay(before);
+
+    expect(after.balls).toEqual([{ id: 'ball', number: 1 }]);
+    expect(Object.hasOwn(after, 'rowOrder')).toBe(false);
+    expect(validatePlay(after)).toEqual([]);
   });
 
   it('drops every variant, not only the ones forked from the root', () => {

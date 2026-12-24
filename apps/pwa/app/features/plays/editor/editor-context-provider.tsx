@@ -70,12 +70,15 @@ export function EditorContextProvider({ initialPlay, children }: Props) {
     },
     [],
   );
-  const attachBall = useCallback<EditorContextValue['attachBall']>((branchId, t, playerId) => {
-    setPlay((current) => mutations.attachBall(current, branchId, t, playerId));
+  const holdBall = useCallback<EditorContextValue['holdBall']>((branchId, ballId, t, playerId) => {
+    setPlay((current) => mutations.holdBall(current, branchId, ballId, t, playerId));
   }, []);
-  const releaseBall = useCallback<EditorContextValue['releaseBall']>((branchId, t, position) => {
-    setPlay((current) => mutations.releaseBall(current, branchId, t, position));
-  }, []);
+  const releaseBall = useCallback<EditorContextValue['releaseBall']>(
+    (branchId, ballId, t, position) => {
+      setPlay((current) => mutations.releaseBall(current, branchId, ballId, t, position));
+    },
+    [],
+  );
   const moveKeyframe = useCallback<EditorContextValue['moveKeyframe']>(
     (branchId, entityId, fromT, toT) => {
       setPlay((current) => mutations.moveKeyframe(current, branchId, entityId, fromT, toT));
@@ -186,7 +189,7 @@ export function EditorContextProvider({ initialPlay, children }: Props) {
       renamePlayer,
       movePlayer,
       setKeyframe,
-      attachBall,
+      holdBall,
       releaseBall,
       moveKeyframe,
       removeKeyframe,
@@ -218,7 +221,7 @@ export function EditorContextProvider({ initialPlay, children }: Props) {
       renamePlayer,
       movePlayer,
       setKeyframe,
-      attachBall,
+      holdBall,
       releaseBall,
       moveKeyframe,
       removeKeyframe,

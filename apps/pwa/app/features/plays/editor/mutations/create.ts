@@ -1,4 +1,5 @@
 import type {
+  Ball,
   Branch,
   BranchId,
   CourtExtent,
@@ -7,9 +8,11 @@ import type {
   Player,
   PlayerId,
   PlayId,
+  Vec2,
 } from '@hoopers-club/core/plays/engine/index';
 import { extentOf } from '@hoopers-club/core/plays/engine/index';
 
+import type { CourtChoice } from '../bounds';
 import { displayedCentre, freeSpot } from '../bounds';
 import type { LineupKind } from '../lineups';
 import { LINEUPS } from '../lineups';
@@ -22,6 +25,17 @@ import { LINEUPS } from '../lineups';
  * distance at which a token's reach starts covering the ball.
  */
 export const BALL_CLEARANCE = 0.7;
+
+/**
+ * Where a new ball lies: loose rather than held, because the coach decides who has it, and in
+ * the middle of what is on screen, because that is where the eye lands — stepped aside when a
+ * token already stands there, which half-court three-on-three does exactly.
+ */
+export const looseBallSpot = (choice: CourtChoice, taken: readonly Vec2[]): Vec2 =>
+  freeSpot(choice, displayedCentre(choice), taken, BALL_CLEARANCE);
+
+/** The one ball of a new play, listed so that the play states its balls rather than implying them. */
+const FIRST_BALL: Ball = { id: 'ball', number: 1 };
 
 export interface CreatePlayOptions {
   name: string;
@@ -63,14 +77,8 @@ export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play
     });
   }
 
-  // Loose rather than held, because the coach decides who has it, and in the middle of what is
-  // on screen, because that is where the eye lands — stepped aside when the chosen placement
-  // already stands there, which half-court three-on-three does exactly.
-  const choice = { court, extent };
   const placed = players.flatMap((player) => tracks[player.id]?.[0]?.position ?? []);
-  tracks.ball = [
-    { t: 0, position: freeSpot(choice, displayedCentre(choice), placed, BALL_CLEARANCE) },
-  ];
+  tracks.ball = [{ t: 0, position: looseBallSpot({ court, extent }, placed) }];
 
   const root: Branch = {
     id: ids.rootBranchId,
@@ -89,6 +97,7 @@ export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play
     extent,
     duration,
     players,
+    balls: [{ ...FIRST_BALL }],
     rootBranchId: ids.rootBranchId,
     branches: [root],
   };
@@ -105,7 +114,8 @@ export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play
  * The root branch keeps its id as well, so a playback context pointing at it survives the clear;
  * a caller watching a variant has to select the root itself, as deleting a branch already does.
  * Every variant goes with the players, not only the ones forked from the root: a branch forks at
- * a step, and there are no steps left for one to fork at.
+ * a step, and there are no steps left for one to fork at. So does every ball but the first, and
+ * the row order, which would only name what is gone.
  */
 export function clearPlay(play: Play): Play {
   const empty = createPlay(
@@ -115,5 +125,7 @@ export function clearPlay(play: Play): Play {
     { playId: play.id, rootBranchId: play.rootBranchId, offense: [], defense: [] },
   );
 
-  return { ...play, players: empty.players, branches: empty.branches };
+  const { rowOrder: _rowOrder, ...kept } = play;
+
+  return { ...kept, players: empty.players, balls: empty.balls, branches: empty.branches };
 }
