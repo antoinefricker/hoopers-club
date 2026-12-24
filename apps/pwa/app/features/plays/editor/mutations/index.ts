@@ -11,7 +11,7 @@ export {
   removeKeyframe,
   setKeyframe,
 } from './keyframes';
-export { addPlayer, movePlayer, nextNumber, removePlayer, renamePlayer } from './players';
+export { addPlayer, nextNumber, removePlayer, renamePlayer } from './players';
 export {
   addScreen,
   addStep,
