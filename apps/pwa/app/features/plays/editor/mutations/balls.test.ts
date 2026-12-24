@@ -5,7 +5,7 @@ import {
   ROOT,
   SWITCH,
 } from '@hoopers-club/core/plays/engine/__fixtures__/play';
-import type { Ball, BallId, Play } from '@hoopers-club/core/plays/engine/index';
+import type { Ball, BallId, BranchId, Play, StepId } from '@hoopers-club/core/plays/engine/index';
 import {
   ballsOf,
   MAX_BALLS,
@@ -15,6 +15,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { addBall, moveRow, removeBall, renameBall } from './balls';
+import { addStep, forkBranch } from './structure';
 
 const B2 = 'ball-two' as BallId;
 const B3 = 'ball-three' as BallId;
@@ -134,6 +135,16 @@ describe('removeBall', () => {
 
     expect(ballsOf(play)).toEqual([{ id: B2, number: 2 }]);
     for (const branch of play.branches) expect(branch.tracks.ball).toBeUndefined();
+    expect(validatePlay(play)).toEqual([]);
+  });
+
+  it('lets a variant forked after the first ball is removed pass validation', () => {
+    const removed = removeBall(addBall(fixturePlay, B2), 'ball');
+    const stepped = addStep(removed, ROOT, 4, 'Relance', 'step-late' as StepId);
+    const play = forkBranch(stepped, ROOT, 'step-late' as StepId, 'Option', 'late' as BranchId);
+
+    expect(play).not.toBe(stepped);
+    expect(branchOf(play, 'late' as BranchId).tracks).toEqual({});
     expect(validatePlay(play)).toEqual([]);
   });
 

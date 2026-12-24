@@ -79,7 +79,12 @@ export interface Branch {
   parentId: BranchId | null;
   forkStepId: StepId | null;
   name: string;
-  tracks: Record<EntityId, Keyframe[]>;
+  /**
+   * The keyframes of each entity on this branch. Partial: a variant starts with no track (every
+   * entity is inherited from its ancestors), and a play whose first ball was removed has no
+   * `ball` key at all.
+   */
+  tracks: Partial<Record<EntityId, Keyframe[]>>;
   steps: Step[];
   screens: ScreenEvent[];
 }

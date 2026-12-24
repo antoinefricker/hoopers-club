@@ -63,7 +63,9 @@ describe('hornsPlay', () => {
     expect(branch?.forkStepId).toBe(HORNS_STEP_ENTRY);
     expect(entry).toBeDefined();
 
-    const times = Object.values(branch?.tracks ?? {}).flatMap((track) => track.map((k) => k.t));
+    const times = Object.values(branch?.tracks ?? {}).flatMap((track) =>
+      (track ?? []).map((k) => k.t),
+    );
     expect(times.length).toBeGreaterThan(0);
     expect(Math.min(...times)).toBeGreaterThanOrEqual(entry?.t ?? Number.POSITIVE_INFINITY);
   });

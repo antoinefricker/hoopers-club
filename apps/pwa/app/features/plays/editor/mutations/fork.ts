@@ -34,7 +34,7 @@ export function stepCeiling(play: Play, stepId: StepId): number {
     if (branch.forkStepId !== stepId) continue;
 
     const times = [
-      ...Object.values(branch.tracks).flatMap((track) => track.map((k) => k.t)),
+      ...Object.values(branch.tracks).flatMap((track) => (track ?? []).map((k) => k.t)),
       ...branch.steps.map((s) => s.t),
       ...branch.screens.map((s) => s.t),
     ];

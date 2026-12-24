@@ -61,11 +61,7 @@ export function removeBall(play: Play, ballId: BallId): Play {
       : { rowOrder: play.rowOrder.filter((id) => id !== ballId) }),
     branches: play.branches.map((branch) => ({
       ...branch,
-      // The type requires a `ball` key, which no longer holds once the first ball can be removed:
-      // the engine reads every track through `ballsOf`, never through that key alone.
-      tracks: Object.fromEntries(
-        Object.entries(branch.tracks).filter(([id]) => id !== ballId),
-      ) as typeof branch.tracks,
+      tracks: Object.fromEntries(Object.entries(branch.tracks).filter(([id]) => id !== ballId)),
     })),
   };
 }

@@ -185,7 +185,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
     0,
     floor,
     ...play.branches.flatMap((b) =>
-      Object.values(b.tracks).flatMap((track) => track.map((k) => k.t)),
+      Object.values(b.tracks).flatMap((track) => (track ?? []).map((k) => k.t)),
     ),
   );
 
@@ -289,7 +289,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
           ),
         );
       }
-      checkKeyframes(entity, keyframes, knownPlayers, branch.id, fork, issues);
+      checkKeyframes(entity, keyframes ?? [], knownPlayers, branch.id, fork, issues);
     }
 
     checkOneBallPerPlayer(play, branch.id, issues);

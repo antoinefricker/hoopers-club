@@ -59,7 +59,7 @@ describe('forking a branch', () => {
     const play = readProbe().play;
     expect(play.branches).toHaveLength(twoSteps.branches.length + 1);
     const created = play.branches.find((b) => b.name === 'Weak side');
-    expect(created?.tracks).toEqual({ ball: [] });
+    expect(created?.tracks).toEqual({});
     expect(created?.parentId).toBe(ROOT);
     expect(created?.forkStepId).toBe(STEP_LATE);
     expect(validatePlay(play)).toEqual([]);
