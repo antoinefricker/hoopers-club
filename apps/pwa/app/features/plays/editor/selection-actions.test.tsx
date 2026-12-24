@@ -171,14 +171,13 @@ describe('removing a player', () => {
 
   it('offers the action on a player row and never on the ball', async () => {
     // It is a row's action now, not a selection's: no player has to be picked on the court
-    // first, and the ball has no player to remove — so it is offered no menu at all.
+    // first. The ball's menu removes the ball, never a player.
     await renderView();
 
     expect(await removeItem(P1)).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
     expect(
-      within(screen.getByTestId('timeline-row-ball')).queryByRole('button', {
-        name: /^Actions pour/,
-      }),
+      (await openRowMenu('ball')).queryByRole('menuitem', { name: /^Retirer le joueur/ }),
     ).not.toBeInTheDocument();
   });
 

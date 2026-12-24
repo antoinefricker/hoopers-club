@@ -12,7 +12,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import type { PlayerId } from '@hoopers-club/core/plays/engine/index';
+import { rowOrderOf } from '@hoopers-club/core/plays/engine/index';
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useRef } from 'react';
 
@@ -23,7 +23,14 @@ import { forkTimeOf } from './mutations';
 import { restrictToParentElement, restrictToVerticalAxis } from './row-drag-modifiers';
 import { StepRuler } from './step-ruler';
 import { TimeWindow } from './time-window';
-import { leftPx, rowsOf, SCROLLBAR_GUTTER_PX, spanPx, timeFromClientX } from './timeline-geometry';
+import {
+  leftPx,
+  rowMoveOf,
+  rowsOf,
+  SCROLLBAR_GUTTER_PX,
+  spanPx,
+  timeFromClientX,
+} from './timeline-geometry';
 import { LABEL_WIDTH, TimelineRow } from './timeline-row';
 import { xOfTime } from './timeline-scale';
 import { scrollToFollow, scrollTopToReveal } from './timeline-scroll';
@@ -34,7 +41,7 @@ import { DRAG_SLOP_PX } from './use-time-drag';
 import { useTimelineViewportContext } from './use-timeline-viewport-context';
 
 export function Timeline() {
-  const { play, selection, select, removeKeyframe, movePlayer } = useEditorContext();
+  const { play, selection, select, removeKeyframe, moveRow } = useEditorContext();
   const { timeline, branchId, currentTimeRef, isPlaying, subscribe, seek, pause } =
     usePlaybackContext();
   const playheadRef = useRef<HTMLDivElement>(null);
@@ -193,13 +200,17 @@ export function Timeline() {
     useSensor(PointerSensor, { activationConstraint: { distance: DRAG_SLOP_PX } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const sortableIds = timeline.players.map((player) => player.id);
+  // Every row is sortable, the balls' included: a ball is a row like any other, and the coach
+  // puts it where it reads best. The rows come in the play's row order, which the resolved
+  // timeline does not carry.
+  const rows = rowsOf(timeline, rowOrderOf(play));
+  const sortableIds = rows.map((row) => row.entityId);
   // dnd-kit identifies by `UniqueIdentifier`, so the comparison crosses the branded id on
   // purpose: these three only ever read what the sortable list was given.
   const nameOf = (id: string) => {
-    const player = timeline.players.find((candidate) => String(candidate.id) === id);
+    const row = rows.find((candidate) => String(candidate.entityId) === id);
 
-    return player === undefined ? id : entityName(player);
+    return row === undefined ? id : entityName(row);
   };
   const positionOf = (id: string) =>
     sortableIds.findIndex((candidate) => String(candidate) === id) + 1;
@@ -227,8 +238,8 @@ export function Timeline() {
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over === null || active.id === over.id) return;
-    movePlayer(active.id as PlayerId, positionOf(String(over.id)) - 1);
+    const move = rowMoveOf(sortableIds, String(active.id), over === null ? null : String(over.id));
+    if (move !== null) moveRow(move.entityId, move.index);
   };
 
   // The rows scroll vertically in a box of their own, and the gutter is padded on it always (not
@@ -265,10 +276,10 @@ export function Timeline() {
             grid paints over their markers. The playhead's layer sits above both. */}
           <div data-testid="timeline-content" style={{ position: 'relative', zIndex: 1 }}>
             <StepRuler />
-            {/* Only the players are sortable: the ball leads the list and is not one. `closestCenter`
-            over rows of equal height reads as "the row the pointer is over". Restricted to the
-            vertical axis and to the list's own box, so a drag cannot wander across the time
-            axis or out of the panel. */}
+            {/* Every row is sortable, balls and players alike. `closestCenter` over rows of equal
+            height reads as "the row the pointer is over". Restricted to the vertical axis and to
+            the list's own box, so a drag cannot wander across the time axis or out of the
+            panel. */}
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
@@ -280,7 +291,7 @@ export function Timeline() {
               }}
             >
               <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-                {rowsOf(timeline).map((row) => (
+                {rows.map((row) => (
                   <TimelineRow
                     key={row.entityId}
                     row={row}

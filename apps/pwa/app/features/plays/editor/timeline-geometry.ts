@@ -5,7 +5,7 @@ import { timeAtX, xOfTime } from './timeline-scale';
 
 export interface TimelineRowModel {
   entityId: EntityId;
-  /** The number drawn inside the symbol. Empty for the ball, which wears none. */
+  /** The number drawn inside a player's symbol; a ball's number, which names it. */
   number: string;
   /** The coach's own name for the entity, absent while they have not given one. */
   label?: string;
@@ -150,7 +150,23 @@ export function barResizeStart(end: number, from: number, pxPerCell: number) {
 // substitutes {0,0} for an attached ball endpoint, so building rows from spans would draw the
 // ball's markers at the court corner. A player with no track still gets a row (empty), so the
 // coach can see they have no motion and has a row on which to author it.
-export function rowsOf(timeline: ResolvedTimeline): TimelineRowModel[] {
+//
+// Every ball has a row of its own, built from `timeline.balls`, and carries its number as a
+// string the way a player does, so `entityName` names it « Ballon », « Ballon 2 »… The rows
+// follow `rowOrder`, which is `rowOrderOf(play)`: the timeline does not carry the play's row
+// order. It is reconciled here too, as `rowOrderOf` does, so an id that no longer exists is
+// dropped and a row it leaves out is appended in the default order: the balls, then the players.
+export function rowsOf(
+  timeline: ResolvedTimeline,
+  rowOrder: readonly EntityId[] = [],
+): TimelineRowModel[] {
+  const balls: TimelineRowModel[] = timeline.balls.map((ball) => ({
+    entityId: ball.id,
+    number: String(ball.number),
+    label: ball.label,
+    team: 'ball',
+    keyframes: timeline.anchors[ball.id] ?? [],
+  }));
   const players: TimelineRowModel[] = timeline.players.map((player) => ({
     entityId: player.id,
     number: player.number,
@@ -158,15 +174,35 @@ export function rowsOf(timeline: ResolvedTimeline): TimelineRowModel[] {
     team: player.team,
     keyframes: timeline.anchors[player.id] ?? [],
   }));
+  const defaults = [...balls, ...players];
+  const byId = new Map(defaults.map((row) => [row.entityId, row]));
+  const ordered: TimelineRowModel[] = [];
+  const seen = new Set<EntityId>();
+  for (const id of [...rowOrder, ...defaults.map((row) => row.entityId)]) {
+    const row = byId.get(id);
+    if (row === undefined || seen.has(id)) continue;
+    seen.add(id);
+    ordered.push(row);
+  }
 
-  // The ball leads. It is the one row a coach never reorders — it is not a player and has no
-  // place in `play.players`, which carries the order of everything that is — so it sits where
-  // nothing has to be dragged past it.
-  // The ball wears no number and is never renamed: the views name it outright.
-  return [
-    { entityId: 'ball', number: '', team: 'ball', keyframes: timeline.anchors.ball ?? [] },
-    ...players,
-  ];
+  return ordered;
+}
+
+/**
+ * What a drop of a dragged row means: the row takes the place of the row it is dropped on, the
+ * rows between moving by one. `rowIds` is the rows as shown. Null when the drop moves nothing.
+ * A ball and a player move the same way; `moveRow` decides what else follows.
+ */
+export function rowMoveOf(
+  rowIds: readonly string[],
+  activeId: string,
+  overId: string | null,
+): { entityId: EntityId; index: number } | null {
+  if (overId === null || overId === activeId) return null;
+  const index = rowIds.indexOf(overId);
+  if (index === -1 || !rowIds.includes(activeId)) return null;
+
+  return { entityId: activeId as EntityId, index };
 }
 
 // Maps a pointer's x to a time across a row, reading its distance from the row's left edge

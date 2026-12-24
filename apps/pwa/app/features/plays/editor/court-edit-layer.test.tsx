@@ -25,6 +25,7 @@ import {
 } from './test-utils/render-editor';
 import { B2, B3, threeBalls, withBalls } from './test-utils/several-balls';
 import { stubViewportWidth } from './test-utils/viewport';
+import { useEditorContext } from './use-editor-context';
 
 // The layer is an SVG fragment, so give it the svg it will have in PlayCanvas.
 const layer = (
@@ -368,6 +369,64 @@ describe('CourtEditLayer', () => {
       expect(screen.getByText(REFUSED)).toBeInTheDocument();
 
       await userEvent.click(screen.getByTestId(`edit-token-${P1}`));
+
+      expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
+    });
+
+    it('takes the hint away when the clock moves to another time', async () => {
+      renderEditor(
+        centreP2(threeBalls),
+        <>
+          <HintedLayer />
+          <SeekTo t={2} />
+        </>,
+      );
+      await dragToken(B2);
+      expect(screen.getByText(REFUSED)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'seek 2' }));
+
+      expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
+    });
+
+    it('takes the hint away when another variant is shown', async () => {
+      const play = centreP2(threeBalls);
+      renderEditor(
+        { ...play, branches: [...play.branches, ...fixturePlay.branches.slice(1)] },
+        <>
+          <HintedLayer />
+          <SelectBranch branchId={SWITCH} />
+        </>,
+      );
+      await dragToken(B2);
+      expect(screen.getByText(REFUSED)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: `select ${SWITCH}` }));
+
+      expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
+    });
+
+    it('takes the hint away when the play changes under it', async () => {
+      function AddBall() {
+        const { addBall } = useEditorContext();
+
+        return (
+          <button type="button" onClick={addBall}>
+            add ball
+          </button>
+        );
+      }
+      renderEditor(
+        centreP2(threeBalls),
+        <>
+          <HintedLayer />
+          <AddBall />
+        </>,
+      );
+      await dragToken(B2);
+      expect(screen.getByText(REFUSED)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'add ball' }));
 
       expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
     });

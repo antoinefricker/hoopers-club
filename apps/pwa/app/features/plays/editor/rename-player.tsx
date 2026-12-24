@@ -13,6 +13,8 @@ import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 
 type RenamePlayerProps = {
+  /** What is renamed: a player (the default) or a ball, which the dialog names as such. */
+  kind?: 'player' | 'ball';
   opened: boolean;
   /** The name the coach gave, empty when they have not named this player yet. */
   current: string;
@@ -22,15 +24,36 @@ type RenamePlayerProps = {
   onClose: () => void;
 };
 
+// The words that change with what is renamed. A ball falls back to its number, a player to the
+// side and the number.
+const COPY = {
+  player: {
+    title: 'Nommer ce joueur',
+    description: 'Laissez le champ vide pour revenir au camp et au numéro.',
+  },
+  ball: {
+    title: 'Renommer le ballon',
+    description: 'Laissez le champ vide pour revenir au numéro du ballon.',
+  },
+} as const;
+
 /**
- * Renames one player. Callers render it always and change its `key` on each open, so the field
+ * Renames one player, or one ball: the two share the dialog, only its words differ. Callers render it always and change its `key` on each open, so the field
  * starts from the player's current name every time without an effect writing state.
  *
  * Clearing the field is how a coach takes a name back: the mutation drops the property and the
  * row returns to the side and the number, which is why the placeholder shows exactly that.
  */
-export function RenamePlayer({ opened, current, fallback, onRename, onClose }: RenamePlayerProps) {
+export function RenamePlayer({
+  kind = 'player',
+  opened,
+  current,
+  fallback,
+  onRename,
+  onClose,
+}: RenamePlayerProps) {
   const [name, setName] = useState(current);
+  const copy = COPY[kind];
 
   const submit = () => {
     onRename(name);
@@ -41,10 +64,8 @@ export function RenamePlayer({ opened, current, fallback, onRename, onClose }: R
     <Dialog open={opened} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Nommer ce joueur</DialogTitle>
-          <DialogDescription>
-            Laissez le champ vide pour revenir au camp et au numéro.
-          </DialogDescription>
+          <DialogTitle>{copy.title}</DialogTitle>
+          <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-2">
           <Label htmlFor="player-name">Nom</Label>

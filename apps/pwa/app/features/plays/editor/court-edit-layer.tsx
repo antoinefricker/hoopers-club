@@ -12,7 +12,7 @@ import {
   stateAt,
   validatePlay,
 } from '@hoopers-club/core/plays/engine/index';
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   BallSymbol,
@@ -119,6 +119,25 @@ export function CourtEditLayer({ onHint }: Props = {}) {
   // runs on unmount only.
   useEffect(() => () => onHint?.(null), [onHint]);
 
+  // The time the hint was given at, null while none shows. The hint explains a drop at that
+  // instant of that drawing, so it goes as soon as either changes: a seek, a frame of playback,
+  // another variant, or any change of the play (an edit elsewhere, a branch removed). Kept in a
+  // ref so the clock's listener reads it without a render.
+  const hintAtRef = useRef<number | null>(null);
+  const clearHint = useCallback(() => {
+    if (hintAtRef.current === null) return;
+    hintAtRef.current = null;
+    onHint?.(null);
+  }, [onHint]);
+  useEffect(() => clearHint(), [play, branchId, clearHint]);
+  useEffect(
+    () =>
+      subscribe((time) => {
+        if (hintAtRef.current !== null && time !== hintAtRef.current) clearHint();
+      }),
+    [subscribe, clearHint],
+  );
+
   // Keep each hit target on its token as the clock runs, exactly as the 1b token layer does.
   useLayoutEffect(() => {
     // The hit targets are exactly the layer's [data-entity] children, and they only change with
@@ -179,6 +198,7 @@ export function CourtEditLayer({ onHint }: Props = {}) {
 
   const onPointerDown = (event: React.PointerEvent<SVGGElement>) => {
     const entityId = event.currentTarget.dataset['entity'] as EntityId;
+    hintAtRef.current = null;
     onHint?.(null);
 
     // Choosing the beneficiary of a screen: the click is the gesture, not the start of a drag.
@@ -256,6 +276,7 @@ export function CourtEditLayer({ onHint }: Props = {}) {
     }
     const held = holdBallIn(play, branchId, ballId, time, target);
     if (held !== play && severalBallsOf(held, target) > severalBallsOf(play, target)) {
+      hintAtRef.current = currentTimeRef.current;
       onHint?.(HOLDS_A_BALL_ALREADY);
       return;
     }

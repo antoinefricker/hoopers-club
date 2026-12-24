@@ -1,14 +1,17 @@
-import { fixturePlay, P1, ROOT } from '@hoopers-club/core/plays/engine/__fixtures__/play';
+import { fixturePlay, P1, P2, ROOT } from '@hoopers-club/core/plays/engine/__fixtures__/play';
+import type { PlayerId } from '@hoopers-club/core/plays/engine/index';
 import { resolveBranch } from '@hoopers-club/core/plays/engine/index';
 import { describe, expect, it } from 'vitest';
 
 import { gridTime, TIME_GRID_S } from '../view/transport-math';
+import { B2, B3, threeBalls } from './test-utils/several-balls';
 import {
   barResize,
   barResizeStart,
   cellPx,
   gridTicks,
   leftPx,
+  rowMoveOf,
   rowsOf,
   spanPx,
   timeFromClientX,
@@ -60,8 +63,8 @@ describe('rowsOf', () => {
     expect(row?.team).toBe('offense');
   });
 
-  it('gives the ball no number, it wearing none', () => {
-    expect(rowsOf(timeline).find((r) => r.entityId === 'ball')?.number).toBe('');
+  it('gives the first ball its number, which names it « Ballon »', () => {
+    expect(rowsOf(timeline).find((r) => r.entityId === 'ball')?.number).toBe('1');
   });
 
   it('gives a player with no track an empty row rather than omitting them', () => {
@@ -79,6 +82,85 @@ describe('rowsOf', () => {
     // the list now.
     expect(rowsOf(sparse)).toHaveLength(fixturePlay.players.length + 1);
     expect(rowsOf(sparse).find((r) => r.entityId === P1)?.keyframes).toEqual([]);
+  });
+});
+
+describe('rowsOf with several balls', () => {
+  const timeline = resolveBranch(threeBalls, ROOT);
+
+  it('gives every ball a row of its own, ahead of the players by default', () => {
+    expect(rowsOf(timeline).map((r) => r.entityId)).toEqual(['ball', B2, B3, P1, P2]);
+  });
+
+  it('carries the number of each ball as a string, its id and the ball team', () => {
+    const row = rowsOf(timeline).find((r) => r.entityId === B3);
+
+    expect(row).toMatchObject({ entityId: B3, number: '3', team: 'ball' });
+  });
+
+  it("carries a ball's own name", () => {
+    const named = resolveBranch(
+      {
+        ...threeBalls,
+        balls: threeBalls.balls?.map((b) => (b.id === B2 ? { ...b, label: 'Rouge' } : b)),
+      },
+      ROOT,
+    );
+
+    expect(rowsOf(named).find((r) => r.entityId === B2)?.label).toBe('Rouge');
+  });
+
+  it("reads each ball's keyframes from its own anchors", () => {
+    const row = rowsOf(timeline).find((r) => r.entityId === B3);
+
+    expect(row?.keyframes.map((k) => k.t)).toEqual([0, 1, 1.5]);
+    expect(row?.keyframes[0]?.attachedTo).toBe(P2);
+  });
+
+  it('follows the row order it is given', () => {
+    expect(rowsOf(timeline, [P1, B2, P2, 'ball', B3]).map((r) => r.entityId)).toEqual([
+      P1,
+      B2,
+      P2,
+      'ball',
+      B3,
+    ]);
+  });
+
+  it('drops the ids it does not know and appends the rows the order leaves out', () => {
+    expect(rowsOf(timeline, [P2, 'p-gone' as PlayerId, B3]).map((r) => r.entityId)).toEqual([
+      P2,
+      B3,
+      'ball',
+      B2,
+      P1,
+    ]);
+  });
+
+  it('gives a play with no ball no ball row', () => {
+    const empty = resolveBranch({ ...threeBalls, balls: [] }, ROOT);
+
+    expect(rowsOf(empty).map((r) => r.entityId)).toEqual([P1, P2]);
+  });
+});
+
+describe('rowMoveOf', () => {
+  const rows = ['ball', B2, P1, P2];
+
+  it('moves a ball row to the place of the row it is dropped on', () => {
+    // Between the two players: dropped on P2, it takes P2's place and P2 moves down.
+    expect(rowMoveOf(rows, B2, P2)).toEqual({ entityId: B2, index: 3 });
+    expect(rowMoveOf(rows, 'ball', P1)).toEqual({ entityId: 'ball', index: 2 });
+  });
+
+  it('moves a player row the same way, past a ball', () => {
+    expect(rowMoveOf(rows, P2, 'ball')).toEqual({ entityId: P2, index: 0 });
+  });
+
+  it('moves nothing when the row is dropped on itself or on nothing', () => {
+    expect(rowMoveOf(rows, B2, B2)).toBeNull();
+    expect(rowMoveOf(rows, B2, null)).toBeNull();
+    expect(rowMoveOf(rows, B2, 'gone')).toBeNull();
   });
 });
 

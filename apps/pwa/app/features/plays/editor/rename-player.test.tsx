@@ -130,13 +130,21 @@ describe('naming a player from their row', () => {
     expect(readProbe().play.players.find((p) => p.id === P2)?.label).toBeUndefined();
   });
 
-  it('is not offered on the ball, which has no player record to name', async () => {
+  it('keeps its title for a player, the ball having one of its own', async () => {
     await render();
 
-    expect(
-      within(screen.getByTestId('timeline-row-ball')).queryByRole('button', {
-        name: /^Actions pour/,
-      }),
-    ).not.toBeInTheDocument();
+    await openRename(P1);
+
+    expect(screen.getByRole('dialog', { name: 'Nommer ce joueur' })).toBeInTheDocument();
+  });
+
+  it('is offered on the ball too, which is named on its own record', async () => {
+    await render();
+
+    await userEvent.type(await openRename('ball'), 'Match');
+    await save();
+
+    expect(readProbe().play.balls).toEqual([{ id: 'ball', number: 1, label: 'Match' }]);
+    expect(readProbe().play.players.every((p) => p.label === undefined)).toBe(true);
   });
 });

@@ -67,8 +67,14 @@ export function EditorContextProvider({ initialPlay, children }: Props) {
   const renamePlayer = useCallback<EditorContextValue['renamePlayer']>((playerId, label) => {
     setPlay((current) => mutations.renamePlayer(current, playerId, label));
   }, []);
-  const movePlayer = useCallback<EditorContextValue['movePlayer']>((playerId, toIndex) => {
-    setPlay((current) => mutations.movePlayer(current, playerId, toIndex));
+  const removeBall = useCallback<EditorContextValue['removeBall']>((ballId) => {
+    setPlay((current) => mutations.removeBall(current, ballId));
+  }, []);
+  const renameBall = useCallback<EditorContextValue['renameBall']>((ballId, label) => {
+    setPlay((current) => mutations.renameBall(current, ballId, label));
+  }, []);
+  const moveRow = useCallback<EditorContextValue['moveRow']>((entityId, toIndex) => {
+    setPlay((current) => mutations.moveRow(current, entityId, toIndex));
   }, []);
   const setKeyframe = useCallback<EditorContextValue['setKeyframe']>(
     (branchId, entityId, t, position) => {
@@ -194,7 +200,9 @@ export function EditorContextProvider({ initialPlay, children }: Props) {
       addBall,
       removePlayer,
       renamePlayer,
-      movePlayer,
+      removeBall,
+      renameBall,
+      moveRow,
       setKeyframe,
       holdBall,
       releaseBall,
@@ -227,7 +235,9 @@ export function EditorContextProvider({ initialPlay, children }: Props) {
       addBall,
       removePlayer,
       renamePlayer,
-      movePlayer,
+      removeBall,
+      renameBall,
+      moveRow,
       setKeyframe,
       holdBall,
       releaseBall,

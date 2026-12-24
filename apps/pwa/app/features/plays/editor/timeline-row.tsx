@@ -1,11 +1,13 @@
 import { useSortable } from '@dnd-kit/sortable';
 import type {
+  BallId,
   EntityId,
   PlayerId,
+  ResolvedTimeline,
   ScreenEvent,
   ScreenId,
 } from '@hoopers-club/core/plays/engine/index';
-import { spanKindAt } from '@hoopers-club/core/plays/engine/index';
+import { isBallId, spanKindAt } from '@hoopers-club/core/plays/engine/index';
 import { Eye, EyeOff, GripVertical, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -73,6 +75,28 @@ const MARKER_CAPTION_GAP_PX = 4;
 const BALL_BACKGROUND = 'color-mix(in srgb, #f97316 20%, transparent)';
 const DRIBBLE_BACKGROUND = 'color-mix(in srgb, #14b8a6 20%, transparent)';
 
+/**
+ * The stretches where a player moves holding a ball, any ball, in time order. Each ball is read
+ * from its own keyframes only: a stretch held by this player at both ends, where they move.
+ */
+function dribblesOf(
+  timeline: ResolvedTimeline,
+  playerId: PlayerId,
+): { ballId: BallId; from: number; to: number }[] {
+  return timeline.balls
+    .flatMap(({ id }) =>
+      (timeline.anchors[id] ?? []).flatMap((k, index, keyframes) => {
+        const next = keyframes[index + 1];
+        if (next === undefined || k.attachedTo !== playerId || next.attachedTo !== playerId)
+          return [];
+        if (spanKindAt(timeline, playerId, (k.t + next.t) / 2) !== 'dribble') return [];
+
+        return [{ ballId: id, from: k.t, to: next.t }];
+      }),
+    )
+    .sort((a, b) => a.from - b.from);
+}
+
 export function TimelineRow({
   row,
   duration,
@@ -127,7 +151,14 @@ export function TimelineRow({
     return rightEdge === 0 ? 0 : rightEdge + MARKER_CAPTION_GAP_PX;
   };
   const { hidden, toggleHidden, isolate } = useHiddenEntitiesContext();
-  const { removePlayer, renamePlayer, selection: editorSelection, select } = useEditorContext();
+  const {
+    removePlayer,
+    renamePlayer,
+    removeBall,
+    renameBall,
+    selection: editorSelection,
+    select,
+  } = useEditorContext();
   // The dialog stays mounted for Mantine's exit transition, and `count` re-keys it per open,
   // the same shape the screen removal above uses.
   const [removingPlayer, setRemovingPlayer] = useState<{ opened: boolean; count: number }>({
@@ -142,9 +173,10 @@ export function TimelineRow({
     count: 0,
   });
   const removingScreen = screens.find((s) => s.id === removing.target);
-  const isBall = row.team === 'ball';
-  // The ball is not sortable: it leads the list and is not a player. `disabled` keeps the row
-  // in the layout and out of the reordering, the way its delete control is rendered hidden.
+  // Whether this row is a ball, any ball: everything a ball row draws is read off its own id,
+  // never off a single ball the play is assumed to have.
+  const isBall = isBallId(row.entityId);
+  // Every row is sortable, a ball's as much as a player's: `moveRow` keeps one order for both.
   const {
     attributes: sortableAttributes,
     listeners: sortableListeners,
@@ -153,7 +185,7 @@ export function TimelineRow({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: row.entityId, disabled: isBall });
+  } = useSortable({ id: row.entityId });
   // The gutter draws the same token the court does rather than restating it as text, so a row
   // is recognised by the symbol the coach already reads on the floor. The badge carries the
   // name a screen reader needs, which the bare number never did — both teams used to read "2".
@@ -215,7 +247,7 @@ export function TimelineRow({
           size="icon-xs"
           ref={setActivatorNodeRef}
           aria-label={`Réordonner ${rowName}`}
-          style={{ cursor: 'grab', touchAction: 'none', visibility: isBall ? 'hidden' : 'visible' }}
+          style={{ cursor: 'grab', touchAction: 'none' }}
           {...sortableAttributes}
           {...sortableListeners}
         >
@@ -283,13 +315,12 @@ export function TimelineRow({
         >
           {hidden.has(row.entityId) ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
         </Button>
-        {/* On a player's row only: the ball is neither named nor removed, having no record in
-            `play.players` to hold either. It keeps the space so every row's controls line up.
-            A menu rather than two more buttons: the gutter is 180px and already holds four
+        {/* On every row: a ball is named and removed like a player, on its own record in
+            `play.balls`. A menu rather than two more buttons: the gutter is 180px and already holds four
             controls, and a fifth would take the width the name needs — measured, "Attaquant 1"
             is 55px of the 82 left beside the symbol. Trading the delete button for this one
             costs nothing and buys the rename an obvious home.
-            Every entry is named after the player, or eleven rows would offer a voice-control
+            Every entry is named after the entity, or eleven rows would offer a voice-control
             user eleven identical commands. */}
         {/* Portalled, which is Mantine's default and is load-bearing here: the row lives inside
             the tracks' scroll area, and a dropdown rendered in place is clipped by it — measured
@@ -303,7 +334,6 @@ export function TimelineRow({
               size="icon-xs"
               className="mr-1"
               aria-label={`Actions pour ${rowName}`}
-              style={{ visibility: isBall ? 'hidden' : 'visible' }}
             >
               <MoreHorizontal aria-hidden="true" />
             </Button>
@@ -320,7 +350,7 @@ export function TimelineRow({
               onSelect={() => setRemovingPlayer((r) => ({ opened: true, count: r.count + 1 }))}
             >
               <Trash2 aria-hidden="true" />
-              Retirer le joueur {rowName}
+              {isBall ? `Supprimer ${rowName}` : `Retirer le joueur ${rowName}`}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -450,33 +480,22 @@ export function TimelineRow({
                 />
               );
             })}
-          {/* A dribble is the player moving while holding the ball, so it is read off the ball's own
+          {/* A dribble is the player moving while holding a ball, so it is read off the balls' own
               stretches: those held by this player at both ends, and where they move. A player's own
-              keyframes would not do, since one can span a pass and be held for only part of it. */}
+              keyframes would not do, since one can span a pass and be held for only part of it.
+              Any ball counts, each read from its own keyframes only. */}
           {!isBall &&
-            (timeline.anchors['ball'] ?? []).map((k, index, ballKeyframes) => {
-              const next = ballKeyframes[index + 1];
-              if (
-                next === undefined ||
-                k.attachedTo !== row.entityId ||
-                next.attachedTo !== row.entityId
-              )
-                return null;
-              if (spanKindAt(timeline, row.entityId as PlayerId, (k.t + next.t) / 2) !== 'dribble')
-                return null;
-
-              return (
-                <TrackBar
-                  key={`${k.t}-dribble`}
-                  testId={`dribble-${k.t}`}
-                  left={leftPx(k.t, pxPerCell)}
-                  width={spanPx(k.t, next.t, pxPerCell)}
-                  background={DRIBBLE_BACKGROUND}
-                  messageClearPx={xOfTime(TIME_GRID_S, pxPerCell) + MARKER_CAPTION_GAP_PX}
-                  message={'Dribble'}
-                />
-              );
-            })}
+            dribblesOf(timeline, row.entityId as PlayerId).map(({ ballId, from, to }) => (
+              <TrackBar
+                key={`${ballId}-${from}-dribble`}
+                testId={`dribble-${from}`}
+                left={leftPx(from, pxPerCell)}
+                width={spanPx(from, to, pxPerCell)}
+                background={DRIBBLE_BACKGROUND}
+                messageClearPx={xOfTime(TIME_GRID_S, pxPerCell) + MARKER_CAPTION_GAP_PX}
+                message={'Dribble'}
+              />
+            ))}
           {row.keyframes.map((k, index) => {
             const selected =
               selection?.kind === 'keyframe' &&
@@ -501,8 +520,8 @@ export function TimelineRow({
                 aria-label={
                   isBall
                     ? hollow
-                      ? `Ballon libre à ${k.t} s`
-                      : `Ballon tenu à ${k.t} s`
+                      ? `${rowName} libre à ${k.t} s`
+                      : `${rowName} tenu à ${k.t} s`
                     : `Position à ${k.t} s`
                 }
                 onClick={() => {
@@ -556,36 +575,47 @@ export function TimelineRow({
           })}
         </div>
       </TimeWindow>
-      {!isBall && (
-        <RenamePlayer
-          key={`rename-${renaming.count}`}
-          opened={renaming.opened}
-          current={row.label ?? ''}
-          // The name WITHOUT the one the coach gave: the placeholder says what clearing the
-          // field gives back, so passing `rowName` showed them their own name as the thing
-          // they would fall back to.
-          fallback={entityName({ ...row, label: undefined })}
-          onRename={(label) => renamePlayer(row.entityId as PlayerId, label)}
-          onClose={() => setRenaming((r) => ({ ...r, opened: false }))}
-        />
-      )}
-      {!isBall && (
-        <ConfirmDelete
-          key={`player-${removingPlayer.count}`}
-          opened={removingPlayer.opened}
-          title={`Retirer le joueur ${rowName} ?`}
-          body={`Le joueur ${rowName} sera retiré de toutes les variantes, avec chaque écran auquel il participe.`}
-          confirmLabel="Retirer"
-          onConfirm={() => {
-            // A selection pointing at this player would outlive it, so it goes too. One
-            // pointing at anyone else is none of this row's business.
-            if (editorSelection?.entityId === row.entityId) select(null);
+      <RenamePlayer
+        key={`rename-${renaming.count}`}
+        kind={isBall ? 'ball' : 'player'}
+        opened={renaming.opened}
+        current={row.label ?? ''}
+        // The name WITHOUT the one the coach gave: the placeholder says what clearing the
+        // field gives back, so passing `rowName` showed them their own name as the thing
+        // they would fall back to.
+        fallback={entityName({ ...row, label: undefined })}
+        onRename={(label) =>
+          isBall
+            ? renameBall(row.entityId as BallId, label)
+            : renamePlayer(row.entityId as PlayerId, label)
+        }
+        onClose={() => setRenaming((r) => ({ ...r, opened: false }))}
+      />
+      <ConfirmDelete
+        key={`entity-${removingPlayer.count}`}
+        opened={removingPlayer.opened}
+        title={isBall ? `Supprimer ${rowName} ?` : `Retirer le joueur ${rowName} ?`}
+        body={
+          isBall
+            ? `${rowName} sera supprimé de toutes les variantes, avec sa trajectoire.`
+            : `Le joueur ${rowName} sera retiré de toutes les variantes, avec chaque écran auquel il participe.`
+        }
+        confirmLabel={isBall ? 'Supprimer' : 'Retirer'}
+        onConfirm={() => {
+          // A selection pointing at this entity would outlive it, so it goes too. One
+          // pointing at anyone else is none of this row's business.
+          if (editorSelection?.entityId === row.entityId) select(null);
+          if (isBall) {
+            // Nor is a removed ball kept in the hidden set, where nothing could take it out.
+            if (hidden.has(row.entityId)) toggleHidden(row.entityId);
+            removeBall(row.entityId as BallId);
+          } else {
             removePlayer(row.entityId as PlayerId);
-            setRemovingPlayer((r) => ({ ...r, opened: false }));
-          }}
-          onClose={() => setRemovingPlayer((r) => ({ ...r, opened: false }))}
-        />
-      )}
+          }
+          setRemovingPlayer((r) => ({ ...r, opened: false }));
+        }}
+        onClose={() => setRemovingPlayer((r) => ({ ...r, opened: false }))}
+      />
       <ConfirmDelete
         key={removing.count}
         opened={removing.opened}
