@@ -76,6 +76,13 @@ const restingAs = (keyframe: Keyframe, t: number): Keyframe =>
     ? { t, attachedTo: keyframe.attachedTo }
     : { t, position: keyframe.position };
 
+const sameRest = (a: Keyframe, b: Keyframe): boolean =>
+  a.attachedTo !== undefined
+    ? a.attachedTo === b.attachedTo
+    : b.attachedTo === undefined &&
+      a.position?.x === b.position?.x &&
+      a.position?.y === b.position?.y;
+
 const ownTrack = (play: Play, branchId: BranchId, ballId: BallId): readonly Keyframe[] =>
   play.branches.find((b) => b.id === branchId)?.tracks[ballId] ?? [];
 
@@ -89,8 +96,14 @@ function closeBefore(
   t: number,
   skip: (previous: Keyframe) => boolean,
 ): Play {
-  const previous = ownTrack(play, branchId, ballId).findLast((k) => k.t < t);
+  const track = ownTrack(play, branchId, ballId);
+  const index = track.findLastIndex((k) => k.t < t);
+  const previous = track[index];
   if (previous === undefined || skip(previous)) return play;
+  // The previous keyframe already ends a hold (or a rest) when the one before it is the same:
+  // closing it again would add a keyframe each time the same drop is repeated.
+  const before = track[index - 1];
+  if (before !== undefined && sameRest(before, previous)) return play;
   const at = closingTime(previous.t, t);
 
   return at === undefined ? play : writeKeyframe(play, branchId, ballId, restingAs(previous, at));

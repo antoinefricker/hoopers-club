@@ -203,6 +203,21 @@ describe('the hold rule', () => {
     expect(read(twice)).toEqual(read(once));
   });
 
+  it('gives the same play when a drop closer than the lead is made twice', () => {
+    const once = holdBall(withBall([{ t: 0, attachedTo: P1 }]), ROOT, 'ball', 0.4, P2);
+    const twice = holdBall(once, ROOT, 'ball', 0.4, P2);
+
+    expect(read(once)).toEqual(['A@0', 'A@0.2', 'B@0.4']);
+    expect(read(twice)).toEqual(read(once));
+  });
+
+  it('closes a loose ball only once as well', () => {
+    const once = holdBall(withBall([{ t: 0, position: { x: 5, y: 5 } }]), ROOT, 'ball', 0.4, P1);
+    const twice = holdBall(once, ROOT, 'ball', 0.4, P1);
+
+    expect(track(twice, ROOT, 'ball')).toEqual(track(once, ROOT, 'ball'));
+  });
+
   it('never writes at a used time, before the previous keyframe or after the next', () => {
     const start = withBall([
       { t: 0, attachedTo: P1 },
@@ -243,6 +258,57 @@ describe('the hold rule', () => {
 
     expect(read(play, B2)).toEqual(['B@0', 'B@3.5', 'A@4']);
     expect(track(play, ROOT, 'ball')).toEqual([]);
+  });
+
+  // `holdBall` does not refuse a drop that breaks the one-ball rule: the editor does (section 5).
+  // Rule 2 stretches the new hold up to `PASS_LEAD` before the next keyframe, so a player who
+  // holds nothing at the instant of the drop can still end up holding two balls later on. The
+  // refusal must therefore validate the play that `holdBall` RETURNS, not the instant of the drop.
+  describe('and the one-ball-per-player rule', () => {
+    const holdsSeveral = (play: Play) =>
+      validatePlay(play).some((issue) => issue.code === 'player-holds-several-balls');
+    const twoBalls = (ball: Keyframe[], second: Keyframe[]): Play => ({
+      ...fixturePlay,
+      balls: [
+        { id: 'ball', number: 1 },
+        { id: B2, number: 2 },
+      ],
+      branches: fixturePlay.branches
+        .filter((b) => b.id === ROOT)
+        .map((b) => ({ ...b, screens: [], tracks: { ...b.tracks, ball, [B2]: second } })),
+    });
+
+    it('reports a hold that rule 2 stretches over the other ball', () => {
+      // A holds `ball` from 3 to 6 and nothing before. B2 is dropped on A at 1 and its next
+      // keyframe gives it to B at 4: the closing keyframe at 3.5 makes A hold B2 from 1 to 3.5.
+      const start = twoBalls(
+        [
+          { t: 0, position: { x: 5, y: 5 } },
+          { t: 3, attachedTo: P1 },
+          { t: 6, attachedTo: P1 },
+        ],
+        [{ t: 4, attachedTo: P2 }],
+      );
+
+      expect(holdsSeveral(attachBall(start, ROOT, B2, 1, P1))).toBe(false);
+      const play = holdBall(start, ROOT, B2, 1, P1);
+
+      expect(read(play, B2)).toEqual(['A@1', 'A@3.5', 'B@4']);
+      expect(holdsSeveral(play)).toBe(true);
+    });
+
+    it('reports two balls dropped on the same player at once', () => {
+      const start = twoBalls(
+        [
+          { t: 0, attachedTo: P1 },
+          { t: 4, attachedTo: P1 },
+        ],
+        [{ t: 0, attachedTo: P2 }],
+      );
+
+      expect(holdsSeveral(start)).toBe(false);
+      expect(holdsSeveral(holdBall(start, ROOT, B2, 2, P1))).toBe(true);
+    });
   });
 
   it('lets the holder keep the ball until a shot or a loose drop starts', () => {
