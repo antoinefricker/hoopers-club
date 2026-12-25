@@ -53,6 +53,7 @@ The source of truth for the stack, architecture, access model and module specifi
 ## Pull requests
 
 - Do not create a PR unless the user explicitly asks for it.
+- Before creating a PR whose diff touches the « Système de jeu » form or editor UI (`apps/pwa/app/features/plays/play-form.tsx` or `apps/pwa/app/features/plays/editor/`), run `make plays-figures` (app running with `make dev`, demo content seeded), check the recaptured figures and commit them. A hook (`.claude/hooks/check-plays-figures.sh`) blocks `gh pr create` while the figures are older than the last change to those paths.
 - Do not add Claude co-authoring or attribution in the PR description.
 - Write the PR title as a conventional commit (e.g. `feat: drag and drop menu items`), in English.
 - Use `.github/pull_request_template.md` as the structure of the PR body and fill in every section.
