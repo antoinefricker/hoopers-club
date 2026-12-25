@@ -708,18 +708,9 @@
               { "position": { "x": 26.4, "y": 7.5 }, "t": 6 }
             ],
             "o1": [
-              {
-                "handleIn": { "x": 27.5, "y": 7.5 },
-                "handleOut": { "x": 27.5, "y": 7.5 },
-                "position": { "x": 27.5, "y": 7.5 },
-                "t": 0
-              },
-              {
-                "handleIn": { "x": 27.5, "y": 7.5 },
-                "handleOut": { "x": 27.5, "y": 7.5 },
-                "position": { "x": 27.5, "y": 7.5 },
-                "t": 6
-              }
+              { "position": { "x": 28.735910415649414, "y": 3.689556837081909 }, "t": 0 },
+              { "position": { "x": 28.563861846923828, "y": 3.566500663757324 }, "t": 3 },
+              { "position": { "x": 26.595590591430664, "y": 1.0244916677474976 }, "t": 5.1 }
             ],
             "o2": [
               {
@@ -756,12 +747,7 @@
                 "position": { "x": 24, "y": 12 },
                 "t": 0
               },
-              {
-                "handleIn": { "x": 24, "y": 12 },
-                "handleOut": { "x": 24, "y": 12 },
-                "position": { "x": 24, "y": 12 },
-                "t": 6
-              }
+              { "position": { "x": 26.975879669189453, "y": 13.856648445129395 }, "t": 3 }
             ],
             "o4": [
               { "position": { "x": 23, "y": 8.5 }, "t": 0 },
@@ -770,12 +756,6 @@
                 "handleOut": { "x": 22.5, "y": 5.5 },
                 "position": { "x": 22.5, "y": 5.5 },
                 "t": 1
-              },
-              {
-                "handleIn": { "x": 22.5, "y": 5.5 },
-                "handleOut": { "x": 22.5, "y": 5.5 },
-                "position": { "x": 22.5, "y": 5.5 },
-                "t": 6
               }
             ],
             "o5": [
@@ -785,12 +765,7 @@
                 "position": { "x": 20, "y": 7.5 },
                 "t": 0
               },
-              {
-                "handleIn": { "x": 20, "y": 7.5 },
-                "handleOut": { "x": 20, "y": 7.5 },
-                "position": { "x": 20, "y": 7.5 },
-                "t": 6
-              }
+              { "position": { "x": 20.611783981323242, "y": 11.001596450805664 }, "t": 3 }
             ]
           }
         }
@@ -799,11 +774,12 @@
       "players": [
         { "id": "o1", "number": "1", "team": "offense" },
         { "id": "o2", "number": "2", "team": "offense" },
-        { "id": "o3", "number": "3", "team": "offense" },
         { "id": "o4", "number": "4", "team": "offense" },
+        { "id": "o3", "number": "3", "team": "offense" },
         { "id": "o5", "number": "5", "team": "offense" }
       ],
-      "rootBranchId": "remise-root"
+      "rootBranchId": "remise-root",
+      "rowOrder": ["ball", "o1", "o2", "o4", "o3", "o5"]
     }
   },
   {
