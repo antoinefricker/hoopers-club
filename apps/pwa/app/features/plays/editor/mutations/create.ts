@@ -83,13 +83,19 @@ export function ensureBall(play: Play): Play {
 }
 
 /**
- * Builds a whole system from a name, a court and a starting placement.
+ * Builds a whole system from a name, a court and a starting placement. The « empty » placement
+ * has no ball either; the others have one, loose at the centre of what is shown.
  *
  * Everything is written in one pass rather than through `addPlayer` ten times, so the result is
  * a valid play at once: every player carries a keyframe at t=0, which is what makes their token
  * appear, and the root branch is named after the system.
  */
 export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play {
+  // « Vide » means empty: no player and no ball. Any other placement comes with its ball.
+  return buildPlay(options, ids, options.lineup !== 'empty');
+}
+
+function buildPlay(options: CreatePlayOptions, ids: CreatePlayIds, withBall: boolean): Play {
   const { name, court, extent, lineup, duration } = options;
   const positions = LINEUPS[lineup];
   const players: Player[] = [];
@@ -105,8 +111,10 @@ export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play
     });
   }
 
-  const placed = players.flatMap((player) => tracks[player.id]?.[0]?.position ?? []);
-  tracks.ball = [{ t: 0, position: looseBallSpot({ court, extent }, placed) }];
+  if (withBall) {
+    const placed = players.flatMap((player) => tracks[player.id]?.[0]?.position ?? []);
+    tracks.ball = [{ t: 0, position: looseBallSpot({ court, extent }, placed) }];
+  }
 
   const root: Branch = {
     id: ids.rootBranchId,
@@ -125,7 +133,8 @@ export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play
     extent,
     duration,
     players,
-    balls: [{ ...FIRST_BALL }],
+    // `balls: []` states that there is none: an absent list would read as the implicit first ball.
+    balls: withBall ? [{ ...FIRST_BALL }] : [],
     rootBranchId: ids.rootBranchId,
     branches: [root],
   };
@@ -146,11 +155,14 @@ export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play
  * the row order, which would only name what is gone.
  */
 export function clearPlay(play: Play): Play {
-  const empty = createPlay(
+  // The ball stays: clearing empties the court of players, not of its ball, unlike the « Vide »
+  // placement of a new drawing.
+  const empty = buildPlay(
     // Only the court matters here: everything else is taken from `play` below, so an absent
     // extent or duration stays absent rather than being written out with a default.
     { name: play.name, court: play.court, extent: extentOf(play), lineup: 'empty', duration: 0 },
     { playId: play.id, rootBranchId: play.rootBranchId, offense: [], defense: [] },
+    true,
   );
 
   const { rowOrder: _rowOrder, ...kept } = play;

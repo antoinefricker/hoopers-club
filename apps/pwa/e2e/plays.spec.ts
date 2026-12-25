@@ -29,7 +29,8 @@ test.describe('drawing and publishing a play', () => {
     await enterEditMode(page);
     await addFromMenu(page, 'Ajouter un attaquant');
     await addFromMenu(page, 'Ajouter une étape');
-    await expect(page.locator('[data-testid^="timeline-row-"]')).toHaveCount(2);
+    // The empty placement has no ball, so the one row is the player's.
+    await expect(page.locator('[data-testid^="timeline-row-"]')).toHaveCount(1);
     await expect(page.locator('[data-testid^="step-bar-"]')).toHaveCount(1);
 
     // An editor does not publish.
@@ -107,6 +108,8 @@ test.describe('drawing and publishing a play', () => {
     await enterEditMode(page);
     await addFromMenu(page, 'Ajouter un attaquant');
     await addFromMenu(page, 'Ajouter un attaquant');
+    // The empty placement has no ball: add the two the test needs.
+    await addFromMenu(page, 'Ajouter un ballon');
     await addFromMenu(page, 'Ajouter un ballon');
     await expect(page.locator('[data-testid^="timeline-row-"]')).toHaveCount(4);
     // The « Ajouter » menu is closed before the drag, or it covers the handle.
@@ -116,7 +119,7 @@ test.describe('drawing and publishing a play', () => {
     // The new ball leads the list, then the first ball, then the two players.
     const [added, first, player1, player2] = await rowIds();
     expect(added).toMatch(/^ball-/);
-    expect(first).toBe('ball');
+    expect(first).toMatch(/^ball-/);
     await expect(page.getByTestId(`row-name-${added}`)).toHaveText('Ballon 2');
 
     // Dragged by its handle onto the first player: it lands between the two players.
@@ -131,7 +134,7 @@ test.describe('drawing and publishing a play', () => {
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 8, { steps: 4 });
     await page.mouse.move(from.x + from.width / 2, to.y + to.height / 2 + 2, { steps: 20 });
     await page.mouse.up();
-    await expect.poll(rowIds).toEqual(['ball', player1, added, player2]);
+    await expect.poll(rowIds).toEqual([first, player1, added, player2]);
 
     await savePlay(page);
     await expect(toasts(page, 'Le système a été créé.', 'success').first()).toBeVisible();
@@ -139,7 +142,7 @@ test.describe('drawing and publishing a play', () => {
     await page.goto(page.url().replace(/\?.*$/, ''));
     await enterEditMode(page);
 
-    await expect.poll(rowIds).toEqual(['ball', player1, added, player2]);
+    await expect.poll(rowIds).toEqual([first, player1, added, player2]);
     await expect(page.getByTestId(`row-name-${added}`)).toHaveText('Ballon 2');
   });
 

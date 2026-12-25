@@ -39,10 +39,11 @@ const COURT_LABELS: Record<string, string> = {
   'fiba-half': 'Demi-terrain FIBA',
 };
 
+// In the order the dialog lists them: the smallest placement first.
 const LINEUP_LABELS: Record<LineupKind, string> = {
-  empty: 'Vide, le ballon seulement',
-  fiveOnFive: '5 contre 5',
+  empty: 'Vide',
   threeOnThree: '3 contre 3',
+  fiveOnFive: '5 contre 5',
 };
 
 /**

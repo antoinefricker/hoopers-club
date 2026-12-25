@@ -55,13 +55,16 @@ describe('createPlay', () => {
   });
 
   it('leaves the ball loose at the centre of what is shown', () => {
-    const play = createPlay(options(), idsFor('empty'));
+    const play = createPlay(options({ lineup: 'fiveOnFive' }), idsFor('fiveOnFive'));
 
     expect(play.branches[0]?.tracks.ball).toEqual([{ t: 0, position: { x: 21, y: 7.5 } }]);
   });
 
   it('puts the ball at the floor centre on a full court', () => {
-    const play = createPlay(options({ extent: 'full' }), idsFor('empty'));
+    const play = createPlay(
+      options({ extent: 'full', lineup: 'fiveOnFive' }),
+      idsFor('fiveOnFive'),
+    );
 
     expect(play.branches[0]?.tracks.ball).toEqual([{ t: 0, position: { x: 14, y: 7.5 } }]);
   });
@@ -90,7 +93,18 @@ describe('createPlay', () => {
   });
 
   it('lists the one ball it places', () => {
-    expect(createPlay(options(), idsFor('empty')).balls).toEqual([{ id: 'ball', number: 1 }]);
+    const play = createPlay(options({ lineup: 'threeOnThree' }), idsFor('threeOnThree'));
+
+    expect(play.balls).toEqual([{ id: 'ball', number: 1 }]);
+  });
+
+  it('places nothing at all for the empty lineup: no player, no ball', () => {
+    const play = createPlay(options(), idsFor('empty'));
+
+    expect(play.players).toEqual([]);
+    // `balls: []`, not an absent list, which would read as the implicit first ball.
+    expect(play.balls).toEqual([]);
+    expect(play.branches[0]?.tracks).toEqual({});
   });
 
   it('builds a valid play from every lineup', () => {
