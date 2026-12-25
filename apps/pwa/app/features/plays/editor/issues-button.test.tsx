@@ -122,7 +122,9 @@ describe('IssuesButton', () => {
     renderEditor(duplicatePlayer, <IssuesButton />);
     await openMenu();
 
-    await userEvent.click(await screen.findByRole('button', { name: /duplicate player id p1/ }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Identifiant de joueur en double : p1/ }),
+    );
 
     expect(readProbe().selection).toEqual({ kind: 'entity', entityId: P1 });
     await waitFor(() => expect(screen.queryByRole('listitem')).not.toBeInTheDocument());
@@ -139,7 +141,7 @@ describe('IssuesButton', () => {
     expect(screen.getByTestId('shown-branch')).toHaveTextContent(ROOT);
     await openMenu();
 
-    await userEvent.click(await screen.findByRole('button', { name: /before the fork/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /avant le point de départ/ }));
 
     expect(screen.getByTestId('shown-branch')).toHaveTextContent(SWITCH);
   });

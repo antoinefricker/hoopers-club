@@ -67,36 +67,56 @@ function checkKeyframes(
   for (const keyframe of keyframes) {
     if (keyframe.t <= previous) {
       issues.push(
-        issue('keyframe-times-not-monotonic', `${entity} keyframes are not ascending`, branchId),
+        issue(
+          'keyframe-times-not-monotonic',
+          `Les images clés de ${entity} ne sont pas dans l’ordre croissant`,
+          branchId,
+        ),
       );
     }
     previous = keyframe.t;
 
     if (fork !== undefined && keyframe.t < fork) {
       issues.push(
-        issue('keyframe-before-fork', `${entity} has a keyframe before the fork`, branchId),
+        issue(
+          'keyframe-before-fork',
+          `${entity} a une image clé avant le point de départ de la variante`,
+          branchId,
+        ),
       );
     }
 
     if (isBall) {
       if (keyframe.position === undefined && keyframe.attachedTo === undefined) {
         issues.push(
-          issue('ball-keyframe-missing-position', 'ball keyframe has no state', branchId),
+          issue(
+            'ball-keyframe-missing-position',
+            'Une image clé du ballon n’a ni position ni joueur',
+            branchId,
+          ),
         );
       }
       if (keyframe.position !== undefined && keyframe.attachedTo !== undefined) {
         issues.push(
-          issue('ball-keyframe-position-and-attachment', 'ball keyframe has both', branchId),
+          issue(
+            'ball-keyframe-position-and-attachment',
+            'Une image clé du ballon a à la fois une position et un joueur',
+            branchId,
+          ),
         );
       }
       if (keyframe.attachedTo !== undefined && !knownPlayers.has(keyframe.attachedTo)) {
         issues.push(
-          issue('unknown-player-reference', `unknown player ${keyframe.attachedTo}`, branchId),
+          issue('unknown-player-reference', `Joueur inconnu : ${keyframe.attachedTo}`, branchId),
         );
       }
     } else if (keyframe.attachedTo !== undefined) {
       issues.push(
-        issue('player-keyframe-has-attachment', `${entity} keyframe has attachedTo`, branchId),
+        issue(
+          'player-keyframe-has-attachment',
+          `Une image clé de ${entity} désigne un joueur, ce que seul un ballon peut faire`,
+          branchId,
+        ),
       );
     }
 
@@ -109,18 +129,32 @@ function checkKeyframes(
       numbers.push(ease.x1, ease.y1, ease.x2, ease.y2);
     if (!numbers.every(Number.isFinite)) {
       issues.push(
-        issue('non-finite-number', `${entity} keyframe has a non-finite number`, branchId),
+        issue(
+          'non-finite-number',
+          `Une image clé de ${entity} contient un nombre invalide`,
+          branchId,
+        ),
       );
     }
 
     if (typeof ease === 'string' && !Object.hasOwn(EASING_PRESETS, ease)) {
       issues.push(
-        issue('unknown-easing-preset', `${entity} easing "${ease}" is not a preset`, branchId),
+        issue(
+          'unknown-easing-preset',
+          `L’accélération « ${ease} » de ${entity} n’existe pas`,
+          branchId,
+        ),
       );
     }
     if (ease !== undefined && typeof ease !== 'string') {
       if (ease.x1 < 0 || ease.x1 > 1 || ease.x2 < 0 || ease.x2 > 1) {
-        issues.push(issue('easing-out-of-range', `${entity} easing x is outside [0, 1]`, branchId));
+        issues.push(
+          issue(
+            'easing-out-of-range',
+            `L’accélération de ${entity} sort de l’intervalle [0, 1]`,
+            branchId,
+          ),
+        );
       }
     }
   }
@@ -199,7 +233,7 @@ function checkOneBallPerPlayer(play: Play, branchId: BranchId, issues: Issue[]):
     issues.push(
       issue(
         'player-holds-several-balls',
-        `${player} holds several balls at once on branch ${branchId}`,
+        `${player} tient plusieurs ballons à la fois sur la variante ${branchId}`,
         player,
       ),
     );
@@ -224,23 +258,25 @@ function collectIssues(play: Play, issues: Issue[]): void {
   );
 
   for (const id of duplicates(play.players.map((p) => p.id))) {
-    issues.push(issue('duplicate-id', `duplicate player id ${id}`, id));
+    issues.push(issue('duplicate-id', `Identifiant de joueur en double : ${id}`, id));
   }
   for (const id of duplicates(ballsOf(play).map((b) => b.id))) {
-    issues.push(issue('duplicate-id', `duplicate ball id ${id}`, id));
+    issues.push(issue('duplicate-id', `Identifiant de ballon en double : ${id}`, id));
   }
   for (const id of duplicates(play.branches.map((b) => b.id))) {
-    issues.push(issue('duplicate-id', `duplicate branch id ${id}`, id));
+    issues.push(issue('duplicate-id', `Identifiant de variante en double : ${id}`, id));
   }
   for (const id of duplicates(play.branches.flatMap((b) => b.steps.map((s) => s.id)))) {
-    issues.push(issue('duplicate-id', `duplicate step id ${id}`, id));
+    issues.push(issue('duplicate-id', `Identifiant d’étape en double : ${id}`, id));
   }
   for (const id of duplicates(play.branches.flatMap((b) => b.screens.map((s) => s.id)))) {
-    issues.push(issue('duplicate-id', `duplicate screen id ${id}`, id));
+    issues.push(issue('duplicate-id', `Identifiant d’écran en double : ${id}`, id));
   }
 
   if (!play.branches.some((b) => b.id === play.rootBranchId)) {
-    issues.push(issue('unknown-root-branch', `root branch ${play.rootBranchId} not found`));
+    issues.push(
+      issue('unknown-root-branch', `Variante de départ introuvable : ${play.rootBranchId}`),
+    );
   }
   const branchIds = new Set<string>(play.branches.map((b) => b.id));
   const knownBalls = new Set<string>(ballsOf(play).map((b) => b.id));
@@ -249,40 +285,50 @@ function collectIssues(play: Play, issues: Issue[]): void {
     const isRoot = branch.id === play.rootBranchId;
 
     if (isRoot && branch.parentId !== null) {
-      issues.push(issue('root-branch-with-parent', 'the root branch has a parent', branch.id));
+      issues.push(issue('root-branch-with-parent', 'La variante de départ a un parent', branch.id));
     }
     if (isRoot && branch.forkStepId !== null) {
-      issues.push(issue('root-branch-with-fork', 'the root branch has a fork step', branch.id));
+      issues.push(
+        issue('root-branch-with-fork', 'La variante de départ a un point de départ', branch.id),
+      );
     }
     const dangling = branch.parentId !== null && !branchIds.has(branch.parentId);
     if (dangling) {
       issues.push(
-        issue('dangling-parent-branch', `parent branch ${branch.parentId} not found`, branch.id),
+        issue(
+          'dangling-parent-branch',
+          `Variante parente introuvable : ${branch.parentId}`,
+          branch.id,
+        ),
       );
     }
     if (!isRoot && branch.forkStepId === null) {
       issues.push(
-        issue('non-root-branch-without-fork', 'a non-root branch has no fork step', branch.id),
+        issue('non-root-branch-without-fork', 'Une variante n’a pas de point de départ', branch.id),
       );
     }
 
     const chain = ancestorChain(play, branch);
     if (chain === 'cycle') {
-      issues.push(issue('branch-cycle', 'branch parents form a cycle', branch.id));
+      issues.push(issue('branch-cycle', 'Les parents des variantes forment une boucle', branch.id));
       continue;
     }
 
     const fork = isRoot ? 0 : forkTime(chain, branch);
     if (!isRoot && fork === undefined && !dangling) {
       issues.push(
-        issue('fork-step-not-in-ancestors', `fork step ${branch.forkStepId} not found`, branch.id),
+        issue(
+          'fork-step-not-in-ancestors',
+          `Point de départ introuvable : ${branch.forkStepId}`,
+          branch.id,
+        ),
       );
     }
 
     for (const screen of branch.screens) {
       for (const playerId of [screen.screenerId, screen.beneficiaryId] as PlayerId[]) {
         if (!knownPlayers.has(playerId)) {
-          issues.push(issue('unknown-player-reference', `unknown player ${playerId}`, screen.id));
+          issues.push(issue('unknown-player-reference', `Joueur inconnu : ${playerId}`, screen.id));
         }
       }
     }
@@ -298,7 +344,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
         issues.push(
           issue(
             'step-duration-not-positive',
-            `step ${step.id} has a non-positive duration`,
+            `L’étape ${step.id} a une durée nulle ou négative`,
             step.id,
           ),
         );
@@ -308,7 +354,11 @@ function collectIssues(play: Play, issues: Issue[]): void {
       const limit = ordered[index + 1]?.t ?? playDuration;
       if (step.t + step.duration > limit) {
         issues.push(
-          issue('step-label-window-overruns', `step ${step.id} label outlasts its window`, step.id),
+          issue(
+            'step-label-window-overruns',
+            `Le libellé de l’étape ${step.id} dépasse sa fenêtre`,
+            step.id,
+          ),
         );
       }
     });
@@ -318,7 +368,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
         issues.push(
           issue(
             'unknown-entity-track',
-            `track ${entity} is neither a player nor a ball`,
+            `La piste ${entity} n’est ni un joueur ni un ballon`,
             branch.id,
           ),
         );
@@ -342,7 +392,7 @@ export function validatePlay(play: Play): Issue[] {
   } catch (error) {
     // Validation stops here. Report it rather than implying the play is clean.
     const reason = error instanceof Error ? error.message : String(error);
-    issues.push(issue('malformed-play', `play is structurally malformed: ${reason}`));
+    issues.push(issue('malformed-play', `Le système est mal formé : ${reason}`));
   }
   return issues;
 }
