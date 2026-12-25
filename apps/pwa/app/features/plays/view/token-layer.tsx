@@ -1,4 +1,4 @@
-import type { PlayerId } from '@hoopers-club/core/plays/engine/index';
+import type { BallId, PlayerId } from '@hoopers-club/core/plays/engine/index';
 import { ballCarryAt, stateAt } from '@hoopers-club/core/plays/engine/index';
 import { useContext, useLayoutEffect, useRef } from 'react';
 
@@ -16,7 +16,7 @@ const SELECTED_STYLE = { filter: 'drop-shadow(0 0.15px 0.12px rgba(0, 0, 0, 0.7)
 const translate = (x: number, y: number): string => `translate(${x} ${y})`;
 
 /**
- * The animated layer: player tokens and the ball. It does not re-render as time advances (only when the
+ * The animated layer: player tokens and the balls. It does not re-render as time advances (only when the
  * stable context changes: a branch switch, or play, pause and end of play via `isPlaying`, which is
  * harmless because transforms are ref-owned).
  * It subscribes to the clock and writes `transform` straight onto the SVG nodes, so a
@@ -37,7 +37,7 @@ export function TokenLayer() {
   const turn = useContext(CourtTurnContext) ?? 0;
   const upright = turn === 0 ? undefined : `rotate(${-turn})`;
   const playerRefs = useRef(new Map<PlayerId, SVGGElement>());
-  const ballRef = useRef<SVGGElement | null>(null);
+  const ballRefs = useRef(new Map<BallId, SVGGElement>());
 
   // A player with no keyframes in this branch has no position: a missing track is absent
   // from the sampler and an empty one samples to the court origin (spec 001). Either way
@@ -46,8 +46,12 @@ export function TokenLayer() {
     (player) => (timeline.anchors[player.id]?.length ?? 0) > 0 && !hidden.has(player.id),
   );
 
-  // The ball follows the same rule: no ball keyframes means the sampler returns the origin.
-  const hasBall = (timeline.anchors['ball']?.length ?? 0) > 0 && !hidden.has('ball');
+  // Every ball follows the same rule: no keyframes means the sampler returns the origin. The
+  // balls are the timeline's own list, so a track left for a ball the play no longer has is
+  // never drawn, and a play with no ball draws none.
+  const tokenBalls = timeline.balls.filter(
+    (ball) => (timeline.anchors[ball.id]?.length ?? 0) > 0 && !hidden.has(ball.id),
+  );
 
   // Layout effect so the first paint already has every token in place, not at (0, 0). The
   // guarantee is not testable in jsdom (act flushes effects before any assertion).
@@ -62,16 +66,16 @@ export function TokenLayer() {
         }
       }
 
-      if (ballRef.current !== null) {
+      for (const [id, node] of ballRefs.current) {
+        const position = state.balls[id]?.position;
+        if (position === undefined) continue;
         // Scaled by how far the ball is in a carrier's hands, not switched on `attachedTo`: the
         // boolean stepped the whole offset in at a catch and out at a release, teleporting the
         // ball by 0.45m on a frame where it had barely moved. The carry is spent to zero by the
-        // end of a shot, so the ball still lands on its target rather than beside it.
-        const held = HELD_BALL_OFFSET * ballCarryAt(timeline, t);
-        ballRef.current.setAttribute(
-          'transform',
-          translate(state.ball.position.x + held, state.ball.position.y + held),
-        );
+        // end of a shot, so the ball still lands on its target rather than beside it. Each ball
+        // has its own: one can be held while another flies.
+        const held = HELD_BALL_OFFSET * ballCarryAt(timeline, id, t);
+        node.setAttribute('transform', translate(position.x + held, position.y + held));
       }
     };
 
@@ -109,18 +113,25 @@ export function TokenLayer() {
           </g>
         </g>
       ))}
-      {hasBall && (
+      {tokenBalls.map((ball) => (
         <g
+          key={ball.id}
           data-testid="ball-token"
-          data-token-of="ball"
-          data-selected={selectedId === 'ball' ? 'true' : undefined}
-          ref={ballRef}
+          data-token-of={ball.id}
+          data-selected={selectedId === ball.id ? 'true' : undefined}
+          ref={(node) => {
+            if (node === null) {
+              ballRefs.current.delete(ball.id);
+            } else {
+              ballRefs.current.set(ball.id, node);
+            }
+          }}
         >
-          <g transform={upright} style={selectedId === 'ball' ? SELECTED_STYLE : undefined}>
-            <BallSymbol />
+          <g transform={upright} style={selectedId === ball.id ? SELECTED_STYLE : undefined}>
+            <BallSymbol number={ball.number} />
           </g>
         </g>
-      )}
+      ))}
     </g>
   );
 }

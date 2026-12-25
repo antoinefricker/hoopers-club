@@ -1,5 +1,17 @@
+import { ballsOf, isBallId } from './ball';
 import { EASING_PRESETS } from './easing';
-import type { Branch, Issue, IssueCode, Keyframe, Play, PlayerId } from './types';
+import { resolveBranch } from './resolve';
+import type {
+  BallId,
+  Branch,
+  BranchId,
+  Issue,
+  IssueCode,
+  Keyframe,
+  Play,
+  PlayerId,
+  ResolvedTimeline,
+} from './types';
 
 function issue(code: IssueCode, message: string, entityId?: string): Issue {
   return entityId === undefined ? { code, message } : { code, message, entityId };
@@ -49,7 +61,7 @@ function checkKeyframes(
   fork: number | undefined,
   issues: Issue[],
 ): void {
-  const isBall = entity === 'ball';
+  const isBall = isBallId(entity);
   let previous = Number.NEGATIVE_INFINITY;
 
   for (const keyframe of keyframes) {
@@ -114,6 +126,86 @@ function checkKeyframes(
   }
 }
 
+/** What `severalBallHolders` leaves out of its count. */
+export interface HoldCountOptions {
+  /**
+   * When given, a hold after the last keyframe (the ball stays with the player to the end of
+   * the play) counts for this ball only. The editor judges a drop this way: a ball another
+   * player keeps to the end has not been given away YET, which is no reason to refuse the drop
+   * that starts the swap. The validator leaves it out and counts every such hold.
+   */
+  openHoldsOf?: BallId;
+}
+
+// The players who hold two balls at once on one branch, as it plays out (inherited keyframes
+// included). A hold is a span between two keyframes attached to the same player, or what follows
+// the last keyframe when it is attached: the ball stays there to the end of the play. Only an
+// overlap of positive length counts, so a swap at an instant is not a breach.
+function holdersOnBranch(play: Play, branchId: BranchId, options: HoldCountOptions): PlayerId[] {
+  let timeline: ResolvedTimeline;
+  try {
+    timeline = resolveBranch(play, branchId);
+  } catch {
+    // A branch that cannot be resolved (a missing parent, a cycle, a fork that is not found) has
+    // no timeline to judge. Its own structural issue is reported elsewhere.
+    return [];
+  }
+  const holds = new Map<PlayerId, { from: number; to: number; ball: string }[]>();
+  const add = (player: PlayerId, ball: string, from: number, to: number) => {
+    if (to <= from) return;
+    holds.set(player, [...(holds.get(player) ?? []), { from, to, ball }]);
+  };
+
+  for (const { id } of ballsOf(play)) {
+    for (const span of timeline.spans[id] ?? []) {
+      if (span.attachedTo !== null) add(span.attachedTo, id, span.fromT, span.toT);
+    }
+    const last = timeline.anchors[id]?.at(-1);
+    const countsOpen = options.openHoldsOf === undefined || options.openHoldsOf === id;
+    if (last?.attachedTo !== undefined && countsOpen) {
+      add(last.attachedTo, id, last.t, timeline.duration);
+    }
+  }
+
+  return [...holds]
+    .filter(([, intervals]) =>
+      intervals.some((a, i) =>
+        intervals.some(
+          (b, j) => j > i && a.ball !== b.ball && Math.min(a.to, b.to) > Math.max(a.from, b.from),
+        ),
+      ),
+    )
+    .map(([player]) => player);
+}
+
+/**
+ * Each player who holds two balls at once, with the branch they do it on: what the validator
+ * reports as `player-holds-several-balls`, over the whole play. Never throws.
+ */
+export function severalBallHolders(
+  play: Play,
+  options: HoldCountOptions = {},
+): { branchId: BranchId; playerId: PlayerId }[] {
+  return play.branches.flatMap((branch) =>
+    holdersOnBranch(play, branch.id, options).map((playerId) => ({
+      branchId: branch.id,
+      playerId,
+    })),
+  );
+}
+
+function checkOneBallPerPlayer(play: Play, branchId: BranchId, issues: Issue[]): void {
+  for (const player of holdersOnBranch(play, branchId, {})) {
+    issues.push(
+      issue(
+        'player-holds-several-balls',
+        `${player} holds several balls at once on branch ${branchId}`,
+        player,
+      ),
+    );
+  }
+}
+
 function collectIssues(play: Play, issues: Issue[]): void {
   const knownPlayers = new Set<string>(play.players.map((p) => p.id));
   // How long the play is, as the timeline reads it: its last keyframe, or the length the system
@@ -127,12 +219,15 @@ function collectIssues(play: Play, issues: Issue[]): void {
     0,
     floor,
     ...play.branches.flatMap((b) =>
-      Object.values(b.tracks).flatMap((track) => track.map((k) => k.t)),
+      Object.values(b.tracks).flatMap((track) => (track ?? []).map((k) => k.t)),
     ),
   );
 
   for (const id of duplicates(play.players.map((p) => p.id))) {
     issues.push(issue('duplicate-id', `duplicate player id ${id}`, id));
+  }
+  for (const id of duplicates(ballsOf(play).map((b) => b.id))) {
+    issues.push(issue('duplicate-id', `duplicate ball id ${id}`, id));
   }
   for (const id of duplicates(play.branches.map((b) => b.id))) {
     issues.push(issue('duplicate-id', `duplicate branch id ${id}`, id));
@@ -148,6 +243,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
     issues.push(issue('unknown-root-branch', `root branch ${play.rootBranchId} not found`));
   }
   const branchIds = new Set<string>(play.branches.map((b) => b.id));
+  const knownBalls = new Set<string>(ballsOf(play).map((b) => b.id));
 
   for (const branch of play.branches) {
     const isRoot = branch.id === play.rootBranchId;
@@ -218,8 +314,19 @@ function collectIssues(play: Play, issues: Issue[]): void {
     });
 
     for (const [entity, keyframes] of Object.entries(branch.tracks)) {
-      checkKeyframes(entity, keyframes, knownPlayers, branch.id, fork, issues);
+      if (!knownPlayers.has(entity) && !knownBalls.has(entity)) {
+        issues.push(
+          issue(
+            'unknown-entity-track',
+            `track ${entity} is neither a player nor a ball`,
+            branch.id,
+          ),
+        );
+      }
+      checkKeyframes(entity, keyframes ?? [], knownPlayers, branch.id, fork, issues);
     }
+
+    checkOneBallPerPlayer(play, branch.id, issues);
   }
 }
 

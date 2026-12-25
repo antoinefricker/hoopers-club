@@ -1,6 +1,6 @@
 # Plays
 
-Reference for the plays module (plans 023, 024 and 025): animated basketball plays, called « systèmes de jeu » in the interface, that coaches draw in the administration and show on pages and posts. The domain code is in `packages/core/src/plays/`, the screens in `apps/pwa/app/features/plays/`, the public block in `packages/core/src/layouts/blocks/play.ts` and `apps/pwa/app/features/layouts/blocks/`.
+Reference for the plays module (plans 023, 024, 025 and 026): animated basketball plays, called « systèmes de jeu » in the interface, that coaches draw in the administration and show on pages and posts. The domain code is in `packages/core/src/plays/`, the screens in `apps/pwa/app/features/plays/`, the public block in `packages/core/src/layouts/blocks/play.ts` and `apps/pwa/app/features/layouts/blocks/`.
 
 The engine and the editor come from [phoopers](https://github.com/antoinefricker/phoopers), a standalone app, without its accounts, its Supabase storage and its English interface. Its code was ported, not depended on.
 
@@ -8,12 +8,31 @@ The engine and the editor come from [phoopers](https://github.com/antoinefricker
 
 A play is one document, stored as JSON in `plays.data`, plus the columns that decide who sees it.
 
-- **The document** (`Play`, `engine/types.ts`): a court (`fiba` or `nba`), an extent (the whole floor or one half), the players (attack and defence, numbered), and a tree of **branches**. The root branch is the main play; a child branch is a variant that forks from a **step** of its parent. A branch holds the **tracks** (the keyframes of each player and of the ball, with their time and position), the **steps** (named moments, « Écran haut », « Passe d'entrée ») and the **screens** (a player blocking for another during a time window).
-- **Between two keyframes** a player runs, or dribbles, along a curve; the ball is either held by a player or free, and a pass or a shot is the ball going from one to the other. The engine (`engine/`, pure TypeScript with no server import) evaluates the document at any time: `stateAt`, `ballStateAt`, `spanKindAt`, `duration`. The server and the browser use the same code.
+- **The document** (`Play`, `engine/types.ts`): a court (`fiba` or `nba`), an extent (the whole floor or one half), the players (attack and defence, numbered), the balls, and a tree of **branches**. The root branch is the main play; a child branch is a variant that forks from a **step** of its parent. A branch holds the **tracks** (the keyframes of each player and of each ball, with their time and position), the **steps** (named moments, « Écran haut », « Passe d'entrée ») and the **screens** (a player blocking for another during a time window).
+- **Between two keyframes** a player runs, or dribbles, along a curve; each ball is either held by a player or free, and a pass or a shot is a ball going from one to the other. The engine (`engine/`, pure TypeScript with no server import) evaluates the document at any time: `stateAt` (`players` and `balls`), `ballStateAt(timeline, ballId, t)`, `holderAt`, `spanKindAt`, `duration`. The server and the browser use the same code.
 - **The title of the row is the name of the document**, and the id of the row is its id. The server rewrites both on every save (`normalizeDocument`), so a copy of the document never disagrees with its row. `court` and `extent` are copied out of the document into columns for filtering.
 - **Issues.** `validatePlay` reports what is wrong with a document (a missing keyframe, a screen without a screener, a non-finite number). A play with issues can be saved as a draft, so a half-drawn play is never lost, but it cannot be published (`document_has_issues`). The editor lists the issues in a popover.
 
 The sample `horns` (`packages/core/src/plays/samples/horns.ts`) is a complete play with a variant, used by the tests and the demo.
+
+## The balls
+
+A play holds any number of balls, up to 12 (`MAX_BALLS`). A ball is an entity like a player: it has its own track in every branch, its own row in the timeline, and it is held by at most one player at a time. The code is in `engine/ball.ts` (the engine) and `features/plays/editor/mutations/` (`balls.ts`, `keyframes.ts`).
+
+- **The document.** `Play.balls?: Ball[]`, with `Ball = { id, number, label? }`, lists the balls. It is optional: a play stored before it existed has none, and `ballsOf(play)` reads that as the one ball it always had, `[{ id: 'ball', number: 1 }]`. `ballsOf` takes `balls: []` at its word: no ball at all. `Play.rowOrder?: EntityId[]` is the display order of the timeline, balls and players in one list. `rowOrderOf(play)` reads it by dropping unknown ids and appending the missing ones (the balls first, then the players in `players` order, which is the order of a play without `rowOrder`). `players` keeps the order of the roster, which `rowOrder` does not touch. Both fields are optional JSON, so there is no migration and `PLAY_SCHEMA_VERSION` stays `1`.
+- **Ids and numbers.** The first ball keeps the id `ball`, so every stored play, fork and the sample read unchanged; the ones added later are `ball-<uuid>` (`isBallId`). The number belongs to the ball: it does not change when rows are reordered or another ball is removed, and the next ball gets the highest number plus one. A row is called « Ballon », « Ballon 2 » and so on (`ballLabel`), or by its `label` once renamed.
+- **One ball per player.** `validatePlay` reports `player-holds-several-balls` when two balls are held by the same player over an interval of positive length, on any branch as it plays out (a ball kept after its last keyframe counts as held to the end of the play). Two balls meeting at one instant, a swap pass, is not a breach. Like the other issues, it lets a draft be saved and blocks publishing. `unknown-entity-track` reports a track that belongs to neither a player nor a ball of the list, and a repeated ball id is a `duplicate-id`. The messages are English for now (see the backlog); the editor shows the problems in the popover.
+- **Dropping a ball on a player means they hold it** until a pass, a shot or another drop, which a single `{ attachedTo }` keyframe cannot say (the ball is held between two keyframes naming the same player). `holdBall` writes the drop and closes the hold on both sides, with a flight of `PASS_LEAD` (0.5 s):
+  1. The previous holder of the ball (or the place it lay) keeps it until `PASS_LEAD` before the drop, then it flies for that long to the new holder.
+  2. The new holder keeps it until `PASS_LEAD` before the next keyframe of that ball, when that one is not theirs, so the hold lasts until the next pass or shot starts.
+  3. A release (a shot, or a loose ball) follows rule 1 only, and only when a player held the ball before.
+  4. A gap shorter than `PASS_LEAD` puts the closing keyframe halfway, so it never lands on a used time. Nothing is written in the span a variant inherits, nor before its fork.
+
+  A drop that would make a player hold two balls, the extension of rule 2 included, is refused on the court with « Ce joueur tient déjà un ballon. ».
+
+- **Adding a ball.** The « + » menu of the transport has « Ajouter un ballon » (`addBall`), disabled with a tooltip at 12 balls. The new ball gets a loose keyframe at t=0 on the root branch, clear of what already stands at the centre, and its row goes first. A ball is a play-level thing: a variant edits a ball's track but cannot add a ball.
+- **Rows.** A ball row has a drag handle, an eye and a menu (« Renommer … », « Supprimer … »), like a player row, and is moved with `moveRow`. Removing a ball (`removeBall`, after a confirmation) drops its track from every variant and its place in `rowOrder`; any ball can go, the first included, and a play may end with none. Removing a player releases every ball they held, at the place they were, on every branch.
+- **On the court.** A ball is orange. From the second one it wears a small orange number badge at its upper right; the first has none, and neither has the row icon, so a play with one ball looks as it always did. A ball's drag target reads « Déplacer le ballon » (« … ballon 2 » for a numbered one), selecting a ball selects its row and the reverse, and hiding a row hides that ball and its paths only.
 
 ## Data model
 
@@ -66,8 +85,8 @@ Under **Systèmes de jeu** in the administration, for `editor` and above:
 The **drawing** is the « Dessin » section of the form (`features/plays/editor/`). The names of its parts (keyframe, step, screen bar, variant…) are fixed in the [glossary](plays-glossary.md). The editor state lives in the browser (`EditorContextProvider`); the form posts the drawing as a hidden `data` field, so the save is the ordinary save of the form and a play is never half saved.
 
 - **Mode lecture / Mode édition** (Alt+Shift+E). Reading shows the court with its transport; editing adds the timeline and the tools.
-- **The timeline** has one row for the ball and one for each player: drag a keyframe to move it in time, click the court at the playhead to add a position, drag a token to move it. The step ruler holds the steps; a step can be renamed, moved and removed. A screen is placed from a selected player.
-- **Players** are added from the « + » menu of the transport (« Ajouter un attaquant », « Ajouter un défenseur »), renamed from the row menu and removed there.
+- **The timeline** has one row for each ball and one for each player, in the order of `rowOrder`, and any row can be dragged: drag a keyframe to move it in time, click the court at the playhead to add a position, drag a token to move it. The step ruler holds the steps; a step can be renamed, moved and removed. A screen is placed from a selected player.
+- **Players and balls** are added from the « + » menu of the transport (« Ajouter un attaquant », « Ajouter un défenseur », « Ajouter un ballon »), renamed from the row menu and removed there.
 - **Variantes.** « Bifurquer » creates a variant from the step being watched; the list of variants switches the one on the court.
 - **Nouveau dessin** replaces the drawing with an empty one of a chosen court and lineup (empty, 3 against 3 or 5 against 5), and **Vider** empties the court and keeps the play. Both ask before erasing.
 - **Keyboard.** Alt+Shift+E switches the mode, Delete removes the selected keyframe, Space plays and pauses. Saving is the button of the form; Alt+Shift+S is defined but not wired (see the backlog).

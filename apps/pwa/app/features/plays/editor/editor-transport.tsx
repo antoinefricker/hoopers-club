@@ -1,3 +1,4 @@
+import { ballsOf, MAX_BALLS } from '@hoopers-club/core/plays/engine/index';
 import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -8,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 
 import { PlaybackTransport } from '../view/playback-transport';
 import { GUTTER_WIDTH, snapToGrid } from '../view/transport-math';
@@ -23,7 +25,8 @@ const THUMB_OVERHANG_PX = 8;
  * same scaled, scrolling axis as the ruler and the tracks below it.
  */
 export function EditorTransport() {
-  const { addStep, addPlayer } = useEditorContext();
+  const { play, addStep, addPlayer, addBall } = useEditorContext();
+  const ballsFull = ballsOf(play).length >= MAX_BALLS;
   const { branchId, currentTimeRef, timeline } = usePlaybackContext();
 
   const add: ReactNode = (
@@ -53,6 +56,27 @@ export function EditorTransport() {
         <DropdownMenuItem onSelect={() => addPlayer('defense')}>
           Ajouter un défenseur
         </DropdownMenuItem>
+        {ballsFull ? (
+          // Not `disabled`: a disabled item takes no pointer and no focus, so the tooltip that
+          // says why could never open. It stays reachable and does nothing, like the disabled
+          // delete button of the lists.
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuItem
+                  aria-disabled="true"
+                  className="cursor-not-allowed opacity-50"
+                  onSelect={(event) => event.preventDefault()}
+                >
+                  Ajouter un ballon
+                </DropdownMenuItem>
+              </TooltipTrigger>
+              <TooltipContent>Un système compte au plus 12 ballons.</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        ) : (
+          <DropdownMenuItem onSelect={() => addBall()}>Ajouter un ballon</DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

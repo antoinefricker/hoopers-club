@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import { fixturePlay, P1, P2, ROOT, STEP_ENTRY, SWITCH } from './__fixtures__/play';
-import type { Branch, BranchId, IssueCode, Keyframe, Play, PlayerId, StepId } from './index';
+import type {
+  BallId,
+  Branch,
+  BranchId,
+  EntityId,
+  IssueCode,
+  Keyframe,
+  Play,
+  PlayerId,
+  StepId,
+} from './index';
 import { ballStateAt, resolveBranch, spanKindAt, stateAt, validatePlay } from './index';
 import { distance } from './vec2';
 
@@ -12,7 +22,7 @@ function withBranch(branchId: BranchId, mutate: (branch: Branch) => Branch): Pla
   };
 }
 
-const withRootTrack = (entity: PlayerId | 'ball', keyframes: Keyframe[]): Play =>
+const withRootTrack = (entity: EntityId, keyframes: Keyframe[]): Play =>
   withBranch(ROOT, (b) => ({ ...b, tracks: { ...b.tracks, [entity]: keyframes } }));
 
 describe('acceptance', () => {
@@ -23,8 +33,8 @@ describe('acceptance', () => {
         const state = stateAt(timeline, t);
         expect(Number.isFinite(state.players[P1]?.position.x)).toBe(true);
         expect(Number.isFinite(state.players[P1]?.position.y)).toBe(true);
-        expect(Number.isFinite(state.ball.position.x)).toBe(true);
-        expect(Number.isFinite(state.ball.position.y)).toBe(true);
+        expect(Number.isFinite(state.balls.ball.position.x)).toBe(true);
+        expect(Number.isFinite(state.balls.ball.position.y)).toBe(true);
       }
     }
   });
@@ -66,11 +76,11 @@ describe('acceptance', () => {
 
     expect(spanKindAt(timeline, P1, 0.5)).toBe('dribble');
     expect(spanKindAt(timeline, P2, 0.5)).toBe('move');
-    expect(ballStateAt(timeline, 1.5)).toBe('inFlight');
-    expect(ballStateAt(timeline, 3)).toBe('held');
+    expect(ballStateAt(timeline, 'ball', 1.5)).toBe('inFlight');
+    expect(ballStateAt(timeline, 'ball', 3)).toBe('held');
     // A pass is told from a shot by its arrival: it ends attached to a teammate.
-    expect(stateAt(timeline, 1.5).ball.attachedTo).toBeNull();
-    expect(stateAt(timeline, 2).ball.attachedTo).toBe(P2);
+    expect(stateAt(timeline, 1.5).balls.ball.attachedTo).toBeNull();
+    expect(stateAt(timeline, 2).balls.ball.attachedTo).toBe(P2);
   });
 
   it('4. distinguishes a shot: a held ball released to a free position', () => {
@@ -81,10 +91,10 @@ describe('acceptance', () => {
     ]);
     const timeline = resolveBranch(play, ROOT);
 
-    expect(ballStateAt(timeline, 1)).toBe('held');
-    expect(ballStateAt(timeline, 2.5)).toBe('inFlight');
-    expect(stateAt(timeline, 3).ball.attachedTo).toBeNull();
-    expect(stateAt(timeline, 3).ball.position).toEqual({ x: 14, y: 7.5 });
+    expect(ballStateAt(timeline, 'ball', 1)).toBe('held');
+    expect(ballStateAt(timeline, 'ball', 2.5)).toBe('inFlight');
+    expect(stateAt(timeline, 3).balls.ball.attachedTo).toBeNull();
+    expect(stateAt(timeline, 3).balls.ball.position).toEqual({ x: 14, y: 7.5 });
   });
 
   it('5. replays the ancestor opening then diverges without a discontinuity', () => {
@@ -123,6 +133,16 @@ describe('acceptance', () => {
       'player-keyframe-has-attachment': withRootTrack(P1, [
         { t: 0, position: { x: 1, y: 1 }, attachedTo: P2 },
       ]),
+      'unknown-entity-track': withRootTrack('ghost' as PlayerId, [
+        { t: 0, position: { x: 1, y: 1 } },
+      ]),
+      'player-holds-several-balls': {
+        ...withRootTrack('ball-2' as BallId, [{ t: 0, attachedTo: P1 }]),
+        balls: [
+          { id: 'ball', number: 1 },
+          { id: 'ball-2', number: 2 },
+        ],
+      },
       'keyframe-times-not-monotonic': withRootTrack(P1, [
         { t: 2, position: { x: 1, y: 1 } },
         { t: 1, position: { x: 2, y: 2 } },

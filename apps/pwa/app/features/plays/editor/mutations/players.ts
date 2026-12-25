@@ -1,5 +1,5 @@
 import type { Branch, Play, Player, PlayerId, Vec2 } from '@hoopers-club/core/plays/engine/index';
-import { resolveBranch, stateAt } from '@hoopers-club/core/plays/engine/index';
+import { ballsOf, resolveBranch, stateAt } from '@hoopers-club/core/plays/engine/index';
 
 import { displayedCentre, freeSpot, PLAYER_CLEARANCE } from '../bounds';
 
@@ -80,7 +80,8 @@ export function addPlayer(play: Play, team: 'offense' | 'defense', id: PlayerId)
 }
 
 /**
- * Removes a player, their tracks, the screens naming them, and their hold on the ball.
+ * Removes a player, their tracks, their row, the screens naming them, and their hold on every
+ * ball.
  *
  * A ball keyframe attached to them is turned into one at the position they occupied at that
  * instant, resolved from the play as it stands BEFORE the removal. It used to be left alone,
@@ -98,26 +99,31 @@ export function removePlayer(play: Play, playerId: PlayerId): Play {
   return {
     ...play,
     players: play.players.filter((p) => p.id !== playerId),
+    ...(play.rowOrder === undefined
+      ? {}
+      : { rowOrder: play.rowOrder.filter((id) => id !== playerId) }),
     branches: play.branches.map((branch) => {
-      const kept = Object.fromEntries(
-        Object.entries(branch.tracks).filter(([key]) => key !== playerId),
-      );
+      const tracks = { ...branch.tracks };
+      delete tracks[playerId];
       // Resolved per branch: a child inherits the player's track from its ancestors, so where
       // they were at a given instant is a question only the resolved branch can answer.
       const timeline = resolveBranch(play, branch.id);
-      const ball = (branch.tracks.ball ?? []).flatMap((keyframe) => {
-        if (keyframe.attachedTo !== playerId) return [keyframe];
-        const position = stateAt(timeline, keyframe.t).players[playerId]?.position;
-        // No position to release it at — the player had no keyframe anywhere on this branch's
-        // chain. Nothing can be invented, so the hold goes with them.
-        if (position === undefined) return [];
+      for (const { id } of ballsOf(play)) {
+        const track = branch.tracks[id];
+        // A ball this branch never moves keeps having no track of its own.
+        if (track === undefined) continue;
+        tracks[id] = track.flatMap((keyframe) => {
+          if (keyframe.attachedTo !== playerId) return [keyframe];
+          const position = stateAt(timeline, keyframe.t).players[playerId]?.position;
+          // No position to release it at — the player had no keyframe anywhere on this branch's
+          // chain. Nothing can be invented, so the hold goes with them.
+          if (position === undefined) return [];
 
-        const { attachedTo: _attachedTo, ...rest } = keyframe;
+          const { attachedTo: _attachedTo, ...rest } = keyframe;
 
-        return [{ ...rest, position }];
-      });
-      // Rebuilding through fromEntries loses the required 'ball' key, so it is restated.
-      const tracks = { ...kept, ball };
+          return [{ ...rest, position }];
+        });
+      }
 
       return {
         ...branch,
@@ -128,29 +134,4 @@ export function removePlayer(play: Play, playerId: PlayerId): Play {
       };
     }),
   };
-}
-
-/**
- * Moves a player to another place in the roster.
- *
- * The roster's order is the order of the timeline's rows, so this is what a drag between rows
- * writes. Nothing else reads it: a player's tracks, screens and keyframes are keyed by id, so
- * reordering moves rows and touches no play data.
- *
- * `toIndex` is clamped rather than refused: the caller is a drag, and a drop past the last row
- * is something a hand does.
- */
-export function movePlayer(play: Play, playerId: PlayerId, toIndex: number): Play {
-  const from = play.players.findIndex((p) => p.id === playerId);
-  if (from === -1) return play;
-
-  const to = Math.min(Math.max(Math.trunc(toIndex), 0), play.players.length - 1);
-  if (to === from) return play;
-
-  const players = [...play.players];
-  const [moved] = players.splice(from, 1);
-  if (moved === undefined) return play;
-  players.splice(to, 0, moved);
-
-  return { ...play, players };
 }

@@ -105,10 +105,46 @@ export function PlayerSymbolBadge({
   );
 }
 
+const BALL_FILL = '#fd7e14';
+
+// The number badge of a ball after the first: a small disc in the ball's orange, rimmed and
+// lettered in white like a player token, sitting on the ball's upper right so the ball itself
+// stays a plain disc and the badge reads as a tag on it. A real ball is too small to carry a
+// legible number inside it.
+const BALL_BADGE_RADIUS = 0.17;
+const BALL_BADGE_OFFSET = BALL_RADIUS * 0.9;
+
 // Centred on the origin, in court metres, like PlayerSymbol: a plain disc with the same white
-// rim the player tokens carry, which is what separates it from the floor.
-export function BallSymbol({ r = BALL_RADIUS }: { r?: number }) {
-  return <circle r={r} fill="#fd7e14" stroke="#ffffff" strokeWidth={TOKEN_RIM} />;
+// rim the player tokens carry, which is what separates it from the floor. A ball numbered past 1
+// carries its number in a badge; the first ball has none, so a play with one ball looks as it
+// always did.
+export function BallSymbol({ r = BALL_RADIUS, number }: { r?: number; number?: number }) {
+  return (
+    <>
+      <circle r={r} fill={BALL_FILL} stroke="#ffffff" strokeWidth={TOKEN_RIM} />
+      {number !== undefined && number > 1 && (
+        <g
+          data-testid="ball-badge"
+          transform={`translate(${BALL_BADGE_OFFSET} ${-BALL_BADGE_OFFSET})`}
+        >
+          <circle
+            r={BALL_BADGE_RADIUS}
+            fill={BALL_FILL}
+            stroke="#ffffff"
+            strokeWidth={TOKEN_RIM / 2}
+          />
+          <text
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize={number > 9 ? 0.17 : 0.22}
+            fill="#ffffff"
+          >
+            {number}
+          </text>
+        </g>
+      )}
+    </>
+  );
 }
 
 // The ball has no number, so it is its own badge rather than a case inside PlayerSymbol.

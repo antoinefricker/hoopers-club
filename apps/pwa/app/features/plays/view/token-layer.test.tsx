@@ -12,6 +12,7 @@ import { act, render, screen } from '@testing-library/react';
 import { Profiler, useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { B2, B3, threeBalls, withBalls } from '../editor/test-utils/several-balls';
 import { PlaybackContextProvider } from './playback-context-provider';
 import { HELD_BALL_OFFSET } from './player-symbol';
 import { TokenLayer } from './token-layer';
@@ -77,9 +78,9 @@ function expectTokensAt(container: HTMLElement, timeline: typeof rootTimeline, t
   // A held ball is drawn down-right of its carrier so the token does not swallow it. The offset
   // is scaled by the carry rather than switched on `attachedTo`, so it survives a release and a
   // catch without a jump, and is spent by the time a shot reaches a point on the court.
-  const held = HELD_BALL_OFFSET * ballCarryAt(timeline, t);
-  expect(ball.x).toBeCloseTo(state.ball.position.x + held, 5);
-  expect(ball.y).toBeCloseTo(state.ball.position.y + held, 5);
+  const held = HELD_BALL_OFFSET * ballCarryAt(timeline, 'ball', t);
+  expect(ball.x).toBeCloseTo(state.balls.ball.position.x + held, 5);
+  expect(ball.y).toBeCloseTo(state.balls.ball.position.y + held, 5);
 }
 
 afterEach(() => {
@@ -120,8 +121,8 @@ describe('TokenLayer', () => {
     const { container } = renderTokens();
     const ball = positionOf(container.querySelector('[data-testid="ball-token"]'));
 
-    const sampled = stateAt(rootTimeline, 0).ball;
-    const held = HELD_BALL_OFFSET * ballCarryAt(rootTimeline, 0);
+    const sampled = stateAt(rootTimeline, 0).balls.ball;
+    const held = HELD_BALL_OFFSET * ballCarryAt(rootTimeline, 'ball', 0);
     expect(ball.x).toBeCloseTo(sampled.position.x + held, 5);
     expect(ball.y).toBeCloseTo(sampled.position.y + held, 5);
     expect(ball.x !== 0 || ball.y !== 0).toBe(true);
@@ -146,8 +147,8 @@ describe('TokenLayer', () => {
       const drawn = Math.hypot(after.x - before.x, after.y - before.y);
 
       // What the ball itself covers over the same two frames, offset aside.
-      const sampledBefore = stateAt(rootTimeline, instant - frame).ball.position;
-      const sampledAfter = stateAt(rootTimeline, instant + frame).ball.position;
+      const sampledBefore = stateAt(rootTimeline, instant - frame).balls.ball.position;
+      const sampledAfter = stateAt(rootTimeline, instant + frame).balls.ball.position;
       const travelled = Math.hypot(
         sampledAfter.x - sampledBefore.x,
         sampledAfter.y - sampledBefore.y,
@@ -254,7 +255,7 @@ describe('TokenLayer', () => {
       const timeline = resolveBranch(noBall, noBall.rootBranchId);
 
       expect(timeline.anchors['ball'] ?? []).toHaveLength(0);
-      expect(stateAt(timeline, 0).ball.position).toEqual({ x: 0, y: 0 });
+      expect(stateAt(timeline, 0).balls.ball.position).toEqual({ x: 0, y: 0 });
     });
 
     it('draws no ball token, so there is no phantom ball at the court corner', () => {
@@ -346,5 +347,92 @@ describe('team symbols', () => {
 
     // The X sat under the label, so the label was pushed up by dy. A circle holds it.
     expect(tokenFor(container, defense.id)?.querySelector('text')?.getAttribute('dy')).toBe('0');
+  });
+});
+
+describe('several balls', () => {
+  const timeline = resolveBranch(threeBalls, threeBalls.rootBranchId);
+  const ballToken = (container: HTMLElement, id: string) =>
+    container.querySelector(`[data-testid="ball-token"][data-token-of="${id}"]`);
+
+  const expectBallsAt = (container: HTMLElement, t: number) => {
+    const state = stateAt(timeline, t);
+    for (const { id } of timeline.balls) {
+      const sampled = state.balls[id]?.position;
+      if (sampled === undefined) throw new Error(`no state for ${id}`);
+      // Each ball is offset by its own carry: one held, one loose, side by side.
+      const held = HELD_BALL_OFFSET * ballCarryAt(timeline, id, t);
+      const drawn = positionOf(ballToken(container, id));
+      expect(drawn.x).toBeCloseTo(sampled.x + held, 5);
+      expect(drawn.y).toBeCloseTo(sampled.y + held, 5);
+    }
+  };
+
+  it('draws one token per ball, each where the sampler puts it', () => {
+    const { container } = renderTokens(threeBalls);
+
+    const drawn = [...container.querySelectorAll('[data-testid="ball-token"]')].map((node) =>
+      node.getAttribute('data-token-of'),
+    );
+    expect(drawn).toEqual(['ball', B2, B3]);
+    expectBallsAt(container, 0);
+    // B3 is in P2's hands at 0, B2 lies loose: only one of them is offset.
+    expect(ballCarryAt(timeline, B3, 0)).toBe(1);
+    expect(ballCarryAt(timeline, B2, 0)).toBe(0);
+  });
+
+  it('moves every ball with the clock', () => {
+    const { container } = renderTokens(threeBalls);
+
+    act(() => controls().seek(1.25));
+
+    expectBallsAt(container, 1.25);
+  });
+
+  it('tells the balls apart by a number badge, and leaves the first ball bare', () => {
+    // A play with one ball looks as it always did: the badge starts at 2.
+    const { container } = renderTokens(threeBalls);
+
+    expect(ballToken(container, 'ball')?.querySelector('[data-testid="ball-badge"]')).toBeNull();
+    expect(ballToken(container, B2)?.querySelector('[data-testid="ball-badge"]')).toHaveTextContent(
+      '2',
+    );
+    expect(ballToken(container, B3)?.querySelector('[data-testid="ball-badge"]')).toHaveTextContent(
+      '3',
+    );
+  });
+
+  it('draws a ball by its own number, not by its place in the list', () => {
+    const renumbered: Play = {
+      ...threeBalls,
+      balls: [
+        { id: B3, number: 7 },
+        { id: 'ball', number: 1 },
+      ],
+    };
+    const { container } = renderTokens(renumbered);
+
+    expect(ballToken(container, B3)?.querySelector('[data-testid="ball-badge"]')).toHaveTextContent(
+      '7',
+    );
+    // Not listed in `balls`: its track is left out, so it is not drawn.
+    expect(ballToken(container, B2)).toBeNull();
+  });
+
+  it('draws a play whose first ball was removed, and a play with no ball at all', () => {
+    const withoutFirst = withBalls({ [B2]: [{ t: 0, position: { x: 20, y: 4 } }] });
+    const { container, unmount } = renderTokens(withoutFirst);
+
+    expect(ballToken(container, B2)).not.toBeNull();
+    expect(ballToken(container, 'ball')).toBeNull();
+    expect(positionOf(ballToken(container, B2))).toEqual({ x: 20, y: 4 });
+    unmount();
+
+    // A stray `ball` track stays in the branch: the empty list still means no ball.
+    const none: Play = { ...threeBalls, balls: [] };
+    const rendered = renderTokens(none);
+    expect(rendered.container.querySelector('[data-testid="ball-token"]')).toBeNull();
+    act(() => controls().seek(2));
+    expect(rendered.container.querySelector('[data-testid="ball-token"]')).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import type {
+  BallId,
   BranchId,
   EntityId,
   Issue,
@@ -35,14 +36,24 @@ export interface EditorContextValue {
   /** The system's own name, as saved. Trimmed; a name of nothing but spaces changes nothing. */
   renamePlay: (name: string) => void;
   addPlayer: (team: 'offense' | 'defense') => void;
+  /** One more ball, numbered after the others, its row first. Does nothing at `MAX_BALLS`. */
+  addBall: () => void;
   removePlayer: (playerId: PlayerId) => void;
   /** The coach's own name for a player. An empty one takes the name back rather than storing it. */
   renamePlayer: (playerId: PlayerId, label: string) => void;
-  /** Where a player sits in the roster, which is the order of the timeline's rows. */
-  movePlayer: (playerId: PlayerId, toIndex: number) => void;
+  /** Removes a ball, its track on every branch and its row. */
+  removeBall: (ballId: BallId) => void;
+  /** The coach's own name for a ball. An empty one takes the name back, as for a player. */
+  renameBall: (ballId: BallId, label: string) => void;
+  /**
+   * Moves a row of the timeline, a ball or a player, to `toIndex` in the row order. A player
+   * moved this way moves in the roster too.
+   */
+  moveRow: (entityId: EntityId, toIndex: number) => void;
   setKeyframe: (branchId: BranchId, entityId: EntityId, t: number, position: Vec2) => void;
-  attachBall: (branchId: BranchId, t: number, playerId: PlayerId) => void;
-  releaseBall: (branchId: BranchId, t: number, position: Vec2) => void;
+  /** A drop of a ball on a player: they hold it until the next pass, shot or drop. */
+  holdBall: (branchId: BranchId, ballId: BallId, t: number, playerId: PlayerId) => void;
+  releaseBall: (branchId: BranchId, ballId: BallId, t: number, position: Vec2) => void;
   moveKeyframe: (branchId: BranchId, entityId: EntityId, fromT: number, toT: number) => void;
   removeKeyframe: (branchId: BranchId, entityId: EntityId, t: number) => void;
   addStep: (branchId: BranchId, t: number, name: string) => void;

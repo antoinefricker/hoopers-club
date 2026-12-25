@@ -20,16 +20,13 @@ const handleFor = (entityId: string) =>
   });
 
 describe('reordering rows', () => {
-  it("gives every player's row a handle, and the ball none", () => {
+  it("gives every row a handle, the ball's included", () => {
     renderEditor(fixturePlay, <Timeline />);
 
     expect(handleFor(P1)).toBeInTheDocument();
     expect(handleFor(P2)).toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('timeline-row-ball')).queryByRole('button', {
-        name: /^Réordonner/,
-      }),
-    ).not.toBeInTheDocument();
+    // A ball is a row like any other: the coach puts it where it reads best.
+    expect(handleFor('ball')).toHaveAccessibleName('Réordonner Ballon');
   });
 
   it('names the player its handle would move', () => {
@@ -39,7 +36,7 @@ describe('reordering rows', () => {
     expect(handleFor(P1)).toHaveAccessibleName('Réordonner Attaque 1');
   });
 
-  it('keeps the ball at the head of the list', () => {
+  it('puts the ball at the head of the list by default', () => {
     renderEditor(fixturePlay, <Timeline />);
 
     expect(rowOrder()[0]).toBe('ball');
@@ -62,17 +59,17 @@ describe('reordering rows', () => {
     expect(order()).toEqual([P1, P2]);
   });
 
-  it('never lets a player past the ball', async () => {
-    // The ball is not sortable, so the first player cannot be moved above it.
-    renderEditor(fixturePlay, <Timeline />);
+  it('follows the stored row order, and keeps it when a drag is abandoned', async () => {
+    renderEditor({ ...fixturePlay, rowOrder: [P1, 'ball', P2] }, <Timeline />);
     const user = userEvent.setup();
+    expect(rowOrder()).toEqual([P1, 'ball', P2]);
 
-    handleFor(P1).focus();
+    handleFor('ball').focus();
     await user.keyboard('{ }');
-    await user.keyboard('{ArrowUp}');
-    await user.keyboard('{ }');
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{Escape}');
 
-    expect(rowOrder()[0]).toBe('ball');
-    expect(order()).toEqual([P1, P2]);
+    expect(readProbe().play.rowOrder).toEqual([P1, 'ball', P2]);
+    expect(rowOrder()).toEqual([P1, 'ball', P2]);
   });
 });

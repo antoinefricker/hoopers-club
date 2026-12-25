@@ -1,4 +1,5 @@
 import type {
+  Ball,
   Branch,
   BranchId,
   CourtExtent,
@@ -9,8 +10,9 @@ import type {
   PlayId,
   Vec2,
 } from '@hoopers-club/core/plays/engine/index';
-import { extentOf } from '@hoopers-club/core/plays/engine/index';
+import { ballsOf, extentOf } from '@hoopers-club/core/plays/engine/index';
 
+import type { CourtChoice } from '../bounds';
 import { displayedCentre, freeSpot } from '../bounds';
 import type { LineupKind } from '../lineups';
 import { LINEUPS } from '../lineups';
@@ -23,6 +25,17 @@ import { LINEUPS } from '../lineups';
  * distance at which a token's reach starts covering the ball.
  */
 export const BALL_CLEARANCE = 0.7;
+
+/**
+ * Where a new ball lies: loose rather than held, because the coach decides who has it, and in
+ * the middle of what is on screen, because that is where the eye lands — stepped aside when a
+ * token already stands there, which half-court three-on-three does exactly.
+ */
+export const looseBallSpot = (choice: CourtChoice, taken: readonly Vec2[]): Vec2 =>
+  freeSpot(choice, displayedCentre(choice), taken, BALL_CLEARANCE);
+
+/** The one ball of a new play, listed so that the play states its balls rather than implying them. */
+const FIRST_BALL: Ball = { id: 'ball', number: 1 };
 
 export interface CreatePlayOptions {
   name: string;
@@ -42,30 +55,24 @@ export interface CreatePlayIds {
 }
 
 /**
- * The ball at rest at t=0. Loose rather than held, because the coach decides who has it, and in
- * the middle of what is on screen, because that is where the eye lands — stepped aside when a
- * player already stands there, which half-court three-on-three does exactly.
- */
-function looseBall(
-  choice: { court: Play['court']; extent: CourtExtent },
-  placed: Vec2[],
-): Keyframe {
-  return { t: 0, position: freeSpot(choice, displayedCentre(choice), placed, BALL_CLEARANCE) };
-}
-
-/**
  * The play with a ball on its court. A document that starts empty has no ball keyframe, and the
  * ball is drawn, and can be picked up, only once its track has one: without it there is nothing
  * on the court to drag.
  *
  * Only the root branch is given one: a variant reads the ball from the branch it forks from.
+ * Nothing is added when the play no longer lists the first ball (the coach removed it), or the
+ * track would name a ball the play does not have.
  */
 export function ensureBall(play: Play): Play {
   const root = play.branches.find((branch) => branch.id === play.rootBranchId);
   if (root === undefined || (root.tracks.ball?.length ?? 0) > 0) return play;
+  if (!ballsOf(play).some((ball) => ball.id === 'ball')) return play;
 
   const placed = play.players.flatMap((player) => root.tracks[player.id]?.[0]?.position ?? []);
-  const ball = looseBall({ court: play.court, extent: extentOf(play) }, placed);
+  const ball: Keyframe = {
+    t: 0,
+    position: looseBallSpot({ court: play.court, extent: extentOf(play) }, placed),
+  };
 
   return {
     ...play,
@@ -98,12 +105,8 @@ export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play
     });
   }
 
-  tracks.ball = [
-    looseBall(
-      { court, extent },
-      players.flatMap((p) => tracks[p.id]?.[0]?.position ?? []),
-    ),
-  ];
+  const placed = players.flatMap((player) => tracks[player.id]?.[0]?.position ?? []);
+  tracks.ball = [{ t: 0, position: looseBallSpot({ court, extent }, placed) }];
 
   const root: Branch = {
     id: ids.rootBranchId,
@@ -122,6 +125,7 @@ export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play
     extent,
     duration,
     players,
+    balls: [{ ...FIRST_BALL }],
     rootBranchId: ids.rootBranchId,
     branches: [root],
   };
@@ -138,7 +142,8 @@ export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play
  * The root branch keeps its id as well, so a playback context pointing at it survives the clear;
  * a caller watching a variant has to select the root itself, as deleting a branch already does.
  * Every variant goes with the players, not only the ones forked from the root: a branch forks at
- * a step, and there are no steps left for one to fork at.
+ * a step, and there are no steps left for one to fork at. So does every ball but the first, and
+ * the row order, which would only name what is gone.
  */
 export function clearPlay(play: Play): Play {
   const empty = createPlay(
@@ -148,5 +153,7 @@ export function clearPlay(play: Play): Play {
     { playId: play.id, rootBranchId: play.rootBranchId, offense: [], defense: [] },
   );
 
-  return { ...play, players: empty.players, branches: empty.branches };
+  const { rowOrder: _rowOrder, ...kept } = play;
+
+  return { ...kept, players: empty.players, balls: empty.balls, branches: empty.branches };
 }

@@ -176,13 +176,14 @@ export function forkBranch(
     ...play,
     branches: [
       ...play.branches,
-      // `ball` is a required key of `tracks`; an empty track means the ball is inherited.
+      // No track at all: every entity, every ball included, is inherited from the ancestors.
+      // Writing a `ball` key here would name a ball the play may no longer have.
       {
         id,
         parentId: parentBranchId,
         forkStepId,
         name,
-        tracks: { ball: [] },
+        tracks: {},
         steps: [],
         screens: [],
       },

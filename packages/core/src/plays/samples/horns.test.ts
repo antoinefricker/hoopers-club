@@ -26,7 +26,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number 
 const holderSequence = (timeline: ResolvedTimeline): (string | null)[] => {
   const sequence: (string | null)[] = [];
   for (const t of sampleTimes(timeline)) {
-    const holder = stateAt(timeline, t).ball.attachedTo;
+    const holder = stateAt(timeline, t).balls.ball.attachedTo;
     if (sequence[sequence.length - 1] !== holder) sequence.push(holder);
   }
   return sequence;
@@ -63,7 +63,9 @@ describe('hornsPlay', () => {
     expect(branch?.forkStepId).toBe(HORNS_STEP_ENTRY);
     expect(entry).toBeDefined();
 
-    const times = Object.values(branch?.tracks ?? {}).flatMap((track) => track.map((k) => k.t));
+    const times = Object.values(branch?.tracks ?? {}).flatMap((track) =>
+      (track ?? []).map((k) => k.t),
+    );
     expect(times.length).toBeGreaterThan(0);
     expect(Math.min(...times)).toBeGreaterThanOrEqual(entry?.t ?? Number.POSITIVE_INFINITY);
   });
@@ -110,18 +112,18 @@ describe('hornsPlay', () => {
 
     // The pass: o1 -> in flight -> o2, then the shot leaves o2's hands.
     expect(holderSequence(timeline)).toEqual(['o1', null, 'o2', null]);
-    expect(times.some((t) => ballStateAt(timeline, t) === 'held')).toBe(true);
+    expect(times.some((t) => ballStateAt(timeline, 'ball', t) === 'held')).toBe(true);
   });
 
   it('ends with the ball free and heading to the ring, which is the shot', () => {
     const timeline = resolveBranch(hornsPlay, HORNS_ROOT);
     const end = stateAt(timeline, duration(timeline));
 
-    expect(ballStateAt(timeline, duration(timeline))).toBe('inFlight');
-    expect(dist(end.ball.position, RING)).toBeLessThan(0.5);
+    expect(ballStateAt(timeline, 'ball', duration(timeline))).toBe('inFlight');
+    expect(dist(end.balls.ball.position, RING)).toBeLessThan(0.5);
     // ...and just before the shot the shooter really was holding it, close to the basket.
     const release = stateAt(timeline, duration(timeline) - 1.05);
-    expect(release.ball.attachedTo).toBe('o2');
+    expect(release.balls.ball.attachedTo).toBe('o2');
     expect(dist(release.players[pid('o2')]?.position ?? { x: 0, y: 0 }, RING)).toBeLessThan(3);
   });
 
@@ -136,8 +138,8 @@ describe('hornsPlay', () => {
     // Identical before the fork, different after it.
     const before = stateAt(root, 3);
     expect(stateAt(alt, 3)).toEqual(before);
-    expect(stateAt(alt, 6.5).ball.attachedTo).toBe('o3');
-    expect(stateAt(root, 6.5).ball.attachedTo).toBe('o2');
+    expect(stateAt(alt, 6.5).balls.ball.attachedTo).toBe('o3');
+    expect(stateAt(root, 6.5).balls.ball.attachedTo).toBe('o2');
   });
 
   describe.each([HORNS_ROOT, HORNS_SWITCH] as BranchId[])(
@@ -151,7 +153,7 @@ describe('hornsPlay', () => {
           const state = stateAt(timeline, t);
           const points = [
             ...Object.values(state.players).map((p) => p.position),
-            state.ball.position,
+            state.balls.ball.position,
           ];
           for (const p of points) {
             expect(p.x).toBeGreaterThanOrEqual(0);

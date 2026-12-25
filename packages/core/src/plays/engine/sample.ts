@@ -1,6 +1,8 @@
+import { isBallId } from './ball';
 import { lutToParam, pointOnCubic } from './curve';
 import { applyEasing } from './easing';
 import type {
+  BallId,
   BallState,
   EntityId,
   Keyframe,
@@ -85,26 +87,30 @@ function playerPositionAt(
 }
 
 /**
- * Who has the ball once its track has run out, at or after its last keyframe: the player that
+ * Who has a ball once its track has run out, at or after its last keyframe: the player that
  * keyframe is attached to, or nobody when it is a position.
  *
  * A track holds no more keyframes to say the ball moved on, so a ball caught last stays with
  * its carrier for the rest of the play, wherever he goes. Clamping the time to the keyframe, as
  * every track does, would leave it where he stood when he caught it.
  */
-function carrierAfterEnd(timeline: ResolvedTimeline, rawT: number): PlayerId | null {
-  const anchors = timeline.anchors.ball ?? [];
+function carrierAfterEnd(
+  timeline: ResolvedTimeline,
+  ballId: BallId,
+  rawT: number,
+): PlayerId | null {
+  const anchors = timeline.anchors[ballId] ?? [];
   const last = anchors[anchors.length - 1];
   if (last === undefined || Number.isNaN(rawT) || rawT < last.t) return null;
   return last.attachedTo ?? null;
 }
 
-function ballPositionAt(timeline: ResolvedTimeline, rawT: number): Vec2 {
-  const anchors = timeline.anchors.ball ?? [];
-  const spans = timeline.spans.ball ?? [];
+function ballPositionAt(timeline: ResolvedTimeline, ballId: BallId, rawT: number): Vec2 {
+  const anchors = timeline.anchors[ballId] ?? [];
+  const spans = timeline.spans[ballId] ?? [];
   const first = anchors[0];
   if (first === undefined) return ORIGIN;
-  const carrier = carrierAfterEnd(timeline, rawT);
+  const carrier = carrierAfterEnd(timeline, ballId, rawT);
   if (carrier !== null) return playerPositionAt(timeline, carrier, rawT) ?? ORIGIN;
   const t = clampTime(anchors, rawT);
 
@@ -135,11 +141,16 @@ function ballPositionAt(timeline: ResolvedTimeline, rawT: number): Vec2 {
   return lerp(endpoint(from), endpoint(to), easedProgress(span, t));
 }
 
-function attachmentAt(timeline: ResolvedTimeline, rawT: number): PlayerId | null {
-  const carrier = carrierAfterEnd(timeline, rawT);
+/** Who holds a ball at time t, or null while it is in flight or loose. */
+export function holderAt(
+  timeline: ResolvedTimeline,
+  ballId: BallId,
+  rawT: number,
+): PlayerId | null {
+  const carrier = carrierAfterEnd(timeline, ballId, rawT);
   if (carrier !== null) return carrier;
-  const anchors = timeline.anchors.ball ?? [];
-  const spans = timeline.spans.ball ?? [];
+  const anchors = timeline.anchors[ballId] ?? [];
+  const spans = timeline.spans[ballId] ?? [];
   const t = clampTime(anchors, rawT);
   const span = spans[spanIndexAt(spans, t)];
   if (span !== undefined) return span.attachedTo;
@@ -159,7 +170,7 @@ export function stateAt(timeline: ResolvedTimeline, rawT: number): PlayState {
   const players: PlayState['players'] = {};
 
   for (const entity of Object.keys(timeline.anchors)) {
-    if (entity === 'ball') continue;
+    if (isBallId(entity)) continue;
     const id = entity as PlayerId;
     players[id] = {
       position: playerPositionAt(timeline, id, t) ?? ORIGIN,
@@ -167,16 +178,24 @@ export function stateAt(timeline: ResolvedTimeline, rawT: number): PlayState {
     };
   }
 
+  const balls = {} as PlayState['balls'];
+  for (const { id } of timeline.balls) {
+    balls[id] = {
+      position: ballPositionAt(timeline, id, t),
+      attachedTo: holderAt(timeline, id, t),
+    };
+  }
+
   return {
     t,
     players,
-    ball: { position: ballPositionAt(timeline, t), attachedTo: attachmentAt(timeline, t) },
+    balls,
     activeScreens: timeline.screens.filter((s) => t >= s.t && t <= s.t + s.duration),
   };
 }
 
 /**
- * How far the ball is in a carrier's hands, from 1 (held) to 0 (loose), continuously.
+ * How far a ball is in a carrier's hands, from 1 (held) to 0 (loose), continuously.
  *
  * A view draws a held ball offset from its carrier's centre, so that it reads as being carried
  * rather than stood on. `attachedTo` alone cannot scale that offset: it steps from a player to
@@ -189,9 +208,9 @@ export function stateAt(timeline: ResolvedTimeline, rawT: number): PlayState {
  * and a shot, whose far end is a point on the court, is spent to 0 by the time it arrives, so
  * the ball lands on its target rather than beside it.
  */
-export function ballCarryAt(timeline: ResolvedTimeline, rawT: number): number {
-  const anchors = timeline.anchors.ball ?? [];
-  const spans = timeline.spans.ball ?? [];
+export function ballCarryAt(timeline: ResolvedTimeline, ballId: BallId, rawT: number): number {
+  const anchors = timeline.anchors[ballId] ?? [];
+  const spans = timeline.spans[ballId] ?? [];
   const t = clampTime(anchors, rawT);
   const index = spanIndexAt(spans, t);
   const span = spans[index];
@@ -208,13 +227,15 @@ export function ballCarryAt(timeline: ResolvedTimeline, rawT: number): number {
   return from + (to - from) * easedProgress(span, t);
 }
 
-export function ballStateAt(timeline: ResolvedTimeline, t: number): BallState {
-  return attachmentAt(timeline, t) === null ? 'inFlight' : 'held';
+export function ballStateAt(timeline: ResolvedTimeline, ballId: BallId, t: number): BallState {
+  return holderAt(timeline, ballId, t) === null ? 'inFlight' : 'held';
 }
 
+/** A moving player dribbles while they hold any ball of the timeline, and only moves otherwise. */
 export function spanKindAt(timeline: ResolvedTimeline, playerId: PlayerId, t: number): SpanKind {
   if (!isMoving(timeline, playerId, t)) return 'idle';
-  return attachmentAt(timeline, t) === playerId ? 'dribble' : 'move';
+  const holds = timeline.balls.some(({ id }) => holderAt(timeline, id, t) === playerId);
+  return holds ? 'dribble' : 'move';
 }
 
 export const duration = (timeline: ResolvedTimeline): number => timeline.duration;

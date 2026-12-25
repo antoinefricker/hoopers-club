@@ -168,14 +168,14 @@ describe('setScreenDuration and removeScreen', () => {
 });
 
 describe('forkBranch', () => {
-  it('creates a branch with an empty ball track that forks from the step', () => {
+  it('creates a branch with no track that forks from the step', () => {
     const id = 'variant' as BranchId;
     const play = forkBranch(fixturePlay, ROOT, STEP_ENTRY, 'Variant', id);
     const created = play.branches.find((b) => b.id === id);
 
     expect(created?.parentId).toBe(ROOT);
     expect(created?.forkStepId).toBe(STEP_ENTRY);
-    expect(created?.tracks).toEqual({ ball: [] });
+    expect(created?.tracks).toEqual({});
     expect(validatePlay(play)).toEqual([]);
   });
 

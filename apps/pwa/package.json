@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "figures": "node --env-file-if-exists=../../.env scripts/glossary-figures.ts",
     "typecheck": "react-router typegen && tsc",
     "storybook": "storybook dev -p 6006 --no-open",
     "storybook:build": "storybook build"

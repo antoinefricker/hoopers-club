@@ -1,10 +1,10 @@
 import { fixturePlay, P1, P2, ROOT } from '@hoopers-club/core/plays/engine/__fixtures__/play';
-import type { Play, PlayerId } from '@hoopers-club/core/plays/engine/index';
+import type { BallId, Play, PlayerId } from '@hoopers-club/core/plays/engine/index';
 import { resolveBranch, stateAt, validatePlay } from '@hoopers-club/core/plays/engine/index';
 import { distance } from '@hoopers-club/core/plays/engine/vec2';
 import { describe, expect, it } from 'vitest';
 
-import { addPlayer, movePlayer, nextNumber, removePlayer, renamePlayer } from './players';
+import { addPlayer, nextNumber, removePlayer, renamePlayer } from './players';
 
 const NEW = 'p-new' as PlayerId;
 const trackOf = (play: Play, id: PlayerId) => play.branches.find((b) => b.id === ROOT)?.tracks[id];
@@ -102,7 +102,7 @@ describe('removePlayer', () => {
     expect(releasedAt.length).toBeGreaterThan(0);
 
     for (const t of releasedAt) {
-      expect(stateAt(after, t).ball.position).toEqual(stateAt(before, t).ball.position);
+      expect(stateAt(after, t).balls.ball.position).toEqual(stateAt(before, t).balls.ball.position);
     }
   });
 
@@ -115,7 +115,7 @@ describe('removePlayer', () => {
 
     for (const t of [0.25, 0.5, 0.75]) {
       expect(
-        distance(stateAt(after, t).ball.position, stateAt(before, t).ball.position),
+        distance(stateAt(after, t).balls.ball.position, stateAt(before, t).balls.ball.position),
       ).toBeLessThan(0.01);
     }
   });
@@ -136,6 +136,76 @@ describe('removePlayer', () => {
     }
   });
 
+  describe('with several balls', () => {
+    const B2 = 'ball-two' as BallId;
+    const B3 = 'ball-three' as BallId;
+    // P1 holds `ball` as in the fixture, and `B2` on the variant; `B3` has no track anywhere.
+    const several: Play = {
+      ...fixturePlay,
+      balls: [
+        { id: 'ball', number: 1 },
+        { id: B2, number: 2 },
+        { id: B3, number: 3 },
+      ],
+      rowOrder: [B3, P1, 'ball', B2, P2],
+      branches: fixturePlay.branches.map((b) =>
+        b.id === ROOT
+          ? { ...b, tracks: { ...b.tracks, [B2]: [{ t: 0, position: { x: 20, y: 5 } }] } }
+          : {
+              ...b,
+              tracks: {
+                ...b.tracks,
+                [B2]: [
+                  { t: 3, attachedTo: P1 },
+                  { t: 4, position: { x: 20, y: 5 } },
+                ],
+              },
+            },
+      ),
+    };
+
+    it('releases every ball the player held, in every branch, where they stood', () => {
+      const play = removePlayer(several, P1);
+      const variant = play.branches.find((b) => b.id !== ROOT);
+      const wherePlayerWas = stateAt(resolveBranch(several, variant!.id), 3).players[P1]?.position;
+
+      for (const branch of play.branches) {
+        for (const id of ['ball', B2] as const) {
+          expect((branch.tracks[id] ?? []).some((k) => k.attachedTo === P1)).toBe(false);
+        }
+      }
+      expect(variant?.tracks[B2]?.[0]).toEqual({ t: 3, position: wherePlayerWas });
+      expect(validatePlay(play)).toEqual([]);
+    });
+
+    it('keeps every ball track and creates none for a ball that had none', () => {
+      const play = removePlayer(several, P1);
+
+      for (const branch of play.branches) {
+        const before = several.branches.find((b) => b.id === branch.id);
+        expect(Object.keys(branch.tracks).sort()).toEqual(
+          Object.keys(before!.tracks)
+            .filter((key) => key !== P1)
+            .sort(),
+        );
+        expect(branch.tracks[B3]).toBeUndefined();
+      }
+      expect(play.branches[0]?.tracks[B2]).toEqual(several.branches[0]?.tracks[B2]);
+    });
+
+    it('takes the player out of the row order', () => {
+      expect(removePlayer(several, P1).rowOrder).toEqual([B3, 'ball', B2, P2]);
+    });
+
+    it('leaves the balls themselves alone', () => {
+      expect(removePlayer(several, P1).balls).toBe(several.balls);
+    });
+  });
+
+  it('writes no row order on a play that has none', () => {
+    expect(Object.hasOwn(removePlayer(fixturePlay, P1), 'rowOrder')).toBe(false);
+  });
+
   it('leaves the input play untouched', () => {
     const before = JSON.stringify(fixturePlay);
     removePlayer(fixturePlay, P1);
@@ -149,55 +219,6 @@ describe('removePlayer', () => {
     expect(removePlayer(fixturePlay, unknown)).toEqual(fixturePlay);
   });
 });
-describe('movePlayer', () => {
-  const ids = (play: Play) => play.players.map((p) => p.id);
-  const three = {
-    ...fixturePlay,
-    players: [
-      ...fixturePlay.players,
-      { id: 'p3' as PlayerId, team: 'defense' as const, number: 'X1' },
-    ],
-  };
-
-  it('moves a player to the index asked for', () => {
-    expect(ids(movePlayer(three, 'p3' as PlayerId, 0))).toEqual(['p3', P1, P2]);
-    expect(ids(movePlayer(three, P1, 2))).toEqual([P2, 'p3', P1]);
-  });
-
-  it('moves one back without disturbing the rest', () => {
-    expect(ids(movePlayer(three, P2, 0))).toEqual([P2, P1, 'p3']);
-  });
-
-  it('is a no-op when the player is already there', () => {
-    expect(movePlayer(three, P1, 0)).toBe(three);
-  });
-
-  it('clamps an index outside the roster rather than dropping anyone', () => {
-    // The caller is a drag, and a drop past the last row is a thing a hand does.
-    expect(ids(movePlayer(three, P1, 99))).toEqual([P2, 'p3', P1]);
-    expect(ids(movePlayer(three, 'p3' as PlayerId, -5))).toEqual(['p3', P1, P2]);
-  });
-
-  it('is a no-op for a player the play does not have', () => {
-    expect(movePlayer(three, 'nobody' as PlayerId, 0)).toBe(three);
-  });
-
-  it('touches nothing but the order', () => {
-    const moved = movePlayer(three, P1, 2);
-
-    expect(moved.branches).toEqual(three.branches);
-    expect(new Set(ids(moved))).toEqual(new Set(ids(three)));
-    expect(validatePlay(moved)).toEqual([]);
-  });
-
-  it('leaves the input play untouched', () => {
-    const before = JSON.stringify(three);
-    movePlayer(three, P1, 2);
-
-    expect(JSON.stringify(three)).toBe(before);
-  });
-});
-
 describe('renamePlayer', () => {
   const nameOf = (play: Play, id: PlayerId) => play.players.find((p) => p.id === id)?.label;
 

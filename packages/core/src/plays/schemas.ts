@@ -22,6 +22,18 @@ const documentSchema = z.looseObject({
   players: z.array(z.looseObject({})),
   branches: z.array(z.looseObject({})),
   rootBranchId: z.string().min(1),
+  // Absent on a play written before several balls: `ballsOf` and `rowOrderOf` read that as the
+  // implicit first ball. Present, they are read on every draw, so a wrong shape would throw there.
+  balls: z
+    .array(
+      z.looseObject({
+        id: z.string().min(1),
+        number: z.number().int(),
+        label: z.string().optional(),
+      }),
+    )
+    .optional(),
+  rowOrder: z.array(z.string()).optional(),
 });
 
 /** Reads a document that came from a form or a request: its shape, not its animation rules. */

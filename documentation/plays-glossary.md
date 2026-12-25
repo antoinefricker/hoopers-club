@@ -6,7 +6,7 @@ Each part has a **number**. The same number is used in the figures, in the index
 
 The **term** is the English name of the part. The interface is French-only and keeps its own labels, which the figures show: the terms here are not translations to display. The **code** column gives the name in the code and the data, which differs on purpose in a few places (see [Words that are easy to confuse](#words-that-are-easy-to-confuse)). Behind the vocabulary, the document model is in [plays.md](plays.md#what-a-play-is).
 
-All figures are captured from the real editor, in edit mode, on the sample play "Horns" (`make db-seed`).
+All figures are captured from the real editor, in edit mode, on the sample play "Horns" (`make db-seed`). The sample has one ball, so figures 1 to 3 add a second one in the editor, held by Attaque 4 (nothing is saved): it shows the second ball row, its possession bar and its number badge. See [Keeping the figures true](#keeping-the-figures-true).
 
 ## How the screen is organised
 
@@ -23,7 +23,7 @@ _Figure 1. The drawing section of the play form, in edit mode._
 | 5   | [Variants](#5-variants)       | `EditableBranchTree`                   | Opens the variant list. Detailed in figure 4.                                           |
 | 6   | [Transport](#6-transport)     | `EditorTransport`, `PlaybackTransport` | The row of playback buttons, with the add menu in edit mode. Detailed in figure 2.      |
 | 7   | [Timeline](#7-timeline)       | `Timeline`                             | The time axis and everything that sits on it: scrubber, ruler, rows. Edit mode only.    |
-| 8   | [Court](#8-court)             | `Court`, `PlayCanvas`                  | The drawn floor with the players, the ball and their paths. Detailed in figure 3.       |
+| 8   | [Court](#8-court)             | `Court`, `PlayCanvas`                  | The drawn floor with the players, the balls and their paths. Detailed in figure 3.      |
 | 9   | [Issues](#9-issues)           | `IssuesButton`, `validatePlay`         | The warning button that lists what is wrong with the drawing. Disabled when nothing is. |
 | 10  | [Zoom](#10-zoom)              | `TimelineZoomControls`                 | The "−" and "+" buttons that zoom the time axis.                                        |
 
@@ -40,14 +40,14 @@ _Figure 2. The timeline, zoomed out to show the whole play._
 | 13  | [Step mark](#13-step-mark)                   | `step-mark`                     | A tick on the scrubber at the time of a step. The scrubber snaps to it.                                                 |
 | 14  | [Step ruler](#14-step-ruler)                 | `StepRuler`                     | The row above the player rows that holds the steps.                                                                     |
 | 15  | [Step](#15-step)                             | `Step`, `step-bar-*`            | A named moment of the play, drawn as a grey bar with its name, a pencil, a cross and two handles.                       |
-| 16  | [Row](#16-row)                               | `TimelineRow`, `timeline-row-*` | One horizontal track: the ball, or one player. Holds their keyframes and bars.                                          |
+| 16  | [Row](#16-row)                               | `TimelineRow`, `timeline-row-*` | One horizontal track: a ball, or one player. Holds their keyframes and bars.                                            |
 | 17  | [Row drag handle](#17-row-drag-handle)       | drag handle                     | The six dots that reorder a player's row.                                                                               |
-| 18  | [Visibility toggle](#18-visibility-toggle)   | `hidden` entities               | The eye: hides or shows a player (or the ball) on the court, without removing them.                                     |
+| 18  | [Visibility toggle](#18-visibility-toggle)   | `hidden` entities               | The eye: hides or shows a player (or a ball) on the court, without removing them.                                       |
 | 19  | [Row menu](#19-row-menu)                     | row actions                     | The "…" menu of a player's row: rename, remove.                                                                         |
 | 20  | [Keyframe](#20-keyframe)                     | `Keyframe`                      | A small box on a row: where the player (or the ball) is at that time. The unit that is dragged in time.                 |
-| 21  | [Possession](#21-possession)                 | `possession-*`                  | The orange bar on the ball row, named after the player who holds the ball. Drawn from the ball's keyframes, not stored. |
-| 22  | [Flight](#22-flight)                         | `flight-*`                      | The orange bar on the ball row while it travels between two players or to the basket. Labelled as a pass or a shot.     |
-| 23  | [Dribble](#23-dribble)                       | `dribble-*`                     | The teal bar on a player's row while they move with the ball. Drawn from the ball's keyframes, not stored.              |
+| 21  | [Possession](#21-possession)                 | `possession-*`                  | The orange bar on a ball row, named after the player who holds that ball. Drawn from that ball's keyframes, not stored. |
+| 22  | [Flight](#22-flight)                         | `flight-*`                      | The orange bar on a ball row while it travels between two players or to the basket. Labelled as a pass or a shot.       |
+| 23  | [Dribble](#23-dribble)                       | `dribble-*`                     | The teal bar on a player's row while they move holding a ball. Drawn from the ball's keyframes, not stored.             |
 | 24  | [Screen bar](#24-screen-bar)                 | `ScreenEvent`, `screen-bar-*`   | The blue bar on the row of the player who sets a screen. Its length is how long the screen holds.                       |
 | 25  | [Playhead](#25-playhead)                     | `timeline-playhead`             | The red vertical line: the time the court is showing.                                                                   |
 | 26  | [Timeline scrollbar](#26-timeline-scrollbar) | `TimelineScrollbar`             | The one horizontal scrollbar for the whole time axis.                                                                   |
@@ -58,16 +58,16 @@ _Figure 2. The timeline, zoomed out to show the whole play._
 
 _Figure 3. The court, with the playhead on the first step so that the caption shows._
 
-| #   | Term                               | Code                    | What it is                                                                                                              |
-| --- | ---------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| 27  | [Offense token](#27-offense-token) | `token`, `offense`      | A blue disc with the number of the player. In edit mode it is dragged to place a keyframe.                              |
-| 28  | [Defense token](#28-defense-token) | `token`, `defense`      | A red diamond with the number of the player.                                                                            |
-| 29  | [Ball](#29-ball)                   | `ball-token`            | The orange dot. Held by a player, it sits on the edge of their token; free, it sits on its own.                         |
-| 30  | [Move path](#30-move-path)         | `player-path`           | A plain line with an arrow: a player runs from one keyframe to the next.                                                |
-| 31  | [Dribble path](#31-dribble-path)   | `player-path` (dribble) | A wavy line: the player moves while holding the ball.                                                                   |
-| 32  | [Ball path](#32-ball-path)         | `ball-path`             | A dashed orange line: the ball in flight, a pass or a shot.                                                             |
-| 33  | [Screen mark](#33-screen-mark)     | `screen-mark`           | The thick bar next to a token: a player blocks for another. The twin of the screen bar of the timeline (24).            |
-| 34  | [Step caption](#34-step-caption)   | `StepCaption`           | The name of the current step, over the top left of the court. Empty before the first step and after its display window. |
+| #   | Term                               | Code                    | What it is                                                                                                                                         |
+| --- | ---------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 27  | [Offense token](#27-offense-token) | `token`, `offense`      | A blue disc with the number of the player. In edit mode it is dragged to place a keyframe.                                                         |
+| 28  | [Defense token](#28-defense-token) | `token`, `defense`      | A red diamond with the number of the player.                                                                                                       |
+| 29  | [Ball](#29-ball)                   | `ball-token`            | The orange dot. Held by a player, it sits on the edge of their token; free, it sits on its own. A play can hold several, numbered from the second. |
+| 30  | [Move path](#30-move-path)         | `player-path`           | A plain line with an arrow: a player runs from one keyframe to the next.                                                                           |
+| 31  | [Dribble path](#31-dribble-path)   | `player-path` (dribble) | A wavy line: the player moves while holding the ball.                                                                                              |
+| 32  | [Ball path](#32-ball-path)         | `ball-path`             | A dashed orange line: a ball in flight, a pass or a shot.                                                                                          |
+| 33  | [Screen mark](#33-screen-mark)     | `screen-mark`           | The thick bar next to a token: a player blocks for another. The twin of the screen bar of the timeline (24).                                       |
+| 34  | [Step caption](#34-step-caption)   | `StepCaption`           | The name of the current step, over the top left of the court. Empty before the first step and after its display window.                            |
 
 ## The variants
 
@@ -115,7 +115,7 @@ The editing surface for time: the transport row, the step ruler and one row per 
 
 ### 8. Court
 
-What the viewer sees. In edit mode a transparent layer over it lets the coach drag the tokens and the ball.
+What the viewer sees. In edit mode a transparent layer over it lets the coach drag the tokens and the balls.
 
 ### 9. Issues
 
@@ -147,11 +147,11 @@ A named moment of the play ("Double high screen", "Entry pass"). A step has a st
 
 ### 16. Row
 
-The first row is the ball. Then one row per attacker, then one per defender, each with its token badge, its name, the visibility toggle and the row menu (the ball row has no menu). A selected keyframe or player selects its row.
+One row per ball and per player. By default the balls come first, then the attackers, then the defenders, but a ball row can be dragged between players like any other row (see the [row drag handle](#17-row-drag-handle)). Each row has its name (« Ballon », « Ballon 2 »… for a ball), the visibility toggle and the row menu; a player's row also has its token badge. A selected keyframe, player or ball selects its row, and the reverse.
 
 ### 17. Row drag handle
 
-Six dots at the left of a player's row. The order of the rows is the order of the players. The ball row has none.
+Six dots at the left of a row, on a ball's as on a player's. The order of the rows is stored on the play as the row order: it only orders the display, the roster of the players keeps its own order.
 
 ### 18. Visibility toggle
 
@@ -159,23 +159,23 @@ Hides or shows one entity on the court. Only changes what is drawn while editing
 
 ### 19. Row menu
 
-Rename the player (the name is the coach's own, "Pivot", and is optional: the row falls back to the side and the number) and remove them, after a confirmation.
+Rename the player or the ball (the name is the coach's own, "Pivot", and is optional: a player's row falls back to the side and the number, a ball's to « Ballon » and its number) and remove it, after a confirmation. Removing a ball also removes its track from every variant.
 
 ### 20. Keyframe
 
-A keyframe says where the entity is at one time: on a player's row it is a place on the court, on the ball row it says that the ball is held by a player or free. Between two keyframes the player moves along a curve. Drag a keyframe to retime it; select it to see the player on the court. The interface calls it a "position".
+A keyframe says where the entity is at one time: on a player's row it is a place on the court, on a ball row it says that the ball is held by a player or free. Between two keyframes the player moves along a curve. Drag a keyframe to retime it; select it to see the player on the court. The interface calls it a "position".
 
 ### 21. Possession
 
-The ball is held by the same player between several keyframes: one bar, named after them. Like the flight and the dribble, it is derived from the keyframes of the ball: to change it, change those keyframes.
+A ball is held by the same player between several keyframes: one bar on that ball's row, named after them. Like the flight and the dribble, it is derived from the keyframes of the ball: to change it, change those keyframes. A player holds at most one ball at a time, so two possession bars never name the same player over the same time.
 
 ### 22. Flight
 
-The ball goes from one holder to the next player (a pass), or to the basket (a shot). A flight is the span between a keyframe where the ball is held and the next one where it is free or held by someone else. Derived from the ball's keyframes.
+A ball goes from one holder to the next player (a pass), or to the basket (a shot). A flight is the span between a keyframe where the ball is held and the next one where it is free or held by someone else. Derived from that ball's keyframes. Dropping a ball on a player writes their hold with a short lead before the next change, so a pass starts half a second before the receiver's turn rather than across the whole gap.
 
 ### 23. Dribble
 
-The player moves while holding the ball. Derived from the ball's keyframes, like the possession and the flight; the only things stored are the keyframes.
+The player moves while holding a ball, whichever one. Derived from the ball's keyframes, like the possession and the flight; the only things stored are the keyframes.
 
 ### 24. Screen bar
 
@@ -199,7 +199,7 @@ The diamond is the defender. Both sides are numbered on their own, so both teams
 
 ### 29. Ball
 
-Drawn larger than a real ball so that it can be seen and grabbed. Dropping it on a token in edit mode attaches it (the ball is then held).
+Drawn larger than a real ball so that it can be seen and grabbed. Dropping it on a token in edit mode attaches it: the player then holds it until a pass, a shot or another drop. A play can have up to twelve, added one at a time from the add menu (« Ajouter un ballon »). From the second one a small orange number badge tells them apart; the first has none, so a play with one ball looks as it always did. A player already holding another ball refuses the drop (« Ce joueur tient déjà un ballon. »).
 
 ### 30. Move path
 
@@ -207,11 +207,11 @@ The path between two keyframes, drawn in the colour of the team. The arrow shows
 
 ### 31. Dribble path
 
-Same path as a move path, wavy, while the ball is held and the player moves. It mirrors the dribble bar (23).
+Same path as a move path, wavy, while the ball is held and the player moves. It mirrors the dribble bar (23), whichever ball is held.
 
 ### 32. Ball path
 
-The path of the flight (22), dashed orange. The ball held by a player has no ball path: it moves with them.
+The path of the flight (22), dashed orange, one per ball. A ball held by a player has no ball path: it moves with them.
 
 ### 33. Screen mark
 
@@ -253,8 +253,8 @@ Only on variants, after a confirmation. Deleting a variant also deletes the vari
 | **Screen bar** and **screen mark** | "screen" alone                  | "Screen" names two things: the bar on the timeline and the mark on the court. Say which.                                                  |
 | **Token**                          | "player"                        | A **player** is the person in the data (number, name). The token is its drawing on the court, and a **row** on the timeline is its track. |
 | **Flight**                         | "pass"                          | A flight is the span; "pass" and "shot" are only its labels.                                                                              |
-| **Possession** and **dribble**     | "held ball"                     | The ball is held during the whole possession; the dribble is the part of it where the holder moves.                                       |
+| **Possession** and **dribble**     | "held ball"                     | A ball is held during the whole possession; the dribble is the part of it where the holder moves.                                         |
 
 ## Keeping the figures true
 
-The figures are screenshots of the real editor with numbered marks drawn on top. When the editor changes, a figure goes out of date silently, so look at the figures first whenever a screen of the editor is changed. See the item in the [backlog](backlog.md) about regenerating them.
+The figures are screenshots of the real editor with numbered marks drawn on top. When the editor changes, a figure goes out of date silently, so run `make plays-figures` whenever a screen of the editor is changed (start the app with `make dev` and seed it with `make db-seed` first), and look at the result. The script is `apps/pwa/scripts/glossary-figures.ts`: it finds each mark by its test id or its label, so it fails when one of them is renamed. It captures figures 1 to 3; figure 4 (the variant list) is still captured by hand.

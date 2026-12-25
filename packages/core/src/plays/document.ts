@@ -24,7 +24,7 @@ export const DEFAULT_PLAY_DURATION = 8;
 export function withDurationFloor(play: Play): Play {
   if (play.duration !== undefined && play.duration > 0) return play;
   const times = play.branches.flatMap((branch) => [
-    ...Object.values(branch.tracks).flatMap((track) => track.map((keyframe) => keyframe.t)),
+    ...Object.values(branch.tracks).flatMap((track) => (track ?? []).map((keyframe) => keyframe.t)),
     ...branch.steps.map((step) => step.t),
     ...branch.screens.map((screen) => screen.t + screen.duration),
   ]);
@@ -44,6 +44,7 @@ export function emptyPlayDocument(court: Play['court'], extent: CourtExtent = 'f
     extent,
     duration: DEFAULT_PLAY_DURATION,
     players: [],
+    balls: [{ id: 'ball', number: 1 }],
     branches: [
       {
         id: rootBranchId,

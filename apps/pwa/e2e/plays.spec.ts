@@ -74,12 +74,71 @@ test.describe('drawing and publishing a play', () => {
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Supprimer le système' })
       .click();
-    await expect(managerPage).toHaveURL(/\/admin\/systemes\?/);
+    // The flash toast removes `?deleted=1` once it has shown, so the address may have no query.
+    await expect(managerPage).toHaveURL(/\/admin\/systemes(\?|$)/);
     await expect(toasts(managerPage, undefined, 'success').first()).toBeVisible();
     await managerPage.getByLabel('Rechercher par titre').fill(runId);
     await expect(playRow(managerPage, `${title} (copie)`)).toHaveCount(0);
     await expect(playRow(managerPage, title)).toHaveCount(1);
     await managerContext.close();
+  });
+
+  test('a ball row dragged between two players keeps its place after a save and a reload', async ({
+    page,
+    makeAccount,
+    runId,
+  }) => {
+    const editor = await makeAccount({ label: 'ball-rows', roles: [{ role: 'editor' }] });
+    const title = `Deux ballons ${runId}`;
+    const rowIds = () =>
+      page
+        .locator('[data-testid^="timeline-row-"]')
+        .evaluateAll((rows) =>
+          rows.map((row) => row.getAttribute('data-testid')!.replace('timeline-row-', '')),
+        );
+
+    await signIn(page, editor);
+    await page.goto('/admin/systemes/nouveau');
+    await page.getByRole('button', { name: 'Créer le dessin' }).click();
+    await page.getByLabel('Titre', { exact: true }).fill(title);
+    await expect(page.getByRole('img', { name: `Schéma du système : ${title}` })).toBeVisible();
+    await enterEditMode(page);
+    await addFromMenu(page, 'Ajouter un attaquant');
+    await addFromMenu(page, 'Ajouter un attaquant');
+    await addFromMenu(page, 'Ajouter un ballon');
+    await expect(page.locator('[data-testid^="timeline-row-"]')).toHaveCount(4);
+    // The « Ajouter » menu is closed before the drag, or it covers the handle.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+
+    // The new ball leads the list, then the first ball, then the two players.
+    const [added, first, player1, player2] = await rowIds();
+    expect(added).toMatch(/^ball-/);
+    expect(first).toBe('ball');
+    await expect(page.getByTestId(`row-name-${added}`)).toHaveText('Ballon 2');
+
+    // Dragged by its handle onto the first player: it lands between the two players.
+    const handle = page
+      .getByTestId(`timeline-row-${added}`)
+      .getByRole('button', { name: 'Réordonner Ballon 2' });
+    const target = page.getByTestId(`timeline-row-${player1}`);
+    const from = (await handle.boundingBox())!;
+    const to = (await target.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 8, { steps: 4 });
+    await page.mouse.move(from.x + from.width / 2, to.y + to.height / 2 + 2, { steps: 20 });
+    await page.mouse.up();
+    await expect.poll(rowIds).toEqual(['ball', player1, added, player2]);
+
+    await savePlay(page);
+    await expect(toasts(page, 'Le système a été créé.', 'success').first()).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/systemes\/[0-9a-f-]{36}$/);
+    await page.goto(page.url().replace(/\?.*$/, ''));
+    await enterEditMode(page);
+
+    await expect.poll(rowIds).toEqual(['ball', player1, added, player2]);
+    await expect(page.getByTestId(`row-name-${added}`)).toHaveText('Ballon 2');
   });
 
   test('a play of another scope is neither listed nor reachable', async ({

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { hornsPlay } from '../samples/horns';
 import { fixturePlay, P1, P2, ROOT, STEP_ENTRY, SWITCH } from './__fixtures__/play';
 import { resolveBranch } from './resolve';
 import type { Branch, BranchId, Keyframe, Play, PlayerId, Step, StepId } from './types';
-import { validatePlay } from './validate';
+import { severalBallHolders, validatePlay } from './validate';
 
 const codesFor = (play: Play) => validatePlay(play).map((issue) => issue.code);
 
@@ -341,5 +342,263 @@ describe('step label durations', () => {
     };
 
     expect(validatePlay(play).filter((i) => i.code === 'step-label-window-overruns')).toEqual([]);
+  });
+});
+
+describe('several balls', () => {
+  const BALL_2 = 'ball-2' as const;
+  // Root branch only: the fixture's variant carries its own ball track, which would hold
+  // the second ball too once the fork inherits it.
+  const twoBalls = (ball2: Keyframe[], ball1?: Keyframe[]): Play => ({
+    ...fixturePlay,
+    branches: fixturePlay.branches
+      .filter((b) => b.id === ROOT)
+      .map((b) => ({
+        ...b,
+        tracks: { ...b.tracks, ...(ball1 ? { ball: ball1 } : {}), [BALL_2]: ball2 },
+      })),
+    balls: [
+      { id: 'ball', number: 1 },
+      { id: BALL_2, number: 2 },
+    ],
+  });
+
+  it('applies the ball rules to every ball id', () => {
+    expect(codesFor(twoBalls([{ t: 0 }]))).toContain('ball-keyframe-missing-position');
+    expect(codesFor(twoBalls([{ t: 0, position: { x: 1, y: 1 }, attachedTo: P1 }]))).toContain(
+      'ball-keyframe-position-and-attachment',
+    );
+    expect(codesFor(twoBalls([{ t: 0, attachedTo: 'ghost' as PlayerId }]))).toContain(
+      'unknown-player-reference',
+    );
+  });
+
+  it('reports a track keyed by something that is neither a player nor a ball of the play', () => {
+    const stray = withRoot((b) => ({
+      ...b,
+      tracks: { ...b.tracks, ['ghost' as PlayerId]: [{ t: 0, position: { x: 1, y: 1 } }] },
+    }));
+    const ghostBall = withRoot((b) => ({
+      ...b,
+      tracks: { ...b.tracks, [BALL_2]: [{ t: 0, position: { x: 1, y: 1 } }] },
+    }));
+
+    expect(validatePlay(stray)).toContainEqual(
+      expect.objectContaining({ code: 'unknown-entity-track', entityId: ROOT }),
+    );
+    // The play does not list ball-2, so its track belongs to nothing.
+    expect(codesFor(ghostBall)).toContain('unknown-entity-track');
+    expect(codesFor(twoBalls([{ t: 0, position: { x: 1, y: 1 } }]))).not.toContain(
+      'unknown-entity-track',
+    );
+  });
+
+  it('reports a duplicate ball id', () => {
+    const play: Play = {
+      ...fixturePlay,
+      balls: [
+        { id: 'ball', number: 1 },
+        { id: 'ball', number: 2 },
+      ],
+    };
+
+    expect(validatePlay(play)).toContainEqual(
+      expect.objectContaining({ code: 'duplicate-id', entityId: 'ball' }),
+    );
+  });
+
+  it('reports two balls held by one player over an interval', () => {
+    const play = twoBalls([
+      { t: 0, attachedTo: P1 },
+      { t: 3, attachedTo: P1 },
+    ]);
+
+    expect(validatePlay(play)).toContainEqual(
+      expect.objectContaining({ code: 'player-holds-several-balls', entityId: P1 }),
+    );
+  });
+
+  it('accepts a swap at a single instant', () => {
+    // Ball 1 reaches P2 at 2 as ball 2 leaves P2 at 2: they touch the player at one instant.
+    const play = twoBalls(
+      [
+        { t: 0, attachedTo: P2 },
+        { t: 2, attachedTo: P2 },
+        { t: 4, position: { x: 9, y: 9 } },
+      ],
+      [
+        { t: 0, attachedTo: P1 },
+        { t: 1, attachedTo: P1 },
+        { t: 2, attachedTo: P2 },
+        { t: 4, position: { x: 9, y: 1 } },
+      ],
+    );
+
+    expect(codesFor(play)).not.toContain('player-holds-several-balls');
+  });
+
+  it('counts a ball kept after its last keyframe as held until the end of the play', () => {
+    // Ball 2 is dropped on P2 at 3 and never leaves; ball 1 is at P2 from 2 to 4 (the end).
+    const play = twoBalls([{ t: 3, attachedTo: P2 }]);
+
+    expect(validatePlay(play)).toContainEqual(
+      expect.objectContaining({ code: 'player-holds-several-balls', entityId: P2 }),
+    );
+  });
+
+  it('does not count a ball held only after the other has gone', () => {
+    const play = twoBalls(
+      [{ t: 4, attachedTo: P1 }],
+      [
+        { t: 0, attachedTo: P1 },
+        { t: 3, position: { x: 9, y: 9 } },
+        { t: 4, position: { x: 9, y: 9 } },
+      ],
+    );
+
+    expect(codesFor(play)).not.toContain('player-holds-several-balls');
+  });
+
+  it('judges the overlap on each branch', () => {
+    // The root keeps ball 2 on the floor; the child holds both balls at P1 from the fork on.
+    const play: Play = {
+      ...fixturePlay,
+      balls: [
+        { id: 'ball', number: 1 },
+        { id: BALL_2, number: 2 },
+      ],
+      branches: fixturePlay.branches.map((b) => ({
+        ...b,
+        tracks: { ...b.tracks, [BALL_2]: [{ t: 0, position: { x: 1, y: 1 } }] },
+      })),
+    };
+    const withChild: Play = {
+      ...play,
+      branches: play.branches.map((b) =>
+        b.id === SWITCH
+          ? {
+              ...b,
+              tracks: {
+                ...b.tracks,
+                ball: [
+                  { t: 2, attachedTo: P1 },
+                  { t: 4, attachedTo: P1 },
+                ],
+                [BALL_2]: [
+                  { t: 2, attachedTo: P1 },
+                  { t: 4, attachedTo: P1 },
+                ],
+              },
+            }
+          : b,
+      ),
+    };
+
+    expect(validatePlay(withChild)).toContainEqual(
+      expect.objectContaining({ code: 'player-holds-several-balls', entityId: P1 }),
+    );
+    expect(validatePlay(play).map((i) => i.code)).not.toContain('player-holds-several-balls');
+  });
+});
+
+describe('severalBallHolders', () => {
+  const BALL_2 = 'ball-2' as const;
+  const rootWith = (ball1: Keyframe[], ball2: Keyframe[]): Play => ({
+    ...fixturePlay,
+    branches: fixturePlay.branches
+      .filter((b) => b.id === ROOT)
+      .map((b) => ({ ...b, tracks: { ...b.tracks, ball: ball1, [BALL_2]: ball2 } })),
+    balls: [
+      { id: 'ball', number: 1 },
+      { id: BALL_2, number: 2 },
+    ],
+  });
+
+  it('names each player and branch the validator reports', () => {
+    const play = rootWith(
+      [
+        { t: 0, attachedTo: P1 },
+        { t: 4, attachedTo: P1 },
+      ],
+      [
+        { t: 0, attachedTo: P1 },
+        { t: 3, attachedTo: P1 },
+      ],
+    );
+
+    expect(severalBallHolders(play)).toEqual([{ branchId: ROOT, playerId: P1 }]);
+    expect(
+      severalBallHolders(rootWith([{ t: 0, attachedTo: P1 }], [{ t: 0, attachedTo: P2 }])),
+    ).toEqual([]);
+  });
+
+  it('can leave out the holds to the end of every ball but one', () => {
+    // Both balls are held by P2 to the end (4): ball 2 from 0, ball 1 from 2.
+    const play = rootWith(
+      [
+        { t: 0, attachedTo: P1 },
+        { t: 2, attachedTo: P2 },
+      ],
+      [{ t: 0, attachedTo: P2 }],
+    );
+
+    expect(severalBallHolders(play)).toEqual([{ branchId: ROOT, playerId: P2 }]);
+    // Ball 2's hold to the end is left out: it may still be given away.
+    expect(severalBallHolders(play, { openHoldsOf: 'ball' })).toEqual([]);
+    // Ball 1's own hold to the end still counts against a closed hold of ball 2.
+    const closed = rootWith(
+      [
+        { t: 0, attachedTo: P1 },
+        { t: 2, attachedTo: P2 },
+      ],
+      [
+        { t: 0, attachedTo: P2 },
+        { t: 3, attachedTo: P2 },
+        { t: 4, position: { x: 9, y: 9 } },
+      ],
+    );
+    expect(severalBallHolders(closed, { openHoldsOf: 'ball' })).toEqual([
+      { branchId: ROOT, playerId: P2 },
+    ]);
+  });
+});
+
+describe('the one-ball rule on plays it cannot resolve', () => {
+  const codes = (play: Play) => validatePlay(play).map((i) => i.code);
+
+  it('skips a root branch whose parent is missing, and reports only the dangling parent', () => {
+    const play = withRoot((b) => ({ ...b, parentId: 'ghost' as BranchId }));
+
+    expect(codes(play)).toContain('dangling-parent-branch');
+    expect(codes(play)).not.toContain('malformed-play');
+  });
+
+  it('skips a child whose fork step is in an intermediate branch with a missing parent', () => {
+    const MID = 'mid' as BranchId;
+    const play: Play = {
+      ...fixturePlay,
+      branches: [
+        ...fixturePlay.branches.map((b) => (b.id === SWITCH ? { ...b, parentId: MID } : b)),
+        {
+          id: MID,
+          parentId: 'ghost' as BranchId,
+          forkStepId: STEP_ENTRY,
+          name: 'Mid',
+          tracks: { ball: [] },
+          steps: [{ id: STEP_ENTRY, t: 2, name: 'Entry pass' }],
+          screens: [],
+        },
+      ],
+    };
+
+    expect(codes(play)).toContain('dangling-parent-branch');
+    expect(codes(play)).not.toContain('malformed-play');
+  });
+
+  it('finds neither rule breached on the horns sample nor on a single-ball play', () => {
+    for (const play of [hornsPlay, fixturePlay]) {
+      expect(codes(play)).not.toContain('player-holds-several-balls');
+      expect(codes(play)).not.toContain('unknown-entity-track');
+    }
   });
 });

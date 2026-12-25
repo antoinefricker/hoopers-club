@@ -1,3 +1,4 @@
+import { ballsOf } from './ball';
 import { buildLut, derivedTangents, lutToParam, pointOnCubic } from './curve';
 import { applyEasing, resolveEasing } from './easing';
 import type {
@@ -270,9 +271,14 @@ function prepareSpans(
 
 export function resolveBranch(play: Play, branchId: BranchId): ResolvedTimeline {
   const chain = chainOf(play, branchId);
-  // 'ball' is always present so the types are honest even for a play without a ball track.
-  const anchors: Record<EntityId, Keyframe[]> = { ball: [] };
-  const spans: Record<EntityId, PreparedSpan[]> = { ball: [] };
+  // Every ball of the play has an entry, so a ball with no keyframe yet still samples.
+  const balls = ballsOf(play);
+  const anchors = {} as Record<EntityId, Keyframe[]>;
+  const spans = {} as Record<EntityId, PreparedSpan[]>;
+  for (const { id } of balls) {
+    anchors[id] = [];
+    spans[id] = [];
+  }
 
   for (const entity of entityIds(chain)) {
     const { anchors: track, forkEnds } = flattenTrack(chain, entity);
@@ -305,6 +311,7 @@ export function resolveBranch(play: Play, branchId: BranchId): ResolvedTimeline 
   return {
     branchId,
     players: play.players,
+    balls,
     court: play.court,
     anchors,
     spans,

@@ -47,6 +47,32 @@ describe('plays schemas', () => {
     expect(codeOf(() => parsePlayDocument(null))).toBe('invalid_document');
   });
 
+  it('reads the balls and the row order by their shape, and a legacy play without them', () => {
+    expect(parsePlayDocument(document).balls).toBeUndefined();
+    const several = {
+      ...document,
+      balls: [
+        { id: 'ball', number: 1 },
+        { id: 'ball-two', number: 2, label: 'Second' },
+      ],
+      rowOrder: ['ball-two', 'ball'],
+    };
+    expect(parsePlayDocument(several).balls).toHaveLength(2);
+    expect(parsePlayDocument({ ...document, balls: [] }).balls).toEqual([]);
+
+    for (const balls of [5, [{ id: 'ball' }], [{ id: 'ball', number: 1.5 }], [{ number: 1 }]]) {
+      expect(codeOf(() => parsePlayDocument({ ...document, balls }))).toBe('invalid_document');
+    }
+    expect(
+      codeOf(() =>
+        parsePlayDocument({ ...document, balls: [{ id: 'ball', number: 1, label: 3 }] }),
+      ),
+    ).toBe('invalid_document');
+    for (const rowOrder of ['ball', [1], { ball: 0 }]) {
+      expect(codeOf(() => parsePlayDocument({ ...document, rowOrder }))).toBe('invalid_document');
+    }
+  });
+
   it('gives the document the id and the title of the row', () => {
     const play = normalizeDocument(document, SCOPE, 'Horns');
     expect(play.id).toBe(SCOPE);

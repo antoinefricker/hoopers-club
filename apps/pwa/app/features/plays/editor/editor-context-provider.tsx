@@ -1,5 +1,6 @@
 import { DEFAULT_PLAY_DURATION } from '@hoopers-club/core/plays/document';
 import type {
+  BallId,
   BranchId,
   Play,
   PlayerId,
@@ -64,14 +65,25 @@ export function EditorContextProvider({
   const addPlayer = useCallback<EditorContextValue['addPlayer']>((team) => {
     setPlay((current) => mutations.addPlayer(current, team, newId<PlayerId>()));
   }, []);
+  // `ball-` first, so the id reads as a ball wherever it is checked (`isBallId`).
+  const addBall = useCallback<EditorContextValue['addBall']>(() => {
+    const id: BallId = `ball-${crypto.randomUUID()}`;
+    setPlay((current) => mutations.addBall(current, id));
+  }, []);
   const removePlayer = useCallback<EditorContextValue['removePlayer']>((playerId) => {
     setPlay((current) => mutations.removePlayer(current, playerId));
   }, []);
   const renamePlayer = useCallback<EditorContextValue['renamePlayer']>((playerId, label) => {
     setPlay((current) => mutations.renamePlayer(current, playerId, label));
   }, []);
-  const movePlayer = useCallback<EditorContextValue['movePlayer']>((playerId, toIndex) => {
-    setPlay((current) => mutations.movePlayer(current, playerId, toIndex));
+  const removeBall = useCallback<EditorContextValue['removeBall']>((ballId) => {
+    setPlay((current) => mutations.removeBall(current, ballId));
+  }, []);
+  const renameBall = useCallback<EditorContextValue['renameBall']>((ballId, label) => {
+    setPlay((current) => mutations.renameBall(current, ballId, label));
+  }, []);
+  const moveRow = useCallback<EditorContextValue['moveRow']>((entityId, toIndex) => {
+    setPlay((current) => mutations.moveRow(current, entityId, toIndex));
   }, []);
   const setKeyframe = useCallback<EditorContextValue['setKeyframe']>(
     (branchId, entityId, t, position) => {
@@ -79,12 +91,15 @@ export function EditorContextProvider({
     },
     [],
   );
-  const attachBall = useCallback<EditorContextValue['attachBall']>((branchId, t, playerId) => {
-    setPlay((current) => mutations.attachBall(current, branchId, t, playerId));
+  const holdBall = useCallback<EditorContextValue['holdBall']>((branchId, ballId, t, playerId) => {
+    setPlay((current) => mutations.holdBall(current, branchId, ballId, t, playerId));
   }, []);
-  const releaseBall = useCallback<EditorContextValue['releaseBall']>((branchId, t, position) => {
-    setPlay((current) => mutations.releaseBall(current, branchId, t, position));
-  }, []);
+  const releaseBall = useCallback<EditorContextValue['releaseBall']>(
+    (branchId, ballId, t, position) => {
+      setPlay((current) => mutations.releaseBall(current, branchId, ballId, t, position));
+    },
+    [],
+  );
   const moveKeyframe = useCallback<EditorContextValue['moveKeyframe']>(
     (branchId, entityId, fromT, toT) => {
       setPlay((current) => mutations.moveKeyframe(current, branchId, entityId, fromT, toT));
@@ -191,11 +206,14 @@ export function EditorContextProvider({
       issues,
       renamePlay,
       addPlayer,
+      addBall,
       removePlayer,
       renamePlayer,
-      movePlayer,
+      removeBall,
+      renameBall,
+      moveRow,
       setKeyframe,
-      attachBall,
+      holdBall,
       releaseBall,
       moveKeyframe,
       removeKeyframe,
@@ -223,11 +241,14 @@ export function EditorContextProvider({
       issues,
       renamePlay,
       addPlayer,
+      addBall,
       removePlayer,
       renamePlayer,
-      movePlayer,
+      removeBall,
+      renameBall,
+      moveRow,
       setKeyframe,
-      attachBall,
+      holdBall,
       releaseBall,
       moveKeyframe,
       removeKeyframe,
