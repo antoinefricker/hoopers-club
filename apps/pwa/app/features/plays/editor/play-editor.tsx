@@ -1,5 +1,5 @@
 import { extentOf } from '@hoopers-club/core/plays/engine/index';
-import { Eraser, FilePlus, GitBranch } from 'lucide-react';
+import { GitBranch, RotateCcw } from 'lucide-react';
 import { type ReactElement, useMemo, useState } from 'react';
 
 import { Button } from '~/components/ui/button';
@@ -13,7 +13,6 @@ import { PlaybackTransport } from '../view/playback-transport';
 import { StepCaption } from '../view/step-caption';
 import { usePlaybackContext } from '../view/use-playback-context';
 import { ViewStateContext } from '../view/use-view-state-context';
-import { ConfirmDelete } from './confirm-delete';
 import { CourtEditLayer } from './court-edit-layer';
 import { CreatePlayDialog } from './create-play-dialog';
 import { EditableBranchTree } from './editable-branch-tree';
@@ -83,45 +82,24 @@ export function PlayEditor(): ReactElement {
   );
 }
 
-/** What acts on the system as a whole: redrawing it, its variants. The mode switch is in the form header. */
+/** What acts on the system as a whole: resetting it, its variants. The mode switch is in the form header. */
 function Toolbar() {
-  const { play, mode, clearPlay } = useEditorContext();
-  const { selectBranch, seek } = usePlaybackContext();
+  const { play, mode } = useEditorContext();
   const [creating, setCreating] = useState({ opened: false, count: 0 });
-  const [clearing, setClearing] = useState({ opened: false, count: 0 });
   const [branchesOpen, setBranchesOpen] = useState(false);
   const editing = mode === 'edit';
-
-  const clear = () => {
-    clearPlay();
-    // Nothing remounts — it is the same system — so the branch on screen has to be put back by
-    // hand, exactly as deleting the branch you are watching does. The variants are all gone.
-    selectBranch(play.rootBranchId);
-    seek(0);
-    setClearing((c) => ({ ...c, opened: false }));
-  };
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       {editing && (
-        <>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setCreating((c) => ({ opened: true, count: c.count + 1 }))}
-          >
-            <FilePlus aria-hidden="true" />
-            Nouveau dessin
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setClearing((c) => ({ opened: true, count: c.count + 1 }))}
-          >
-            <Eraser aria-hidden="true" />
-            Vider
-          </Button>
-        </>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setCreating((c) => ({ opened: true, count: c.count + 1 }))}
+        >
+          <RotateCcw aria-hidden="true" />
+          Réinitialiser
+        </Button>
       )}
       {(play.branches.length > 1 || editing) && (
         <Popover open={branchesOpen} onOpenChange={setBranchesOpen}>
@@ -140,15 +118,6 @@ function Toolbar() {
         key={`create-${creating.count}`}
         opened={creating.opened}
         onClose={() => setCreating((c) => ({ ...c, opened: false }))}
-      />
-      <ConfirmDelete
-        key={`clear-${clearing.count}`}
-        opened={clearing.opened}
-        title="Vider le dessin ?"
-        body="Tout ce qui est sur le terrain sera effacé : les joueurs, leurs déplacements, les étapes, les écrans et toutes les variantes. Le système garde son nom et son terrain."
-        confirmLabel="Tout effacer"
-        onConfirm={clear}
-        onClose={() => setClearing((c) => ({ ...c, opened: false }))}
       />
     </div>
   );

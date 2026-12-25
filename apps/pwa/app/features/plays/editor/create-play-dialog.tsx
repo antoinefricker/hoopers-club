@@ -72,7 +72,9 @@ export function CreatePlayDialog({
     <Dialog open={opened} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{hideDiscardWarning ? 'Nouveau système' : 'Nouveau dessin'}</DialogTitle>
+          <DialogTitle>
+            {hideDiscardWarning ? 'Nouveau système' : 'Réinitialiser le dessin'}
+          </DialogTitle>
           <DialogDescription>
             {hideDiscardWarning
               ? 'Choisissez le terrain et le placement de départ du dessin.'
@@ -108,7 +110,7 @@ export function CreatePlayDialog({
             Annuler
           </Button>
           <Button type="button" onClick={submit}>
-            {hideDiscardWarning ? 'Créer le dessin' : 'Remplacer le dessin'}
+            {hideDiscardWarning ? 'Créer le dessin' : 'Réinitialiser'}
           </Button>
         </DialogFooter>
       </DialogContent>

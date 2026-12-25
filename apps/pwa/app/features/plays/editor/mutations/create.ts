@@ -91,12 +91,9 @@ export function ensureBall(play: Play): Play {
  * appear, and the root branch is named after the system.
  */
 export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play {
-  // « Vide » means empty: no player and no ball. Any other placement comes with its ball.
-  return buildPlay(options, ids, options.lineup !== 'empty');
-}
-
-function buildPlay(options: CreatePlayOptions, ids: CreatePlayIds, withBall: boolean): Play {
   const { name, court, extent, lineup, duration } = options;
+  // « Vide » means empty: no player and no ball. Any other placement comes with its ball.
+  const withBall = lineup !== 'empty';
   const positions = LINEUPS[lineup];
   const players: Player[] = [];
   const tracks: Record<string, Keyframe[]> = {};
@@ -138,34 +135,4 @@ function buildPlay(options: CreatePlayOptions, ids: CreatePlayIds, withBall: boo
     rootBranchId: ids.rootBranchId,
     branches: [root],
   };
-}
-
-/**
- * Empties the open system without replacing it: the same id, name, court, extent, length and
- * root branch, on a court holding nothing but the ball.
- *
- * Not `createPlay` with the same name, which is what this looks like: `createPlay` mints a new
- * `PlayId`, and the draft's origin is matched on that id. Clearing through it would quietly turn
- * the next save from an overwrite into an insert, leaving the coach's stored system behind.
- *
- * The root branch keeps its id as well, so a playback context pointing at it survives the clear;
- * a caller watching a variant has to select the root itself, as deleting a branch already does.
- * Every variant goes with the players, not only the ones forked from the root: a branch forks at
- * a step, and there are no steps left for one to fork at. So does every ball but the first, and
- * the row order, which would only name what is gone.
- */
-export function clearPlay(play: Play): Play {
-  // The ball stays: clearing empties the court of players, not of its ball, unlike the « Vide »
-  // placement of a new drawing.
-  const empty = buildPlay(
-    // Only the court matters here: everything else is taken from `play` below, so an absent
-    // extent or duration stays absent rather than being written out with a default.
-    { name: play.name, court: play.court, extent: extentOf(play), lineup: 'empty', duration: 0 },
-    { playId: play.id, rootBranchId: play.rootBranchId, offense: [], defense: [] },
-    true,
-  );
-
-  const { rowOrder: _rowOrder, ...kept } = play;
-
-  return { ...kept, players: empty.players, balls: empty.balls, branches: empty.branches };
 }
