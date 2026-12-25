@@ -95,7 +95,7 @@ Play mode shows the court and the transport, as the public site does. Edit mode 
 
 ### 3. New drawing
 
-Opens the same dialog as the creation of a play: the court (FIBA, whole or half) and the starting lineup (empty, 3 against 3 or 5 against 5). It replaces the drawing and **all its variants**, and keeps the name of the play.
+Opens the same dialog as the creation of a play: the court (FIBA, whole or half) and the starting lineup (empty, without even the ball, 3 against 3 or 5 against 5). It replaces the drawing and **all its variants**, and keeps the name of the play.
 
 ### 4. Clear
 

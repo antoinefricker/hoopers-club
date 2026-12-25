@@ -88,7 +88,7 @@ The **drawing** is the « Dessin » section of the form (`features/plays/editor/
 - **The timeline** has one row for each ball and one for each player, in the order of `rowOrder`, and any row can be dragged: drag a keyframe to move it in time, click the court at the playhead to add a position, drag a token to move it. The step ruler holds the steps; a step can be renamed, moved and removed. A screen is placed from a selected player.
 - **Players and balls** are added from the « + » menu of the transport (« Ajouter un attaquant », « Ajouter un défenseur », « Ajouter un ballon »), renamed from the row menu and removed there.
 - **Variantes.** « Bifurquer » creates a variant from the step being watched; the list of variants switches the one on the court.
-- **Nouveau dessin** replaces the drawing with an empty one of a chosen court and lineup (empty, 3 against 3 or 5 against 5), and **Vider** empties the court and keeps the play. Both ask before erasing.
+- **Nouveau dessin** replaces the drawing with an empty one of a chosen court and lineup (empty, without even the ball, 3 against 3 or 5 against 5), and **Vider** empties the court and keeps the play. Both ask before erasing.
 - **Keyboard.** Alt+Shift+E switches the mode, Delete removes the selected keyframe, Space plays and pauses. Saving is the button of the form; Alt+Shift+S is defined but not wired (see the backlog).
 
 The player (`features/plays/view/`) is the court, the step caption, the transport (play, step back and forward, a scrubber) and the list of variants. It takes a play and nothing else, so the administration and the public site show the same thing.
