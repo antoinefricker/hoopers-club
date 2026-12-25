@@ -8,6 +8,7 @@ import { PlaybackContextProvider } from '../../view/playback-context-provider';
 import { usePlaybackContext } from '../../view/use-playback-context';
 import { ViewStateContext } from '../../view/use-view-state-context';
 import { EditorContextProvider } from '../editor-context-provider';
+import { ModeToggle } from '../mode-toggle';
 import { TimelineViewportContextProvider } from '../timeline-viewport-context-provider';
 import { useEditorContext } from '../use-editor-context';
 
@@ -88,6 +89,8 @@ export function renderEditor(
   return render(
     <EditorContextProvider initialPlay={initialPlay}>
       <StartMode mode={mode} />
+      {/* In the app the mode switch is in the form header, outside the editor. */}
+      <ModeToggle />
       <ViewState>
         <HiddenEntitiesContextProvider>
           {wrapPlayback ? (

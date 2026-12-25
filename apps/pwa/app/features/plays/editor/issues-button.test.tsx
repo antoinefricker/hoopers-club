@@ -149,7 +149,9 @@ describe('IssuesButton', () => {
     await openMenu();
     await screen.findByRole('listitem');
 
-    // The only button left is the one that opened the menu.
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    // The only button left, besides the mode switch the harness mounts, is the one that opened
+    // the menu.
+    const buttons = screen.getAllByRole('button', { name: (name) => !/^Mode /.test(name) });
+    expect(buttons).toHaveLength(1);
   });
 });
