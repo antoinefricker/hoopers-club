@@ -73,6 +73,11 @@ export function PlaybackTransport({ leading, frame, gutterWidth }: PlaybackTrans
     <div className="flex min-w-0 flex-1 flex-col justify-center">
       <div className="relative">
         <Slider
+          // Radix keeps the thumb inside the root, so its centre only reaches the ends of the
+          // track when the root is wider by half a thumb (6px) on each side. The track keeps the
+          // width of the axis, and the thumb is then centred on the time it stands for.
+          className="-mx-1.5 w-[calc(100%+0.75rem)]"
+          trackClassName="mx-1.5"
           min={0}
           max={max}
           step={TIME_GRID_S}
