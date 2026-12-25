@@ -1,5 +1,5 @@
 import { extentOf } from '@hoopers-club/core/plays/engine/index';
-import { Eraser, Eye, FilePlus, GitBranch, Pencil } from 'lucide-react';
+import { Eraser, FilePlus, GitBranch } from 'lucide-react';
 import { type ReactElement, useMemo, useState } from 'react';
 
 import { Button } from '~/components/ui/button';
@@ -83,9 +83,9 @@ export function PlayEditor(): ReactElement {
   );
 }
 
-/** What acts on the system as a whole: watching or authoring it, redrawing it, its variants. */
+/** What acts on the system as a whole: redrawing it, its variants. The mode switch is in the form header. */
 function Toolbar() {
-  const { play, mode, setMode, clearPlay } = useEditorContext();
+  const { play, mode, clearPlay } = useEditorContext();
   const { selectBranch, seek } = usePlaybackContext();
   const [creating, setCreating] = useState({ opened: false, count: 0 });
   const [clearing, setClearing] = useState({ opened: false, count: 0 });
@@ -103,16 +103,6 @@ function Toolbar() {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {/* One button, never two: the mode you are not in is the only one worth offering. */}
-      <Button
-        type="button"
-        variant={editing ? 'default' : 'outline'}
-        aria-keyshortcuts="Alt+Shift+E"
-        onClick={() => setMode(editing ? 'play' : 'edit')}
-      >
-        {editing ? <Eye aria-hidden="true" /> : <Pencil aria-hidden="true" />}
-        {editing ? 'Mode lecture' : 'Mode édition'}
-      </Button>
       {editing && (
         <>
           <Button

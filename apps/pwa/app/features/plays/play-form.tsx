@@ -31,6 +31,7 @@ import { audienceLabel, type PublicationState } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
 import { CreatePlayDialog } from './editor/create-play-dialog';
 import { EditorContextProvider } from './editor/editor-context-provider';
+import { ModeToggle } from './editor/mode-toggle';
 import { openedPlay } from './editor/opened-play';
 import { PlayEditor } from './editor/play-editor';
 import { useEditorContext } from './editor/use-editor-context';
@@ -199,6 +200,7 @@ function PlayFormBody({
             </div>
           </div>
           <div className="flex gap-2">
+            <ModeToggle />
             {mode === 'edit' && canDelete && (
               <DeleteItemButton
                 label="Supprimer le système"
