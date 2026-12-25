@@ -46,7 +46,7 @@ export function IssuesButton() {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 max-w-[90vw]">
-        <ul className="m-0 grid list-none gap-1 p-0">
+        <ol className="m-0 grid list-none gap-1 p-0">
           {issues.map((issue, index) => {
             const entityId = issue.entityId;
             const player = play.players.find((p) => p.id === entityId);
@@ -55,7 +55,15 @@ export function IssuesButton() {
             const branch = play.branches.find((b) => b.id === entityId);
 
             return (
-              <li key={`${issue.code}-${entityId ?? ''}-${index}`} className="text-sm">
+              <li key={`${issue.code}-${entityId ?? ''}-${index}`} className="flex gap-2 text-sm">
+                {/* Drawn, not announced: the list is ordered, and the number would be read
+                    into the name of the row. */}
+                <span
+                  aria-hidden="true"
+                  className="min-w-5 shrink-0 text-right text-muted-foreground tabular-nums"
+                >
+                  {index + 1}.
+                </span>
                 {player !== undefined ? (
                   <button
                     type="button"
@@ -85,7 +93,7 @@ export function IssuesButton() {
               </li>
             );
           })}
-        </ul>
+        </ol>
       </PopoverContent>
     </Popover>
   );
