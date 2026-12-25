@@ -99,7 +99,9 @@ test.describe('drawing and publishing a play', () => {
 
     await signIn(page, editor);
     await page.goto('/admin/systemes/nouveau');
+    await page.getByRole('button', { name: 'Créer le dessin' }).click();
     await page.getByLabel('Titre', { exact: true }).fill(title);
+    await expect(page.getByRole('img', { name: `Schéma du système : ${title}` })).toBeVisible();
     await enterEditMode(page);
     await addFromMenu(page, 'Ajouter un attaquant');
     await addFromMenu(page, 'Ajouter un attaquant');
