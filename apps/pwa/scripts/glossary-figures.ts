@@ -379,7 +379,13 @@ async function captureOverview(page: Page) {
     height: sand.y + sand.height - heading.y,
   };
 
-  marks.push({ n: 1, rect: section, pad: 8 });
+  // The disc goes on the bottom-left corner: the top-left one is taken by mark 2.
+  marks.push({
+    n: 1,
+    rect: section,
+    pad: 8,
+    circle: [section.x - 8, section.y + section.height + 8],
+  });
   marks.push({ n: 2, rect: await button(page, /Mode lecture/), pad: 4 });
   marks.push({ n: 3, rect: await button(page, /Nouveau dessin/), pad: 4 });
   marks.push({ n: 4, rect: await button(page, /Vider/), pad: 4 });
