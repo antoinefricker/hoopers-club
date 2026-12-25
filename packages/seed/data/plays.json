@@ -783,6 +783,165 @@
     }
   },
   {
+    "title": "Tous les problèmes du dessin",
+    "status": "draft",
+    "scope": null,
+    "minRole": "editor",
+    "document": {
+      "balls": [
+        { "id": "ball", "number": 1 },
+        { "id": "ball-2", "number": 2 },
+        { "id": "ball-2", "number": 3 }
+      ],
+      "branches": [
+        {
+          "forkStepId": "o-step",
+          "id": "root",
+          "name": "Base",
+          "parentId": "other",
+          "screens": [],
+          "steps": [
+            { "id": "s1", "name": "Placement", "t": 0 },
+            { "id": "s2", "name": "Passe", "t": 2 },
+            { "id": "s2", "name": "Doublon d’étape", "t": 3 },
+            { "duration": 0, "id": "s4", "name": "Durée nulle", "t": 4 },
+            { "duration": 50, "id": "s5", "name": "Fenêtre trop longue", "t": 5 }
+          ],
+          "tracks": {
+            "ball": [
+              { "attachedTo": "o1", "t": 0 },
+              { "attachedTo": "o1", "t": 4 }
+            ],
+            "ball-2": [
+              { "attachedTo": "o2", "t": 0 },
+              { "attachedTo": "o2", "t": 4 }
+            ],
+            "o1": [
+              { "position": { "x": 20, "y": 3 }, "t": 0 },
+              { "position": { "x": 22, "y": 6 }, "t": 4 }
+            ],
+            "o2": [
+              { "position": { "x": 20, "y": 12 }, "t": 0 },
+              { "position": { "x": 22, "y": 9 }, "t": 4 }
+            ]
+          }
+        },
+        {
+          "forkStepId": null,
+          "id": "other",
+          "name": "Sans point de départ",
+          "parentId": null,
+          "screens": [],
+          "steps": [{ "id": "o-step", "name": "Départ", "t": 0 }],
+          "tracks": {
+            "ball": [
+              { "attachedTo": "o1", "t": 1 },
+              { "attachedTo": "o1", "t": 5 }
+            ],
+            "ball-2": [
+              { "attachedTo": "o1", "t": 1 },
+              { "attachedTo": "o1", "t": 5 }
+            ]
+          }
+        },
+        {
+          "forkStepId": "s1",
+          "id": "bad-keys",
+          "name": "Images clés fautives",
+          "parentId": "root",
+          "screens": [],
+          "steps": [],
+          "tracks": {
+            "ball": [
+              { "t": 1 },
+              { "attachedTo": "o1", "position": { "x": 21, "y": 4 }, "t": 2 },
+              { "attachedTo": "nobody", "t": 3 }
+            ],
+            "ghost": [{ "position": { "x": 10, "y": 5 }, "t": 1 }],
+            "o1": [
+              { "position": { "x": 21, "y": 4 }, "t": 1 },
+              { "position": { "x": 22, "y": 4 }, "t": 1 },
+              {
+                "ease": { "x1": 2, "x2": 0.5, "y1": 0, "y2": 1 },
+                "position": { "x": 22, "y": 5 },
+                "t": 2
+              },
+              { "ease": "bounce", "position": { "x": 22, "y": 6 }, "t": 3 },
+              { "position": { "x": null, "y": 6 }, "t": 3.5 },
+              { "attachedTo": "o2", "position": { "x": 23, "y": 6 }, "t": 4 }
+            ]
+          }
+        },
+        {
+          "forkStepId": "nope",
+          "id": "bad-fork",
+          "name": "Départ introuvable",
+          "parentId": "root",
+          "screens": [],
+          "steps": [],
+          "tracks": {}
+        },
+        {
+          "forkStepId": "s2",
+          "id": "early",
+          "name": "Image clé avant le départ",
+          "parentId": "root",
+          "screens": [
+            { "beneficiaryId": "o2", "duration": 1, "id": "sc1", "screenerId": "nobody", "t": 1 },
+            { "beneficiaryId": "o2", "duration": 1, "id": "sc1", "screenerId": "o1", "t": 2 }
+          ],
+          "steps": [],
+          "tracks": { "o1": [{ "position": { "x": 21, "y": 4 }, "t": 1 }] }
+        },
+        {
+          "forkStepId": "s2",
+          "id": "early",
+          "name": "Identifiant en double",
+          "parentId": "root",
+          "screens": [],
+          "steps": [],
+          "tracks": {}
+        },
+        {
+          "forkStepId": "s1",
+          "id": "orphan",
+          "name": "Parent introuvable",
+          "parentId": "nowhere",
+          "screens": [],
+          "steps": [],
+          "tracks": {}
+        },
+        {
+          "forkStepId": "s1",
+          "id": "loop-a",
+          "name": "Boucle A",
+          "parentId": "loop-b",
+          "screens": [],
+          "steps": [],
+          "tracks": {}
+        },
+        {
+          "forkStepId": "s1",
+          "id": "loop-b",
+          "name": "Boucle B",
+          "parentId": "loop-a",
+          "screens": [],
+          "steps": [],
+          "tracks": {}
+        }
+      ],
+      "court": "fiba",
+      "duration": 8,
+      "extent": "half",
+      "players": [
+        { "id": "o1", "number": "1", "team": "offense" },
+        { "id": "o2", "number": "2", "team": "offense" },
+        { "id": "o2", "number": "3", "team": "offense" }
+      ],
+      "rootBranchId": "root"
+    }
+  },
+  {
     "title": "Échauffement : passes à deux ballons",
     "status": "published",
     "scope": null,
