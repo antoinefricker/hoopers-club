@@ -140,6 +140,7 @@ The Makefile is the go-to entry point for everyday tasks. Running `make` with no
 | `test`           | Run unit and component tests (Vitest)                                                                      |
 | `storybook`      | Run Storybook (the block views and editors) on http://localhost:6006                                       |
 | `test-e2e`       | Run end-to-end tests (Playwright, uses the installed Chrome); starts the services                          |
+| `plays-figures`  | Recapture the plays glossary figures from the running app (run `make dev` first); saves nothing            |
 | `check`          | Run `lint`, `typecheck` and `test`: run before committing                                                  |
 | `db-generate`    | Generate a migration from schema changes; update `documentation/database-diagram.mermaid` at the same time |
 | `db-migrate`     | Apply migrations to the local database                                                                     |

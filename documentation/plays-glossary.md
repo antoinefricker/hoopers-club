@@ -257,4 +257,4 @@ Only on variants, after a confirmation. Deleting a variant also deletes the vari
 
 ## Keeping the figures true
 
-The figures are screenshots of the real editor with numbered marks drawn on top. When the editor changes, a figure goes out of date silently, so look at the figures first whenever a screen of the editor is changed. See the item in the [backlog](backlog.md) about regenerating them.
+The figures are screenshots of the real editor with numbered marks drawn on top. When the editor changes, a figure goes out of date silently, so run `make plays-figures` whenever a screen of the editor is changed (start the app with `make dev` and seed it with `make db-seed` first), and look at the result. The script is `apps/pwa/scripts/glossary-figures.ts`: it finds each mark by its test id or its label, so it fails when one of them is renamed. It captures figures 1 to 3; figure 4 (the variant list) is still captured by hand.

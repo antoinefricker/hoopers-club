@@ -10,7 +10,7 @@ SEED = pnpm --filter @hoopers-club/seed
 # Extra arguments for a script, for example: make db-generate ARGS="--custom --name=seed"
 ARGS ?=
 
-.PHONY: help install setup dev dev-stop services-up services-down build start lint format typecheck test test-e2e check \
+.PHONY: help install setup dev dev-stop services-up services-down build start lint format typecheck test test-e2e plays-figures check \
 	db-generate db-migrate db-seed db-export-seed db-reset db-studio clean
 
 help: ## List all targets
@@ -63,6 +63,9 @@ test: ## Run unit and component tests (Vitest)
 
 test-e2e: services-up ## Run end-to-end tests (Playwright, uses the installed Chrome)
 	pnpm test:e2e
+
+plays-figures: ## Recapture the plays glossary figures from the running app (run `make dev` first)
+	pnpm --filter @hoopers-club/pwa figures
 
 check: lint typecheck test ## Run lint, typecheck and tests: run before committing
 
