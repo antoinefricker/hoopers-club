@@ -6,7 +6,7 @@ Each part has a **number**. The same number is used in the figures, in the index
 
 The **term** is the English name of the part. The interface is French-only and keeps its own labels, which the figures show: the terms here are not translations to display. The **code** column gives the name in the code and the data, which differs on purpose in a few places (see [Words that are easy to confuse](#words-that-are-easy-to-confuse)). Behind the vocabulary, the document model is in [plays.md](plays.md#what-a-play-is).
 
-All figures are captured from the real editor, in edit mode, on the sample play "Horns" (`make db-seed`). The sample has one ball, so the figures show a single ball row; they were captured before a ball row got its drag handle and its menu, which the entries 16, 17 and 19 describe. See [Keeping the figures true](#keeping-the-figures-true).
+All figures are captured from the real editor, in edit mode, on the sample play "Horns" (`make db-seed`). The sample has one ball, so figures 1 to 3 add a second one in the editor, held by Attaque 4 (nothing is saved): it shows the second ball row, its possession bar and its number badge. See [Keeping the figures true](#keeping-the-figures-true).
 
 ## How the screen is organised
 

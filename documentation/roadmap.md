@@ -186,4 +186,4 @@ A `play` layout block that shows a published play, with its player, on any page;
 
 ### 026 Plays: multiple balls
 
-A play holds several balls, added one at a time. Each ball is an entity like a player, with its own track, its own timeline row (reorderable like any row) and an orange number badge from the second one. At most one ball per player, enforced by `validatePlay`. A drop on a player now means « holds it until a pass, a shot or another drop ». No schema: the document gains two optional fields. The detailed scope is in [plan 026](plans/026-multiple-balls-12-2026.md). The figures of the plays glossary still have to be recaptured for several balls.
+A play holds several balls, added one at a time. Each ball is an entity like a player, with its own track, its own timeline row (reorderable like any row) and an orange number badge from the second one. At most one ball per player, enforced by `validatePlay`. A drop on a player now means « holds it until a pass, a shot or another drop ». No schema: the document gains two optional fields. The detailed scope is in [plan 026](plans/026-multiple-balls-12-2026.md).
