@@ -29,6 +29,7 @@ import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { audienceLabel, type PublicationState } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
+import { ActionsMenu } from './editor/actions-menu';
 import { CreatePlayDialog } from './editor/create-play-dialog';
 import { EditorContextProvider } from './editor/editor-context-provider';
 import { ModeToggle } from './editor/mode-toggle';
@@ -201,6 +202,7 @@ function PlayFormBody({
           </div>
           <div className="flex gap-2">
             <ModeToggle />
+            <ActionsMenu />
             {mode === 'edit' && canDelete && (
               <DeleteItemButton
                 label="Supprimer le système"

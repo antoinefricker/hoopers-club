@@ -271,6 +271,21 @@ describe('PlayForm', () => {
     expect(screen.queryByText('Quitter sans enregistrer ?')).not.toBeInTheDocument();
   });
 
+  it('offers the reset in the « Actions » menu of the header, in edit mode only', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    expect(screen.queryByRole('button', { name: 'Actions sur le dessin' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mode édition' }));
+    await user.click(screen.getByRole('button', { name: 'Actions sur le dessin' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Réinitialiser' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Réinitialiser le dessin' });
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('lets every grid around the timeline shrink below it, so the page keeps the window width', async () => {
     // The timeline is as wide as the play. In a grid whose column is `auto` that width becomes the
     // column's, and the whole page grows past the window instead of the timeline scrolling.

@@ -147,6 +147,34 @@ test.describe('drawing and publishing a play', () => {
     await expect(page.getByTestId(`row-name-${added}`)).toHaveText('Ballon 2');
   });
 
+  test('the Actions menu of the header resets the drawing', async ({
+    page,
+    makeAccount,
+    runId,
+  }) => {
+    const editor = await makeAccount({ label: 'reset-menu', roles: [{ role: 'editor' }] });
+    const title = `Reset ${runId}`;
+
+    await signIn(page, editor);
+    await page.goto('/admin/systemes/nouveau');
+    await page.getByRole('button', { name: 'Créer le dessin' }).click();
+    await page.getByLabel('Titre', { exact: true }).fill(title);
+    await addFromMenu(page, 'Ajouter un attaquant');
+    await expect(page.locator('[data-testid^="timeline-row-"]')).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Actions sur le dessin' }).click();
+    await page.getByRole('menuitem', { name: 'Réinitialiser' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Réinitialiser le dessin' });
+    await dialog.getByRole('radio', { name: '3 contre 3' }).click();
+    await dialog.getByRole('button', { name: 'Réinitialiser' }).click();
+
+    // A ball and the six players of the 3 against 3.
+    await expect(page.locator('[data-testid^="timeline-row-"]')).toHaveCount(7);
+    // The page is still usable once the dialog is gone.
+    await page.getByRole('button', { name: 'Mode lecture' }).click();
+    await expect(page.getByRole('button', { name: 'Mode édition' })).toBeVisible();
+  });
+
   test('a play of another scope is neither listed nor reachable', async ({
     page,
     database,
