@@ -14,7 +14,8 @@ const renderView = async () => {
 };
 
 const openDialog = async () => {
-  await userEvent.click(screen.getByRole('button', { name: 'Réinitialiser' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Actions sur le dessin' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Réinitialiser' }));
 
   return screen.getByRole('dialog');
 };
@@ -36,7 +37,7 @@ describe('the mode button', () => {
   it('keeps the drawing tools out of the way while watching', () => {
     renderEditor(fixturePlay, <PlayEditor />, { wrapPlayback: false });
 
-    expect(screen.queryByRole('button', { name: 'Réinitialiser' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Actions sur le dessin' })).not.toBeInTheDocument();
   });
 });
 

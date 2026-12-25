@@ -390,9 +390,9 @@ async function captureOverview(page: Page) {
     circle: [section.x - 8, section.y + section.height + 8],
   });
   marks.push({ n: 2, rect: await button(page, /Mode lecture/), pad: 4 });
-  // « Réinitialiser » replaces both « Nouveau dessin » (mark 3) and « Vider » (mark 4): mark 4 is
-  // gone until the glossary is updated.
-  marks.push({ n: 3, rect: await button(page, /Réinitialiser/), pad: 4 });
+  // « Nouveau dessin » (mark 3) and « Vider » (mark 4) are gone: the reset now lives in the « … »
+  // menu of the form header, outside this section. Marks 3 and 4 stay unused until the glossary is
+  // updated.
   marks.push({ n: 5, rect: await button(page, /Variantes/), pad: 4 });
   const transportButtons = await page.locator('[data-testid="transport-row"] button').all();
   const four = await Promise.all(

@@ -1,5 +1,5 @@
 import { extentOf } from '@hoopers-club/core/plays/engine/index';
-import { GitBranch, RotateCcw } from 'lucide-react';
+import { GitBranch } from 'lucide-react';
 import { type ReactElement, useMemo, useState } from 'react';
 
 import { Button } from '~/components/ui/button';
@@ -14,7 +14,6 @@ import { StepCaption } from '../view/step-caption';
 import { usePlaybackContext } from '../view/use-playback-context';
 import { ViewStateContext } from '../view/use-view-state-context';
 import { CourtEditLayer } from './court-edit-layer';
-import { CreatePlayDialog } from './create-play-dialog';
 import { EditableBranchTree } from './editable-branch-tree';
 import { EditorTransport } from './editor-transport';
 import { IssuesButton } from './issues-button';
@@ -82,25 +81,14 @@ export function PlayEditor(): ReactElement {
   );
 }
 
-/** What acts on the system as a whole: resetting it, its variants. The mode switch is in the form header. */
+/** What acts on the system as a whole: its variants. The mode switch and the reset are in the form header. */
 function Toolbar() {
   const { play, mode } = useEditorContext();
-  const [creating, setCreating] = useState({ opened: false, count: 0 });
   const [branchesOpen, setBranchesOpen] = useState(false);
   const editing = mode === 'edit';
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {editing && (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setCreating((c) => ({ opened: true, count: c.count + 1 }))}
-        >
-          <RotateCcw aria-hidden="true" />
-          Réinitialiser
-        </Button>
-      )}
       {(play.branches.length > 1 || editing) && (
         <Popover open={branchesOpen} onOpenChange={setBranchesOpen}>
           <PopoverTrigger asChild>
@@ -114,11 +102,6 @@ function Toolbar() {
           </PopoverContent>
         </Popover>
       )}
-      <CreatePlayDialog
-        key={`create-${creating.count}`}
-        opened={creating.opened}
-        onClose={() => setCreating((c) => ({ ...c, opened: false }))}
-      />
     </div>
   );
 }
