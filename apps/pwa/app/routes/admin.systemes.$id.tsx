@@ -67,7 +67,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 
 export default function EditPlay({ loaderData, actionData }: Route.ComponentProps) {
   // Kept here, above the keyed form, so that a save (which remounts it) leaves the mode alone.
-  const [editorMode, setEditorMode] = useState<'play' | 'edit'>('play');
+  // Opening a system to edit it starts in edit mode; « Mode lecture » is one click away.
+  const [editorMode, setEditorMode] = useState<'play' | 'edit'>('edit');
 
   return (
     <PlayForm

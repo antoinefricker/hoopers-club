@@ -43,6 +43,8 @@ test.describe('drawing and publishing a play', () => {
     // After a reload the drawing is the one that was saved, and it plays.
     await page.goto(editUrl);
     await expect(page.getByTestId('token')).toHaveCount(1);
+    // The edit page opens in edit mode: watch the play to run it.
+    await page.getByRole('button', { name: 'Mode lecture' }).click();
     // The short play runs to its end, which puts the transport back on « Lecture ».
     await page.getByRole('button', { name: 'Lecture' }).click();
     await expect(page.getByRole('button', { name: 'Lecture' })).toBeVisible();
