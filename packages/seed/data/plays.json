@@ -807,34 +807,44 @@
     }
   },
   {
-    "title": "Échauffement : passes en triangle",
+    "title": "Échauffement : passes à deux ballons",
     "status": "published",
     "scope": null,
     "minRole": "public",
     "document": {
+      "balls": [
+        { "id": "ball", "number": 1 },
+        { "id": "ball-2", "number": 2 }
+      ],
       "branches": [
         {
           "forkStepId": null,
-          "id": "triangle-root",
+          "id": "two-balls-root",
           "name": "Base",
           "parentId": null,
           "screens": [],
           "steps": [
-            { "id": "triangle-step-1", "name": "Placement", "t": 0 },
-            { "id": "triangle-step-2", "name": "Passe et suis", "t": 1 },
-            { "id": "triangle-step-3", "name": "Deuxième passe", "t": 3 },
-            { "id": "triangle-step-4", "name": "Retour", "t": 5 }
+            { "id": "two-balls-step-1", "name": "Placement", "t": 0 },
+            { "id": "two-balls-step-2", "name": "Ballon 1 vers le 3", "t": 1 },
+            { "id": "two-balls-step-3", "name": "Ballon 2 vers le 1", "t": 3 },
+            { "id": "two-balls-step-4", "name": "Ballon 1 vers le 2", "t": 5 },
+            { "id": "two-balls-step-5", "name": "Ballon 2 vers le 3", "t": 7 }
           ],
           "tracks": {
             "ball": [
               { "attachedTo": "o1", "t": 0 },
               { "attachedTo": "o1", "t": 1 },
               { "attachedTo": "o3", "t": 2 },
-              { "attachedTo": "o3", "t": 3 },
-              { "attachedTo": "o2", "t": 4 },
-              { "attachedTo": "o2", "t": 5 },
-              { "attachedTo": "o1", "t": 6 },
-              { "attachedTo": "o1", "t": 7 }
+              { "attachedTo": "o3", "t": 5 },
+              { "attachedTo": "o2", "t": 6 },
+              { "attachedTo": "o2", "t": 8 }
+            ],
+            "ball-2": [
+              { "attachedTo": "o2", "t": 0 },
+              { "attachedTo": "o2", "t": 3 },
+              { "attachedTo": "o1", "t": 4 },
+              { "attachedTo": "o1", "t": 7 },
+              { "attachedTo": "o3", "t": 8 }
             ],
             "o1": [
               {
@@ -847,28 +857,7 @@
                 "handleIn": { "x": 20, "y": 3 },
                 "handleOut": { "x": 20, "y": 3 },
                 "position": { "x": 20, "y": 3 },
-                "t": 1
-              },
-              { "position": { "x": 24, "y": 7.5 }, "t": 2 },
-              {
-                "handleIn": { "x": 24, "y": 7.5 },
-                "handleOut": { "x": 24, "y": 7.5 },
-                "position": { "x": 24, "y": 7.5 },
-                "t": 3
-              },
-              { "position": { "x": 20, "y": 12 }, "t": 4 },
-              {
-                "handleIn": { "x": 20, "y": 12 },
-                "handleOut": { "x": 20, "y": 12 },
-                "position": { "x": 20, "y": 12 },
-                "t": 5
-              },
-              { "position": { "x": 20, "y": 3 }, "t": 6 },
-              {
-                "handleIn": { "x": 20, "y": 3 },
-                "handleOut": { "x": 20, "y": 3 },
-                "position": { "x": 20, "y": 3 },
-                "t": 7
+                "t": 8
               }
             ],
             "o2": [
@@ -882,21 +871,7 @@
                 "handleIn": { "x": 20, "y": 12 },
                 "handleOut": { "x": 20, "y": 12 },
                 "position": { "x": 20, "y": 12 },
-                "t": 3
-              },
-              { "position": { "x": 20, "y": 3 }, "t": 4 },
-              {
-                "handleIn": { "x": 20, "y": 3 },
-                "handleOut": { "x": 20, "y": 3 },
-                "position": { "x": 20, "y": 3 },
-                "t": 5
-              },
-              { "position": { "x": 24, "y": 7.5 }, "t": 6 },
-              {
-                "handleIn": { "x": 24, "y": 7.5 },
-                "handleOut": { "x": 24, "y": 7.5 },
-                "position": { "x": 24, "y": 7.5 },
-                "t": 7
+                "t": 8
               }
             ],
             "o3": [
@@ -910,33 +885,20 @@
                 "handleIn": { "x": 24, "y": 7.5 },
                 "handleOut": { "x": 24, "y": 7.5 },
                 "position": { "x": 24, "y": 7.5 },
-                "t": 1
-              },
-              { "position": { "x": 20, "y": 12 }, "t": 2 },
-              {
-                "handleIn": { "x": 20, "y": 12 },
-                "handleOut": { "x": 20, "y": 12 },
-                "position": { "x": 20, "y": 12 },
-                "t": 5
-              },
-              { "position": { "x": 20, "y": 12 }, "t": 6 },
-              {
-                "handleIn": { "x": 20, "y": 12 },
-                "handleOut": { "x": 20, "y": 12 },
-                "position": { "x": 20, "y": 12 },
-                "t": 7
+                "t": 8
               }
             ]
           }
         }
       ],
       "court": "fiba",
+      "extent": "half",
       "players": [
         { "id": "o1", "number": "1", "team": "offense" },
         { "id": "o2", "number": "2", "team": "offense" },
         { "id": "o3", "number": "3", "team": "offense" }
       ],
-      "rootBranchId": "triangle-root"
+      "rootBranchId": "two-balls-root"
     }
   }
 ]
