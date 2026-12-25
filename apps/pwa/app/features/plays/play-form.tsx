@@ -327,10 +327,7 @@ function PlayFormBody({
           </Tabs>
         </Callout>
 
-        <section aria-labelledby="play-drawing" className="grid grid-cols-[minmax(0,1fr)] gap-3">
-          <h2 id="play-drawing" className="text-lg font-semibold">
-            Dessin
-          </h2>
+        <section aria-label="Dessin" className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <PlayEditor />
         </section>
 
