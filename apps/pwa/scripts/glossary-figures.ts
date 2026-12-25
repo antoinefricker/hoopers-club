@@ -367,16 +367,16 @@ async function captureTimeline(page: Page) {
   });
 }
 
-/** Figure 1: the drawing section, from its title to the court. */
+/** Figure 1: the drawing section, from its toolbar to the court. */
 async function captureOverview(page: Page) {
-  const heading = await boxOf(page.getByRole('heading', { name: 'Dessin' }), 'the Dessin heading');
+  const heading = await boxOf(page.getByRole('region', { name: 'Dessin' }), 'the Dessin section');
   const sand = await sandPanel(page);
   const marks: Mark[] = [];
   const section = {
     x: heading.x,
     y: heading.y,
     width: sand.x + sand.width - heading.x,
-    height: heading.height,
+    height: sand.y + sand.height - heading.y,
   };
 
   marks.push({ n: 1, rect: section, pad: 8 });
