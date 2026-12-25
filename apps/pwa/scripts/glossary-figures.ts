@@ -104,7 +104,10 @@ async function openSample(page: Page) {
   await page.getByLabel('Rechercher par titre').fill(SAMPLE_PLAY);
   await page.locator('a', { hasText: SAMPLE_PLAY }).first().click();
   await page.waitForURL(/\/admin\/systemes\/[0-9a-f-]{36}/);
-  await page.getByRole('button', { name: /Mode édition/ }).click();
+  // The edit page opens in edit mode already; click only if it did not.
+  const toEdit = page.getByRole('button', { name: /Mode édition/ });
+  if (await toEdit.isVisible()) await toEdit.click();
+  await page.getByRole('button', { name: /Mode lecture/ }).waitFor();
 }
 
 const box = async (page: Page, selector: string): Promise<Rect> => {

@@ -84,7 +84,7 @@ Under **Systèmes de jeu** in the administration, for `editor` and above:
 
 The **drawing** is the « Dessin » section of the form (`features/plays/editor/`). The names of its parts (keyframe, step, screen bar, variant…) are fixed in the [glossary](plays-glossary.md). The editor state lives in the browser (`EditorContextProvider`); the form posts the drawing as a hidden `data` field, so the save is the ordinary save of the form and a play is never half saved.
 
-- **Mode lecture / Mode édition** (Alt+Shift+E), the first button of the header of the form, before the delete button. Reading shows the court with its transport; editing adds the timeline and the tools.
+- **Mode lecture / Mode édition** (Alt+Shift+E), the first button of the header of the form, before the delete button. The edit page of a system opens in edit mode; the page of a new system opens in reading mode. Reading shows the court with its transport; editing adds the timeline and the tools.
 - **The timeline** has one row for each ball and one for each player, in the order of `rowOrder`, and any row can be dragged: drag a keyframe to move it in time, click the court at the playhead to add a position, drag a token to move it. The step ruler holds the steps; a step can be renamed, moved and removed. A screen is placed from a selected player.
 - **Players and balls** are added from the « + » menu of the transport (« Ajouter un attaquant », « Ajouter un défenseur », « Ajouter un ballon »), renamed from the row menu and removed there.
 - **Variantes.** « Bifurquer » creates a variant from the step being watched; the list of variants switches the one on the court.
