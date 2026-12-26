@@ -1,12 +1,11 @@
 import type { PlayerId, PreparedSpan, Vec2 } from '@hoopers-club/core/plays/engine/index';
 import { isBallId } from '@hoopers-club/core/plays/engine/index';
-import { useContext, useRef } from 'react';
+import { useContext, useMemo, useRef } from 'react';
 
-import { overlaps } from '../view/step-window';
+import { useCurrentSteps } from '../view/use-current-steps';
 import { HiddenEntitiesContext, NOTHING_HIDDEN } from '../view/use-hidden-entities-context';
 import { usePathDisplay } from '../view/use-path-display-context';
 import { usePlaybackContext } from '../view/use-playback-context';
-import { useStepWindow } from '../view/use-step-window';
 import type { HandleSide } from './mutations';
 import { forkTimeOf } from './mutations';
 import { courtPointFromEvent } from './pointer';
@@ -46,7 +45,6 @@ export function HandleLayer() {
   const { handles, mode } = usePathDisplay();
   const { play, selection, setHandle, resetHandle } = useEditorContext();
   const { timeline, branchId } = usePlaybackContext();
-  const window = useStepWindow();
   const hidden = useContext(HiddenEntitiesContext)?.hidden ?? NOTHING_HIDDEN;
   const layerRef = useRef<SVGGElement | null>(null);
   // The in-flight drag, in a ref: it changes per pointer move and must not render.
@@ -65,6 +63,20 @@ export function HandleLayer() {
     playerId === undefined || isBallId(playerId)
       ? undefined
       : timeline.players.find((candidate) => candidate.id === playerId);
+  const movingSpans = useMemo(
+    () =>
+      (player === undefined ? [] : (timeline.spans[player.id] ?? [])).filter(
+        (span) => !isStill(span),
+      ),
+    [timeline, player],
+  );
+  const current = useCurrentSteps(
+    useMemo(
+      () =>
+        movingSpans.map((span) => ({ key: `${span.fromT}`, group: 'player', fromT: span.fromT })),
+      [movingSpans],
+    ),
+  );
   if (!handles || mode === 'none' || player === undefined || hidden.has(player.id)) return null;
 
   const fork = forkTimeOf(play, branchId);
@@ -72,8 +84,8 @@ export function HandleLayer() {
   const ownsKeyframe = (t: number) => t >= fork && own.some((k) => k.t === t && k.position);
   const color = player.team === 'offense' ? '#228be6' : '#fa5252';
 
-  const drawings: HandleDrawing[] = (timeline.spans[player.id] ?? [])
-    .filter((span) => !isStill(span) && overlaps(window, span.fromT, span.toT))
+  const drawings: HandleDrawing[] = movingSpans
+    .filter((span) => current === null || current.has(`${span.fromT}`))
     .flatMap((span) => [
       {
         key: `${span.fromT}-out`,

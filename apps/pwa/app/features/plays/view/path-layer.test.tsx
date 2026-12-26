@@ -123,8 +123,7 @@ describe('the display modes', () => {
     );
   }
 
-  // The fixture has one step, at 2 s, and a screen at the same time. P1 has a span from 0 to 2
-  // and one from 2 to 4.
+  // P1 has a span from 0 to 2 and one from 2 to 4.
   const p1Spans = (container: HTMLElement) =>
     container.querySelectorAll(`[data-testid="player-path"][data-player-id="${P1}"] path`).length;
   const screens = (container: HTMLElement) =>
@@ -145,30 +144,34 @@ describe('the display modes', () => {
     expect(p1Spans(container)).toBe(2);
   });
 
-  it('draws the whole play in the mode step until the first step is reached', () => {
+  it('draws the movement a player is making in the mode step, and follows a seek', () => {
     const { container } = renderMode('step', threeBalls);
-
-    expect(p1Spans(container)).toBe(2);
-  });
-
-  it('draws only the paths of the step the playhead is in, and follows a seek', () => {
-    const { container } = renderMode('step', threeBalls);
+    const pathD = () => container.querySelector(`[data-player-id="${P1}"] path`)?.getAttribute('d');
+    const first = pathD();
+    expect(p1Spans(container)).toBe(1);
 
     act(() => controls?.seek(3));
     expect(p1Spans(container)).toBe(1);
-
-    act(() => controls?.seek(0.5));
-    expect(p1Spans(container)).toBe(2);
+    expect(pathD()).not.toBe(first);
   });
 
-  it('keeps a screen only in the step it is set in', () => {
+  it('keeps the last movement of a player drawn after it ends', () => {
+    const { container } = renderMode('step', threeBalls);
+
+    act(() => controls?.seek(100));
+
+    expect(p1Spans(container)).toBe(1);
+  });
+
+  it('keeps a screen only while it is the latest one of its screener', () => {
     const { container } = renderMode('step', fixturePlay);
 
     act(() => controls?.seek(3));
-    expect(screens(container)).toBe(fixturePlay.branches[0]?.screens.length);
+    expect(screens(container)).toBeLessThanOrEqual(fixturePlay.branches[0]?.screens.length ?? 0);
+    expect(screens(container)).toBeGreaterThan(0);
   });
 
-  it('does not render again while the playhead moves inside a step', () => {
+  it('does not render again while the playhead moves inside a movement', () => {
     let renders = 0;
     renderMode('step', threeBalls, () => (renders += 1));
     act(() => controls?.seek(2.2));

@@ -68,7 +68,7 @@ _Figure 3. The court, with the playhead on the first step so that the caption sh
 | 32  | [Ball path](#32-ball-path)         | `ball-path`             | An orange line: a ball in flight. Dotted for a pass, continuous for a shot.                                                                                 |
 | 33  | [Screen mark](#33-screen-mark)     | `screen-mark`           | The thick bar next to a token: a player blocks for another. The twin of the screen bar of the timeline (24).                                                |
 | 34  | [Step caption](#34-step-caption)   | `StepCaption`           | The name of the current step, over the top left of the court. Empty before the first step and after its display window.                                     |
-| 40  | [Path display](#40-path-display)   | `CourtDisplayControls`  | The route button at the bottom right of the court: which paths are drawn (the current step, all, none). Remembered between visits.                          |
+| 40  | [Path display](#40-path-display)   | `CourtDisplayControls`  | The route button at the bottom right of the court: which paths are drawn (the current movement, all, none). Remembered between visits.                      |
 | 41  | [Handles](#41-handles)             | `handle-layer`          | In edit mode, the control points of the selected player's curves, shown by the curve button next to the path display and dragged to reshape.                |
 
 ## The variants
@@ -225,7 +225,7 @@ Shows the name of the step the playhead is in. It appears in play mode too, on t
 
 ### 40. Path display
 
-A button at the bottom right of the court, in the editor and on the public site, opens three choices: **Étape en cours** (the default), which draws only the paths of the step the playhead is in, **Tous les tracés** and **Aucun tracé**. Before the first step, or in a play with no step, « étape en cours » draws the whole play. Tokens and the step caption stay in every choice. The choice is remembered by the browser.
+A button at the bottom right of the court, in the editor and on the public site, opens three choices: **Étape en cours** (the default), which draws, for each player and each ball, only the movement it is making (from one keyframe to the next); a movement stays drawn after it ends, until the next one starts. The other choices are **Tous les tracés** and **Aucun tracé**. Tokens and the step caption stay in every choice. The choice is remembered by the browser.
 
 ### 41. Handles
 

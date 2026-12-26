@@ -1,13 +1,13 @@
 import { useContext, useMemo } from 'react';
 
+import type { StepItem } from './current-step';
 import { ballPathSegments, dribblePathD, playerPathSegments } from './geometry/paths';
 import { screenMarks } from './geometry/screens';
 import { DRIBBLE_AMPLITUDE, DRIBBLE_WAVELENGTH, PASS_DASH } from './path-symbols';
-import { contains, overlaps } from './step-window';
+import { useCurrentSteps } from './use-current-steps';
 import { HiddenEntitiesContext, NOTHING_HIDDEN } from './use-hidden-entities-context';
 import { usePathDisplay } from './use-path-display-context';
 import { usePlaybackContext } from './use-playback-context';
-import { useStepWindow } from './use-step-window';
 
 /**
  * Static: reads only the stable playback context, so it never re-renders while time advances.
@@ -15,20 +15,19 @@ import { useStepWindow } from './use-step-window';
  * strings are memoised on the timeline, so play and pause (which re-render this component via
  * the stable context) cost nothing; only a new resolved timeline recomputes them.
  *
- * The display mode decides what of that geometry is drawn: all of it, only what falls in the
- * step the playhead is in (this layer renders again when a step is crossed, not with the clock),
- * or none.
+ * The display mode decides what of that geometry is drawn: all of it, only the current step of
+ * each player and ball (this layer renders again when a movement starts, not with the clock), or
+ * none.
  */
 export function PathLayer() {
   const { timeline } = usePlaybackContext();
   const { mode } = usePathDisplay();
-  const window = useStepWindow();
   // Read the context directly rather than through the hook: these layers still render without
   // a provider around them (the 1b tests do), and then nothing is hidden because nothing
   // offers to hide it. `PlayCanvas` reads `EditorContext` the same way, for the same reason.
   const hidden = useContext(HiddenEntitiesContext)?.hidden ?? NOTHING_HIDDEN;
 
-  const { players, pass, screens } = useMemo(() => {
+  const { players, pass, screens, items } = useMemo(() => {
     const players = timeline.players.map((player) => {
       const spans = timeline.spans[player.id] ?? [];
       const segments = playerPathSegments(timeline, player.id).flatMap((segment, index) => {
@@ -83,8 +82,22 @@ export function PathLayer() {
       t: screenTimes.get(mark.id) ?? 0,
     }));
 
-    return { players, pass, screens };
+    const items: StepItem[] = [
+      ...players.flatMap((player) =>
+        player.segments.map((s) => ({ key: s.key, group: player.id, fromT: s.fromT })),
+      ),
+      ...pass.map((s) => ({ key: s.key, group: s.ballId, fromT: s.fromT })),
+      ...screens.map((mark) => ({
+        key: mark.id,
+        group: `screen-${mark.screenerId}`,
+        fromT: mark.t,
+      })),
+    ];
+
+    return { players, pass, screens, items };
   }, [timeline]);
+  const current = useCurrentSteps(items);
+  const shown = (key: string) => current === null || current.has(key);
 
   // Hooks above, the early return below: no mode draws nothing, and the layer is still mounted so
   // that choosing one again needs no new geometry.
@@ -102,7 +115,7 @@ export function PathLayer() {
             stroke={player.team === 'offense' ? '#228be6' : '#fa5252'}
           >
             {player.segments
-              .filter((segment) => overlaps(window, segment.fromT, segment.toT))
+              .filter((segment) => shown(segment.key))
               .map((segment) => (
                 <path
                   key={segment.key}
@@ -117,7 +130,7 @@ export function PathLayer() {
           with them: left behind, it marked the floor with no token under it. A hidden
           beneficiary changes nothing — the screener is still there, still setting it. */}
       {screens
-        .filter((mark) => !hidden.has(mark.screenerId) && contains(window, mark.t))
+        .filter((mark) => !hidden.has(mark.screenerId) && shown(mark.id))
         .map((mark) => (
           <line
             key={mark.id}
@@ -134,9 +147,7 @@ export function PathLayer() {
       {/* A ball's flights go with the ball: hiding it left its dashed arrows on the court,
           where the point of hiding it was to clear them. */}
       {pass
-        .filter(
-          (segment) => !hidden.has(segment.ballId) && overlaps(window, segment.fromT, segment.toT),
-        )
+        .filter((segment) => !hidden.has(segment.ballId) && shown(segment.key))
         .map((segment) => (
           <path
             key={segment.key}
