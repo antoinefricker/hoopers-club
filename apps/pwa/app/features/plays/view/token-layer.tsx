@@ -2,7 +2,7 @@ import type { BallId, PlayerId } from '@hoopers-club/core/plays/engine/index';
 import { ballCarryAt, stateAt } from '@hoopers-club/core/plays/engine/index';
 import { useContext, useLayoutEffect, useRef } from 'react';
 
-import { BallSymbol, HELD_BALL_OFFSET, PlayerSymbol } from './player-symbol';
+import { ballNumberShown, BallSymbol, HELD_BALL_OFFSET, PlayerSymbol } from './player-symbol';
 import { CourtTurnContext } from './use-court-turn-context';
 import { HiddenEntitiesContext, NOTHING_HIDDEN } from './use-hidden-entities-context';
 import { usePlaybackContext } from './use-playback-context';
@@ -128,7 +128,7 @@ export function TokenLayer() {
           }}
         >
           <g transform={upright} style={selectedId === ball.id ? SELECTED_STYLE : undefined}>
-            <BallSymbol number={ball.number} />
+            <BallSymbol number={ballNumberShown(ball, timeline.balls.length)} />
           </g>
         </g>
       ))}

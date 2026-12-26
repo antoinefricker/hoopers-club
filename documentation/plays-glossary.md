@@ -6,7 +6,7 @@ Each part has a **number**. The same number is used in the figures, in the index
 
 The **term** is the English name of the part. The interface is French-only and keeps its own labels, which the figures show: the terms here are not translations to display. The **code** column gives the name in the code and the data, which differs on purpose in a few places (see [Words that are easy to confuse](#words-that-are-easy-to-confuse)). Behind the vocabulary, the document model is in [plays.md](plays.md#what-a-play-is).
 
-All figures are captured from the real editor, in edit mode, on the sample play "Horns" (`make db-seed`). The sample has one ball, so figures 1 to 3 add a second one in the editor, held by Attaque 4 (nothing is saved): it shows the second ball row, its possession bar and its number badge. See [Keeping the figures true](#keeping-the-figures-true).
+All figures are captured from the real editor, in edit mode, on the sample play "Horns" (`make db-seed`). The sample has one ball, so figures 1 to 3 add a second one in the editor, held by Attaque 4 (nothing is saved): it shows the second ball row, its possession bar and its number. See [Keeping the figures true](#keeping-the-figures-true).
 
 ## How the screen is organised
 
@@ -58,16 +58,18 @@ _Figure 2. The timeline, zoomed out to show the whole play._
 
 _Figure 3. The court, with the playhead on the first step so that the caption shows._
 
-| #   | Term                               | Code                    | What it is                                                                                                                                         |
-| --- | ---------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 27  | [Offense token](#27-offense-token) | `token`, `offense`      | A blue disc with the number of the player. In edit mode it is dragged to place a keyframe.                                                         |
-| 28  | [Defense token](#28-defense-token) | `token`, `defense`      | A red diamond with the number of the player.                                                                                                       |
-| 29  | [Ball](#29-ball)                   | `ball-token`            | The orange dot. Held by a player, it sits on the edge of their token; free, it sits on its own. A play can hold several, numbered from the second. |
-| 30  | [Move path](#30-move-path)         | `player-path`           | A plain line with an arrow: a player runs from one keyframe to the next.                                                                           |
-| 31  | [Dribble path](#31-dribble-path)   | `player-path` (dribble) | A wavy line: the player moves while holding the ball.                                                                                              |
-| 32  | [Ball path](#32-ball-path)         | `ball-path`             | A dashed orange line: a ball in flight, a pass or a shot.                                                                                          |
-| 33  | [Screen mark](#33-screen-mark)     | `screen-mark`           | The thick bar next to a token: a player blocks for another. The twin of the screen bar of the timeline (24).                                       |
-| 34  | [Step caption](#34-step-caption)   | `StepCaption`           | The name of the current step, over the top left of the court. Empty before the first step and after its display window.                            |
+| #   | Term                               | Code                    | What it is                                                                                                                                                  |
+| --- | ---------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 27  | [Offense token](#27-offense-token) | `token`, `offense`      | A blue disc with the number of the player. In edit mode it is dragged to place a keyframe.                                                                  |
+| 28  | [Defense token](#28-defense-token) | `token`, `defense`      | A red diamond with the number of the player.                                                                                                                |
+| 29  | [Ball](#29-ball)                   | `ball-token`            | The orange dot. Held by a player, it sits on the edge of their token; free, it sits on its own. A play can hold several: each then shows its number inside. |
+| 30  | [Move path](#30-move-path)         | `player-path`           | A plain line with an arrow: a player runs from one keyframe to the next.                                                                                    |
+| 31  | [Dribble path](#31-dribble-path)   | `player-path` (dribble) | A wavy line: the player moves while holding the ball.                                                                                                       |
+| 32  | [Ball path](#32-ball-path)         | `ball-path`             | An orange line: a ball in flight. Dotted for a pass, continuous for a shot.                                                                                 |
+| 33  | [Screen mark](#33-screen-mark)     | `screen-mark`           | The thick bar next to a token: a player blocks for another. The twin of the screen bar of the timeline (24).                                                |
+| 34  | [Step caption](#34-step-caption)   | `StepCaption`           | The name of the current step, over the top left of the court. Empty before the first step and after its display window.                                     |
+| 40  | [Path display](#40-path-display)   | `CourtDisplayControls`  | The route button at the bottom right of the court: which paths are drawn (the current movement, all, none). Remembered between visits.                      |
+| 41  | [Handles](#41-handles)             | `handle-layer`          | In edit mode, the control points of the selected player's curves, shown by the curve button next to the path display and dragged to reshape.                |
 
 ## The variants
 
@@ -199,7 +201,7 @@ The diamond is the defender. Both sides are numbered on their own, so both teams
 
 ### 29. Ball
 
-Drawn larger than a real ball so that it can be seen and grabbed. Dropping it on a token in edit mode attaches it: the player then holds it until a pass, a shot or another drop. A play can have up to twelve, added one at a time from the add menu (« Ajouter un ballon »). From the second one a small orange number badge tells them apart; the first has none, so a play with one ball looks as it always did. A player already holding another ball refuses the drop (« Ce joueur tient déjà un ballon. »).
+Drawn larger than a real ball so that it can be seen and grabbed. Dropping it on a token in edit mode attaches it: the player then holds it until a pass, a shot or another drop. A play can have up to twelve, added one at a time from the add menu (« Ajouter un ballon »). As soon as there are two, every ball shows its number inside it (the first is « 1 ») and is drawn a little larger to hold it; a play with one ball has no number, so it looks as it always did. A player already holding another ball refuses the drop (« Ce joueur tient déjà un ballon. »).
 
 ### 30. Move path
 
@@ -211,7 +213,7 @@ Same path as a move path, wavy, while the ball is held and the player moves. It 
 
 ### 32. Ball path
 
-The path of the flight (22), dashed orange, one per ball. A ball held by a player has no ball path: it moves with them.
+The path of the flight (22), orange, one per ball. A pass, which a player catches, is dotted; a shot, which ends on the floor or the basket, is a continuous line. A ball held by a player has no ball path: it moves with them.
 
 ### 33. Screen mark
 
@@ -220,6 +222,14 @@ The mark drawn on the court while the screen is active (the window set by the sc
 ### 34. Step caption
 
 Shows the name of the step the playhead is in. It appears in play mode too, on the public site. Written by `StepCaption` straight into the page, not through React state.
+
+### 40. Path display
+
+A button at the bottom right of the court, in the editor and on the public site, opens three choices, in this order: **Tous les tracés**; **Tracés en cours** (the default), which draws, for each player and each ball, only the movement it is making (from one keyframe to the next), a movement staying drawn after it ends, until the next one starts; and **Aucun tracé**. Tokens and the step caption stay in every choice. The choice is remembered by the browser.
+
+### 41. Handles
+
+In edit mode, the curve button next to the path display shows the handles of the selected player: for each move, a line from a keyframe to a small dot, which is a control point of the curve. A handle is drawn where the curve really bends, whether it was set by hand or worked out by the editor. Dragging a dot reshapes the curve and nothing else: the keyframes stay where they are. The keyframe stays smooth: the other handle turns with the one moved, on the line through the keyframe, and keeps its own length, so the path leaves the way it arrived. Holding Shift moves the handle alone and makes a corner. A double click on a dot gives the editor's own handle back. A handle of a keyframe a variant inherits from its parent is faded and cannot be moved. The button is off when no path is drawn (40).
 
 ### 35. Variant list
 

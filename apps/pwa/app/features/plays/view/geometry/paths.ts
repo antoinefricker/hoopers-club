@@ -18,9 +18,17 @@ export interface PathSegment {
   kind: SpanKind;
 }
 
+/** A flight that a player catches is a pass; one that ends on the floor or the basket is a shot. */
+export type FlightKind = 'pass' | 'shot';
+
 export interface BallSegment {
   d: string;
   inFlight: boolean;
+  /** What the flight is, from how it ends. `null` while the ball is held. */
+  flight: FlightKind | null;
+  /** Seconds the segment starts and ends at. */
+  fromT: number;
+  toT: number;
 }
 
 /**
@@ -67,8 +75,21 @@ export function ballPathSegments(
 
   const count = Math.max(2, Math.ceil(timeline.duration * samplesPerSecond));
   const segments: BallSegment[] = [];
+  const anchors = timeline.anchors[ballId] ?? [];
+  // A flight is a pass when a keyframe attaches the ball to a player before it lands anywhere
+  // else, and a shot otherwise: it ends on a free position, or the play ends with it still in
+  // the air. Read from the keyframes, so the document needs no field for it.
+  const flightOf = (fromT: number, toT: number, inFlight: boolean): FlightKind | null => {
+    if (!inFlight) return null;
+    const caught = anchors.some(
+      (anchor) => anchor.attachedTo !== undefined && anchor.t > fromT && anchor.t <= toT + 1e-6,
+    );
+
+    return caught ? 'pass' : 'shot';
+  };
   let points: Vec2[] = [];
   let current: boolean | undefined;
+  let startT = 0;
 
   for (let i = 0; i <= count; i += 1) {
     const t = (timeline.duration * i) / count;
@@ -82,16 +103,29 @@ export function ballPathSegments(
 
     if (inFlight !== current) {
       points.push(position);
-      segments.push({ d: polylineD(points), inFlight: current });
+      segments.push({
+        d: polylineD(points),
+        inFlight: current,
+        flight: flightOf(startT, t, current),
+        fromT: startT,
+        toT: t,
+      });
       points = [position];
       current = inFlight;
+      startT = t;
     }
 
     points.push(position);
   }
 
   if (points.length > 1 && current !== undefined) {
-    segments.push({ d: polylineD(points), inFlight: current });
+    segments.push({
+      d: polylineD(points),
+      inFlight: current,
+      flight: flightOf(startT, timeline.duration, current),
+      fromT: startT,
+      toT: timeline.duration,
+    });
   }
 
   return segments;

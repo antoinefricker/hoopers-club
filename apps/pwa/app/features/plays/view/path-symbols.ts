@@ -8,3 +8,10 @@
  */
 export const DRIBBLE_AMPLITUDE = 0.12;
 export const DRIBBLE_WAVELENGTH = 0.6;
+
+/**
+ * A pass is dotted: round-capped dashes almost as short as the stroke is wide, so the line reads
+ * as a row of dots. A shot is continuous. The two were the same dashed arrow before, and a coach
+ * could not tell a pass to a teammate from a shot at the basket.
+ */
+export const PASS_DASH = '0.01 0.2';

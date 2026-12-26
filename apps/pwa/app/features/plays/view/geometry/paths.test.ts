@@ -2,7 +2,7 @@ import { fixturePlay, P1, P2, ROOT } from '@hoopers-club/core/plays/engine/__fix
 import { resolveBranch, spanKindAt } from '@hoopers-club/core/plays/engine/index';
 import { describe, expect, it } from 'vitest';
 
-import { B2, threeBalls } from '../../editor/test-utils/several-balls';
+import { B2, B3, threeBalls } from '../../editor/test-utils/several-balls';
 import { ballPathSegments, dribblePathD, playerPathSegments, polylineD, wavyPathD } from './paths';
 
 const timeline = resolveBranch(fixturePlay, ROOT);
@@ -197,5 +197,32 @@ describe('wavyPathD end direction', () => {
     const p = { x: 3, y: 3 };
 
     expect(dribblePathD({ p0: p, p1: p, p2: p, p3: p }, 0.12, 0.6)).toBe('');
+  });
+});
+
+const severalBalls = resolveBranch(threeBalls, ROOT);
+
+describe('the kind of a flight', () => {
+  it('is a pass when a player catches the ball', () => {
+    const flights = ballPathSegments(severalBalls, 'ball').filter((segment) => segment.inFlight);
+
+    expect(flights.length).toBeGreaterThan(0);
+    expect(flights.map((segment) => segment.flight)).toEqual(flights.map(() => 'pass'));
+  });
+
+  it('is a shot when the ball ends on a free position and no one catches it', () => {
+    const flights = ballPathSegments(severalBalls, B3).filter((segment) => segment.inFlight);
+
+    expect(flights.map((segment) => segment.flight)).toEqual(flights.map(() => 'shot'));
+    expect(flights.length).toBeGreaterThan(0);
+  });
+
+  it('has no kind while the ball is held, and tells when each segment runs', () => {
+    const segments = ballPathSegments(severalBalls, B3);
+    const held = segments.filter((segment) => !segment.inFlight);
+
+    expect(held.length).toBeGreaterThan(0);
+    for (const segment of held) expect(segment.flight).toBeNull();
+    for (const segment of segments) expect(segment.toT).toBeGreaterThan(segment.fromT);
   });
 });

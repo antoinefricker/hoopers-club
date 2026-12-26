@@ -107,41 +107,38 @@ export function PlayerSymbolBadge({
 
 const BALL_FILL = '#fd7e14';
 
-// The number badge of a ball after the first: a small disc in the ball's orange, rimmed and
-// lettered in white like a player token, sitting on the ball's upper right so the ball itself
-// stays a plain disc and the badge reads as a tag on it. A real ball is too small to carry a
-// legible number inside it.
-const BALL_BADGE_RADIUS = 0.17;
-const BALL_BADGE_OFFSET = BALL_RADIUS * 0.9;
+// A ball that carries a number is drawn larger than the plain one: 0.18 m cannot hold a legible
+// digit, and a number beside the ball (the badge it replaced) read as a tag on a different thing.
+// Only a play with several balls numbers them, so a play with one keeps the plain disc.
+export const NUMBERED_BALL_RADIUS = 0.3;
 
-// Centred on the origin, in court metres, like PlayerSymbol: a plain disc with the same white
-// rim the player tokens carry, which is what separates it from the floor. A ball numbered past 1
-// carries its number in a badge; the first ball has none, so a play with one ball looks as it
-// always did.
+// Dark on the orange: white on this orange is about 2.6:1, the dark digit clears 7:1.
+const BALL_NUMBER_FILL = '#1b1b1b';
+
+/** The number a ball shows on the court: its own when the play has several balls, else none. */
+export const ballNumberShown = (ball: { number: number }, ballCount: number) =>
+  ballCount > 1 ? ball.number : undefined;
+
+// Centred on the origin, in court metres, like PlayerSymbol: a disc with the same white rim the
+// player tokens carry, which is what separates it from the floor. With a `number` the ball is
+// larger and the numeral sits inside it.
 export function BallSymbol({ r = BALL_RADIUS, number }: { r?: number; number?: number }) {
+  const radius = number === undefined ? r : Math.max(r, NUMBERED_BALL_RADIUS);
+
   return (
     <>
-      <circle r={r} fill={BALL_FILL} stroke="#ffffff" strokeWidth={TOKEN_RIM} />
-      {number !== undefined && number > 1 && (
-        <g
-          data-testid="ball-badge"
-          transform={`translate(${BALL_BADGE_OFFSET} ${-BALL_BADGE_OFFSET})`}
+      <circle r={radius} fill={BALL_FILL} stroke="#ffffff" strokeWidth={TOKEN_RIM} />
+      {number !== undefined && (
+        <text
+          data-testid="ball-number"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={number > 9 ? 0.26 : 0.38}
+          fontWeight={700}
+          fill={BALL_NUMBER_FILL}
         >
-          <circle
-            r={BALL_BADGE_RADIUS}
-            fill={BALL_FILL}
-            stroke="#ffffff"
-            strokeWidth={TOKEN_RIM / 2}
-          />
-          <text
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize={number > 9 ? 0.17 : 0.22}
-            fill="#ffffff"
-          >
-            {number}
-          </text>
-        </g>
+          {number}
+        </text>
       )}
     </>
   );

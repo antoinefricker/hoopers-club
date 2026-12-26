@@ -15,6 +15,7 @@ import {
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import {
+  ballNumberShown,
   BallSymbol,
   DIAMOND_SIDE,
   HELD_BALL_OFFSET,
@@ -39,7 +40,7 @@ export const BALL_SNAP_RADIUS = 1.2;
 const FADED_FILTER = 'grayscale(1)';
 // A little over the drawn ball's own radius (0.18), so it is easy to grab; a held ball sits half
 // over its carrier, and anything much wider covers the carrier and makes it hard to select.
-const BALL_HIT_RADIUS = 0.3;
+const BALL_HIT_RADIUS = 0.36;
 
 /** The symbol a hit target takes the outline of: a disc, a square turned 45° or a ball's disc. */
 type HitShape = Player['team'] | 'ball';
@@ -353,7 +354,7 @@ export function CourtEditLayer({ onHint }: Props = {}) {
         ))}
         {hitBalls.map((ball) => (
           <g key={ball.id} data-ghost-of={ball.id} display="none" transform={upright}>
-            <BallSymbol number={ball.number} />
+            <BallSymbol number={ballNumberShown(ball, timeline.balls.length)} />
           </g>
         ))}
       </g>

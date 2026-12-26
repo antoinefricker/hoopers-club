@@ -203,3 +203,70 @@ export function moveKeyframe(
     },
   }));
 }
+
+/** Which of a keyframe's two handles: the one the curve arrives by, or the one it leaves by. */
+export type HandleSide = 'in' | 'out';
+
+const handleField = (side: HandleSide): 'handleIn' | 'handleOut' =>
+  side === 'in' ? 'handleIn' : 'handleOut';
+
+/**
+ * Writes one handle of a player's keyframe, as an absolute court point, and nothing else. Refused
+ * (the play comes back as it was) when the keyframe is not in this variant's own track at a time
+ * it may write to: a keyframe a variant inherits belongs to its parent, and a ball has no handles
+ * because its spans end on a carrier, not on a position.
+ *
+ * `opposite`, when given, is written in the same change as the keyframe's other handle: a smooth
+ * keyframe moves its two handles together, as one edit.
+ */
+export function setHandle(
+  play: Play,
+  branchId: BranchId,
+  playerId: PlayerId,
+  t: number,
+  side: HandleSide,
+  point: Vec2,
+  opposite?: Vec2,
+): Play {
+  const finite = (p: Vec2) => Number.isFinite(p.x) && Number.isFinite(p.y);
+  if (!finite(point) || (opposite !== undefined && !finite(opposite))) return play;
+
+  return changeHandle(play, branchId, playerId, t, (keyframe) => ({
+    ...keyframe,
+    [handleField(side)]: point,
+    ...(opposite === undefined ? {} : { [handleField(side === 'in' ? 'out' : 'in')]: opposite }),
+  }));
+}
+
+/** Takes a stored handle back, so the engine's own handle applies again. */
+export function resetHandle(
+  play: Play,
+  branchId: BranchId,
+  playerId: PlayerId,
+  t: number,
+  side: HandleSide,
+): Play {
+  return changeHandle(play, branchId, playerId, t, (keyframe) => {
+    const { [handleField(side)]: _removed, ...rest } = keyframe;
+
+    return rest;
+  });
+}
+
+function changeHandle(
+  play: Play,
+  branchId: BranchId,
+  playerId: PlayerId,
+  t: number,
+  change: (keyframe: Keyframe) => Keyframe,
+): Play {
+  if (isBallId(playerId) || !play.players.some((p) => p.id === playerId)) return play;
+  if (!writable(play, branchId, t)) return play;
+
+  const keyframe = play.branches
+    .find((b) => b.id === branchId)
+    ?.tracks[playerId]?.find((k) => k.t === t);
+  if (keyframe?.position === undefined) return play;
+
+  return writeKeyframe(play, branchId, playerId, change(keyframe));
+}

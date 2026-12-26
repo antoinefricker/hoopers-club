@@ -32,7 +32,7 @@ function RadioGroupItem({
     >
       <RadioGroupPrimitive.Indicator
         data-slot="radio-group-indicator"
-        className="flex size-4 items-center justify-center"
+        className="flex size-full items-center justify-center"
       >
         <span className="size-1.5 rounded-full bg-primary-foreground" />
       </RadioGroupPrimitive.Indicator>
