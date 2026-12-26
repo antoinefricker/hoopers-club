@@ -133,15 +133,15 @@ describe('HandleLayer', () => {
     expect(dot).toBeLessThan(0);
   });
 
-  it('moves the handle alone while Alt is held, which makes a corner', async () => {
+  it('moves the handle alone while Shift is held, which makes a corner', async () => {
     await mount();
     await userEvent.click(screen.getByRole('button', { name: `select ${P1}` }));
 
     const handle = screen.getAllByTestId('handle-out')[1] as HTMLElement;
-    const alt = { altKey: true, pointerId: 1 };
-    fireEvent.pointerDown(handle, { ...alt, clientX: 0, clientY: 0 });
-    fireEvent.pointerMove(handle, { ...alt, clientX: 80, clientY: 60 });
-    fireEvent.pointerUp(handle, { ...alt, clientX: 80, clientY: 60 });
+    const held = { shiftKey: true, pointerId: 1 };
+    fireEvent.pointerDown(handle, { ...held, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(handle, { ...held, clientX: 80, clientY: 60 });
+    fireEvent.pointerUp(handle, { ...held, clientX: 80, clientY: 60 });
 
     expect(keyframe(2)?.handleOut).toBeDefined();
     expect(keyframe(2)?.handleIn).toBeUndefined();

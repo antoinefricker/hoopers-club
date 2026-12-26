@@ -161,9 +161,11 @@ export function HandleLayer() {
   };
 
   // Where the other handle goes for a move to `point`: it follows to keep the keyframe smooth,
-  // unless Alt is held, which moves the handle alone and makes a corner.
-  const followerFor = (drag: NonNullable<typeof dragRef.current>, point: Vec2, alt: boolean) =>
-    drag.other === null || alt ? null : smoothOpposite(drag.origin.anchor, point, drag.other.point);
+  // unless Shift is held, which moves the handle alone and makes a corner.
+  const followerFor = (drag: NonNullable<typeof dragRef.current>, point: Vec2, shift: boolean) =>
+    drag.other === null || shift
+      ? null
+      : smoothOpposite(drag.origin.anchor, point, drag.other.point);
 
   const onPointerMove = (event: React.PointerEvent) => {
     const drag = dragRef.current;
@@ -179,7 +181,7 @@ export function HandleLayer() {
     const point = pointOf(event);
     paint(drag.key, point);
     if (drag.other !== null) {
-      paint(drag.other.key, followerFor(drag, point, event.altKey) ?? drag.other.point);
+      paint(drag.other.key, followerFor(drag, point, event.shiftKey) ?? drag.other.point);
     }
   };
 
@@ -190,7 +192,7 @@ export function HandleLayer() {
 
     if (commit) {
       const point = pointOf(event);
-      const follower = followerFor(drag, point, event.altKey) ?? undefined;
+      const follower = followerFor(drag, point, event.shiftKey) ?? undefined;
       setHandle(branchId, player.id as PlayerId, drag.t, drag.side, point, follower);
     }
     // Whatever happened, the drawing goes back to what the play says: a render follows a write,
