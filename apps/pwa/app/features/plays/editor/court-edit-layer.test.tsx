@@ -294,7 +294,7 @@ describe('CourtEditLayer', () => {
       const ghost = (id: string) => document.querySelector(`[data-ghost-of="${id}"]`);
       expect(ghost(B2)).toHaveAttribute('display', 'inline');
       expect(ghost('ball')).toHaveAttribute('display', 'none');
-      expect(ghost(B2)?.querySelector('[data-testid="ball-badge"]')).toHaveTextContent('2');
+      expect(ghost(B2)?.querySelector('[data-testid="ball-number"]')).toHaveTextContent('2');
     });
 
     it('refuses a drop on a player who already holds another ball, and says why', async () => {
