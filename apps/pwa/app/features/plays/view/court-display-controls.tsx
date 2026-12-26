@@ -5,6 +5,7 @@ import { Button } from '~/components/ui/button';
 import { Label } from '~/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover';
 import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group';
+import { Toggle } from '~/components/ui/toggle';
 
 import type { PathMode } from './use-path-display-context';
 import { PATH_MODES, usePathDisplay } from './use-path-display-context';
@@ -30,20 +31,17 @@ export function CourtDisplayControls(): ReactElement {
   return (
     <div className="absolute right-2 bottom-2 flex gap-2">
       {editing && (
-        <Button
-          type="button"
+        <Toggle
           variant="outline"
           size="icon"
+          icon={Spline}
           aria-label={handles ? 'Masquer les poignées' : 'Afficher les poignées'}
-          aria-pressed={handles}
+          pressed={handles}
+          onPressedChange={setHandles}
           // Handles belong to a path: with none drawn there is nothing to hold.
           disabled={mode === 'none'}
           title={mode === 'none' ? 'Aucun tracé n’est affiché' : undefined}
-          onClick={() => setHandles(!handles)}
-          className="bg-background"
-        >
-          <Spline aria-hidden="true" />
-        </Button>
+        />
       )}
       <Popover>
         <PopoverTrigger asChild>
