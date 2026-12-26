@@ -225,7 +225,7 @@ Shows the name of the step the playhead is in. It appears in play mode too, on t
 
 ### 40. Path display
 
-A button at the bottom right of the court, in the editor and on the public site, opens three choices: **Étape en cours** (the default), which draws, for each player and each ball, only the movement it is making (from one keyframe to the next); a movement stays drawn after it ends, until the next one starts. The other choices are **Tous les tracés** and **Aucun tracé**. Tokens and the step caption stay in every choice. The choice is remembered by the browser.
+A button at the bottom right of the court, in the editor and on the public site, opens three choices, in this order: **Tous les tracés**; **Tracés en cours** (the default), which draws, for each player and each ball, only the movement it is making (from one keyframe to the next), a movement staying drawn after it ends, until the next one starts; and **Aucun tracé**. Tokens and the step caption stay in every choice. The choice is remembered by the browser.
 
 ### 41. Handles
 

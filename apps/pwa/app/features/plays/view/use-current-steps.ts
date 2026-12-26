@@ -6,7 +6,7 @@ import { usePathDisplay } from './use-path-display-context';
 import { usePlaybackContext } from './use-playback-context';
 
 /**
- * The keys of the steps to draw when the display is « Étape en cours »: for each player and ball,
+ * The keys of the steps to draw when the display is « Tracés en cours »: for each player and ball,
  * the movement it is making at the playhead. `null` in the other modes, which draw every step.
  *
  * The clock is an external store whose snapshot is the list of keys and nothing finer, so a layer

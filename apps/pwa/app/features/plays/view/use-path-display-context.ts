@@ -6,7 +6,7 @@ import { createContext, useContext } from 'react';
  */
 export type PathMode = 'step' | 'all' | 'none';
 
-export const PATH_MODES: readonly PathMode[] = ['step', 'all', 'none'];
+export const PATH_MODES: readonly PathMode[] = ['all', 'step', 'none'];
 
 export interface PathDisplay {
   mode: PathMode;

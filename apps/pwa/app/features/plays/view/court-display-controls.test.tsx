@@ -33,7 +33,7 @@ describe('the court display controls', () => {
     renderControls(false);
 
     expect(
-      screen.getByRole('button', { name: 'Affichage des tracés : étape en cours' }),
+      screen.getByRole('button', { name: 'Affichage des tracés : tracés en cours' }),
     ).toBeInTheDocument();
   });
 
@@ -43,11 +43,11 @@ describe('the court display controls', () => {
 
     await user.click(screen.getByRole('button', { name: /Affichage des tracés/ }));
     expect(screen.getAllByRole('radio').map((radio) => radio.id)).toEqual([
-      'path-mode-step',
       'path-mode-all',
+      'path-mode-step',
       'path-mode-none',
     ]);
-    expect(screen.getByRole('radio', { name: 'Étape en cours' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Tracés en cours' })).toBeChecked();
 
     await user.click(screen.getByRole('radio', { name: 'Aucun tracé' }));
 

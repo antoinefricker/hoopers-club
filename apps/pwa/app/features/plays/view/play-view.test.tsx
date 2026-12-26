@@ -107,7 +107,7 @@ describe('PlayView', () => {
     render(<PlayView play={hornsPlay} />);
 
     expect(
-      screen.getByRole('button', { name: 'Affichage des tracés : étape en cours' }),
+      screen.getByRole('button', { name: 'Affichage des tracés : tracés en cours' }),
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: /poignées/ })).toBeNull();
 

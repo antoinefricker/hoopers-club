@@ -133,7 +133,7 @@ export function HandleLayer() {
   const find = (key: string) => drawings.find((drawing) => drawing.key === key);
 
   // The other handle of a keyframe, read from every moving span and not only the drawn ones: in
-  // « Étape en cours » it may belong to a movement that is not on the court.
+  // « Tracés en cours » it may belong to a movement that is not on the court.
   const otherOf = (drawing: HandleDrawing): { key: string; point: Vec2 } | null => {
     const span =
       drawing.side === 'out'

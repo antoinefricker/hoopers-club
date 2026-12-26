@@ -11,7 +11,7 @@ import { PATH_MODES, usePathDisplay } from './use-path-display-context';
 import { useViewState } from './use-view-state-context';
 
 const MODE_LABELS: Record<PathMode, string> = {
-  step: 'Étape en cours',
+  step: 'Tracés en cours',
   all: 'Tous les tracés',
   none: 'Aucun tracé',
 };
