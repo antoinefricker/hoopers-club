@@ -6,7 +6,9 @@ import { Button } from '~/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover';
 
 import { FLOOR } from '../view/court';
+import { CourtDisplayControls } from '../view/court-display-controls';
 import { HiddenEntitiesContextProvider } from '../view/hidden-entities-context-provider';
+import { PathDisplayContextProvider } from '../view/path-display-context-provider';
 import { PlayCanvas } from '../view/play-canvas';
 import { PlaybackContextProvider } from '../view/playback-context-provider';
 import { PlaybackTransport } from '../view/playback-transport';
@@ -16,6 +18,7 @@ import { ViewStateContext } from '../view/use-view-state-context';
 import { CourtEditLayer } from './court-edit-layer';
 import { EditableBranchTree } from './editable-branch-tree';
 import { EditorTransport } from './editor-transport';
+import { HandleLayer } from './handle-layer';
 import { IssuesButton } from './issues-button';
 import { SelectionActions } from './selection-actions';
 import { TimeGrid } from './time-grid';
@@ -48,34 +51,39 @@ export function PlayEditor(): ReactElement {
           outlive the drawing they pointed into. */}
       <PlaybackContextProvider key={play.id} play={play}>
         <HiddenEntitiesContextProvider>
-          {/* A column that may shrink below its content: the timeline is as wide as the play, and
+          <PathDisplayContextProvider>
+            {/* A column that may shrink below its content: the timeline is as wide as the play, and
               a track sized to it would push the whole page past the window. */}
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-            {/* Editing, the variants button is in the row of the timeline's controls. */}
-            {mode !== 'edit' && <Toolbar />}
-            <TimeRegion />
-            {mode === 'edit' && <SelectionActions />}
-            <div
-              className="relative aspect-video max-h-[70vh] min-h-[320px] w-full overflow-hidden rounded-lg ring-1 ring-foreground/10"
-              style={{ background: FLOOR }}
-            >
-              <PlayCanvas extent={extentOf(play)} playName={play.name}>
-                {mode === 'edit' && <CourtEditLayer onHint={setCourtHint} />}
-              </PlayCanvas>
-              {/* Outside the svg on purpose: its descendants are presentational. */}
-              <StepCaption />
-              {mode === 'edit' && courtHint !== null && (
-                // Top right, clear of the step caption on the left. Polite: it explains a
-                // gesture that changed nothing, it does not interrupt.
-                <p
-                  role="status"
-                  className="pointer-events-none absolute top-2 right-2 rounded-md bg-background px-2 py-1 text-sm shadow-lg"
-                >
-                  {courtHint}
-                </p>
-              )}
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+              {/* Editing, the variants button is in the row of the timeline's controls. */}
+              {mode !== 'edit' && <Toolbar />}
+              <TimeRegion />
+              {mode === 'edit' && <SelectionActions />}
+              <div
+                className="relative aspect-video max-h-[70vh] min-h-[320px] w-full overflow-hidden rounded-lg ring-1 ring-foreground/10"
+                style={{ background: FLOOR }}
+              >
+                <PlayCanvas extent={extentOf(play)} playName={play.name}>
+                  {mode === 'edit' && <CourtEditLayer onHint={setCourtHint} />}
+                  {/* After the edit layer, so a handle over a token takes the press. */}
+                  {mode === 'edit' && <HandleLayer />}
+                </PlayCanvas>
+                {/* Outside the svg on purpose: its descendants are presentational. */}
+                <StepCaption />
+                <CourtDisplayControls />
+                {mode === 'edit' && courtHint !== null && (
+                  // Top right, clear of the step caption on the left. Polite: it explains a
+                  // gesture that changed nothing, it does not interrupt.
+                  <p
+                    role="status"
+                    className="pointer-events-none absolute top-2 right-2 rounded-md bg-background px-2 py-1 text-sm shadow-lg"
+                  >
+                    {courtHint}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
+          </PathDisplayContextProvider>
         </HiddenEntitiesContextProvider>
       </PlaybackContextProvider>
     </ViewStateContext>

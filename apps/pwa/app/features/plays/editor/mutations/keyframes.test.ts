@@ -17,6 +17,8 @@ import {
   PASS_LEAD,
   releaseBall,
   removeKeyframe,
+  resetHandle,
+  setHandle,
   setKeyframe,
 } from './keyframes';
 
@@ -433,5 +435,81 @@ describe('moveKeyframe', () => {
     moveKeyframe(fixturePlay, ROOT, P1, 2, 1);
 
     expect(fixturePlay).toEqual(before);
+  });
+});
+
+describe('setHandle and resetHandle', () => {
+  const point = { x: 9, y: 9 };
+  const at = (play: Play, t: number, branchId = ROOT, entity: PlayerId = P1) =>
+    track(play, branchId, entity).find((k) => k.t === t);
+
+  it('writes the outgoing or the incoming handle of a keyframe, and nothing else', () => {
+    const out = setHandle(fixturePlay, ROOT, P1, 2, 'out', point);
+    const both = setHandle(out, ROOT, P1, 2, 'in', { x: 1, y: 1 });
+
+    expect(at(out, 2)?.handleOut).toEqual(point);
+    expect(at(out, 2)?.handleIn).toBeUndefined();
+    expect(at(both, 2)).toMatchObject({ handleOut: point, handleIn: { x: 1, y: 1 } });
+    // The other keyframes, the other player and the position are untouched.
+    expect(at(both, 2)?.position).toEqual(at(fixturePlay, 2)?.position);
+    expect(at(both, 0)).toEqual(at(fixturePlay, 0));
+    expect(track(both, ROOT, P2)).toEqual(track(fixturePlay, ROOT, P2));
+  });
+
+  it('leaves the play valid and the keyframes in order', () => {
+    const next = setHandle(fixturePlay, ROOT, P1, 2, 'out', point);
+
+    expect(validatePlay(next)).toEqual(validatePlay(fixturePlay));
+    const times = track(next).map((k) => k.t);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+
+  it('is refused for a time with no keyframe, a ball, an unknown player and a point that is not finite', () => {
+    expect(setHandle(fixturePlay, ROOT, P1, 1, 'out', point)).toBe(fixturePlay);
+    expect(setHandle(fixturePlay, ROOT, 'ball' as unknown as PlayerId, 0, 'out', point)).toBe(
+      fixturePlay,
+    );
+    expect(setHandle(fixturePlay, ROOT, 'ghost' as PlayerId, 0, 'out', point)).toBe(fixturePlay);
+    expect(setHandle(fixturePlay, ROOT, P1, 2, 'out', { x: Number.NaN, y: 1 })).toBe(fixturePlay);
+  });
+
+  it('is refused for a keyframe the variant does not own, or before its fork', () => {
+    // SWITCH forks from ROOT: P1 has its own keyframe at t = 3 there, none at t = 2.
+    const fork = forkTimeOf(fixturePlay, SWITCH);
+
+    expect(setHandle(fixturePlay, SWITCH, P1, 2, 'out', point)).toBe(fixturePlay);
+    expect(at(setHandle(fixturePlay, SWITCH, P1, 3, 'out', point), 3, SWITCH)?.handleOut).toEqual(
+      point,
+    );
+    expect(fork).toBeLessThanOrEqual(3);
+  });
+
+  it('removes only the handle it names', () => {
+    const both = setHandle(
+      setHandle(fixturePlay, ROOT, P1, 2, 'out', point),
+      ROOT,
+      P1,
+      2,
+      'in',
+      point,
+    );
+    const reset = resetHandle(both, ROOT, P1, 2, 'out');
+
+    expect(at(reset, 2)).not.toHaveProperty('handleOut');
+    expect(at(reset, 2)?.handleIn).toEqual(point);
+    expect(at(reset, 2)?.position).toEqual(at(fixturePlay, 2)?.position);
+  });
+
+  it('writes the other handle of the keyframe in the same change when given one', () => {
+    const next = setHandle(fixturePlay, ROOT, P1, 2, 'out', { x: 5, y: 5 }, { x: 1, y: 1 });
+
+    expect(at(next, 2)?.handleOut).toEqual({ x: 5, y: 5 });
+    expect(at(next, 2)?.handleIn).toEqual({ x: 1, y: 1 });
+  });
+
+  it('refuses a handle that is not a number, the other one included', () => {
+    expect(
+      setHandle(fixturePlay, ROOT, P1, 2, 'out', { x: 5, y: 5 }, { x: Number.NaN, y: 1 }),
+    ).toBe(fixturePlay);
   });
 });

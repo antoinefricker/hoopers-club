@@ -77,6 +77,14 @@ async function main() {
       locale: 'fr-FR',
       timezoneId: 'Europe/Paris',
     });
+    // The court opens on the current step by default; the figures show every path, as the
+    // glossary describes them.
+    await context.addInitScript(() => {
+      window.localStorage.setItem(
+        'hoopers-club:plays:path-display:v1',
+        JSON.stringify({ mode: 'all', handles: false }),
+      );
+    });
     const page = await context.newPage();
     await signIn(page, email, password);
     await openSample(page);

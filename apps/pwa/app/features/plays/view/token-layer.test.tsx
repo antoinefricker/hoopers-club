@@ -389,17 +389,31 @@ describe('several balls', () => {
     expectBallsAt(container, 1.25);
   });
 
-  it('tells the balls apart by a number badge, and leaves the first ball bare', () => {
-    // A play with one ball looks as it always did: the badge starts at 2.
+  it('numbers every ball inside the ball when there are several, the first included', () => {
     const { container } = renderTokens(threeBalls);
+    const numberOf = (id: string) =>
+      ballToken(container, id)?.querySelector('[data-testid="ball-number"]');
 
-    expect(ballToken(container, 'ball')?.querySelector('[data-testid="ball-badge"]')).toBeNull();
-    expect(ballToken(container, B2)?.querySelector('[data-testid="ball-badge"]')).toHaveTextContent(
-      '2',
-    );
-    expect(ballToken(container, B3)?.querySelector('[data-testid="ball-badge"]')).toHaveTextContent(
-      '3',
-    );
+    expect(numberOf('ball')).toHaveTextContent('1');
+    expect(numberOf(B2)).toHaveTextContent('2');
+    expect(numberOf(B3)).toHaveTextContent('3');
+    // A numeral inside the ball, not a badge beside it.
+    expect(container.querySelector('[data-testid="ball-badge"]')).toBeNull();
+  });
+
+  it('draws a numbered ball larger than the plain one, and a lone ball without a number', () => {
+    const several = renderTokens(threeBalls);
+    const radius = (container: HTMLElement) =>
+      Number(
+        container.querySelector('[data-testid="ball-token"] circle')?.getAttribute('r') ?? '0',
+      );
+    const numbered = radius(several.container);
+    several.unmount();
+
+    const alone = renderTokens(hornsPlay);
+
+    expect(alone.container.querySelector('[data-testid="ball-number"]')).toBeNull();
+    expect(radius(alone.container)).toBeLessThan(numbered);
   });
 
   it('draws a ball by its own number, not by its place in the list', () => {
@@ -412,9 +426,9 @@ describe('several balls', () => {
     };
     const { container } = renderTokens(renumbered);
 
-    expect(ballToken(container, B3)?.querySelector('[data-testid="ball-badge"]')).toHaveTextContent(
-      '7',
-    );
+    expect(
+      ballToken(container, B3)?.querySelector('[data-testid="ball-number"]'),
+    ).toHaveTextContent('7');
     // Not listed in `balls`: its track is left out, so it is not drawn.
     expect(ballToken(container, B2)).toBeNull();
   });

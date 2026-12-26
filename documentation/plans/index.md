@@ -25,3 +25,4 @@
 | 024   | [Plays: administration](024-plays-administration-12-2026.md)                                      | In progress |
 | 025   | [Plays: public block, seed and documentation](025-plays-public-block-12-2026.md)                  | In progress |
 | 026   | [Plays: multiple balls](026-multiple-balls-12-2026.md)                                            | Done        |
+| 027   | [Plays: path display](027-plays-path-display-12-2026.md)                                          | Planned     |

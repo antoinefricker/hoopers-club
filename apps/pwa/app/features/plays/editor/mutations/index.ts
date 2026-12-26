@@ -2,6 +2,7 @@ export { addBall, moveRow, removeBall, renameBall } from './balls';
 export type { CreatePlayIds, CreatePlayOptions } from './create';
 export { BALL_CLEARANCE, createPlay, ensureBall } from './create';
 export { forkTimeOf, stepCeiling } from './fork';
+export type { HandleSide } from './keyframes';
 export {
   attachBall,
   holdBall,
@@ -9,6 +10,8 @@ export {
   PASS_LEAD,
   releaseBall,
   removeKeyframe,
+  resetHandle,
+  setHandle,
   setKeyframe,
 } from './keyframes';
 export { addPlayer, nextNumber, removePlayer, renamePlayer } from './players';
