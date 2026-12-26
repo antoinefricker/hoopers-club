@@ -53,19 +53,11 @@ function ShownBranch() {
 describe('IssuesButton', () => {
   const openMenu = () => userEvent.click(screen.getByRole('button', { name: /Problèmes/ }));
 
-  it('reports nothing for a valid play: disabled, named for none, and no mark', () => {
+  it('shows no button for a valid play', () => {
     renderEditor(fixturePlay, <IssuesButton />);
 
-    expect(screen.getByRole('button', { name: 'Problèmes (0)' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Problèmes/ })).not.toBeInTheDocument();
     expect(screen.queryByTestId('issue-count')).not.toBeInTheDocument();
-  });
-
-  it('opens no menu while it is disabled', async () => {
-    renderEditor(fixturePlay, <IssuesButton />);
-
-    await openMenu();
-
-    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
 
   it('writes the number of issues on the mark, and is enabled', () => {

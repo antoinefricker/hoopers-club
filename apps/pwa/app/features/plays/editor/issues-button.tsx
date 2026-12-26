@@ -27,38 +27,39 @@ function messageWithIds(message: string) {
  * Lists what `validatePlay` found, in a menu under a button that says how many.
  *
  * Reports, never blocks: a play under construction is invalid by nature, so nothing here gates
- * editing or playback. A system with nothing to report has nothing to list, so the button is
- * disabled rather than opening an empty menu.
+ * editing or playback. A system with nothing to report has nothing to list, so there is no
+ * button at all rather than one that opens an empty menu.
  */
 export function IssuesButton() {
   const { issues, play, select } = useEditorContext();
   const { selectBranch, seek } = usePlaybackContext();
   const [opened, setOpened] = useState(false);
-  // Derived, so a menu left open by the last problem being fixed closes with it rather than
-  // reopening empty when the next one arrives.
-  const shown = opened && issues.length > 0;
   const close = () => setOpened(false);
 
+  if (issues.length === 0) {
+    // The last problem is fixed: the menu left open goes with the button, and does not reopen on
+    // its own when the next problem arrives.
+    if (opened) setOpened(false);
+    return null;
+  }
+
   return (
-    <Popover open={shown} onOpenChange={setOpened}>
+    <Popover open={opened} onOpenChange={setOpened}>
       <PopoverTrigger asChild>
         <Button
           type="button"
           variant="outline"
           size="icon"
           aria-label={`Problèmes (${issues.length})`}
-          disabled={issues.length === 0}
           className="relative"
         >
           <TriangleAlert aria-hidden="true" />
-          {issues.length > 0 && (
-            <span
-              data-testid="issue-count"
-              className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] leading-4 font-medium text-white"
-            >
-              {issues.length}
-            </span>
-          )}
+          <span
+            data-testid="issue-count"
+            className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] leading-4 font-medium text-white"
+          >
+            {issues.length}
+          </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 max-w-[90vw]">
