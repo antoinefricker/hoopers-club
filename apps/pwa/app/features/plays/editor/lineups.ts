@@ -17,7 +17,7 @@ export interface Lineup {
  * on a whiteboard that has not been drawn on yet.
  */
 export const LINEUPS: Record<LineupKind, Lineup> = {
-  // The ball and nothing else. The coach places their own players.
+  // Nothing at all, not even the ball: the coach places their own players and balls.
   empty: { offense: [], defense: [] },
   // A standard 1-2-2 against a matched man defence.
   fiveOnFive: {

@@ -104,7 +104,10 @@ async function openSample(page: Page) {
   await page.getByLabel('Rechercher par titre').fill(SAMPLE_PLAY);
   await page.locator('a', { hasText: SAMPLE_PLAY }).first().click();
   await page.waitForURL(/\/admin\/systemes\/[0-9a-f-]{36}/);
-  await page.getByRole('button', { name: /Mode édition/ }).click();
+  // The edit page opens in edit mode already; click only if it did not.
+  const toEdit = page.getByRole('button', { name: /Mode édition/ });
+  if (await toEdit.isVisible()) await toEdit.click();
+  await page.getByRole('button', { name: /Mode lecture/ }).waitFor();
 }
 
 const box = async (page: Page, selector: string): Promise<Rect> => {
@@ -367,22 +370,29 @@ async function captureTimeline(page: Page) {
   });
 }
 
-/** Figure 1: the drawing section, from its title to the court. */
+/** Figure 1: the drawing section, from its toolbar to the court. */
 async function captureOverview(page: Page) {
-  const heading = await boxOf(page.getByRole('heading', { name: 'Dessin' }), 'the Dessin heading');
+  const heading = await boxOf(page.getByRole('region', { name: 'Dessin' }), 'the Dessin section');
   const sand = await sandPanel(page);
   const marks: Mark[] = [];
   const section = {
     x: heading.x,
     y: heading.y,
     width: sand.x + sand.width - heading.x,
-    height: heading.height,
+    height: sand.y + sand.height - heading.y,
   };
 
-  marks.push({ n: 1, rect: section, pad: 8 });
+  // The disc goes on the bottom-left corner: the top-left one is taken by mark 2.
+  marks.push({
+    n: 1,
+    rect: section,
+    pad: 8,
+    circle: [section.x - 8, section.y + section.height + 8],
+  });
   marks.push({ n: 2, rect: await button(page, /Mode lecture/), pad: 4 });
-  marks.push({ n: 3, rect: await button(page, /Nouveau dessin/), pad: 4 });
-  marks.push({ n: 4, rect: await button(page, /Vider/), pad: 4 });
+  // « Nouveau dessin » (mark 3) and « Vider » (mark 4) are gone: the reset now lives in the « … »
+  // menu of the form header, outside this section. Marks 3 and 4 stay unused until the glossary is
+  // updated.
   marks.push({ n: 5, rect: await button(page, /Variantes/), pad: 4 });
   const transportButtons = await page.locator('[data-testid="transport-row"] button').all();
   const four = await Promise.all(
@@ -393,7 +403,12 @@ async function captureOverview(page: Page) {
   const viewport = await box(page, '[data-testid="timeline-viewport"]');
   marks.push({ n: 7, rect: union([transport, viewport]), pad: 12, circle: 'bl' });
   marks.push({ n: 8, rect: sand, pad: 0, circle: [sand.x + 18, sand.y + 18] });
-  marks.push({ n: 9, rect: await button(page, /problème|anomalie/i), pad: 4 });
+  // The button only exists while the drawing has a problem, and the sample has none: mark 9 is
+  // drawn when there is a button to mark.
+  const issues = page.getByRole('button', { name: /problème|anomalie/i });
+  if ((await issues.count()) > 0) {
+    marks.push({ n: 9, rect: await button(page, /problème|anomalie/i), pad: 4 });
+  }
   const zoom = union([
     await button(page, 'Réduire l’échelle'),
     await button(page, 'Agrandir l’échelle'),

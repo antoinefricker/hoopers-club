@@ -83,7 +83,8 @@ export function ensureBall(play: Play): Play {
 }
 
 /**
- * Builds a whole system from a name, a court and a starting placement.
+ * Builds a whole system from a name, a court and a starting placement. The « empty » placement
+ * has no ball either; the others have one, loose at the centre of what is shown.
  *
  * Everything is written in one pass rather than through `addPlayer` ten times, so the result is
  * a valid play at once: every player carries a keyframe at t=0, which is what makes their token
@@ -91,6 +92,8 @@ export function ensureBall(play: Play): Play {
  */
 export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play {
   const { name, court, extent, lineup, duration } = options;
+  // « Vide » means empty: no player and no ball. Any other placement comes with its ball.
+  const withBall = lineup !== 'empty';
   const positions = LINEUPS[lineup];
   const players: Player[] = [];
   const tracks: Record<string, Keyframe[]> = {};
@@ -105,8 +108,10 @@ export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play
     });
   }
 
-  const placed = players.flatMap((player) => tracks[player.id]?.[0]?.position ?? []);
-  tracks.ball = [{ t: 0, position: looseBallSpot({ court, extent }, placed) }];
+  if (withBall) {
+    const placed = players.flatMap((player) => tracks[player.id]?.[0]?.position ?? []);
+    tracks.ball = [{ t: 0, position: looseBallSpot({ court, extent }, placed) }];
+  }
 
   const root: Branch = {
     id: ids.rootBranchId,
@@ -125,35 +130,9 @@ export function createPlay(options: CreatePlayOptions, ids: CreatePlayIds): Play
     extent,
     duration,
     players,
-    balls: [{ ...FIRST_BALL }],
+    // `balls: []` states that there is none: an absent list would read as the implicit first ball.
+    balls: withBall ? [{ ...FIRST_BALL }] : [],
     rootBranchId: ids.rootBranchId,
     branches: [root],
   };
-}
-
-/**
- * Empties the open system without replacing it: the same id, name, court, extent, length and
- * root branch, on a court holding nothing but the ball.
- *
- * Not `createPlay` with the same name, which is what this looks like: `createPlay` mints a new
- * `PlayId`, and the draft's origin is matched on that id. Clearing through it would quietly turn
- * the next save from an overwrite into an insert, leaving the coach's stored system behind.
- *
- * The root branch keeps its id as well, so a playback context pointing at it survives the clear;
- * a caller watching a variant has to select the root itself, as deleting a branch already does.
- * Every variant goes with the players, not only the ones forked from the root: a branch forks at
- * a step, and there are no steps left for one to fork at. So does every ball but the first, and
- * the row order, which would only name what is gone.
- */
-export function clearPlay(play: Play): Play {
-  const empty = createPlay(
-    // Only the court matters here: everything else is taken from `play` below, so an absent
-    // extent or duration stays absent rather than being written out with a default.
-    { name: play.name, court: play.court, extent: extentOf(play), lineup: 'empty', duration: 0 },
-    { playId: play.id, rootBranchId: play.rootBranchId, offense: [], defense: [] },
-  );
-
-  const { rowOrder: _rowOrder, ...kept } = play;
-
-  return { ...kept, players: empty.players, balls: empty.balls, branches: empty.branches };
 }

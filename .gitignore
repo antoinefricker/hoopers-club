@@ -25,5 +25,5 @@ test-results/
 # OS and editors
 .DS_Store
 
-# Local Claude settings
-.claude/
+# Local Claude settings (the shared settings and hooks are tracked)
+.claude/settings.local.json

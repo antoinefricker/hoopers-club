@@ -29,8 +29,10 @@ import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { audienceLabel, type PublicationState } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
+import { ActionsMenu } from './editor/actions-menu';
 import { CreatePlayDialog } from './editor/create-play-dialog';
 import { EditorContextProvider } from './editor/editor-context-provider';
+import { ModeToggle } from './editor/mode-toggle';
 import { openedPlay } from './editor/opened-play';
 import { PlayEditor } from './editor/play-editor';
 import { useEditorContext } from './editor/use-editor-context';
@@ -199,6 +201,8 @@ function PlayFormBody({
             </div>
           </div>
           <div className="flex gap-2">
+            <ModeToggle />
+            <ActionsMenu />
             {mode === 'edit' && canDelete && (
               <DeleteItemButton
                 label="Supprimer le système"
@@ -327,10 +331,7 @@ function PlayFormBody({
           </Tabs>
         </Callout>
 
-        <section aria-labelledby="play-drawing" className="grid grid-cols-[minmax(0,1fr)] gap-3">
-          <h2 id="play-drawing" className="text-lg font-semibold">
-            Dessin
-          </h2>
+        <section aria-label="Dessin" className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <PlayEditor />
         </section>
 

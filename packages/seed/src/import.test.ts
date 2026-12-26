@@ -154,7 +154,7 @@ describe.skipIf(!hasDatabase)('import and export on a database', () => {
 
   it('imports plays for teams through their scope and plays for nobody in particular', async () => {
     const rows = await database.db.select().from(schema.plays);
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(7);
 
     const scoped = rows.filter((row) => row.scopeId !== null);
     const unscoped = rows.filter((row) => row.scopeId === null);

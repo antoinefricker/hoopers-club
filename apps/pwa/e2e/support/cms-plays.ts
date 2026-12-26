@@ -1,5 +1,5 @@
 import { emptyPlayDocument } from '@hoopers-club/core/plays/document';
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { savePage } from './cms-pages';
 
@@ -45,9 +45,14 @@ export function playRow(page: Page, title: string): Locator {
   return page.getByRole('row').filter({ has: page.getByText(title, { exact: true }) });
 }
 
-/** Switches the editor to authoring: the court, the timeline and the tools show up. */
+/**
+ * Switches the editor to authoring: the court, the timeline and the tools show up. The edit page
+ * of an existing system opens in that mode already, a new system does not: click only when needed.
+ */
 export async function enterEditMode(page: Page) {
-  await page.getByRole('button', { name: 'Mode édition' }).click();
+  const toEdit = page.getByRole('button', { name: 'Mode édition' });
+  if (await toEdit.isVisible()) await toEdit.click();
+  await expect(page.getByRole('button', { name: 'Mode lecture' })).toBeVisible();
 }
 
 /** Adds a player of the given side or a step from the « Ajouter » menu of the transport. */

@@ -1,5 +1,5 @@
 import { extentOf } from '@hoopers-club/core/plays/engine/index';
-import { Eraser, Eye, FilePlus, GitBranch, Pencil } from 'lucide-react';
+import { GitBranch } from 'lucide-react';
 import { type ReactElement, useMemo, useState } from 'react';
 
 import { Button } from '~/components/ui/button';
@@ -13,9 +13,7 @@ import { PlaybackTransport } from '../view/playback-transport';
 import { StepCaption } from '../view/step-caption';
 import { usePlaybackContext } from '../view/use-playback-context';
 import { ViewStateContext } from '../view/use-view-state-context';
-import { ConfirmDelete } from './confirm-delete';
 import { CourtEditLayer } from './court-edit-layer';
-import { CreatePlayDialog } from './create-play-dialog';
 import { EditableBranchTree } from './editable-branch-tree';
 import { EditorTransport } from './editor-transport';
 import { IssuesButton } from './issues-button';
@@ -53,7 +51,8 @@ export function PlayEditor(): ReactElement {
           {/* A column that may shrink below its content: the timeline is as wide as the play, and
               a track sized to it would push the whole page past the window. */}
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-            <Toolbar />
+            {/* Editing, the variants button is in the row of the timeline's controls. */}
+            {mode !== 'edit' && <Toolbar />}
             <TimeRegion />
             {mode === 'edit' && <SelectionActions />}
             <div
@@ -83,84 +82,38 @@ export function PlayEditor(): ReactElement {
   );
 }
 
-/** What acts on the system as a whole: watching or authoring it, redrawing it, its variants. */
+/** Reading, the variants button has a row of its own above the timeline. */
 function Toolbar() {
-  const { play, mode, setMode, clearPlay } = useEditorContext();
-  const { selectBranch, seek } = usePlaybackContext();
-  const [creating, setCreating] = useState({ opened: false, count: 0 });
-  const [clearing, setClearing] = useState({ opened: false, count: 0 });
-  const [branchesOpen, setBranchesOpen] = useState(false);
-  const editing = mode === 'edit';
-
-  const clear = () => {
-    clearPlay();
-    // Nothing remounts — it is the same system — so the branch on screen has to be put back by
-    // hand, exactly as deleting the branch you are watching does. The variants are all gone.
-    selectBranch(play.rootBranchId);
-    seek(0);
-    setClearing((c) => ({ ...c, opened: false }));
-  };
-
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {/* One button, never two: the mode you are not in is the only one worth offering. */}
-      <Button
-        type="button"
-        variant={editing ? 'default' : 'outline'}
-        aria-keyshortcuts="Alt+Shift+E"
-        onClick={() => setMode(editing ? 'play' : 'edit')}
-      >
-        {editing ? <Eye aria-hidden="true" /> : <Pencil aria-hidden="true" />}
-        {editing ? 'Mode lecture' : 'Mode édition'}
-      </Button>
-      {editing && (
-        <>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setCreating((c) => ({ opened: true, count: c.count + 1 }))}
-          >
-            <FilePlus aria-hidden="true" />
-            Nouveau dessin
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setClearing((c) => ({ opened: true, count: c.count + 1 }))}
-          >
-            <Eraser aria-hidden="true" />
-            Vider
-          </Button>
-        </>
-      )}
-      {(play.branches.length > 1 || editing) && (
-        <Popover open={branchesOpen} onOpenChange={setBranchesOpen}>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="outline">
-              <GitBranch aria-hidden="true" />
-              Variantes
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-80">
-            <EditableBranchTree play={play} onBranchSelected={() => setBranchesOpen(false)} />
-          </PopoverContent>
-        </Popover>
-      )}
-      <CreatePlayDialog
-        key={`create-${creating.count}`}
-        opened={creating.opened}
-        onClose={() => setCreating((c) => ({ ...c, opened: false }))}
-      />
-      <ConfirmDelete
-        key={`clear-${clearing.count}`}
-        opened={clearing.opened}
-        title="Vider le dessin ?"
-        body="Tout ce qui est sur le terrain sera effacé : les joueurs, leurs déplacements, les étapes, les écrans et toutes les variantes. Le système garde son nom et son terrain."
-        confirmLabel="Tout effacer"
-        onConfirm={clear}
-        onClose={() => setClearing((c) => ({ ...c, opened: false }))}
-      />
+      <VariantsButton />
     </div>
+  );
+}
+
+/**
+ * The variants of the system, in a popover. Shown when there is more than one to pick from, and
+ * always in the editor, where it is also how a variant is added. The mode switch and the reset are
+ * in the form header.
+ */
+function VariantsButton() {
+  const { play, mode } = useEditorContext();
+  const [branchesOpen, setBranchesOpen] = useState(false);
+
+  if (play.branches.length <= 1 && mode !== 'edit') return null;
+
+  return (
+    <Popover open={branchesOpen} onOpenChange={setBranchesOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline">
+          <GitBranch aria-hidden="true" />
+          Variantes
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80">
+        <EditableBranchTree play={play} onBranchSelected={() => setBranchesOpen(false)} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -177,9 +130,12 @@ function TimeRegion() {
       {/* A row of its own, outside the box the grid fills: the grid's lines are measured from the
           transport's top, so a row inside it would have them running behind the buttons. */}
       {editing && (
-        <div className="flex items-center justify-end gap-2">
-          <IssuesButton />
-          <TimelineZoomControls />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <VariantsButton />
+          <div className="flex items-center gap-2">
+            <IssuesButton />
+            <TimelineZoomControls />
+          </div>
         </div>
       )}
       <TimeSurface>

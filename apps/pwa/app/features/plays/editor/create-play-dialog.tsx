@@ -39,10 +39,11 @@ const COURT_LABELS: Record<string, string> = {
   'fiba-half': 'Demi-terrain FIBA',
 };
 
+// In the order the dialog lists them: the smallest placement first.
 const LINEUP_LABELS: Record<LineupKind, string> = {
-  empty: 'Vide, le ballon seulement',
-  fiveOnFive: '5 contre 5',
+  empty: 'Vide',
   threeOnThree: '3 contre 3',
+  fiveOnFive: '5 contre 5',
 };
 
 /**
@@ -71,7 +72,9 @@ export function CreatePlayDialog({
     <Dialog open={opened} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{hideDiscardWarning ? 'Nouveau système' : 'Nouveau dessin'}</DialogTitle>
+          <DialogTitle>
+            {hideDiscardWarning ? 'Nouveau système' : 'Réinitialiser le dessin'}
+          </DialogTitle>
           <DialogDescription>
             {hideDiscardWarning
               ? 'Choisissez le terrain et le placement de départ du dessin.'
@@ -107,7 +110,7 @@ export function CreatePlayDialog({
             Annuler
           </Button>
           <Button type="button" onClick={submit}>
-            {hideDiscardWarning ? 'Créer le dessin' : 'Remplacer le dessin'}
+            {hideDiscardWarning ? 'Créer le dessin' : 'Réinitialiser'}
           </Button>
         </DialogFooter>
       </DialogContent>

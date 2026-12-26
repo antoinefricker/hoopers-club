@@ -72,19 +72,12 @@ export function PlaybackTransport({ leading, frame, gutterWidth }: PlaybackTrans
     // box that grew with its frame, half of its height is below the slider's track.
     <div className="flex min-w-0 flex-1 flex-col justify-center">
       <div className="relative">
-        {/* The dots show where the steps are. They are drawn behind the thumb and carry no name:
-            the caption over the court names the step the playhead has reached. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2">
-          {marks.map(({ value }) => (
-            <span
-              key={value}
-              data-testid="step-mark"
-              className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/40"
-              style={{ left: `${max === 0 ? 0 : (value / max) * 100}%` }}
-            />
-          ))}
-        </div>
         <Slider
+          // Radix keeps the thumb inside the root, so its centre only reaches the ends of the
+          // track when the root is wider by half a thumb (6px) on each side. The track keeps the
+          // width of the axis, and the thumb is then centred on the time it stands for.
+          className="-mx-1.5 w-[calc(100%+0.75rem)]"
+          trackClassName="mx-1.5"
           min={0}
           max={max}
           step={TIME_GRID_S}
@@ -93,6 +86,20 @@ export function PlaybackTransport({ leading, frame, gutterWidth }: PlaybackTrans
           onValueChange={([time]) => scrubTo(time ?? 0)}
           thumbLabels={['Position de lecture']}
         />
+        {/* The rings (the offense blue, with no fill) show where the steps are. They come after
+            the slider so they are drawn over its track, its elapsed part and its thumb, which
+            shows through them. They carry no name: the caption over the court names the step the
+            playhead has reached. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2">
+          {marks.map(({ value }) => (
+            <span
+              key={value}
+              data-testid="step-mark"
+              className="absolute size-[18px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#228be6]"
+              style={{ left: `${max === 0 ? 0 : (value / max) * 100}%` }}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

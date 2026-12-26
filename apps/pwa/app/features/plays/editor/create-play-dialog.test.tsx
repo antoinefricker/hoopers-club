@@ -14,7 +14,8 @@ const renderView = async () => {
 };
 
 const openDialog = async () => {
-  await userEvent.click(screen.getByRole('button', { name: 'Nouveau dessin' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Actions sur le dessin' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Réinitialiser' }));
 
   return screen.getByRole('dialog');
 };
@@ -36,11 +37,11 @@ describe('the mode button', () => {
   it('keeps the drawing tools out of the way while watching', () => {
     renderEditor(fixturePlay, <PlayEditor />, { wrapPlayback: false });
 
-    expect(screen.queryByRole('button', { name: 'Nouveau dessin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Actions sur le dessin' })).not.toBeInTheDocument();
   });
 });
 
-describe('the new drawing dialog', () => {
+describe('the reset dialog', () => {
   it('warns that the open drawing will be replaced', async () => {
     await renderView();
     await openDialog();
@@ -62,7 +63,7 @@ describe('the new drawing dialog', () => {
     const dialog = await openDialog();
     await userEvent.click(screen.getByRole('radio', { name: 'Demi-terrain FIBA' }));
     await userEvent.click(screen.getByRole('radio', { name: '3 contre 3' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remplacer le dessin' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Réinitialiser' }));
 
     const { play } = readProbe();
     expect(play.name).toBe(fixturePlay.name);
@@ -75,7 +76,7 @@ describe('the new drawing dialog', () => {
     await renderView();
     const dialog = await openDialog();
     await userEvent.click(screen.getByRole('radio', { name: 'Demi-terrain FIBA' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remplacer le dessin' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Réinitialiser' }));
 
     const viewBox = screen.getByRole('img', { name: /Schéma du système/ }).getAttribute('viewBox');
     expect(viewBox).toBe(halfCourtViewBox('fiba', 'right'));
@@ -103,7 +104,7 @@ describe('replacing the drawing while a variant is open and the clock has moved'
     expect(playheadTime()).toBeGreaterThan(0);
 
     const dialog = await openDialog();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remplacer le dessin' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Réinitialiser' }));
 
     const { play } = readProbe();
     expect(play.branches).toHaveLength(1);

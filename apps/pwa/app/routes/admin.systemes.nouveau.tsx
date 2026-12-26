@@ -46,6 +46,8 @@ export default function NewPlay({ loaderData, actionData }: Route.ComponentProps
   return (
     <PlayForm
       mode="create"
+      // A new system is drawn right away: open the editor in edit mode.
+      editorMode="edit"
       values={loaderData.values}
       scopeOptions={loaderData.scopeOptions}
       canBeUnscoped={loaderData.canBeUnscoped}

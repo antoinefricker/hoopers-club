@@ -602,3 +602,69 @@ describe('the one-ball rule on plays it cannot resolve', () => {
     }
   });
 });
+
+describe('validatePlay messages', () => {
+  const messagesFor = (play: Play) => validatePlay(play).map((issue) => issue.message);
+
+  it('names a player by the coach’s name, or by side and number', () => {
+    const play: Play = {
+      ...fixturePlay,
+      players: [
+        { id: P1, team: 'offense', number: '1', label: 'Meneur' },
+        { id: P2, team: 'defense', number: '2' },
+      ],
+      branches: fixturePlay.branches.map((b) =>
+        b.id === ROOT
+          ? {
+              ...b,
+              tracks: {
+                ...b.tracks,
+                [P1]: [
+                  { t: 1, position: { x: 1, y: 1 }, ease: 'bounce' as never },
+                  { t: 2, position: { x: 2, y: 2 } },
+                ],
+                [P2]: [
+                  { t: 2, position: { x: 1, y: 1 } },
+                  { t: 1, position: { x: 2, y: 2 } },
+                ],
+              },
+            }
+          : b,
+      ),
+    };
+
+    expect(messagesFor(play)).toContain('L’accélération « bounce » de Meneur n’existe pas');
+    expect(messagesFor(play)).toContain(
+      'Les images clés de Défense 2 ne sont pas dans l’ordre croissant',
+    );
+  });
+
+  it('names a repeated id by what it names, with the id that is repeated', () => {
+    const play: Play = {
+      ...fixturePlay,
+      players: [...fixturePlay.players, { id: P1, team: 'offense', number: '3' }],
+      branches: fixturePlay.branches.map((b) =>
+        b.id === ROOT ? { ...b, steps: [...b.steps, ...b.steps] } : b,
+      ),
+    };
+
+    expect(messagesFor(play)).toContain('Identifiant de joueur en double : Attaque 1 (`p1`)');
+    expect(messagesFor(play)).toContain(
+      `Identifiant d’étape en double : Entry pass (\`${STEP_ENTRY}\`)`,
+    );
+  });
+
+  it('names the variant and the step, and keeps an id that names nothing', () => {
+    const play: Play = {
+      ...fixturePlay,
+      branches: fixturePlay.branches.map((b) =>
+        b.id === ROOT
+          ? { ...b, steps: b.steps.map((s) => ({ ...s, duration: 0 })) }
+          : { ...b, forkStepId: 'ghost' as StepId },
+      ),
+    };
+
+    expect(messagesFor(play)).toContain('L’étape « Entry pass » a une durée nulle ou négative');
+    expect(messagesFor(play)).toContain('Point de départ introuvable : `ghost`');
+  });
+});

@@ -26,10 +26,12 @@ test.describe('drawing and publishing a play', () => {
     await page.getByRole('button', { name: 'Créer le dessin' }).click();
     await page.getByLabel('Titre', { exact: true }).fill(title);
     await expect(page.getByRole('img', { name: `Schéma du système : ${title}` })).toBeVisible();
-    await enterEditMode(page);
+    // A new system opens in edit mode: nothing to switch.
+    await expect(page.getByRole('button', { name: 'Mode lecture' })).toBeVisible();
     await addFromMenu(page, 'Ajouter un attaquant');
     await addFromMenu(page, 'Ajouter une étape');
-    await expect(page.locator('[data-testid^="timeline-row-"]')).toHaveCount(2);
+    // The empty placement has no ball, so the one row is the player's.
+    await expect(page.locator('[data-testid^="timeline-row-"]')).toHaveCount(1);
     await expect(page.locator('[data-testid^="step-bar-"]')).toHaveCount(1);
 
     // An editor does not publish.
@@ -43,6 +45,8 @@ test.describe('drawing and publishing a play', () => {
     // After a reload the drawing is the one that was saved, and it plays.
     await page.goto(editUrl);
     await expect(page.getByTestId('token')).toHaveCount(1);
+    // The edit page opens in edit mode: watch the play to run it.
+    await page.getByRole('button', { name: 'Mode lecture' }).click();
     // The short play runs to its end, which puts the transport back on « Lecture ».
     await page.getByRole('button', { name: 'Lecture' }).click();
     await expect(page.getByRole('button', { name: 'Lecture' })).toBeVisible();
@@ -105,6 +109,8 @@ test.describe('drawing and publishing a play', () => {
     await enterEditMode(page);
     await addFromMenu(page, 'Ajouter un attaquant');
     await addFromMenu(page, 'Ajouter un attaquant');
+    // The empty placement has no ball: add the two the test needs.
+    await addFromMenu(page, 'Ajouter un ballon');
     await addFromMenu(page, 'Ajouter un ballon');
     await expect(page.locator('[data-testid^="timeline-row-"]')).toHaveCount(4);
     // The « Ajouter » menu is closed before the drag, or it covers the handle.
@@ -114,7 +120,7 @@ test.describe('drawing and publishing a play', () => {
     // The new ball leads the list, then the first ball, then the two players.
     const [added, first, player1, player2] = await rowIds();
     expect(added).toMatch(/^ball-/);
-    expect(first).toBe('ball');
+    expect(first).toMatch(/^ball-/);
     await expect(page.getByTestId(`row-name-${added}`)).toHaveText('Ballon 2');
 
     // Dragged by its handle onto the first player: it lands between the two players.
@@ -129,7 +135,7 @@ test.describe('drawing and publishing a play', () => {
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 8, { steps: 4 });
     await page.mouse.move(from.x + from.width / 2, to.y + to.height / 2 + 2, { steps: 20 });
     await page.mouse.up();
-    await expect.poll(rowIds).toEqual(['ball', player1, added, player2]);
+    await expect.poll(rowIds).toEqual([first, player1, added, player2]);
 
     await savePlay(page);
     await expect(toasts(page, 'Le système a été créé.', 'success').first()).toBeVisible();
@@ -137,8 +143,36 @@ test.describe('drawing and publishing a play', () => {
     await page.goto(page.url().replace(/\?.*$/, ''));
     await enterEditMode(page);
 
-    await expect.poll(rowIds).toEqual(['ball', player1, added, player2]);
+    await expect.poll(rowIds).toEqual([first, player1, added, player2]);
     await expect(page.getByTestId(`row-name-${added}`)).toHaveText('Ballon 2');
+  });
+
+  test('the Actions menu of the header resets the drawing', async ({
+    page,
+    makeAccount,
+    runId,
+  }) => {
+    const editor = await makeAccount({ label: 'reset-menu', roles: [{ role: 'editor' }] });
+    const title = `Reset ${runId}`;
+
+    await signIn(page, editor);
+    await page.goto('/admin/systemes/nouveau');
+    await page.getByRole('button', { name: 'Créer le dessin' }).click();
+    await page.getByLabel('Titre', { exact: true }).fill(title);
+    await addFromMenu(page, 'Ajouter un attaquant');
+    await expect(page.locator('[data-testid^="timeline-row-"]')).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Actions sur le dessin' }).click();
+    await page.getByRole('menuitem', { name: 'Réinitialiser' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Réinitialiser le dessin' });
+    await dialog.getByRole('radio', { name: '3 contre 3' }).click();
+    await dialog.getByRole('button', { name: 'Réinitialiser' }).click();
+
+    // A ball and the six players of the 3 against 3.
+    await expect(page.locator('[data-testid^="timeline-row-"]')).toHaveCount(7);
+    // The page is still usable once the dialog is gone.
+    await page.getByRole('button', { name: 'Mode lecture' }).click();
+    await expect(page.getByRole('button', { name: 'Mode édition' })).toBeVisible();
   });
 
   test('a play of another scope is neither listed nor reachable', async ({
