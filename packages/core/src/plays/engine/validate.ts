@@ -1,6 +1,6 @@
 import { ballsOf, isBallId } from './ball';
 import { EASING_PRESETS } from './easing';
-import { namesOf, type PlayNames } from './labels';
+import { idMark, namesOf, type PlayNames } from './labels';
 import { resolveBranch } from './resolve';
 import type {
   BallId,
@@ -110,7 +110,11 @@ function checkKeyframes(
       }
       if (keyframe.attachedTo !== undefined && !knownPlayers.has(keyframe.attachedTo)) {
         issues.push(
-          issue('unknown-player-reference', `Joueur inconnu : ${keyframe.attachedTo}`, branchId),
+          issue(
+            'unknown-player-reference',
+            `Joueur inconnu : ${idMark(keyframe.attachedTo)}`,
+            branchId,
+          ),
         );
       }
     } else if (keyframe.attachedTo !== undefined) {
@@ -310,7 +314,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
 
   if (!play.branches.some((b) => b.id === play.rootBranchId)) {
     issues.push(
-      issue('unknown-root-branch', `Variante de départ introuvable : ${play.rootBranchId}`),
+      issue('unknown-root-branch', `Variante de départ introuvable : ${idMark(play.rootBranchId)}`),
     );
   }
   const branchIds = new Set<string>(play.branches.map((b) => b.id));
@@ -332,7 +336,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
       issues.push(
         issue(
           'dangling-parent-branch',
-          `Variante parente introuvable : ${branch.parentId}`,
+          `Variante parente introuvable : ${idMark(String(branch.parentId))}`,
           branch.id,
         ),
       );
@@ -354,7 +358,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
       issues.push(
         issue(
           'fork-step-not-in-ancestors',
-          `Point de départ introuvable : ${branch.forkStepId}`,
+          `Point de départ introuvable : ${idMark(String(branch.forkStepId))}`,
           branch.id,
         ),
       );
@@ -363,7 +367,9 @@ function collectIssues(play: Play, issues: Issue[]): void {
     for (const screen of branch.screens) {
       for (const playerId of [screen.screenerId, screen.beneficiaryId] as PlayerId[]) {
         if (!knownPlayers.has(playerId)) {
-          issues.push(issue('unknown-player-reference', `Joueur inconnu : ${playerId}`, screen.id));
+          issues.push(
+            issue('unknown-player-reference', `Joueur inconnu : ${idMark(playerId)}`, screen.id),
+          );
         }
       }
     }
@@ -403,7 +409,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
         issues.push(
           issue(
             'unknown-entity-track',
-            `La piste ${entity} n’est ni un joueur ni un ballon`,
+            `La piste ${idMark(entity)} n’est ni un joueur ni un ballon`,
             branch.id,
           ),
         );

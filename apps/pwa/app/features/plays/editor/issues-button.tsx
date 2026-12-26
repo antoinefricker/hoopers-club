@@ -8,6 +8,22 @@ import { usePlaybackContext } from '../view/use-playback-context';
 import { useEditorContext } from './use-editor-context';
 
 /**
+ * A message with its ids drawn as code. The engine puts an id between backticks (`idMark`), so
+ * the odd pieces of the split are the ids and the even ones the words around them.
+ */
+function messageWithIds(message: string) {
+  return message.split('`').map((piece, index) =>
+    index % 2 === 1 ? (
+      <code key={index} className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
+        {piece}
+      </code>
+    ) : (
+      piece
+    ),
+  );
+}
+
+/**
  * Lists what `validatePlay` found, in a menu under a button that says how many.
  *
  * Reports, never blocks: a play under construction is invalid by nature, so nothing here gates
@@ -73,7 +89,7 @@ export function IssuesButton() {
                       close();
                     }}
                   >
-                    {issue.message}
+                    {messageWithIds(issue.message)}
                   </button>
                 ) : branch !== undefined ? (
                   <button
@@ -85,10 +101,10 @@ export function IssuesButton() {
                       close();
                     }}
                   >
-                    {issue.message}
+                    {messageWithIds(issue.message)}
                   </button>
                 ) : (
-                  <span>{issue.message}</span>
+                  <span>{messageWithIds(issue.message)}</span>
                 )}
               </li>
             );

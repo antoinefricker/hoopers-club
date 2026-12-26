@@ -648,9 +648,9 @@ describe('validatePlay messages', () => {
       ),
     };
 
-    expect(messagesFor(play)).toContain('Identifiant de joueur en double : Attaque 1 (p1)');
+    expect(messagesFor(play)).toContain('Identifiant de joueur en double : Attaque 1 (`p1`)');
     expect(messagesFor(play)).toContain(
-      `Identifiant d’étape en double : Entry pass (${STEP_ENTRY})`,
+      `Identifiant d’étape en double : Entry pass (\`${STEP_ENTRY}\`)`,
     );
   });
 
@@ -665,6 +665,6 @@ describe('validatePlay messages', () => {
     };
 
     expect(messagesFor(play)).toContain('L’étape « Entry pass » a une durée nulle ou négative');
-    expect(messagesFor(play)).toContain('Point de départ introuvable : ghost');
+    expect(messagesFor(play)).toContain('Point de départ introuvable : `ghost`');
   });
 });

@@ -1,6 +1,6 @@
 import { fixturePlay, P1, ROOT, SWITCH } from '@hoopers-club/core/plays/engine/__fixtures__/play';
 import type { Play, PlayerId } from '@hoopers-club/core/plays/engine/index';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -118,12 +118,22 @@ describe('IssuesButton', () => {
     await waitFor(() => expect(screen.queryByRole('listitem')).not.toBeInTheDocument());
   });
 
+  it('draws the ids of a message as code, without the marks around them', async () => {
+    renderEditor(duplicatePlayer, <IssuesButton />);
+    await openMenu();
+
+    const row = await screen.findByRole('button', { name: /Identifiant de joueur en double/ });
+
+    expect(row).toHaveTextContent('Identifiant de joueur en double : Attaque 1 (p1)');
+    expect(within(row).getByText(P1).tagName).toBe('CODE');
+  });
+
   it('selects the player a row names, and closes', async () => {
     renderEditor(duplicatePlayer, <IssuesButton />);
     await openMenu();
 
     await userEvent.click(
-      await screen.findByRole('button', { name: /Identifiant de joueur en double : p1/ }),
+      await screen.findByRole('button', { name: /Identifiant de joueur en double/ }),
     );
 
     expect(readProbe().selection).toEqual({ kind: 'entity', entityId: P1 });

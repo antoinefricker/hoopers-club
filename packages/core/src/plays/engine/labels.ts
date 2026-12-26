@@ -33,7 +33,16 @@ export function entityName(entity: NameableEntity): string {
   return entity.team === 'offense' ? `Attaque ${entity.number}` : `Défense ${entity.number}`;
 }
 
-/** The names the list of problems uses in place of ids. An id that names nothing is kept as is. */
+/**
+ * An id inside a message, between backticks: the screen draws what is between them as code, so
+ * an id is told apart from the words around it. The engine keeps to plain text; this is the
+ * only mark it writes.
+ */
+export function idMark(id: string): string {
+  return `\`${id}\``;
+}
+
+/** The names the list of problems uses in place of ids. An id that names nothing is kept, marked as an id. */
 export interface PlayNames {
   /** A player or a ball: « Attaque 2 », « Ballon 2 » or the coach's own name. */
   entity: (id: string) => string;
@@ -43,13 +52,13 @@ export interface PlayNames {
   step: (id: string) => string;
   /** A screen, which has no name of its own: who it is set by and for. */
   screen: (id: string) => string;
-  /** An id that is repeated: its name when it has one, and the id that is repeated. */
+  /** An id that is repeated: its name when it has one, and the id that is repeated, marked. */
   repeated: (name: string, id: string) => string;
 }
 
 function named(label: string | undefined, id: string): string {
   const text = label?.trim() ?? '';
-  return text === '' ? id : text;
+  return text === '' ? idMark(id) : text;
 }
 
 /** The first of the entries that share an id: it is the one the rest of the play means. */
@@ -70,7 +79,7 @@ export function namesOf(play: Play): PlayNames {
     const player = players.get(id);
     if (player !== undefined) return entityName(player);
     const ball = balls.get(id);
-    return ball === undefined ? id : ballLabel(ball);
+    return ball === undefined ? idMark(id) : ballLabel(ball);
   };
 
   return {
@@ -80,9 +89,9 @@ export function namesOf(play: Play): PlayNames {
     screen: (id) => {
       const screen = screens.get(id);
       return screen === undefined
-        ? id
+        ? idMark(id)
         : `écran de ${entity(screen.screenerId)} pour ${entity(screen.beneficiaryId)}`;
     },
-    repeated: (name, id) => (name === id ? name : `${name} (${id})`),
+    repeated: (name, id) => (name === idMark(id) ? name : `${name} (${idMark(id)})`),
   };
 }
