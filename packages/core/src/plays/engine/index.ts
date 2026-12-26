@@ -1,6 +1,7 @@
 export { ballLabel, ballsOf, isBallId, MAX_BALLS, rowOrderOf } from './ball';
 export { pointOnCubic } from './curve';
 export { extentOf, OUT_OF_BOUNDS_MARGIN } from './extent';
+export { entityName, type NameableEntity, namesOf, type PlayNames } from './labels';
 export { contentEnd, resolveBranch } from './resolve';
 export {
   ballCarryAt,

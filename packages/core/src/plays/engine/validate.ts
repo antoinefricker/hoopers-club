@@ -1,5 +1,6 @@
 import { ballsOf, isBallId } from './ball';
 import { EASING_PRESETS } from './easing';
+import { namesOf, type PlayNames } from './labels';
 import { resolveBranch } from './resolve';
 import type {
   BallId,
@@ -55,6 +56,7 @@ function forkTime(chain: readonly Branch[], branch: Branch): number | undefined 
 
 function checkKeyframes(
   entity: string,
+  names: PlayNames,
   keyframes: readonly Keyframe[],
   knownPlayers: ReadonlySet<string>,
   branchId: string,
@@ -62,6 +64,7 @@ function checkKeyframes(
   issues: Issue[],
 ): void {
   const isBall = isBallId(entity);
+  const who = names.entity(entity);
   let previous = Number.NEGATIVE_INFINITY;
 
   for (const keyframe of keyframes) {
@@ -69,7 +72,7 @@ function checkKeyframes(
       issues.push(
         issue(
           'keyframe-times-not-monotonic',
-          `Les images clés de ${entity} ne sont pas dans l’ordre croissant`,
+          `Les images clés de ${who} ne sont pas dans l’ordre croissant`,
           branchId,
         ),
       );
@@ -80,7 +83,7 @@ function checkKeyframes(
       issues.push(
         issue(
           'keyframe-before-fork',
-          `${entity} a une image clé avant le point de départ de la variante`,
+          `${who} a une image clé avant le point de départ de la variante`,
           branchId,
         ),
       );
@@ -114,7 +117,7 @@ function checkKeyframes(
       issues.push(
         issue(
           'player-keyframe-has-attachment',
-          `Une image clé de ${entity} désigne un joueur, ce que seul un ballon peut faire`,
+          `Une image clé de ${who} désigne un joueur, ce que seul un ballon peut faire`,
           branchId,
         ),
       );
@@ -129,11 +132,7 @@ function checkKeyframes(
       numbers.push(ease.x1, ease.y1, ease.x2, ease.y2);
     if (!numbers.every(Number.isFinite)) {
       issues.push(
-        issue(
-          'non-finite-number',
-          `Une image clé de ${entity} contient un nombre invalide`,
-          branchId,
-        ),
+        issue('non-finite-number', `Une image clé de ${who} contient un nombre invalide`, branchId),
       );
     }
 
@@ -141,7 +140,7 @@ function checkKeyframes(
       issues.push(
         issue(
           'unknown-easing-preset',
-          `L’accélération « ${ease} » de ${entity} n’existe pas`,
+          `L’accélération « ${ease} » de ${who} n’existe pas`,
           branchId,
         ),
       );
@@ -151,7 +150,7 @@ function checkKeyframes(
         issues.push(
           issue(
             'easing-out-of-range',
-            `L’accélération de ${entity} sort de l’intervalle [0, 1]`,
+            `L’accélération de ${who} sort de l’intervalle [0, 1]`,
             branchId,
           ),
         );
@@ -228,12 +227,17 @@ export function severalBallHolders(
   );
 }
 
-function checkOneBallPerPlayer(play: Play, branchId: BranchId, issues: Issue[]): void {
+function checkOneBallPerPlayer(
+  play: Play,
+  names: PlayNames,
+  branchId: BranchId,
+  issues: Issue[],
+): void {
   for (const player of holdersOnBranch(play, branchId, {})) {
     issues.push(
       issue(
         'player-holds-several-balls',
-        `${player} tient plusieurs ballons à la fois sur la variante ${branchId}`,
+        `${names.entity(player)} tient plusieurs ballons à la fois sur la variante ${names.branch(branchId)}`,
         player,
       ),
     );
@@ -241,6 +245,7 @@ function checkOneBallPerPlayer(play: Play, branchId: BranchId, issues: Issue[]):
 }
 
 function collectIssues(play: Play, issues: Issue[]): void {
+  const names = namesOf(play);
   const knownPlayers = new Set<string>(play.players.map((p) => p.id));
   // How long the play is, as the timeline reads it: its last keyframe, or the length the system
   // was created with if that is longer (`duration` is a floor, see `resolveBranch`). A label
@@ -258,19 +263,49 @@ function collectIssues(play: Play, issues: Issue[]): void {
   );
 
   for (const id of duplicates(play.players.map((p) => p.id))) {
-    issues.push(issue('duplicate-id', `Identifiant de joueur en double : ${id}`, id));
+    issues.push(
+      issue(
+        'duplicate-id',
+        `Identifiant de joueur en double : ${names.repeated(names.entity(id), id)}`,
+        id,
+      ),
+    );
   }
   for (const id of duplicates(ballsOf(play).map((b) => b.id))) {
-    issues.push(issue('duplicate-id', `Identifiant de ballon en double : ${id}`, id));
+    issues.push(
+      issue(
+        'duplicate-id',
+        `Identifiant de ballon en double : ${names.repeated(names.entity(id), id)}`,
+        id,
+      ),
+    );
   }
   for (const id of duplicates(play.branches.map((b) => b.id))) {
-    issues.push(issue('duplicate-id', `Identifiant de variante en double : ${id}`, id));
+    issues.push(
+      issue(
+        'duplicate-id',
+        `Identifiant de variante en double : ${names.repeated(names.branch(id), id)}`,
+        id,
+      ),
+    );
   }
   for (const id of duplicates(play.branches.flatMap((b) => b.steps.map((s) => s.id)))) {
-    issues.push(issue('duplicate-id', `Identifiant d’étape en double : ${id}`, id));
+    issues.push(
+      issue(
+        'duplicate-id',
+        `Identifiant d’étape en double : ${names.repeated(names.step(id), id)}`,
+        id,
+      ),
+    );
   }
   for (const id of duplicates(play.branches.flatMap((b) => b.screens.map((s) => s.id)))) {
-    issues.push(issue('duplicate-id', `Identifiant d’écran en double : ${id}`, id));
+    issues.push(
+      issue(
+        'duplicate-id',
+        `Identifiant d’écran en double : ${names.repeated(names.screen(id), id)}`,
+        id,
+      ),
+    );
   }
 
   if (!play.branches.some((b) => b.id === play.rootBranchId)) {
@@ -344,7 +379,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
         issues.push(
           issue(
             'step-duration-not-positive',
-            `L’étape ${step.id} a une durée nulle ou négative`,
+            `L’étape « ${names.step(step.id)} » a une durée nulle ou négative`,
             step.id,
           ),
         );
@@ -356,7 +391,7 @@ function collectIssues(play: Play, issues: Issue[]): void {
         issues.push(
           issue(
             'step-label-window-overruns',
-            `Le libellé de l’étape ${step.id} dépasse sa fenêtre`,
+            `Le libellé de l’étape « ${names.step(step.id)} » dépasse sa fenêtre`,
             step.id,
           ),
         );
@@ -373,10 +408,10 @@ function collectIssues(play: Play, issues: Issue[]): void {
           ),
         );
       }
-      checkKeyframes(entity, keyframes ?? [], knownPlayers, branch.id, fork, issues);
+      checkKeyframes(entity, names, keyframes ?? [], knownPlayers, branch.id, fork, issues);
     }
 
-    checkOneBallPerPlayer(play, branch.id, issues);
+    checkOneBallPerPlayer(play, names, branch.id, issues);
   }
 }
 
