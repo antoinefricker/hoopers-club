@@ -14,18 +14,18 @@ All figures are captured from the real editor, in edit mode, on the sample play 
 
 _Figure 1. The drawing section of the play form, in edit mode._
 
-| #   | Term                          | Code                                   | What it is                                                                              |
-| --- | ----------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------- |
-| 1   | [Drawing](#1-drawing)         | the `Play` document                    | The section of the form that holds the editor: everything that is drawn and animated.   |
-| 2   | [Mode](#2-mode)               | `mode: 'play' \| 'edit'`               | The button that switches between play mode and edit mode.                               |
-| 3   | [New drawing](#3-new-drawing) | `createPlay`                           | Replaces the drawing with an empty one on a chosen court.                               |
-| 4   | [Clear](#4-clear)             | `clearPlay`                            | Empties the drawing and keeps the court and the name.                                   |
-| 5   | [Variants](#5-variants)       | `EditableBranchTree`                   | Opens the variant list. Detailed in figure 4.                                           |
-| 6   | [Transport](#6-transport)     | `EditorTransport`, `PlaybackTransport` | The row of playback buttons, with the add menu in edit mode. Detailed in figure 2.      |
-| 7   | [Timeline](#7-timeline)       | `Timeline`                             | The time axis and everything that sits on it: scrubber, ruler, rows. Edit mode only.    |
-| 8   | [Court](#8-court)             | `Court`, `PlayCanvas`                  | The drawn floor with the players, the balls and their paths. Detailed in figure 3.      |
-| 9   | [Issues](#9-issues)           | `IssuesButton`, `validatePlay`         | The warning button that lists what is wrong with the drawing. Disabled when nothing is. |
-| 10  | [Zoom](#10-zoom)              | `TimelineZoomControls`                 | The "−" and "+" buttons that zoom the time axis.                                        |
+| #   | Term                          | Code                                   | What it is                                                                                  |
+| --- | ----------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 1   | [Drawing](#1-drawing)         | the `Play` document                    | The section of the form that holds the editor: everything that is drawn and animated.       |
+| 2   | [Mode](#2-mode)               | `mode: 'play' \| 'edit'`               | The button that switches between play mode and edit mode.                                   |
+| 3   | [New drawing](#3-new-drawing) | `createPlay`                           | Replaces the drawing with an empty one on a chosen court.                                   |
+| 4   | [Clear](#4-clear)             | `clearPlay`                            | Empties the drawing and keeps the court and the name.                                       |
+| 5   | [Variants](#5-variants)       | `EditableBranchTree`                   | Opens the variant list. Detailed in figure 4.                                               |
+| 6   | [Transport](#6-transport)     | `EditorTransport`, `PlaybackTransport` | The row of playback buttons, with the add menu in edit mode. Detailed in figure 2.          |
+| 7   | [Timeline](#7-timeline)       | `Timeline`                             | The time axis and everything that sits on it: scrubber, ruler, rows. Edit mode only.        |
+| 8   | [Court](#8-court)             | `Court`, `PlayCanvas`                  | The drawn floor with the players, the balls and their paths. Detailed in figure 3.          |
+| 9   | [Issues](#9-issues)           | `IssuesButton`, `validatePlay`         | The warning button that lists what is wrong with the drawing. Shown only when something is. |
+| 10  | [Zoom](#10-zoom)              | `TimelineZoomControls`                 | The "−" and "+" buttons that zoom the time axis.                                            |
 
 ## The timeline
 
@@ -119,7 +119,7 @@ What the viewer sees. In edit mode a transparent layer over it lets the coach dr
 
 ### 9. Issues
 
-A button with a warning icon and the count. It reports and never blocks: a drawing with issues can be saved as a draft, but not published.
+A button with a warning icon and the count, shown only while the drawing has a problem (so figure 1, which draws a clean sample, has no mark 9). It reports and never blocks: a drawing with issues can be saved as a draft, but not published.
 
 ### 10. Zoom
 

@@ -403,7 +403,12 @@ async function captureOverview(page: Page) {
   const viewport = await box(page, '[data-testid="timeline-viewport"]');
   marks.push({ n: 7, rect: union([transport, viewport]), pad: 12, circle: 'bl' });
   marks.push({ n: 8, rect: sand, pad: 0, circle: [sand.x + 18, sand.y + 18] });
-  marks.push({ n: 9, rect: await button(page, /problème|anomalie/i), pad: 4 });
+  // The button only exists while the drawing has a problem, and the sample has none: mark 9 is
+  // drawn when there is a button to mark.
+  const issues = page.getByRole('button', { name: /problème|anomalie/i });
+  if ((await issues.count()) > 0) {
+    marks.push({ n: 9, rect: await button(page, /problème|anomalie/i), pad: 4 });
+  }
   const zoom = union([
     await button(page, 'Réduire l’échelle'),
     await button(page, 'Agrandir l’échelle'),
