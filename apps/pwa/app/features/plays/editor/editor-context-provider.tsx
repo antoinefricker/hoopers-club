@@ -91,6 +91,18 @@ export function EditorContextProvider({
     },
     [],
   );
+  const setHandle = useCallback<EditorContextValue['setHandle']>(
+    (branchId, playerId, t, side, point) => {
+      setPlay((current) => mutations.setHandle(current, branchId, playerId, t, side, point));
+    },
+    [],
+  );
+  const resetHandle = useCallback<EditorContextValue['resetHandle']>(
+    (branchId, playerId, t, side) => {
+      setPlay((current) => mutations.resetHandle(current, branchId, playerId, t, side));
+    },
+    [],
+  );
   const holdBall = useCallback<EditorContextValue['holdBall']>((branchId, ballId, t, playerId) => {
     setPlay((current) => mutations.holdBall(current, branchId, ballId, t, playerId));
   }, []);
@@ -205,6 +217,8 @@ export function EditorContextProvider({
       renameBall,
       moveRow,
       setKeyframe,
+      setHandle,
+      resetHandle,
       holdBall,
       releaseBall,
       moveKeyframe,
@@ -239,6 +253,8 @@ export function EditorContextProvider({
       renameBall,
       moveRow,
       setKeyframe,
+      setHandle,
+      resetHandle,
       holdBall,
       releaseBall,
       moveKeyframe,

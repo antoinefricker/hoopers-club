@@ -11,7 +11,7 @@ import type {
 } from '@hoopers-club/core/plays/engine/index';
 import { createContext, useContext } from 'react';
 
-import type { CreatePlayOptions } from './mutations';
+import type { CreatePlayOptions, HandleSide } from './mutations';
 
 export type Selection =
   | { kind: 'entity'; entityId: EntityId }
@@ -51,6 +51,16 @@ export interface EditorContextValue {
    */
   moveRow: (entityId: EntityId, toIndex: number) => void;
   setKeyframe: (branchId: BranchId, entityId: EntityId, t: number, position: Vec2) => void;
+  /** Writes one handle of a player's keyframe, as a court point. */
+  setHandle: (
+    branchId: BranchId,
+    playerId: PlayerId,
+    t: number,
+    side: HandleSide,
+    point: Vec2,
+  ) => void;
+  /** Takes a handle back, so the engine's own applies again. */
+  resetHandle: (branchId: BranchId, playerId: PlayerId, t: number, side: HandleSide) => void;
   /** A drop of a ball on a player: they hold it until the next pass, shot or drop. */
   holdBall: (branchId: BranchId, ballId: BallId, t: number, playerId: PlayerId) => void;
   releaseBall: (branchId: BranchId, ballId: BallId, t: number, position: Vec2) => void;
