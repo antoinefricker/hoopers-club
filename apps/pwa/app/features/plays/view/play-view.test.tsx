@@ -102,4 +102,18 @@ describe('PlayView', () => {
 
     expect(screen.getByRole('slider', { name: 'Position de lecture' })).toBeVisible();
   });
+
+  it('offers the path display, opens on the current step, and has no handles button', async () => {
+    render(<PlayView play={hornsPlay} />);
+
+    expect(
+      screen.getByRole('button', { name: 'Affichage des tracés : étape en cours' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: /poignées/ })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: /Affichage des tracés/ }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Aucun tracé' }));
+
+    expect(screen.queryByTestId('player-path')).toBeNull();
+  });
 });
