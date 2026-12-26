@@ -2,18 +2,27 @@ import { useContext, useMemo } from 'react';
 
 import { ballPathSegments, dribblePathD, playerPathSegments } from './geometry/paths';
 import { screenMarks } from './geometry/screens';
-import { DRIBBLE_AMPLITUDE, DRIBBLE_WAVELENGTH } from './path-symbols';
+import { DRIBBLE_AMPLITUDE, DRIBBLE_WAVELENGTH, PASS_DASH } from './path-symbols';
+import { contains, overlaps } from './step-window';
 import { HiddenEntitiesContext, NOTHING_HIDDEN } from './use-hidden-entities-context';
+import { usePathDisplay } from './use-path-display-context';
 import { usePlaybackContext } from './use-playback-context';
+import { useStepWindow } from './use-step-window';
 
 /**
  * Static: reads only the stable playback context, so it never re-renders while time advances.
  * Takes no court-view props, so toggling half court cannot alter any geometry here. The path
  * strings are memoised on the timeline, so play and pause (which re-render this component via
  * the stable context) cost nothing; only a new resolved timeline recomputes them.
+ *
+ * The display mode decides what of that geometry is drawn: all of it, only what falls in the
+ * step the playhead is in (this layer renders again when a step is crossed, not with the clock),
+ * or none.
  */
 export function PathLayer() {
   const { timeline } = usePlaybackContext();
+  const { mode } = usePathDisplay();
+  const window = useStepWindow();
   // Read the context directly rather than through the hook: these layers still render without
   // a provider around them (the 1b tests do), and then nothing is hidden because nothing
   // offers to hide it. `PlayCanvas` reads `EditorContext` the same way, for the same reason.
@@ -33,7 +42,17 @@ export function PathLayer() {
             ? dribblePathD(span, DRIBBLE_AMPLITUDE, DRIBBLE_WAVELENGTH)
             : segment.d;
         // A zero-length dribble has nothing to draw.
-        return d === '' ? [] : [{ key: `${player.id}-${index}`, kind: segment.kind, d }];
+        return d === ''
+          ? []
+          : [
+              {
+                key: `${player.id}-${index}`,
+                kind: segment.kind,
+                d,
+                fromT: span.fromT,
+                toT: span.toT,
+              },
+            ];
       });
       return { id: player.id, team: player.team, segments };
     });
@@ -44,19 +63,32 @@ export function PathLayer() {
     const pass = timeline.balls.flatMap((ball) =>
       ballPathSegments(timeline, ball.id)
         .filter((segment) => segment.inFlight)
-        .map((segment, index) => ({ key: `${ball.id}-${index}`, ballId: ball.id, d: segment.d })),
+        .map((segment, index) => ({
+          key: `${ball.id}-${index}`,
+          ballId: ball.id,
+          d: segment.d,
+          flight: segment.flight ?? 'shot',
+          fromT: segment.fromT,
+          toT: segment.toT,
+        })),
     );
 
     // Drawn for the whole play, not only while a screen is live: a paused frame should read as a
     // complete diagram, and a screen is as much a part of the set as the cuts around it.
     const screenerTeam = new Map(timeline.players.map((player) => [player.id, player.team]));
+    const screenTimes = new Map(timeline.screens.map((screen) => [screen.id, screen.t]));
     const screens = screenMarks(timeline).map((mark) => ({
       ...mark,
       team: screenerTeam.get(mark.screenerId),
+      t: screenTimes.get(mark.id) ?? 0,
     }));
 
     return { players, pass, screens };
   }, [timeline]);
+
+  // Hooks above, the early return below: no mode draws nothing, and the layer is still mounted so
+  // that choosing one again needs no new geometry.
+  if (mode === 'none') return null;
 
   return (
     <g fill="none" strokeWidth={0.08} strokeLinecap="round" strokeLinejoin="round">
@@ -69,21 +101,23 @@ export function PathLayer() {
             data-player-id={player.id}
             stroke={player.team === 'offense' ? '#228be6' : '#fa5252'}
           >
-            {player.segments.map((segment) => (
-              <path
-                key={segment.key}
-                data-kind={segment.kind}
-                d={segment.d}
-                markerEnd="url(#arrowhead)"
-              />
-            ))}
+            {player.segments
+              .filter((segment) => overlaps(window, segment.fromT, segment.toT))
+              .map((segment) => (
+                <path
+                  key={segment.key}
+                  data-kind={segment.kind}
+                  d={segment.d}
+                  markerEnd="url(#arrowhead)"
+                />
+              ))}
           </g>
         ))}
       {/* A screen's symbol is drawn at its screener's own position, so it goes off the court
           with them: left behind, it marked the floor with no token under it. A hidden
           beneficiary changes nothing — the screener is still there, still setting it. */}
       {screens
-        .filter((mark) => !hidden.has(mark.screenerId))
+        .filter((mark) => !hidden.has(mark.screenerId) && contains(window, mark.t))
         .map((mark) => (
           <line
             key={mark.id}
@@ -100,15 +134,18 @@ export function PathLayer() {
       {/* A ball's flights go with the ball: hiding it left its dashed arrows on the court,
           where the point of hiding it was to clear them. */}
       {pass
-        .filter((segment) => !hidden.has(segment.ballId))
+        .filter(
+          (segment) => !hidden.has(segment.ballId) && overlaps(window, segment.fromT, segment.toT),
+        )
         .map((segment) => (
           <path
             key={segment.key}
             data-testid="ball-path"
             data-ball-id={segment.ballId}
+            data-flight={segment.flight}
             d={segment.d}
             stroke="#fd7e14"
-            strokeDasharray="0.3 0.2"
+            strokeDasharray={segment.flight === 'pass' ? PASS_DASH : undefined}
             markerEnd="url(#arrowhead)"
           />
         ))}
