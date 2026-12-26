@@ -9,6 +9,7 @@ import { usePlaybackContext } from '../view/use-playback-context';
 import type { HandleSide } from './mutations';
 import { forkTimeOf } from './mutations';
 import { courtPointFromEvent } from './pointer';
+import { smoothOpposite } from './smooth-handle';
 import { useEditorContext } from './use-editor-context';
 import { DRAG_SLOP_PX } from './use-time-drag';
 
@@ -56,6 +57,8 @@ export function HandleLayer() {
     startY: number;
     moved: boolean;
     origin: { anchor: Vec2; point: Vec2 };
+    /** The keyframe's other handle, which follows while the keyframe is smooth. */
+    other: { key: string; point: Vec2 } | null;
   } | null>(null);
 
   const playerId = selection?.entityId;
@@ -129,6 +132,20 @@ export function HandleLayer() {
 
   const find = (key: string) => drawings.find((drawing) => drawing.key === key);
 
+  // The other handle of a keyframe, read from every moving span and not only the drawn ones: in
+  // « Étape en cours » it may belong to a movement that is not on the court.
+  const otherOf = (drawing: HandleDrawing): { key: string; point: Vec2 } | null => {
+    const span =
+      drawing.side === 'out'
+        ? movingSpans.find((candidate) => candidate.toT === drawing.t)
+        : movingSpans.find((candidate) => candidate.fromT === drawing.t);
+    if (span === undefined) return null;
+
+    return drawing.side === 'out'
+      ? { key: `${drawing.t}-in`, point: span.p2 }
+      : { key: `${drawing.t}-out`, point: span.p1 };
+  };
+
   const onPointerDown = (event: React.PointerEvent<SVGGElement>, drawing: HandleDrawing) => {
     event.currentTarget.setPointerCapture?.(event.pointerId);
     dragRef.current = {
@@ -139,8 +156,14 @@ export function HandleLayer() {
       startY: event.clientY,
       moved: false,
       origin: { anchor: drawing.anchor, point: drawing.point },
+      other: otherOf(drawing),
     };
   };
+
+  // Where the other handle goes for a move to `point`: it follows to keep the keyframe smooth,
+  // unless Alt is held, which moves the handle alone and makes a corner.
+  const followerFor = (drag: NonNullable<typeof dragRef.current>, point: Vec2, alt: boolean) =>
+    drag.other === null || alt ? null : smoothOpposite(drag.origin.anchor, point, drag.other.point);
 
   const onPointerMove = (event: React.PointerEvent) => {
     const drag = dragRef.current;
@@ -151,7 +174,13 @@ export function HandleLayer() {
     ) {
       drag.moved = true;
     }
-    if (drag.moved) paint(drag.key, pointOf(event));
+    if (!drag.moved) return;
+
+    const point = pointOf(event);
+    paint(drag.key, point);
+    if (drag.other !== null) {
+      paint(drag.other.key, followerFor(drag, point, event.altKey) ?? drag.other.point);
+    }
   };
 
   const finish = (event: React.PointerEvent, commit: boolean) => {
@@ -159,10 +188,15 @@ export function HandleLayer() {
     dragRef.current = null;
     if (drag === null || !drag.moved) return;
 
-    if (commit) setHandle(branchId, player.id as PlayerId, drag.t, drag.side, pointOf(event));
+    if (commit) {
+      const point = pointOf(event);
+      const follower = followerFor(drag, point, event.altKey) ?? undefined;
+      setHandle(branchId, player.id as PlayerId, drag.t, drag.side, point, follower);
+    }
     // Whatever happened, the drawing goes back to what the play says: a render follows a write,
     // and a refused or cancelled drag has no render to do it.
     paint(drag.key, find(drag.key)?.point ?? drag.origin.point);
+    if (drag.other !== null) paint(drag.other.key, find(drag.other.key)?.point ?? drag.other.point);
   };
 
   return (

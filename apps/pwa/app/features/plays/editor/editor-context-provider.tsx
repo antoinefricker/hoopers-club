@@ -92,8 +92,10 @@ export function EditorContextProvider({
     [],
   );
   const setHandle = useCallback<EditorContextValue['setHandle']>(
-    (branchId, playerId, t, side, point) => {
-      setPlay((current) => mutations.setHandle(current, branchId, playerId, t, side, point));
+    (branchId, playerId, t, side, point, opposite) => {
+      setPlay((current) =>
+        mutations.setHandle(current, branchId, playerId, t, side, point, opposite),
+      );
     },
     [],
   );

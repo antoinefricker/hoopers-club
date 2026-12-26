@@ -215,6 +215,9 @@ const handleField = (side: HandleSide): 'handleIn' | 'handleOut' =>
  * (the play comes back as it was) when the keyframe is not in this variant's own track at a time
  * it may write to: a keyframe a variant inherits belongs to its parent, and a ball has no handles
  * because its spans end on a carrier, not on a position.
+ *
+ * `opposite`, when given, is written in the same change as the keyframe's other handle: a smooth
+ * keyframe moves its two handles together, as one edit.
  */
 export function setHandle(
   play: Play,
@@ -223,12 +226,15 @@ export function setHandle(
   t: number,
   side: HandleSide,
   point: Vec2,
+  opposite?: Vec2,
 ): Play {
-  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return play;
+  const finite = (p: Vec2) => Number.isFinite(p.x) && Number.isFinite(p.y);
+  if (!finite(point) || (opposite !== undefined && !finite(opposite))) return play;
 
   return changeHandle(play, branchId, playerId, t, (keyframe) => ({
     ...keyframe,
     [handleField(side)]: point,
+    ...(opposite === undefined ? {} : { [handleField(side === 'in' ? 'out' : 'in')]: opposite }),
   }));
 }
 

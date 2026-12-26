@@ -51,13 +51,17 @@ export interface EditorContextValue {
    */
   moveRow: (entityId: EntityId, toIndex: number) => void;
   setKeyframe: (branchId: BranchId, entityId: EntityId, t: number, position: Vec2) => void;
-  /** Writes one handle of a player's keyframe, as a court point. */
+  /**
+   * Writes one handle of a player's keyframe, as a court point, and with `opposite` the other
+   * handle of the same keyframe in the same change (a smooth keyframe).
+   */
   setHandle: (
     branchId: BranchId,
     playerId: PlayerId,
     t: number,
     side: HandleSide,
     point: Vec2,
+    opposite?: Vec2,
   ) => void;
   /** Takes a handle back, so the engine's own applies again. */
   resetHandle: (branchId: BranchId, playerId: PlayerId, t: number, side: HandleSide) => void;

@@ -6,7 +6,7 @@ import {
   SWITCH,
 } from '@hoopers-club/core/plays/engine/__fixtures__/play';
 import { resolveBranch } from '@hoopers-club/core/plays/engine/index';
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -108,19 +108,63 @@ describe('HandleLayer', () => {
 
     // A span's outgoing handle belongs to the keyframe it starts from: the second span starts at 2.
     expect(keyframe(2)?.handleOut).toBeDefined();
-    expect(keyframe(2)?.handleIn).toBeUndefined();
     expect(keyframe(2)?.position).toEqual(before);
     expect(keyframe(0)?.handleOut).toBeUndefined();
+    expect(keyframe(4)?.handleIn).toBeUndefined();
   });
 
-  it('writes the incoming handle on the keyframe the span ends on', async () => {
+  it('moves the other handle of the keyframe with it, on the line through the keyframe', async () => {
+    await mount();
+    await userEvent.click(screen.getByRole('button', { name: `select ${P1}` }));
+
+    await dragElement(screen.getAllByTestId('handle-out')[1] as HTMLElement);
+
+    const at = keyframe(2);
+    const position = at?.position as { x: number; y: number };
+    const out = at?.handleOut as { x: number; y: number };
+    const into = at?.handleIn as { x: number; y: number };
+    expect(into).toBeDefined();
+    // Collinear: the cross product of the two arms is nil, and they point opposite ways.
+    const cross =
+      (out.x - position.x) * (into.y - position.y) - (out.y - position.y) * (into.x - position.x);
+    const dot =
+      (out.x - position.x) * (into.x - position.x) + (out.y - position.y) * (into.y - position.y);
+    expect(cross).toBeCloseTo(0, 6);
+    expect(dot).toBeLessThan(0);
+  });
+
+  it('moves the handle alone while Alt is held, which makes a corner', async () => {
+    await mount();
+    await userEvent.click(screen.getByRole('button', { name: `select ${P1}` }));
+
+    const handle = screen.getAllByTestId('handle-out')[1] as HTMLElement;
+    const alt = { altKey: true, pointerId: 1 };
+    fireEvent.pointerDown(handle, { ...alt, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(handle, { ...alt, clientX: 80, clientY: 60 });
+    fireEvent.pointerUp(handle, { ...alt, clientX: 80, clientY: 60 });
+
+    expect(keyframe(2)?.handleOut).toBeDefined();
+    expect(keyframe(2)?.handleIn).toBeUndefined();
+  });
+
+  it('writes the incoming handle on the keyframe the span ends on, and the outgoing one with it', async () => {
     await mount();
     await userEvent.click(screen.getByRole('button', { name: `select ${P1}` }));
 
     await dragElement(screen.getAllByTestId('handle-in')[0] as HTMLElement);
 
     expect(keyframe(2)?.handleIn).toBeDefined();
-    expect(keyframe(2)?.handleOut).toBeUndefined();
+    expect(keyframe(2)?.handleOut).toBeDefined();
+  });
+
+  it('leaves the end of a path alone: a keyframe with a single side has nothing to follow', async () => {
+    await mount();
+    await userEvent.click(screen.getByRole('button', { name: `select ${P1}` }));
+
+    await dragElement(screen.getAllByTestId('handle-out')[0] as HTMLElement);
+
+    expect(keyframe(0)?.handleOut).toBeDefined();
+    expect(keyframe(0)?.handleIn).toBeUndefined();
   });
 
   it('writes nothing for a press that does not move', async () => {
@@ -141,7 +185,9 @@ describe('HandleLayer', () => {
 
     await userEvent.dblClick(screen.getAllByTestId('handle-out')[1] as HTMLElement);
 
+    // Only the handle that was double clicked goes back; the other keeps what it was given.
     expect(keyframe(2)).not.toHaveProperty('handleOut');
+    expect(keyframe(2)?.handleIn).toBeDefined();
   });
 
   it('leaves a handle of an inherited keyframe inert', async () => {

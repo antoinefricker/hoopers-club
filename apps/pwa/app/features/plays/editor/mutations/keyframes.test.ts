@@ -499,4 +499,17 @@ describe('setHandle and resetHandle', () => {
     expect(at(reset, 2)?.handleIn).toEqual(point);
     expect(at(reset, 2)?.position).toEqual(at(fixturePlay, 2)?.position);
   });
+
+  it('writes the other handle of the keyframe in the same change when given one', () => {
+    const next = setHandle(fixturePlay, ROOT, P1, 2, 'out', { x: 5, y: 5 }, { x: 1, y: 1 });
+
+    expect(at(next, 2)?.handleOut).toEqual({ x: 5, y: 5 });
+    expect(at(next, 2)?.handleIn).toEqual({ x: 1, y: 1 });
+  });
+
+  it('refuses a handle that is not a number, the other one included', () => {
+    expect(
+      setHandle(fixturePlay, ROOT, P1, 2, 'out', { x: 5, y: 5 }, { x: Number.NaN, y: 1 }),
+    ).toBe(fixturePlay);
+  });
 });

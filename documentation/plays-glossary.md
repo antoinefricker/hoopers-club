@@ -229,7 +229,7 @@ A button at the bottom right of the court, in the editor and on the public site,
 
 ### 41. Handles
 
-In edit mode, the curve button next to the path display shows the handles of the selected player: for each move, a line from a keyframe to a small dot, which is a control point of the curve. A handle is drawn where the curve really bends, whether it was set by hand or worked out by the editor. Dragging a dot reshapes the curve and nothing else: the keyframes stay where they are, and the other handle of the keyframe is not touched. A double click on a dot gives the editor's own handle back. A handle of a keyframe a variant inherits from its parent is faded and cannot be moved. The button is off when no path is drawn (40).
+In edit mode, the curve button next to the path display shows the handles of the selected player: for each move, a line from a keyframe to a small dot, which is a control point of the curve. A handle is drawn where the curve really bends, whether it was set by hand or worked out by the editor. Dragging a dot reshapes the curve and nothing else: the keyframes stay where they are. The keyframe stays smooth: the other handle turns with the one moved, on the line through the keyframe, and keeps its own length, so the path leaves the way it arrived. Holding Alt moves the handle alone and makes a corner. A double click on a dot gives the editor's own handle back. A handle of a keyframe a variant inherits from its parent is faded and cannot be moved. The button is off when no path is drawn (40).
 
 ### 35. Variant list
 
