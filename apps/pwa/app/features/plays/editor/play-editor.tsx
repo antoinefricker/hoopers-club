@@ -51,7 +51,8 @@ export function PlayEditor(): ReactElement {
           {/* A column that may shrink below its content: the timeline is as wide as the play, and
               a track sized to it would push the whole page past the window. */}
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-            <Toolbar />
+            {/* Editing, the variants button is in the row of the timeline's controls. */}
+            {mode !== 'edit' && <Toolbar />}
             <TimeRegion />
             {mode === 'edit' && <SelectionActions />}
             <div
@@ -81,28 +82,38 @@ export function PlayEditor(): ReactElement {
   );
 }
 
-/** What acts on the system as a whole: its variants. The mode switch and the reset are in the form header. */
+/** Reading, the variants button has a row of its own above the timeline. */
 function Toolbar() {
-  const { play, mode } = useEditorContext();
-  const [branchesOpen, setBranchesOpen] = useState(false);
-  const editing = mode === 'edit';
-
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {(play.branches.length > 1 || editing) && (
-        <Popover open={branchesOpen} onOpenChange={setBranchesOpen}>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="outline">
-              <GitBranch aria-hidden="true" />
-              Variantes
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-80">
-            <EditableBranchTree play={play} onBranchSelected={() => setBranchesOpen(false)} />
-          </PopoverContent>
-        </Popover>
-      )}
+      <VariantsButton />
     </div>
+  );
+}
+
+/**
+ * The variants of the system, in a popover. Shown when there is more than one to pick from, and
+ * always in the editor, where it is also how a variant is added. The mode switch and the reset are
+ * in the form header.
+ */
+function VariantsButton() {
+  const { play, mode } = useEditorContext();
+  const [branchesOpen, setBranchesOpen] = useState(false);
+
+  if (play.branches.length <= 1 && mode !== 'edit') return null;
+
+  return (
+    <Popover open={branchesOpen} onOpenChange={setBranchesOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline">
+          <GitBranch aria-hidden="true" />
+          Variantes
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80">
+        <EditableBranchTree play={play} onBranchSelected={() => setBranchesOpen(false)} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -119,9 +130,12 @@ function TimeRegion() {
       {/* A row of its own, outside the box the grid fills: the grid's lines are measured from the
           transport's top, so a row inside it would have them running behind the buttons. */}
       {editing && (
-        <div className="flex items-center justify-end gap-2">
-          <IssuesButton />
-          <TimelineZoomControls />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <VariantsButton />
+          <div className="flex items-center gap-2">
+            <IssuesButton />
+            <TimelineZoomControls />
+          </div>
         </div>
       )}
       <TimeSurface>
