@@ -3,6 +3,7 @@ import type {
   BranchId,
   EntityId,
   Issue,
+  Keyframe,
   Play,
   PlayerId,
   ScreenId,
@@ -69,6 +70,8 @@ export interface EditorContextValue {
   holdBall: (branchId: BranchId, ballId: BallId, t: number, playerId: PlayerId) => void;
   releaseBall: (branchId: BranchId, ballId: BallId, t: number, position: Vec2) => void;
   moveKeyframe: (branchId: BranchId, entityId: EntityId, fromT: number, toT: number) => void;
+  /** Writes a keyframe as given, where none sits at its time. The state the entity is already in. */
+  addKeyframe: (branchId: BranchId, entityId: EntityId, keyframe: Keyframe) => void;
   removeKeyframe: (branchId: BranchId, entityId: EntityId, t: number) => void;
   addStep: (branchId: BranchId, t: number, name: string) => void;
   renameStep: (stepId: StepId, name: string) => void;

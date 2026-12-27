@@ -120,6 +120,12 @@ export function EditorContextProvider({
     },
     [],
   );
+  const addKeyframe = useCallback<EditorContextValue['addKeyframe']>(
+    (branchId, entityId, keyframe) => {
+      setPlay((current) => mutations.addKeyframe(current, branchId, entityId, keyframe));
+    },
+    [],
+  );
   const removeKeyframe = useCallback<EditorContextValue['removeKeyframe']>(
     (branchId, entityId, t) => {
       setPlay((current) => mutations.removeKeyframe(current, branchId, entityId, t));
@@ -224,6 +230,7 @@ export function EditorContextProvider({
       holdBall,
       releaseBall,
       moveKeyframe,
+      addKeyframe,
       removeKeyframe,
       addStep,
       renameStep,
@@ -260,6 +267,7 @@ export function EditorContextProvider({
       holdBall,
       releaseBall,
       moveKeyframe,
+      addKeyframe,
       removeKeyframe,
       addStep,
       renameStep,

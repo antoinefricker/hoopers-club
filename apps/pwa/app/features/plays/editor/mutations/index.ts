@@ -4,6 +4,7 @@ export { BALL_CLEARANCE, createPlay, ensureBall } from './create';
 export { forkTimeOf, stepCeiling } from './fork';
 export type { HandleSide } from './keyframes';
 export {
+  addKeyframe,
   attachBall,
   holdBall,
   moveKeyframe,

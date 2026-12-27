@@ -171,6 +171,38 @@ describe('Timeline', () => {
     expect(trackOf(readProbe().play, ROOT, P1).map((k) => k.t)).toEqual([0]);
   });
 
+  it('adds a keyframe where none exists from the context menu of a row', async () => {
+    renderEditor(fixturePlay, <Timeline />);
+    const before = trackOf(readProbe().play, ROOT, P1);
+    expect(before.map((k) => k.t)).not.toContain(1);
+
+    await userEvent.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByTestId(`timeline-track-${P1}`),
+      coords: { clientX: xOfTime(1, LEVEL_1) },
+    });
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Ajouter un keyframe' }));
+
+    const after = trackOf(readProbe().play, ROOT, P1);
+    expect(after.map((k) => k.t)).toEqual([...before.map((k) => k.t), 1].sort((a, b) => a - b));
+    // Nothing moves: the new keyframe holds the position the player already had at that time.
+    const added = readProbe()
+      .play.branches.find((b) => b.id === ROOT)
+      ?.tracks[P1]?.find((k) => k.t === 1);
+    expect(added?.position).toBeDefined();
+  });
+
+  it('offers to delete, not to add, on a right-click over a keyframe', async () => {
+    renderEditor(fixturePlay, <Timeline />);
+    const [first] = markersIn(P1);
+    if (first === undefined) throw new Error('expected a marker');
+
+    await userEvent.pointer({ keys: '[MouseRight]', target: first });
+
+    expect(await screen.findByRole('menuitem', { name: 'Supprimer le keyframe' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: 'Ajouter un keyframe' })).toBeNull();
+  });
+
   it('deletes on the branch being viewed, not the root', async () => {
     renderEditor(
       fixturePlay,
