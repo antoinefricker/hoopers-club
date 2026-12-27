@@ -112,6 +112,25 @@ describe('usePlaybackClock', () => {
     expect(liveFrames()).toBe(0);
   });
 
+  it('stops playing at the play end while the playhead can still be sought past it', () => {
+    const { result } = renderHook(() => usePlaybackClock(4, 2));
+
+    act(() => result.current.play());
+    advance(0);
+    advance(5000);
+
+    expect(result.current.currentTimeRef.current).toBe(2);
+    expect(result.current.isPlaying).toBe(false);
+
+    act(() => result.current.seek(3.5));
+    expect(result.current.currentTimeRef.current).toBe(3.5);
+
+    act(() => result.current.play());
+    advance(0);
+    advance(250);
+    expect(result.current.currentTimeRef.current).toBeCloseTo(0.25, 2);
+  });
+
   it('publishes the exact end to the displayed time, even inside the tenth it was already showing', () => {
     const { result } = renderHook(() => usePlaybackClock(2));
 
