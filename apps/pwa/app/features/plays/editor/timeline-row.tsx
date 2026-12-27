@@ -9,7 +9,12 @@ import type {
 } from '@hoopers-club/core/plays/engine/index';
 import { isBallId, spanKindAt, stateAt } from '@hoopers-club/core/plays/engine/index';
 import { Eye, EyeOff, GripVertical, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { type MouseEvent as ReactMouseEvent, useRef, useState } from 'react';
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  useRef,
+  useState,
+} from 'react';
 
 import { Button } from '~/components/ui/button';
 import {
@@ -215,10 +220,36 @@ export function TimelineRow({
   };
   // The dialog stays mounted for Mantine's exit transition, and `count` re-keys it per open,
   // the same shape the screen removal above uses.
-  const [removingRow, setRemovingRow] = useState<{ opened: boolean; count: number }>({
+  // `lastKeyframe` is set when the removal was asked by deleting the row's last keyframe, which
+  // would leave the row with nothing to draw: the dialog then says so.
+  const [removingRow, setRemovingRow] = useState<{
+    opened: boolean;
+    count: number;
+    lastKeyframe: boolean;
+  }>({
     opened: false,
     count: 0,
+    lastKeyframe: false,
   });
+  const askRemoveRow = () =>
+    setRemovingRow((r) => ({ opened: true, count: r.count + 1, lastKeyframe: true }));
+  // Delete on the row's last keyframe asks first, instead of reaching the timeline's own Delete
+  // handler, which removes a keyframe outright.
+  const onRowKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Delete') return;
+    // Not a key typed in a dialog opened from this row, which is portalled but bubbles here.
+    if (!event.currentTarget.contains(event.target as Node)) return;
+    if (
+      editorSelection?.kind !== 'keyframe' ||
+      editorSelection.entityId !== row.entityId ||
+      ownTrack.length > 1 ||
+      !ownTrack.some((k) => k.t === editorSelection.t)
+    ) {
+      return;
+    }
+    event.stopPropagation();
+    askRemoveRow();
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   // Same shape as the removal above: kept mounted for the exit transition, re-keyed per open so
   // the field starts from the player's current name without an effect writing state.
@@ -250,6 +281,7 @@ export function TimelineRow({
   const rowSelected = editorSelection?.entityId === row.entityId;
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- keys only bubble up from a focused marker, as on the timeline surface
     <div
       data-testid={`timeline-row-${row.entityId}`}
       data-selected={rowSelected ? 'true' : undefined}
@@ -257,6 +289,7 @@ export function TimelineRow({
       // On the press, not the click: the timeline captures the pointer to scrub, which would
       // retarget the click away from the row. The controls keep their own meaning, and a marker
       // binds its own press and stops it, so only the row's bare surface selects.
+      onKeyDown={onRowKeyDown}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         if (!event.currentTarget.contains(event.target as Node)) return;
@@ -402,7 +435,9 @@ export function TimelineRow({
             </DropdownMenuItem>
             <DropdownMenuItem
               variant="destructive"
-              onSelect={() => setRemovingRow((r) => ({ opened: true, count: r.count + 1 }))}
+              onSelect={() =>
+                setRemovingRow((r) => ({ opened: true, count: r.count + 1, lastKeyframe: false }))
+              }
             >
               <Trash2 aria-hidden="true" />
               {isBall ? `Supprimer ${rowName}` : `Retirer le joueur ${rowName}`}
@@ -648,10 +683,15 @@ export function TimelineRow({
             {menuTarget?.kind === 'keyframe' ? (
               <ContextMenuItem
                 variant="destructive"
-                // Inherited keyframes belong to an ancestor, and the mutation refuses a player's
-                // last one, so the item says so rather than doing nothing.
-                disabled={!menuTarget.owned || !(isBall || ownTrack.length > 1)}
+                // Inherited keyframes belong to an ancestor: nothing to remove from here.
+                disabled={!menuTarget.owned}
                 onSelect={() => {
+                  // The row's last keyframe: its removal is the row's, so it is asked first.
+                  if (ownTrack.length <= 1) {
+                    askRemoveRow();
+
+                    return;
+                  }
                   removeKeyframe(branchId, row.entityId, menuTarget.t);
                   if (
                     selection?.kind === 'keyframe' &&
@@ -698,9 +738,11 @@ export function TimelineRow({
         opened={removingRow.opened}
         title={isBall ? `Supprimer ${rowName} ?` : `Retirer le joueur ${rowName} ?`}
         body={
-          isBall
-            ? `${rowName} sera supprimé de toutes les variantes, avec sa trajectoire.`
-            : `Le joueur ${rowName} sera retiré de toutes les variantes, avec chaque écran auquel il participe.`
+          removingRow.lastKeyframe
+            ? `C’est le dernier keyframe de ${rowName} : il sera retiré du système et de toutes les variantes.`
+            : isBall
+              ? `${rowName} sera supprimé du système et de toutes les variantes.`
+              : `${rowName} sera retiré du système et de toutes les variantes.`
         }
         confirmLabel={isBall ? 'Supprimer' : 'Retirer'}
         onConfirm={() => {

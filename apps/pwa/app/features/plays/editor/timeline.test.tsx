@@ -7,6 +7,7 @@ import {
   SWITCH,
 } from '@hoopers-club/core/plays/engine/__fixtures__/play';
 import type { Play, StepId } from '@hoopers-club/core/plays/engine/index';
+import { ballsOf } from '@hoopers-club/core/plays/engine/index';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -159,16 +160,22 @@ describe('Timeline', () => {
     expect(screen.getByTestId('timeline-playhead').style.left).toBe(playheadBefore);
   });
 
-  it('does not move a keyframe on a right-click, and offers no delete for a last one', async () => {
+  it('asks before removing the row when its last keyframe is deleted from the menu', async () => {
     renderEditor(soleKeyframe, <Timeline />);
     const [only] = markersIn(P1);
     if (only === undefined) throw new Error('expected a marker');
 
     await userEvent.pointer({ keys: '[MouseRight]', target: only });
-    const item = await screen.findByRole('menuitem', { name: 'Supprimer le keyframe' });
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Supprimer le keyframe' }));
 
-    expect(item).toHaveAttribute('aria-disabled', 'true');
-    expect(trackOf(readProbe().play, ROOT, P1).map((k) => k.t)).toEqual([0]);
+    const dialog = within(await screen.findByRole('alertdialog'));
+    expect(dialog.getByText(/dernier keyframe/)).toBeVisible();
+    // Nothing is removed until it is confirmed.
+    expect(trackOf(readProbe().play, ROOT, P1)).toHaveLength(1);
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Retirer' }));
+
+    expect(readProbe().play.players.some((p) => p.id === P1)).toBe(false);
   });
 
   it('adds a keyframe where none exists from the context menu of a row', async () => {
@@ -223,20 +230,21 @@ describe('Timeline', () => {
     expect(trackOf(readProbe().play, ROOT, P2)).toHaveLength(3);
   });
 
-  it('refuses to delete a player last keyframe', async () => {
+  it('keeps the row and its keyframe when removing the last one is declined', async () => {
     renderEditor(soleKeyframe, <Timeline />);
     const [only] = markersIn(P1);
     if (only === undefined) throw new Error('expected one marker');
 
     await userEvent.click(only);
     await userEvent.keyboard('{Delete}');
+    const dialog = within(await screen.findByRole('alertdialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Annuler' }));
 
     expect(trackOf(readProbe().play, ROOT, P1)).toHaveLength(1);
-    // Pinned because it is documented: the refusal still clears the selection (limitations.md).
-    expect(readProbe().selection).toBeNull();
+    expect(readProbe().play.players.some((p) => p.id === P1)).toBe(true);
   });
 
-  it('allows deleting the ball last keyframe', async () => {
+  it('removes the ball row once its last keyframe deletion is confirmed', async () => {
     const lone = withBranch(fixturePlay, ROOT, (b) => ({
       ...b,
       tracks: { ...b.tracks, ball: [{ t: 0, attachedTo: P1 }] },
@@ -247,8 +255,10 @@ describe('Timeline', () => {
 
     await userEvent.click(only);
     await userEvent.keyboard('{Delete}');
+    const dialog = within(await screen.findByRole('alertdialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Supprimer' }));
 
-    expect(trackOf(readProbe().play, ROOT, 'ball')).toHaveLength(0);
+    expect(ballsOf(readProbe().play).some((ball) => ball.id === 'ball')).toBe(false);
   });
 
   it('tints only what one player actually holds, not the pass between two of them', () => {
@@ -1009,6 +1019,29 @@ describe('scrubbing the timeline', () => {
     await userEvent.click(within(rowFor(P1)).getByRole('button', { name: /^Actions pour/ }));
 
     expect(playheadLeft()).toBe(leftPx(0, LEVEL_1));
+  });
+
+  it('leaves the playhead alone for a press on a dialog opened from a row', async () => {
+    withAxis();
+    renderLive(soleKeyframe);
+    await scrub(atTime(3));
+    expect(playheadLeft()).toBe(leftPx(3, LEVEL_1));
+
+    const [only] = markersIn(P1);
+    if (only === undefined) throw new Error('expected one marker');
+    await userEvent.pointer({ keys: '[MouseRight]', target: only });
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Supprimer le keyframe' }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+
+    // The dialog is portalled out of the surface but bubbles to it through React. Its text is
+    // no control, and the press is at a time that is on the axis: a scrub to 1 s without the guard.
+    await userEvent.pointer({
+      keys: '[MouseLeft]',
+      target: dialog.getByText(/dernier keyframe/),
+      coords: { clientX: atTime(1), clientY: 0 },
+    });
+
+    expect(playheadLeft()).toBe(leftPx(3, LEVEL_1));
   });
 
   it('leaves the playhead alone for a press past the end of the play', async () => {
