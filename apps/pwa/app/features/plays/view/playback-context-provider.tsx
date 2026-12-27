@@ -37,6 +37,7 @@ export function PlaybackContextProvider({ play, children }: Props) {
       timeline,
       branchId,
       end,
+      playEnd,
       selectBranch: setBranchId,
       currentTimeRef,
       isPlaying,
@@ -45,7 +46,7 @@ export function PlaybackContextProvider({ play, children }: Props) {
       seek,
       subscribe,
     }),
-    [timeline, branchId, end, currentTimeRef, isPlaying, start, pause, seek, subscribe],
+    [timeline, branchId, end, playEnd, currentTimeRef, isPlaying, start, pause, seek, subscribe],
   );
   const timeValue = useMemo(() => ({ displayTime }), [displayTime]);
 

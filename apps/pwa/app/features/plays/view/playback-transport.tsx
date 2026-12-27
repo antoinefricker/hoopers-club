@@ -1,5 +1,5 @@
 import { ChevronsLeft, ChevronsRight, Pause, Play } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { Button } from '~/components/ui/button';
 import { Slider } from '~/components/ui/slider';
@@ -42,12 +42,16 @@ type PlaybackTransportProps = {
  * scrubber with a dot at each step. Pressing Space plays and pauses, as the button does.
  */
 export function PlaybackTransport({ leading, frame, gutterWidth }: PlaybackTransportProps = {}) {
-  const { timeline, end, currentTimeRef, isPlaying, play, pause, seek } = usePlaybackContext();
+  const { timeline, end, playEnd, currentTimeRef, isPlaying, play, pause, seek } =
+    usePlaybackContext();
   const togglePlayback = isPlaying ? pause : play;
   // Beside the button it mirrors, so the key and the click cannot come to mean different things.
   usePlayPauseShortcut(togglePlayback);
   const { displayTime } = usePlaybackTimeContext();
   const max = sliderMax(end);
+  // The track reads in three tones: what has elapsed (the range, in the brand colour), the time
+  // the play still has content for (medium grey) and the empty time after it (light grey).
+  const availablePct = Math.min(Math.max(playEnd / max, 0), 1) * 100;
 
   // The clock's seek() does not pause; stopping playback on any manual move is the transport's job.
   const scrubTo = (time: number) => {
@@ -77,7 +81,9 @@ export function PlaybackTransport({ leading, frame, gutterWidth }: PlaybackTrans
           // track when the root is wider by half a thumb (6px) on each side. The track keeps the
           // width of the axis, and the thumb is then centred on the time it stands for.
           className="-mx-1.5 w-[calc(100%+0.75rem)]"
-          trackClassName="mx-1.5"
+          style={{ '--available': `${availablePct}%` } as CSSProperties}
+          trackClassName="mx-1.5 bg-[linear-gradient(to_right,color-mix(in_oklch,var(--muted-foreground)_50%,transparent)_var(--available),var(--border)_var(--available))]"
+          rangeClassName="bg-brand"
           min={0}
           max={max}
           step={TIME_GRID_S}

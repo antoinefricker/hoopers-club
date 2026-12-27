@@ -13,11 +13,14 @@ function Slider({
   max = 100,
   thumbLabels,
   trackClassName,
+  rangeClassName,
   ...props
 }: React.ComponentProps<typeof SliderPrimitive.Root> & {
   thumbLabels?: string[];
   /** Classes for the track, which sits inside the root: see `className` of the scrubber. */
   trackClassName?: string;
+  /** Classes for the filled part of the track, up to the thumb. */
+  rangeClassName?: string;
 }) {
   const values = React.useMemo(
     () => (Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min]),
@@ -46,7 +49,10 @@ function Slider({
       >
         <SliderPrimitive.Range
           data-slot="slider-range"
-          className="absolute bg-primary data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full"
+          className={cn(
+            'absolute bg-primary data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full',
+            rangeClassName,
+          )}
         />
       </SliderPrimitive.Track>
       {values.map((_, index) => (
