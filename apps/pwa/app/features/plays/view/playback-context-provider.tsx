@@ -15,10 +15,11 @@ interface Props {
 export function PlaybackContextProvider({ play, children }: Props) {
   const [branchId, setBranchId] = useState<BranchId>(play.rootBranchId);
   const timeline = useMemo(() => resolveBranch(play, branchId), [play, branchId]);
-  // With no editor around it the play is only watched. Authoring reaches the whole timeline;
-  // watching stops at the last keyframe.
+  // With no editor around it the play is only watched. Authoring lets the playhead reach the whole
+  // timeline; watching stops at the last keyframe. Playing stops there in both cases.
   const { editing } = useViewState();
-  const end = editing ? timeline.duration : contentEnd(timeline);
+  const playEnd = contentEnd(timeline);
+  const end = editing ? timeline.duration : playEnd;
   const {
     currentTimeRef,
     displayTime,
@@ -27,7 +28,7 @@ export function PlaybackContextProvider({ play, children }: Props) {
     pause,
     seek,
     subscribe,
-  } = usePlaybackClock(end);
+  } = usePlaybackClock(end, playEnd);
 
   // Split by update rate: everything here is stable between branch switches and transport
   // actions, so consumers that only need the timeline do not re-render as time advances.
@@ -36,6 +37,7 @@ export function PlaybackContextProvider({ play, children }: Props) {
       timeline,
       branchId,
       end,
+      playEnd,
       selectBranch: setBranchId,
       currentTimeRef,
       isPlaying,
@@ -44,7 +46,7 @@ export function PlaybackContextProvider({ play, children }: Props) {
       seek,
       subscribe,
     }),
-    [timeline, branchId, end, currentTimeRef, isPlaying, start, pause, seek, subscribe],
+    [timeline, branchId, end, playEnd, currentTimeRef, isPlaying, start, pause, seek, subscribe],
   );
   const timeValue = useMemo(() => ({ displayTime }), [displayTime]);
 

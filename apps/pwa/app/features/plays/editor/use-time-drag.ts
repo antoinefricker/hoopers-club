@@ -68,6 +68,8 @@ export function useTimeDrag(trackRef: RefObject<HTMLElement | null>, duration: n
 
   const bind = (gesture: TimeGesture) => ({
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      // Only the primary button grabs: a right-click opens the marker's menu and moves nothing.
+      if (event.button !== 0) return;
       dragged.current = false;
       // An ancestor may carry a gesture of its own — a step's bar holds this handle — and must
       // not act on an event this one has taken.

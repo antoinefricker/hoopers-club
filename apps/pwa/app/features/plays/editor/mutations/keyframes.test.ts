@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import { forkTimeOf } from './fork';
 import {
+  addKeyframe,
   attachBall,
   holdBall,
   moveKeyframe,
@@ -511,5 +512,27 @@ describe('setHandle and resetHandle', () => {
     expect(
       setHandle(fixturePlay, ROOT, P1, 2, 'out', { x: 5, y: 5 }, { x: Number.NaN, y: 1 }),
     ).toBe(fixturePlay);
+  });
+});
+
+describe('addKeyframe', () => {
+  it('writes the keyframe in time order', () => {
+    const next = addKeyframe(fixturePlay, ROOT, P1, { t: 1, position: { x: 1, y: 2 } });
+
+    expect(track(next).map((k) => k.t)).toEqual([0, 1, 2, 4]);
+  });
+
+  it('refuses a time that already holds a keyframe', () => {
+    expect(addKeyframe(fixturePlay, ROOT, P1, { t: 2, position: { x: 1, y: 2 } })).toBe(
+      fixturePlay,
+    );
+  });
+
+  it('refuses a time before the branch forks', () => {
+    const before = forkTimeOf(fixturePlay, SWITCH) - 0.5;
+
+    expect(addKeyframe(fixturePlay, SWITCH, P1, { t: before, position: { x: 1, y: 2 } })).toBe(
+      fixturePlay,
+    );
   });
 });

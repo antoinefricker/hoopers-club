@@ -17,7 +17,12 @@ const clamp = (t: number, duration: number): number => {
   return Math.min(Math.max(t, 0), Math.max(duration, 0));
 };
 
-export function usePlaybackClock(duration: number): PlaybackClock {
+/**
+ * `duration` is the latest time the playhead may take. `playEnd` is where playback stops, which
+ * can be earlier: authoring lets the playhead rest in empty time past the last keyframe, but
+ * playing does not run on through it.
+ */
+export function usePlaybackClock(duration: number, playEnd: number = duration): PlaybackClock {
   const currentTimeRef = useRef(0);
   const [displayTime, setDisplayTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -25,6 +30,7 @@ export function usePlaybackClock(duration: number): PlaybackClock {
   const frameRef = useRef<number | null>(null);
   const lastStampRef = useRef<number | null>(null);
   const durationRef = useRef(duration);
+  const playEndRef = useRef(Math.min(playEnd, duration));
   const shownTenthRef = useRef(0);
 
   // Listeners get every frame; React state only changes when the rounded tenth does, so
@@ -58,11 +64,12 @@ export function usePlaybackClock(duration: number): PlaybackClock {
   // render a frozen frame off the end of the timeline.
   useEffect(() => {
     durationRef.current = duration;
+    playEndRef.current = Math.min(playEnd, duration);
     if (currentTimeRef.current > duration) {
       currentTimeRef.current = clamp(currentTimeRef.current, duration);
       emit(currentTimeRef.current, true);
     }
-  }, [duration, emit]);
+  }, [duration, playEnd, emit]);
 
   useEffect(() => {
     if (!isPlaying) {
@@ -76,8 +83,8 @@ export function usePlaybackClock(duration: number): PlaybackClock {
 
       if (last !== null) {
         const next = currentTimeRef.current + (stamp - last) / 1000;
-        if (next >= durationRef.current) {
-          currentTimeRef.current = durationRef.current;
+        if (next >= playEndRef.current) {
+          currentTimeRef.current = playEndRef.current;
           // Forced, like a seek: the end can fall in the tenth the thumb is already showing, and
           // a publish that fires only when the tenth changes then left it a few hundredths short
           // of the end, where a drag puts it exactly on it.
@@ -103,7 +110,7 @@ export function usePlaybackClock(duration: number): PlaybackClock {
   }, [isPlaying, emit]);
 
   const play = useCallback(() => {
-    if (currentTimeRef.current >= durationRef.current) {
+    if (currentTimeRef.current >= playEndRef.current) {
       currentTimeRef.current = 0;
       emit(0, true);
     }

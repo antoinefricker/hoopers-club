@@ -12,6 +12,11 @@ export interface PlaybackContextValue {
    * happens.
    */
   end: number;
+  /**
+   * Where the content stops: the last keyframe or the end of the last label. Playback stops here,
+   * and the time between it and `end` is empty. Equal to `end` while watching.
+   */
+  playEnd: number;
   selectBranch: (branchId: BranchId) => void;
   currentTimeRef: React.RefObject<number>;
   isPlaying: boolean;

@@ -137,6 +137,9 @@ export function Timeline() {
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
+    // A dialog or a menu opened from a row is portalled out of the surface but still bubbles to it
+    // through React: a press on its overlay or its text is not a press on the time axis.
+    if (!event.currentTarget.contains(event.target as Node)) return;
     if ((event.target as HTMLElement).closest('button, a, input, textarea, select') !== null)
       return;
     const area = axisAreaRef.current?.getBoundingClientRect();
@@ -187,6 +190,8 @@ export function Timeline() {
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
+    // Same reason as the press: a key typed in a portalled dialog is not the timeline's.
+    if (!event.currentTarget.contains(event.target as Node)) return;
     if (event.key === 'Delete' && selection?.kind === 'keyframe') {
       // The mutation owns the rules about which keyframes may go.
       removeKeyframe(branchId, selection.entityId, selection.t);

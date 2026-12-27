@@ -7,11 +7,22 @@ import type {
   ScreenEvent,
   ScreenId,
 } from '@hoopers-club/core/plays/engine/index';
-import { isBallId, spanKindAt } from '@hoopers-club/core/plays/engine/index';
-import { Eye, EyeOff, GripVertical, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { isBallId, spanKindAt, stateAt } from '@hoopers-club/core/plays/engine/index';
+import { Eye, EyeOff, GripVertical, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react';
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  useRef,
+  useState,
+} from 'react';
 
 import { Button } from '~/components/ui/button';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from '~/components/ui/context-menu';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,7 +31,7 @@ import {
 } from '~/components/ui/dropdown-menu';
 
 import { BallSymbolBadge, PlayerSymbolBadge } from '../view/player-symbol';
-import { GUTTER_WIDTH, TIME_GRID_S } from '../view/transport-math';
+import { GUTTER_WIDTH, snapToGrid, TIME_GRID_S } from '../view/transport-math';
 import { useHiddenEntitiesContext } from '../view/use-hidden-entities-context';
 import { usePlaybackContext } from '../view/use-playback-context';
 import { BarActionButton } from './bar/bar-action-button';
@@ -30,6 +41,7 @@ import { TrackBar } from './bar/track-bar';
 import { ConfirmDelete } from './confirm-delete';
 import { constrainRetime } from './constraints';
 import { entityName } from './entity-name';
+import { forkTimeOf } from './mutations';
 import { RenamePlayer } from './rename-player';
 import { TimeWindow } from './time-window';
 import type { TimelineRowModel } from './timeline-geometry';
@@ -42,6 +54,7 @@ import {
   markerWidthPx,
   rowsOf,
   spanPx,
+  timeFromClientX,
 } from './timeline-geometry';
 import { snapRadiusSeconds, xOfTime } from './timeline-scale';
 import type { Selection } from './use-editor-context';
@@ -105,7 +118,8 @@ export function TimelineRow({
   onSelectKeyframe,
   onKeyframeRetimed,
 }: Props) {
-  const { play, moveKeyframe, setScreenDuration, removeScreen } = useEditorContext();
+  const { play, moveKeyframe, addKeyframe, removeKeyframe, setScreenDuration, removeScreen } =
+    useEditorContext();
   const { branchId, timeline } = usePlaybackContext();
   const { pxPerCell } = useTimelineViewportContext();
   const trackRef = useRef<HTMLDivElement>(null);
@@ -159,12 +173,83 @@ export function TimelineRow({
     selection: editorSelection,
     select,
   } = useEditorContext();
+  // What the track's menu is about, read when the menu opens: a keyframe under the pointer, or a
+  // bare time, where a keyframe can be added.
+  const [menuTarget, setMenuTarget] = useState<
+    { kind: 'keyframe'; t: number; owned: boolean } | { kind: 'add'; t: number } | null
+  >(null);
+  const onTrackContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const marker = (event.target as HTMLElement).closest<HTMLElement>('[data-keyframe-time]');
+    if (marker !== null) {
+      setMenuTarget({
+        kind: 'keyframe',
+        t: Number(marker.dataset['keyframeTime']),
+        owned: marker.dataset['keyframeOwned'] === 'true',
+      });
+
+      return;
+    }
+    const track = trackRef.current;
+    if (track === null) return;
+    // The grid, as a scrub reads it: a keyframe made here takes a time a person can say.
+    const t = snapToGrid(
+      timeFromClientX(event.clientX, track.getBoundingClientRect(), pxPerCell, duration),
+    );
+    // A keyframe already there, inherited ones included, is the one under the pointer: the
+    // cell that begins at its time is its marker, so this is only reached on a free time.
+    setMenuTarget({ kind: 'add', t });
+  };
+  // The entity as it already is at `t`, so adding a keyframe changes nothing on the court.
+  const addKeyframeAt = (t: number) => {
+    const state = stateAt(timeline, t);
+    if (isBall) {
+      const ball = state.balls[row.entityId as BallId];
+      if (ball === undefined) return;
+      addKeyframe(
+        branchId,
+        row.entityId,
+        ball.attachedTo === null
+          ? { t, position: ball.position }
+          : { t, attachedTo: ball.attachedTo },
+      );
+
+      return;
+    }
+    const player = state.players[row.entityId as PlayerId];
+    if (player !== undefined) addKeyframe(branchId, row.entityId, { t, position: player.position });
+  };
   // The dialog stays mounted for Mantine's exit transition, and `count` re-keys it per open,
   // the same shape the screen removal above uses.
-  const [removingRow, setRemovingRow] = useState<{ opened: boolean; count: number }>({
+  // `lastKeyframe` is set when the removal was asked by deleting the row's last keyframe, which
+  // would leave the row with nothing to draw: the dialog then says so.
+  const [removingRow, setRemovingRow] = useState<{
+    opened: boolean;
+    count: number;
+    lastKeyframe: boolean;
+  }>({
     opened: false,
     count: 0,
+    lastKeyframe: false,
   });
+  const askRemoveRow = () =>
+    setRemovingRow((r) => ({ opened: true, count: r.count + 1, lastKeyframe: true }));
+  // Delete on the row's last keyframe asks first, instead of reaching the timeline's own Delete
+  // handler, which removes a keyframe outright.
+  const onRowKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Delete') return;
+    // Not a key typed in a dialog opened from this row, which is portalled but bubbles here.
+    if (!event.currentTarget.contains(event.target as Node)) return;
+    if (
+      editorSelection?.kind !== 'keyframe' ||
+      editorSelection.entityId !== row.entityId ||
+      ownTrack.length > 1 ||
+      !ownTrack.some((k) => k.t === editorSelection.t)
+    ) {
+      return;
+    }
+    event.stopPropagation();
+    askRemoveRow();
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   // Same shape as the removal above: kept mounted for the exit transition, re-keyed per open so
   // the field starts from the player's current name without an effect writing state.
@@ -196,6 +281,7 @@ export function TimelineRow({
   const rowSelected = editorSelection?.entityId === row.entityId;
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- keys only bubble up from a focused marker, as on the timeline surface
     <div
       data-testid={`timeline-row-${row.entityId}`}
       data-selected={rowSelected ? 'true' : undefined}
@@ -203,6 +289,7 @@ export function TimelineRow({
       // On the press, not the click: the timeline captures the pointer to scrub, which would
       // retarget the click away from the row. The controls keep their own meaning, and a marker
       // binds its own press and stops it, so only the row's bare surface selects.
+      onKeyDown={onRowKeyDown}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         if (!event.currentTarget.contains(event.target as Node)) return;
@@ -348,7 +435,9 @@ export function TimelineRow({
             </DropdownMenuItem>
             <DropdownMenuItem
               variant="destructive"
-              onSelect={() => setRemovingRow((r) => ({ opened: true, count: r.count + 1 }))}
+              onSelect={() =>
+                setRemovingRow((r) => ({ opened: true, count: r.count + 1, lastKeyframe: false }))
+              }
             >
               <Trash2 aria-hidden="true" />
               {isBall ? `Supprimer ${rowName}` : `Retirer le joueur ${rowName}`}
@@ -365,216 +454,268 @@ export function TimelineRow({
         contentRef={trackRef}
         overhangEndPx={pxPerCell}
       >
-        <div
-          data-testid={`timeline-track-${row.entityId}`}
-          style={{ position: 'relative', width: '100%', height: '100%' }}
-        >
-          {screens.map((screen) => (
-            <TrackBar
-              key={screen.id}
-              testId={`screen-bar-${screen.id}`}
-              inherited={!ownScreenIds.has(screen.id)}
-              left={leftPx(screen.t, pxPerCell)}
-              width={spanPx(screen.t, screen.t + screen.duration, pxPerCell)}
-              // The offense's blue: a block reads as belonging to the attack rather than carrying
-              // a colour of its own.
-              background="color-mix(in srgb, #3b82f6 20%, transparent)"
-              handleWidth={cellPx(pxPerCell)}
-              messageClearPx={markerClearance(screen.t)}
-              endHandle={
-                ownScreenIds.has(screen.id) ? (
-                  <BarHandle
-                    testId={`screen-handle-${screen.id}`}
-                    label="Durée de l’écran"
-                    bind={bind({
-                      current: screen.t + screen.duration,
-                      // The handle fills the bar's last cell, and the end it sets is its right edge.
-                      anchor: 'end',
-                      inset: CELL_PADDING_PX,
-                      // The edge cannot go left of the screen's own start: it floors at a minimum duration.
-                      resolve: (rawT) => Math.max(rawT, screen.t + MIN_SCREEN_DURATION),
-                      ...barResize(screen.t, screen.t + screen.duration, pxPerCell),
-                      commit: (end) => setScreenDuration(screen.id, end - screen.t),
-                    })}
-                  />
-                ) : null
-              }
-              actions={
-                ownScreenIds.has(screen.id)
-                  ? [
-                      <BarActionButton
-                        key="remove"
-                        testId={`screen-remove-${screen.id}`}
-                        label="Retirer l’écran"
-                        icon={<X size={12} aria-hidden="true" />}
-                        // The bar's own colour, as the step label bar's controls wear theirs.
-                        iconColor="#3b82f6"
-                        hoverBackground="color-mix(in srgb, #3b82f6 32%, transparent)"
-                        width={cellPx(pxPerCell)}
-                        onClick={() =>
-                          setRemoving((r) => ({
-                            target: screen.id,
-                            opened: true,
-                            count: r.count + 1,
-                          }))
-                        }
-                      />,
-                    ]
-                  : []
-              }
-              // What the block IS, which nothing said before: a bar carried no meaning on its own,
-              // and the beneficiary only appeared in the removal dialog. The row already names the
-              // screener, so the message names the other half. Elided by the bar when it is too
-              // narrow — the full text stays in the DOM, and an ellipsis is a painting, so a
-              // screen reader reads all of it either way.
-              message={`Écran pour ${nameOfPlayer(screen.beneficiaryId)}`}
-            />
-          ))}
-          {isBall &&
-            row.keyframes.map((k, index) => {
-              const next = row.keyframes[index + 1];
-              if (next === undefined) return null;
-
-              // Where the stretch sits on the row, as a bar's own box: its time and its width.
-              const left = leftPx(k.t, pxPerCell);
-              const width = spanPx(k.t, next.t, pxPerCell);
-
-              // Held, and by the same player at both ends: a pass has two attached ends too, but
-              // to different players, and the ball is in the air between them with nothing to
-              // tint. Tinting it read as possession and contradicted the row's own hollow marker.
-              if (k.attachedTo !== undefined && k.attachedTo === next.attachedTo) {
-                return (
-                  <TrackBar
-                    key={`${k.t}-possession`}
-                    testId={`possession-${k.t}`}
-                    left={left}
-                    width={width}
-                    background={BALL_BACKGROUND}
-                    // The holder, named as their own row is. Past the marker that opens the
-                    // stretch, as a flight's name is.
-                    messageClearPx={xOfTime(TIME_GRID_S, pxPerCell) + MARKER_CAPTION_GAP_PX}
-                    message={nameOfPlayer(k.attachedTo)}
-                  />
-                );
-              }
-
-              // Everything else on the ball's row is the ball travelling. Landing in a pair of
-              // hands makes it a pass; leaving one for a point on the court makes it a shot. A
-              // stretch that is loose at BOTH ends — a bounce, a roll, two authored positions —
-              // was shot by nobody, so it carries no name rather than claiming a shot no one took.
-              const isPass = next.attachedTo !== undefined;
-              const name = isPass ? 'Passe' : k.attachedTo === undefined ? undefined : 'Tir';
-              if (name === undefined) return null;
-
-              return (
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <div
+              data-testid={`timeline-track-${row.entityId}`}
+              style={{ position: 'relative', width: '100%', height: '100%' }}
+              onContextMenu={onTrackContextMenu}
+            >
+              {screens.map((screen) => (
                 <TrackBar
-                  key={`${k.t}-flight`}
-                  testId={`flight-${k.t}`}
-                  left={left}
-                  width={width}
-                  background={BALL_BACKGROUND}
-                  // Past the marker that opens the flight, which fills the first cell of the box
-                  // and sits above it. A flight can be a fraction of a second wide, so the word
-                  // gives way rather than running over the possession on either side of it.
-                  messageClearPx={xOfTime(TIME_GRID_S, pxPerCell) + MARKER_CAPTION_GAP_PX}
-                  message={name}
+                  key={screen.id}
+                  testId={`screen-bar-${screen.id}`}
+                  inherited={!ownScreenIds.has(screen.id)}
+                  left={leftPx(screen.t, pxPerCell)}
+                  width={spanPx(screen.t, screen.t + screen.duration, pxPerCell)}
+                  // The offense's blue: a block reads as belonging to the attack rather than carrying
+                  // a colour of its own.
+                  background="color-mix(in srgb, #3b82f6 20%, transparent)"
+                  handleWidth={cellPx(pxPerCell)}
+                  messageClearPx={markerClearance(screen.t)}
+                  endHandle={
+                    ownScreenIds.has(screen.id) ? (
+                      <BarHandle
+                        testId={`screen-handle-${screen.id}`}
+                        label="Durée de l’écran"
+                        bind={bind({
+                          current: screen.t + screen.duration,
+                          // The handle fills the bar's last cell, and the end it sets is its right edge.
+                          anchor: 'end',
+                          inset: CELL_PADDING_PX,
+                          // The edge cannot go left of the screen's own start: it floors at a minimum duration.
+                          resolve: (rawT) => Math.max(rawT, screen.t + MIN_SCREEN_DURATION),
+                          ...barResize(screen.t, screen.t + screen.duration, pxPerCell),
+                          commit: (end) => setScreenDuration(screen.id, end - screen.t),
+                        })}
+                      />
+                    ) : null
+                  }
+                  actions={
+                    ownScreenIds.has(screen.id)
+                      ? [
+                          <BarActionButton
+                            key="remove"
+                            testId={`screen-remove-${screen.id}`}
+                            label="Retirer l’écran"
+                            icon={<X size={12} aria-hidden="true" />}
+                            // The bar's own colour, as the step label bar's controls wear theirs.
+                            iconColor="#3b82f6"
+                            hoverBackground="color-mix(in srgb, #3b82f6 32%, transparent)"
+                            width={cellPx(pxPerCell)}
+                            onClick={() =>
+                              setRemoving((r) => ({
+                                target: screen.id,
+                                opened: true,
+                                count: r.count + 1,
+                              }))
+                            }
+                          />,
+                        ]
+                      : []
+                  }
+                  // What the block IS, which nothing said before: a bar carried no meaning on its own,
+                  // and the beneficiary only appeared in the removal dialog. The row already names the
+                  // screener, so the message names the other half. Elided by the bar when it is too
+                  // narrow — the full text stays in the DOM, and an ellipsis is a painting, so a
+                  // screen reader reads all of it either way.
+                  message={`Écran pour ${nameOfPlayer(screen.beneficiaryId)}`}
                 />
-              );
-            })}
-          {/* A dribble is the player moving while holding a ball, so it is read off the balls' own
+              ))}
+              {isBall &&
+                row.keyframes.map((k, index) => {
+                  const next = row.keyframes[index + 1];
+                  if (next === undefined) return null;
+
+                  // Where the stretch sits on the row, as a bar's own box: its time and its width.
+                  const left = leftPx(k.t, pxPerCell);
+                  const width = spanPx(k.t, next.t, pxPerCell);
+
+                  // Held, and by the same player at both ends: a pass has two attached ends too, but
+                  // to different players, and the ball is in the air between them with nothing to
+                  // tint. Tinting it read as possession and contradicted the row's own hollow marker.
+                  if (k.attachedTo !== undefined && k.attachedTo === next.attachedTo) {
+                    return (
+                      <TrackBar
+                        key={`${k.t}-possession`}
+                        testId={`possession-${k.t}`}
+                        left={left}
+                        width={width}
+                        background={BALL_BACKGROUND}
+                        // The holder, named as their own row is. Past the marker that opens the
+                        // stretch, as a flight's name is.
+                        messageClearPx={xOfTime(TIME_GRID_S, pxPerCell) + MARKER_CAPTION_GAP_PX}
+                        message={nameOfPlayer(k.attachedTo)}
+                      />
+                    );
+                  }
+
+                  // Everything else on the ball's row is the ball travelling. Landing in a pair of
+                  // hands makes it a pass; leaving one for a point on the court makes it a shot. A
+                  // stretch that is loose at BOTH ends — a bounce, a roll, two authored positions —
+                  // was shot by nobody, so it carries no name rather than claiming a shot no one took.
+                  const isPass = next.attachedTo !== undefined;
+                  const name = isPass ? 'Passe' : k.attachedTo === undefined ? undefined : 'Tir';
+                  if (name === undefined) return null;
+
+                  return (
+                    <TrackBar
+                      key={`${k.t}-flight`}
+                      testId={`flight-${k.t}`}
+                      left={left}
+                      width={width}
+                      background={BALL_BACKGROUND}
+                      // Past the marker that opens the flight, which fills the first cell of the box
+                      // and sits above it. A flight can be a fraction of a second wide, so the word
+                      // gives way rather than running over the possession on either side of it.
+                      messageClearPx={xOfTime(TIME_GRID_S, pxPerCell) + MARKER_CAPTION_GAP_PX}
+                      message={name}
+                    />
+                  );
+                })}
+              {/* A dribble is the player moving while holding a ball, so it is read off the balls' own
               stretches: those held by this player at both ends, and where they move. A player's own
               keyframes would not do, since one can span a pass and be held for only part of it.
               Any ball counts, each read from its own keyframes only. */}
-          {!isBall &&
-            dribblesOf(timeline, row.entityId as PlayerId).map(({ ballId, from, to }) => (
-              <TrackBar
-                key={`${ballId}-${from}-dribble`}
-                testId={`dribble-${from}`}
-                left={leftPx(from, pxPerCell)}
-                width={spanPx(from, to, pxPerCell)}
-                background={DRIBBLE_BACKGROUND}
-                messageClearPx={xOfTime(TIME_GRID_S, pxPerCell) + MARKER_CAPTION_GAP_PX}
-                message={'Dribble'}
-              />
-            ))}
-          {row.keyframes.map((k, index) => {
-            const selected =
-              selection?.kind === 'keyframe' &&
-              selection.entityId === row.entityId &&
-              selection.t === k.t;
-            const hollow = isBall && k.attachedTo === undefined;
-            // A child branch's anchors include its ancestors' keyframes and the synthesised one at
-            // its fork instant. They are not in this branch's own track, so there is nothing here
-            // to retime: the marker is shown but, like the pre-fork part of the court, is locked.
-            const owned = ownTrack.some((own) => own.t === k.t);
+              {!isBall &&
+                dribblesOf(timeline, row.entityId as PlayerId).map(({ ballId, from, to }) => (
+                  <TrackBar
+                    key={`${ballId}-${from}-dribble`}
+                    testId={`dribble-${from}`}
+                    left={leftPx(from, pxPerCell)}
+                    width={spanPx(from, to, pxPerCell)}
+                    background={DRIBBLE_BACKGROUND}
+                    messageClearPx={xOfTime(TIME_GRID_S, pxPerCell) + MARKER_CAPTION_GAP_PX}
+                    message={'Dribble'}
+                  />
+                ))}
+              {row.keyframes.map((k, index) => {
+                const selected =
+                  selection?.kind === 'keyframe' &&
+                  selection.entityId === row.entityId &&
+                  selection.t === k.t;
+                const hollow = isBall && k.attachedTo === undefined;
+                // A child branch's anchors include its ancestors' keyframes and the synthesised one at
+                // its fork instant. They are not in this branch's own track, so there is nothing here
+                // to retime: the marker is shown but, like the pre-fork part of the court, is locked.
+                const owned = ownTrack.some((own) => own.t === k.t);
 
-            return (
-              <TimeMarker
-                // Keyed by position, not by time: a retime changes `k.t`, and a key change would
-                // remount the button and drop the focus the keyboard nudge needs to keep. The
-                // constraints forbid a keyframe crossing its neighbour, so the order never moves.
-                key={index}
-                data-kind={hollow ? 'position' : 'attached'}
-                aria-pressed={selected}
-                // Shape and colour carry the ball's possession on screen; neither reaches
-                // assistive technology, and `data-kind` is not exposed, so the name says it.
-                aria-label={
-                  isBall
-                    ? hollow
-                      ? `${rowName} libre à ${k.t} s`
-                      : `${rowName} tenu à ${k.t} s`
-                    : `Position à ${k.t} s`
-                }
-                onClick={() => {
-                  if (!consumeDrag()) onSelectKeyframe(row.entityId, k.t);
+                return (
+                  <TimeMarker
+                    // Keyed by position, not by time: a retime changes `k.t`, and a key change would
+                    // remount the button and drop the focus the keyboard nudge needs to keep. The
+                    // constraints forbid a keyframe crossing its neighbour, so the order never moves.
+                    key={index}
+                    data-keyframe-time={k.t}
+                    data-keyframe-owned={owned ? 'true' : 'false'}
+                    data-kind={hollow ? 'position' : 'attached'}
+                    aria-pressed={selected}
+                    // Shape and colour carry the ball's possession on screen; neither reaches
+                    // assistive technology, and `data-kind` is not exposed, so the name says it.
+                    aria-label={
+                      isBall
+                        ? hollow
+                          ? `${rowName} libre à ${k.t} s`
+                          : `${rowName} tenu à ${k.t} s`
+                        : `Position à ${k.t} s`
+                    }
+                    onClick={() => {
+                      if (!consumeDrag()) onSelectKeyframe(row.entityId, k.t);
+                    }}
+                    data-inherited={owned ? undefined : 'true'}
+                    {...(owned
+                      ? bind({
+                          current: k.t,
+                          // The block's left edge is its time, not its middle: measuring the grab from
+                          // the middle would shift it half a cell on the first move.
+                          anchor: 'start',
+                          inset: CELL_PADDING_PX,
+                          resolve: (rawT, snap) =>
+                            constrainRetime(
+                              play,
+                              branchId,
+                              row.entityId,
+                              k.t,
+                              rawT,
+                              timeline.steps,
+                              snap ? snapRadiusSeconds(pxPerCell) : 0,
+                            ),
+                          place: (element, value) => {
+                            element.style.left = markerLeftPx(value, pxPerCell);
+                          },
+                          restore: (element) => {
+                            element.style.left = markerLeftPx(k.t, pxPerCell);
+                          },
+                          commit: (value) => {
+                            moveKeyframe(branchId, row.entityId, k.t, value);
+                            onKeyframeRetimed(row.entityId, k.t, value);
+                          },
+                        })
+                      : {})}
+                    selected={selected}
+                    style={{
+                      position: 'absolute',
+                      zIndex: 10,
+                      top: '50%',
+                      left: markerLeftPx(k.t, pxPerCell),
+                      touchAction: owned ? 'none' : undefined,
+                      // The cell that begins at its time, less a padding on each side, so the block sits
+                      // inside the interval the keyframe occupies on the grid, at every zoom.
+                      width: markerWidthPx(pxPerCell),
+                      cursor: owned ? 'grab' : 'pointer',
+                      transform: 'translateY(-50%)',
+                    }}
+                  />
+                );
+              })}
+            </div>
+          </ContextMenuTrigger>
+          <ContextMenuContent
+            data-testid="track-menu"
+            // The menu is portalled, but React still bubbles its events to the timeline surface,
+            // which would scrub to the press and capture the pointer: the playhead jumped and the
+            // item never got its click.
+            onPointerDown={(event) => event.stopPropagation()}
+            onPointerMove={(event) => event.stopPropagation()}
+            onPointerUp={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            {menuTarget?.kind === 'keyframe' ? (
+              <ContextMenuItem
+                variant="destructive"
+                // Inherited keyframes belong to an ancestor: nothing to remove from here.
+                disabled={!menuTarget.owned}
+                onSelect={() => {
+                  // The row's last keyframe: its removal is the row's, so it is asked first.
+                  if (ownTrack.length <= 1) {
+                    askRemoveRow();
+
+                    return;
+                  }
+                  removeKeyframe(branchId, row.entityId, menuTarget.t);
+                  if (
+                    selection?.kind === 'keyframe' &&
+                    selection.entityId === row.entityId &&
+                    selection.t === menuTarget.t
+                  ) {
+                    select(null);
+                  }
                 }}
-                data-inherited={owned ? undefined : 'true'}
-                {...(owned
-                  ? bind({
-                      current: k.t,
-                      // The block's left edge is its time, not its middle: measuring the grab from
-                      // the middle would shift it half a cell on the first move.
-                      anchor: 'start',
-                      inset: CELL_PADDING_PX,
-                      resolve: (rawT, snap) =>
-                        constrainRetime(
-                          play,
-                          branchId,
-                          row.entityId,
-                          k.t,
-                          rawT,
-                          timeline.steps,
-                          snap ? snapRadiusSeconds(pxPerCell) : 0,
-                        ),
-                      place: (element, value) => {
-                        element.style.left = markerLeftPx(value, pxPerCell);
-                      },
-                      restore: (element) => {
-                        element.style.left = markerLeftPx(k.t, pxPerCell);
-                      },
-                      commit: (value) => {
-                        moveKeyframe(branchId, row.entityId, k.t, value);
-                        onKeyframeRetimed(row.entityId, k.t, value);
-                      },
-                    })
-                  : {})}
-                selected={selected}
-                style={{
-                  position: 'absolute',
-                  zIndex: 10,
-                  top: '50%',
-                  left: markerLeftPx(k.t, pxPerCell),
-                  touchAction: owned ? 'none' : undefined,
-                  // The cell that begins at its time, less a padding on each side, so the block sits
-                  // inside the interval the keyframe occupies on the grid, at every zoom.
-                  width: markerWidthPx(pxPerCell),
-                  cursor: owned ? 'grab' : 'pointer',
-                  transform: 'translateY(-50%)',
-                }}
-              />
-            );
-          })}
-        </div>
+              >
+                <Trash2 aria-hidden="true" />
+                Supprimer le keyframe
+              </ContextMenuItem>
+            ) : menuTarget?.kind === 'add' ? (
+              <ContextMenuItem
+                disabled={menuTarget.t < forkTimeOf(play, branchId)}
+                onSelect={() => addKeyframeAt(menuTarget.t)}
+              >
+                <Plus aria-hidden="true" />
+                Ajouter un keyframe
+              </ContextMenuItem>
+            ) : null}
+          </ContextMenuContent>
+        </ContextMenu>
       </TimeWindow>
       <RenamePlayer
         key={`rename-${renaming.count}`}
@@ -597,9 +738,11 @@ export function TimelineRow({
         opened={removingRow.opened}
         title={isBall ? `Supprimer ${rowName} ?` : `Retirer le joueur ${rowName} ?`}
         body={
-          isBall
-            ? `${rowName} sera supprimé de toutes les variantes, avec sa trajectoire.`
-            : `Le joueur ${rowName} sera retiré de toutes les variantes, avec chaque écran auquel il participe.`
+          removingRow.lastKeyframe
+            ? `C’est le dernier keyframe de ${rowName} : il sera retiré du système et de toutes les variantes.`
+            : isBall
+              ? `${rowName} sera supprimé du système et de toutes les variantes.`
+              : `${rowName} sera retiré du système et de toutes les variantes.`
         }
         confirmLabel={isBall ? 'Supprimer' : 'Retirer'}
         onConfirm={() => {

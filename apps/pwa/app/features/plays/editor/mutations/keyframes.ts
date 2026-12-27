@@ -161,6 +161,23 @@ export function releaseBall(
   return closeBefore(released, branchId, ballId, t, (k) => k.attachedTo === undefined);
 }
 
+/**
+ * Adds a keyframe holding exactly what the entity is at `keyframe.t`, so nothing moves. Refused
+ * (the play comes back as it was) where one already sits at that time in the branch's own track,
+ * or where the branch may not write.
+ */
+export function addKeyframe(
+  play: Play,
+  branchId: BranchId,
+  entityId: EntityId,
+  keyframe: Keyframe,
+): Play {
+  const own = play.branches.find((b) => b.id === branchId)?.tracks[entityId] ?? [];
+  if (own.some((k) => k.t === keyframe.t)) return play;
+
+  return writeKeyframe(play, branchId, entityId, keyframe);
+}
+
 export function removeKeyframe(
   play: Play,
   branchId: BranchId,
