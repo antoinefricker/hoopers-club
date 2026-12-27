@@ -78,14 +78,16 @@ function SiteItem() {
 type AdminLayoutProps = {
   user: { name: string };
   items: AdminNavItem[];
+  /** Whether the menu starts expanded (read from the cookie by the route loader). */
+  defaultOpen?: boolean;
   children: ReactNode;
 };
 
 /** The frame of the administration: navigation on the side (a drawer on small screens). */
-export function AdminLayout({ user, items, children }: AdminLayoutProps) {
+export function AdminLayout({ user, items, defaultOpen = true, children }: AdminLayoutProps) {
   return (
     <TooltipProvider>
-      <SidebarProvider>
+      <SidebarProvider defaultOpen={defaultOpen}>
         <Sidebar>
           <SidebarHeader>
             <Link to="/admin" className="px-2 py-1 text-lg font-semibold">

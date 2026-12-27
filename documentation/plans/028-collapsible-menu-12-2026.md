@@ -51,10 +51,10 @@ Read `documentation/backlog.md` before starting. No open item concerns the admin
 
 ### 1. Remembered state (`apps/pwa/app/features/admin/`, `apps/pwa/app/routes/admin.tsx`)
 
-- [ ] `sidebar-state.ts`: `SIDEBAR_COOKIE_NAME` shared with the UI component, and `parseSidebarCookie(header: string | null): boolean`.
-- [ ] Tests first: absent cookie and an invalid value mean `true`; `sidebar_state=false` means `false`; the cookie among others in the same header; the last value wins when repeated.
-- [ ] `routes/admin.tsx`: the loader returns `sidebarOpen` from the request header; the route passes it to `AdminLayout`.
-- [ ] `ui/sidebar.tsx`: cookie lifetime to one year.
+- [x] `components/ui/sidebar-state.ts` (in `ui/` so that the component does not import from a feature): `SIDEBAR_COOKIE_NAME` shared with the sidebar, and `parseSidebarCookie(header: string | null): boolean`.
+- [x] Tests first: absent cookie and an invalid value mean `true`; `sidebar_state=false` means `false`; the cookie among others in the same header; the last value wins when repeated.
+- [x] `routes/admin.tsx`: the loader returns `sidebarOpen` from the request header; the route passes it to `AdminLayout`.
+- [x] `ui/sidebar.tsx`: cookie lifetime to one year.
 
 ### 2. Peek behaviour (`apps/pwa/app/components/ui/sidebar.tsx`)
 
