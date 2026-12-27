@@ -143,6 +143,34 @@ describe('Timeline', () => {
     expect(readProbe().selection).toBeNull();
   });
 
+  it('deletes a keyframe from its context menu, opened by a right-click', async () => {
+    renderEditor(fixturePlay, <Timeline />);
+    const [, second] = markersIn(P1);
+    if (second === undefined) throw new Error('expected a second marker');
+
+    // Clicking a marker moves the playhead onto it, away from the start a scrub would land on.
+    await userEvent.click(second);
+    await userEvent.pointer({ keys: '[MouseRight]', target: second });
+    const playheadBefore = screen.getByTestId('timeline-playhead').style.left;
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Supprimer le keyframe' }));
+
+    expect(trackOf(readProbe().play, ROOT, P1).map((k) => k.t)).toEqual([0, 4]);
+    // The press on the menu is not a scrub of the timeline behind it.
+    expect(screen.getByTestId('timeline-playhead').style.left).toBe(playheadBefore);
+  });
+
+  it('does not move a keyframe on a right-click, and offers no delete for a last one', async () => {
+    renderEditor(soleKeyframe, <Timeline />);
+    const [only] = markersIn(P1);
+    if (only === undefined) throw new Error('expected a marker');
+
+    await userEvent.pointer({ keys: '[MouseRight]', target: only });
+    const item = await screen.findByRole('menuitem', { name: 'Supprimer le keyframe' });
+
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(trackOf(readProbe().play, ROOT, P1).map((k) => k.t)).toEqual([0]);
+  });
+
   it('deletes on the branch being viewed, not the root', async () => {
     renderEditor(
       fixturePlay,

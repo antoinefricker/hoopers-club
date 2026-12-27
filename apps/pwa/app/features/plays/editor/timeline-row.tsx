@@ -13,6 +13,12 @@ import { useRef, useState } from 'react';
 
 import { Button } from '~/components/ui/button';
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from '~/components/ui/context-menu';
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -105,7 +111,8 @@ export function TimelineRow({
   onSelectKeyframe,
   onKeyframeRetimed,
 }: Props) {
-  const { play, moveKeyframe, setScreenDuration, removeScreen } = useEditorContext();
+  const { play, moveKeyframe, removeKeyframe, setScreenDuration, removeScreen } =
+    useEditorContext();
   const { branchId, timeline } = usePlaybackContext();
   const { pxPerCell } = useTimelineViewportContext();
   const trackRef = useRef<HTMLDivElement>(null);
@@ -508,7 +515,10 @@ export function TimelineRow({
             // to retime: the marker is shown but, like the pre-fork part of the court, is locked.
             const owned = ownTrack.some((own) => own.t === k.t);
 
-            return (
+            // The mutation refuses the last keyframe of a player, so the item says so rather than
+            // doing nothing.
+            const removable = isBall || ownTrack.length > 1;
+            const marker = (
               <TimeMarker
                 // Keyed by position, not by time: a retime changes `k.t`, and a key change would
                 // remount the button and drop the focus the keyboard nudge needs to keep. The
@@ -572,6 +582,37 @@ export function TimelineRow({
                   transform: 'translateY(-50%)',
                 }}
               />
+            );
+
+            // An inherited keyframe belongs to an ancestor: nothing to remove from here.
+            if (!owned) return marker;
+
+            return (
+              <ContextMenu key={index}>
+                <ContextMenuTrigger asChild>{marker}</ContextMenuTrigger>
+                <ContextMenuContent
+                  data-testid="keyframe-menu"
+                  // The menu is portalled, but React still bubbles its events to the timeline
+                  // surface, which would scrub to the press and capture the pointer: the playhead
+                  // jumped and the item never got its click.
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onPointerMove={(event) => event.stopPropagation()}
+                  onPointerUp={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => event.stopPropagation()}
+                >
+                  <ContextMenuItem
+                    variant="destructive"
+                    disabled={!removable}
+                    onSelect={() => {
+                      removeKeyframe(branchId, row.entityId, k.t);
+                      if (selected) select(null);
+                    }}
+                  >
+                    <Trash2 aria-hidden="true" />
+                    Supprimer le keyframe
+                  </ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenu>
             );
           })}
         </div>
