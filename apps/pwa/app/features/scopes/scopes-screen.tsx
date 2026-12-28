@@ -256,7 +256,9 @@ function RenameDialog({ scope }: { scope: { id: string; name: string; label: str
                 Annuler
               </Button>
             </DialogClose>
-            <Button type="submit">Enregistrer</Button>
+            <Button type="submit" variant="accent">
+              Enregistrer
+            </Button>
           </DialogFooter>
         </Form>
       </DialogContent>

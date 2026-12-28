@@ -89,7 +89,7 @@ export function RenamePlayer({
           <Button type="button" variant="outline" onClick={onClose}>
             Annuler
           </Button>
-          <Button type="button" onClick={submit}>
+          <Button type="button" variant="accent" onClick={submit}>
             Enregistrer
           </Button>
         </DialogFooter>

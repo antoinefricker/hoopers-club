@@ -14,7 +14,12 @@ export function FloatingSaveButton({ saving }: { saving: boolean }): ReactElemen
       data-slot="floating-save"
       className="pointer-events-none sticky bottom-4 z-20 flex justify-end"
     >
-      <Button type="submit" disabled={saving} className="pointer-events-auto shadow-lg">
+      <Button
+        type="submit"
+        variant="accent"
+        disabled={saving}
+        className="pointer-events-auto shadow-lg"
+      >
         {saving ? 'Enregistrement…' : 'Enregistrer'}
       </Button>
     </div>

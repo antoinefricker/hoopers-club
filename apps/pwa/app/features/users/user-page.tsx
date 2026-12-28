@@ -109,7 +109,7 @@ export function UserPage({
             />
           </div>
           {canEditProfile && (
-            <Button type="submit" className="w-fit lg:col-span-12">
+            <Button type="submit" variant="accent" className="w-fit lg:col-span-12">
               Enregistrer
             </Button>
           )}

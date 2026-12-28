@@ -336,7 +336,7 @@ function PlayFormBody({
         </section>
 
         <div>
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" variant="accent" disabled={saving}>
             {saving ? 'Enregistrement…' : 'Enregistrer'}
           </Button>
         </div>

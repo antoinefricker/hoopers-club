@@ -97,6 +97,7 @@ export function NameForm({
       )}
       <Button
         type="submit"
+        variant="accent"
         disabled={pending}
         className="order-last w-fit lg:order-none lg:col-span-12"
       >

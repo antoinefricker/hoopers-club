@@ -81,6 +81,9 @@ The source of truth for the stack, architecture, access model and module specifi
   - Use the shared `SearchInput` component (`apps/pwa/app/components/search-input.tsx`). It sends its form by itself once the typing stops: after 500ms from 3 letters, after 1000ms before that. Enter still sends it at once.
 - Date fields:
   - A date or date-time field (`type="date"`, `datetime-local`, `time`) is 180px wide, on every screen. The shared `Input` (`apps/pwa/app/components/ui/input.tsx`) sets it from its `type`, so use `Input` and do not set another width on the field.
+- Save buttons:
+  - Every button that saves what the person edited (« Enregistrer », « Enregistrer les rôles », « Enregistrer le mot de passe »…) is in the brand color: `<Button variant="accent">`, which is `bg-brand text-brand-foreground`. Do not leave it in the default variant, and do not write the brand classes by hand.
+  - The button that opens a dialog or a form (« Ajouter… », « Téléverser… ») is the accent variant too, as before; a delete button follows the « Delete confirmation modals » rule. Buttons that do something other than save (« Envoyer la demande », « Changer de mot de passe », a duplicate or resend icon) keep their own variant and place.
 - Edit pages (a form or a detail screen on its own page, reached from a list: `page-form.tsx`, `post-form.tsx`, `user-page.tsx`):
   - The way back to the list is the shared `BackButton` (`apps/pwa/app/components/back-button.tsx`): a large outline icon button with a left chevron, placed before the title, in one row with it. Its `aria-label` and `title` are « Retour à la liste ». Do not write a text link (« ← Tous les … », « Retour à la liste ») for it.
   - The other actions of the screen stay on the right of the same row: the link to the public item (« Voir la page »), then the delete icon button.
