@@ -257,24 +257,36 @@ describe('LayoutEditor', () => {
     expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual(['b']);
   });
 
-  it('offers a minimum role up to the role of the person, and no higher', async () => {
+  it('shows the audience of a block as a compact badge, with no text', () => {
     renderEditor({ layout: layoutOf([text('a')]) });
 
-    const select = within(cards()[0]!).getByLabelText('Visible par');
-    const options = within(select)
-      .getAllByRole('option')
-      .map((option) => option.textContent);
+    const trigger = within(cards()[0]!).getByRole('button', { name: 'Visible par : Public' });
+    // Nothing is written on the badge: the icon says it, the text is for screen readers only.
+    expect(trigger.querySelector('.sr-only')).toBeInTheDocument();
+    expect(trigger.querySelector('svg')).toBeInTheDocument();
+  });
 
-    expect(options).toEqual(['Public', 'Lecteur', 'Membre', 'Éditeur']);
+  it('offers a minimum role up to the role of the person, and no higher', async () => {
+    const user = userEvent.setup();
+    renderEditor({ layout: layoutOf([text('a')]) });
+
+    await user.click(within(cards()[0]!).getByRole('button', { name: /^Visible par/ }));
+
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['Public', 'Lecteur', 'Membre', 'Éditeur']);
   });
 
   it('changes the minimum role of a block', async () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([text('a')]) });
 
-    await user.selectOptions(within(cards()[0]!).getByLabelText('Visible par'), 'member');
+    await user.click(within(cards()[0]!).getByRole('button', { name: /^Visible par/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Membre' }));
 
     expect(submitted(container).blocks[0]).toMatchObject({ id: 'a', minRole: 'member' });
+    expect(
+      within(cards()[0]!).getByRole('button', { name: 'Visible par : Membre' }),
+    ).toBeInTheDocument();
   });
 
   it('edits the text of a block', async () => {
@@ -354,7 +366,7 @@ describe('LayoutEditor', () => {
     expect(
       within(card).queryByRole('button', { name: 'Supprimer le bloc' }),
     ).not.toBeInTheDocument();
-    expect(within(card).queryByLabelText('Visible par')).not.toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: /^Visible par/ })).not.toBeInTheDocument();
     expect(within(card).queryByRole('textbox')).not.toBeInTheDocument();
     expect(within(card).getByRole('button', { name: /Déplacer le bloc/ })).toBeEnabled();
     expect(submitted(container).blocks[1]).toEqual({ id: 'l', locked: true });

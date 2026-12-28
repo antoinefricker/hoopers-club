@@ -370,7 +370,8 @@ test.describe('scopes and ranks', () => {
     await addBlock(page, 'Texte');
     const card = blockCards(page).nth(0);
     await card.getByLabel('Texte', { exact: true }).fill(`Secret ${runId}`);
-    await card.getByLabel('Visible par').selectOption('manager');
+    await card.getByRole('button', { name: /^Visible par/ }).click();
+    await page.getByRole('menuitem', { name: 'Gestionnaire' }).click();
     await savePage(page);
     await expect(toasts(page, 'La page a été créée.', 'success').first()).toBeVisible();
     const editUrl = page.url().replace(/\?.*$/, '');

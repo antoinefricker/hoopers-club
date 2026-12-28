@@ -2,17 +2,15 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Actor, Role } from '@hoopers-club/core/access/types';
 import { Eye, Pencil, Trash2 } from 'lucide-react';
-import { type ReactElement, useId } from 'react';
+import type { ReactElement } from 'react';
 
 import { TreeDragHandle } from '~/components/sortable-tree/tree-row';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
-import { Label } from '~/components/ui/label';
-import { NativeSelect } from '~/components/ui/native-select';
 
-import { audienceLabel } from '../pages/publication';
 import { BlockTypeLabel } from './block-type-label';
 import { blockUi } from './block-ui';
+import { BlockVisibility } from './block-visibility';
 import { type EditorBlock, isLocked } from './editor-state';
 import { SHIFT_TRANSITION, shiftTransition } from './shift-transition';
 
@@ -52,7 +50,6 @@ export function BlockCard({
   onRemove,
   instant = false,
 }: BlockCardProps): ReactElement {
-  const selectId = useId();
   const sortable = useSortable({ id: block.id, transition: instant ? null : SHIFT_TRANSITION });
   const { setNodeRef, transform, transition, isDragging } = sortable;
   const ui = blockUi[block.type];
@@ -79,21 +76,7 @@ export function BlockCard({
         {lockedBlock && <Badge variant="secondary">Bloc réservé</Badge>}
         <div className="ml-auto flex flex-wrap items-center gap-1">
           {!lockedBlock && (
-            <div className="mr-2 flex items-center gap-2">
-              <Label htmlFor={selectId}>Visible par</Label>
-              <NativeSelect
-                id={selectId}
-                size="sm"
-                value={block.minRole}
-                onChange={(event) => onMinRole(event.target.value as Role)}
-              >
-                {roles.map((role) => (
-                  <option key={role} value={role}>
-                    {audienceLabel(role)}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
+            <BlockVisibility value={block.minRole} roles={roles} onChange={onMinRole} />
           )}
           {!lockedBlock && ui && (
             <Button
