@@ -3,6 +3,7 @@ import { cn } from 'cn';
 import { type ReactNode, useMemo } from 'react';
 
 import { type BranchNode, branchTreeData } from './branch-tree-data';
+import { useGoToBranch } from './use-go-to-branch';
 import { usePlaybackContext } from './use-playback-context';
 
 type BranchTreeProps = {
@@ -22,15 +23,13 @@ type BranchTreeProps = {
 // activate on Enter and Space natively, which is what a branch switch needs.
 /** The branches of a play as a tree, the one on screen marked, each one a button that shows it. */
 export function BranchTree({ play, onBranchSelected, actions }: BranchTreeProps) {
-  const { branchId, selectBranch, seek } = usePlaybackContext();
+  const { branchId } = usePlaybackContext();
+  const goToBranch = useGoToBranch(play);
   const data = useMemo(() => branchTreeData(play), [play]);
 
   const select = (id: BranchId) => {
     if (id === branchId) return;
-    selectBranch(id);
-    // The new branch replays the shared opening, so the playhead returns to the start.
-    // Playback state is left alone: someone watching keeps watching.
-    seek(0);
+    goToBranch(id);
     onBranchSelected?.();
   };
 

@@ -46,6 +46,18 @@ describe('PlayView', () => {
     expect(root).not.toHaveAttribute('aria-current');
   });
 
+  it('puts the playhead at the step a variant forks from when it is picked', async () => {
+    render(<PlayView play={hornsPlay} />);
+    const tree = screen.getByRole('navigation', { name: 'Variantes du système' });
+    const [root, variant] = Array.from(tree.querySelectorAll('button'));
+
+    await userEvent.click(variant!);
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '4');
+
+    await userEvent.click(root!);
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '0');
+  });
+
   it('shows no list of variants for a play with a single branch', () => {
     const [root] = hornsPlay.branches;
     render(<PlayView play={{ ...hornsPlay, branches: [root!] }} />);

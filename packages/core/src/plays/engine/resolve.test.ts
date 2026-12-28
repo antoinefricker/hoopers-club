@@ -3,9 +3,26 @@ import { describe, expect, it } from 'vitest';
 import { fixturePlay, P1, P2, ROOT, SWITCH } from './__fixtures__/play';
 import { lutToParam, pointOnCubic } from './curve';
 import { applyEasing } from './easing';
-import { contentEnd, resolveBranch } from './resolve';
+import { branchPathOf, contentEnd, resolveBranch } from './resolve';
 import { stateAt } from './sample';
-import type { Branch, Keyframe, Play, PlayerId, StepId } from './types';
+import type { Branch, BranchId, Keyframe, Play, PlayerId, StepId } from './types';
+
+describe('branchPathOf', () => {
+  it('is the root alone, starting at 0, for the root', () => {
+    expect(branchPathOf(fixturePlay, ROOT)).toEqual([{ id: ROOT, name: 'Base', start: 0 }]);
+  });
+
+  it('lists the ancestors down to the branch, each with the time it departs at', () => {
+    const path = branchPathOf(fixturePlay, SWITCH);
+
+    expect(path.map((entry) => entry.id)).toEqual([ROOT, SWITCH]);
+    expect(path.map((entry) => entry.start)).toEqual([0, 2]);
+  });
+
+  it('throws on an unknown branch', () => {
+    expect(() => branchPathOf(fixturePlay, 'nope' as BranchId)).toThrow('unknown branch');
+  });
+});
 
 describe('resolveBranch', () => {
   it('keeps every root keyframe when resolving the root', () => {

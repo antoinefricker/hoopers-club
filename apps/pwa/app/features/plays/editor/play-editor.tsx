@@ -1,10 +1,11 @@
 import { extentOf } from '@hoopers-club/core/plays/engine/index';
-import { GitBranch } from 'lucide-react';
+import { Split } from 'lucide-react';
 import { type ReactElement, useMemo, useState } from 'react';
 
 import { Button } from '~/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover';
 
+import { BranchBreadcrumb } from '../view/branch-breadcrumb';
 import { FLOOR } from '../view/court';
 import { CourtDisplayControls } from '../view/court-display-controls';
 import { HiddenEntitiesContextProvider } from '../view/hidden-entities-context-provider';
@@ -94,7 +95,21 @@ export function PlayEditor(): ReactElement {
 function Toolbar() {
   return (
     <div className="flex flex-wrap items-center gap-2">
+      <VariantsControls />
+    </div>
+  );
+}
+
+/** The variants button and, beside it, the path from the base to the variant on screen. */
+function VariantsControls() {
+  const { play, mode } = useEditorContext();
+
+  if (play.branches.length <= 1 && mode !== 'edit') return null;
+
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <VariantsButton />
+      <BranchBreadcrumb play={play} />
     </div>
   );
 }
@@ -114,11 +129,11 @@ function VariantsButton() {
     <Popover open={branchesOpen} onOpenChange={setBranchesOpen}>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline">
-          <GitBranch aria-hidden="true" />
+          <Split aria-hidden="true" />
           Variantes
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80">
+      <PopoverContent align="start" className="w-[600px] max-w-[calc(100vw-2rem)]">
         <EditableBranchTree play={play} onBranchSelected={() => setBranchesOpen(false)} />
       </PopoverContent>
     </Popover>
@@ -139,7 +154,7 @@ function TimeRegion() {
           transport's top, so a row inside it would have them running behind the buttons. */}
       {editing && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <VariantsButton />
+          <VariantsControls />
           <div className="flex items-center gap-2">
             <IssuesButton />
             <TimelineZoomControls />

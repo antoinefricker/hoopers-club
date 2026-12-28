@@ -101,10 +101,12 @@ describe('placing a screen', () => {
   it('writes nothing before the fork of a child branch, and gives no feedback', async () => {
     await renderView();
     await userEvent.click(await branchButton('Defence switches'));
+    // Picking a variant puts the playhead at its fork, so step back before it.
+    await userEvent.click(screen.getByRole('button', { name: 'Étape précédente' }));
     const screensOfSwitch = () =>
       readProbe().play.branches.find((b) => b.id === SWITCH)?.screens ?? [];
 
-    // The playhead is at 0 and SWITCH forks at 2. Recorded in limitations.md.
+    // The playhead is back at 0 and SWITCH forks at 2. Recorded in limitations.md.
     await selectOnCourt(P1);
     await userEvent.click(screen.getByRole('button', { name: 'Poser un écran' }));
     await userEvent.click(screen.getByTestId(`edit-token-${P2}`));
