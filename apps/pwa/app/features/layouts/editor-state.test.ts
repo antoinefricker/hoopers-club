@@ -31,6 +31,25 @@ describe('initialEditorState', () => {
 });
 
 describe('editorReducer', () => {
+  it.each([
+    [0, ['n', 'a', 'b', 'c']],
+    [2, ['a', 'b', 'n', 'c']],
+    [3, ['a', 'b', 'c', 'n']],
+    [99, ['a', 'b', 'c', 'n']],
+    [-5, ['n', 'a', 'b', 'c']],
+  ])('adds a block at index %i when one is given', (index, expected) => {
+    const next = editorReducer(stateOf(text('a'), text('b'), text('c')), {
+      type: 'add',
+      id: 'n',
+      blockType: 'markdown',
+      initialData: { markdown: '' },
+      index,
+    });
+
+    expect(ids(next)).toEqual(expected);
+    expect(next.dirty).toBe(true);
+  });
+
   it('adds a block at the end, public by default, and marks the state dirty', () => {
     const next = editorReducer(stateOf(text('a')), {
       type: 'add',

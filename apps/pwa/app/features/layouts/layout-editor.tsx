@@ -16,7 +16,15 @@ import type { Actor } from '@hoopers-club/core/access/types';
 import { MAX_BLOCKS } from '@hoopers-club/core/layouts/constants';
 import { selectableMinRoles } from '@hoopers-club/core/layouts/rules';
 import type { EditableLayout, LayoutSubject } from '@hoopers-club/core/layouts/types';
-import { type ReactElement, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import {
+  Fragment,
+  type ReactElement,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 
 import { AddBlockMenu } from './add-block-menu';
 import { BlockCard, type BlockMode } from './block-card';
@@ -106,6 +114,33 @@ export function LayoutEditor({
     });
   }
 
+  const full = state.blocks.length >= MAX_BLOCKS;
+
+  /** A button that adds a block at this index (from 0): the new block takes this place. */
+  function addMenu(index: number, label: string) {
+    return (
+      <AddBlockMenu
+        types={layout.allowedTypes}
+        full={full}
+        label={label}
+        // The button at the end is always shown, so that the end of the layout is never a dead end.
+        variant={index === state.blocks.length ? 'always' : 'between'}
+        onAdd={(blockType) => {
+          const id = crypto.randomUUID();
+          dispatch({
+            type: 'add',
+            id,
+            blockType,
+            initialData: blockUi[blockType]!.initialData(),
+            index,
+          });
+          // A new block is empty: it opens in its editor, so that it can be filled at once.
+          setMode(id, 'edit');
+        }}
+      />
+    );
+  }
+
   function onDragEnd({ active, over }: DragEndEvent) {
     setKeyboardDrag(false);
     if (!over || active.id === over.id) return;
@@ -128,36 +163,42 @@ export function LayoutEditor({
           items={state.blocks.map((block) => block.id)}
           strategy={verticalListSortingStrategy}
         >
-          <ol className="grid gap-3">
+          <ol className="grid">
+            {state.blocks.length > 0 && <li>{addMenu(0, 'Ajouter un bloc au début')}</li>}
             {state.blocks.map((block, index) => (
-              <BlockCard
-                key={block.id}
-                block={block}
-                index={index}
-                instant={keyboardDrag}
-                actor={actor}
-                roles={roles}
-                mode={editing.has(block.id) ? 'edit' : 'preview'}
-                onModeChange={(mode) => setMode(block.id, mode)}
-                onChange={(data) => dispatch({ type: 'change', id: block.id, data })}
-                onMinRole={(minRole) => dispatch({ type: 'setMinRole', id: block.id, minRole })}
-                onRemove={() => dispatch({ type: 'remove', id: block.id })}
-              />
+              <Fragment key={block.id}>
+                <BlockCard
+                  block={block}
+                  index={index}
+                  instant={keyboardDrag}
+                  actor={actor}
+                  roles={roles}
+                  mode={editing.has(block.id) ? 'edit' : 'preview'}
+                  onModeChange={(mode) => setMode(block.id, mode)}
+                  onChange={(data) => dispatch({ type: 'change', id: block.id, data })}
+                  onMinRole={(minRole) => dispatch({ type: 'setMinRole', id: block.id, minRole })}
+                  onRemove={() => dispatch({ type: 'remove', id: block.id })}
+                />
+                <li>
+                  {addMenu(
+                    index + 1,
+                    index === state.blocks.length - 1
+                      ? 'Ajouter un bloc à la fin'
+                      : `Ajouter un bloc entre le bloc ${index + 1} et le bloc ${index + 2}`,
+                  )}
+                </li>
+              </Fragment>
             ))}
           </ol>
         </SortableContext>
       </DndContext>
 
-      <AddBlockMenu
-        types={layout.allowedTypes}
-        full={state.blocks.length >= MAX_BLOCKS}
-        onAdd={(blockType) => {
-          const id = crypto.randomUUID();
-          dispatch({ type: 'add', id, blockType, initialData: blockUi[blockType]!.initialData() });
-          // A new block is empty: it opens in its editor, so that it can be filled at once.
-          setMode(id, 'edit');
-        }}
-      />
+      {state.blocks.length === 0 && addMenu(0, 'Ajouter un bloc')}
+      {full && (
+        <p className="text-center text-sm text-muted-foreground">
+          Une mise en page ne peut pas contenir plus de 50 blocs.
+        </p>
+      )}
     </div>
   );
 }

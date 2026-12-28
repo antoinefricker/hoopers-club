@@ -121,6 +121,8 @@ A markdown block is untrusted. `MarkdownView` drops raw HTML (`skipHtml`), sanit
 
 Each block card has two modes, switched by the pencil / eye button of its header. Every block opens in **preview**, which shows the block as a visitor sees it (`blockUi[type].Preview`); a block just added opens in **edit**, which shows its editor. The mode lives in `LayoutEditor` (a set of block ids in edit mode); it is not part of the editor state, is never saved and does not mark the form as changed, so switching it never changes the posted `layout` field. A new version of the layout from the host puts every block back in preview. A locked block has neither mode.
 
+Blocks are added with round « + » buttons (`AddBlockMenu`) that open a list of the allowed block types: one before the first block, one between each pair of blocks and one after the last. The ones between blocks show only while the pointer is over the thin strip between the blocks (or the keyboard focus is in it, and always on a touch screen); the one at the end is always shown, and an empty layout shows only that one. A block takes the place of the button that added it (`add` takes an `index`), and opens in its editor.
+
 The audience of a block ("Visible par") is an icon button (`BlockVisibility`) showing the icon of its minimum role, which opens a menu of the roles the person may choose.
 
 ## Embedding in a page or a post

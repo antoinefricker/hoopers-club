@@ -182,7 +182,7 @@ describe('LayoutEditor', () => {
       reloaded: layoutOf([text('a')], { version: 4 }),
     });
 
-    await user.click(screen.getByRole('button', { name: 'Ajouter un bloc' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter un bloc à la fin' }));
     await user.click(screen.getByRole('button', { name: 'Texte' }));
     expect(within(cards()[1]!).getByRole('textbox', { name: 'Texte' })).toBeInTheDocument();
     expect(within(cards()[0]!).queryByRole('textbox', { name: 'Texte' })).not.toBeInTheDocument();
@@ -195,8 +195,71 @@ describe('LayoutEditor', () => {
     const blocks = Array.from({ length: MAX_BLOCKS }, (_, index) => text(`b${index}`));
     renderEditor({ layout: layoutOf(blocks) });
 
-    expect(screen.getByRole('button', { name: 'Ajouter un bloc' })).toBeDisabled();
+    for (const button of screen.getAllByRole('button', { name: /^Ajouter un bloc/ })) {
+      expect(button).toBeDisabled();
+    }
     expect(screen.getByText(/pas contenir plus de 50 blocs/)).toBeInTheDocument();
+  });
+
+  it('offers an add button at the start, between each pair of blocks and at the end', () => {
+    renderEditor({ layout: layoutOf([text('a'), text('b'), text('c')]) });
+
+    expect(
+      screen.getAllByRole('button', { name: /^Ajouter un bloc/ }).map((b) => b.ariaLabel),
+    ).toEqual([
+      'Ajouter un bloc au début',
+      'Ajouter un bloc entre le bloc 1 et le bloc 2',
+      'Ajouter un bloc entre le bloc 2 et le bloc 3',
+      'Ajouter un bloc à la fin',
+    ]);
+  });
+
+  it('keeps one always-visible add button when the layout is empty', () => {
+    renderEditor({ layout: layoutOf([]) });
+
+    const buttons = screen.getAllByRole('button', { name: /^Ajouter un bloc/ });
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).not.toHaveClass('opacity-0');
+  });
+
+  it.each([
+    ['Ajouter un bloc au début', ['n', 'a', 'b', 'c']],
+    ['Ajouter un bloc entre le bloc 1 et le bloc 2', ['a', 'n', 'b', 'c']],
+    ['Ajouter un bloc entre le bloc 2 et le bloc 3', ['a', 'b', 'n', 'c']],
+    ['Ajouter un bloc à la fin', ['a', 'b', 'c', 'n']],
+  ])('inserts the block where the button « %s » is', async (label, order) => {
+    const user = userEvent.setup();
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue(
+      'n' as `${string}-${string}-${string}-${string}-${string}`,
+    );
+    const { container } = renderEditor({ layout: layoutOf([text('a'), text('b'), text('c')]) });
+
+    await user.click(screen.getByRole('button', { name: label }));
+    await user.click(screen.getByRole('button', { name: 'Séparateur' }));
+
+    expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual(order);
+    vi.restoreAllMocks();
+  });
+
+  it('hides the buttons between blocks until the strip is hovered or focused', () => {
+    renderEditor({ layout: layoutOf([text('a'), text('b')]) });
+
+    const button = screen.getByRole('button', {
+      name: 'Ajouter un bloc entre le bloc 1 et le bloc 2',
+    });
+    expect(button).toHaveClass(
+      'opacity-0',
+      'group-hover:opacity-100',
+      'group-focus-within:opacity-100',
+    );
+  });
+
+  it('always shows the button at the end of the layout', () => {
+    renderEditor({ layout: layoutOf([text('a'), text('b')]) });
+
+    expect(screen.getByRole('button', { name: 'Ajouter un bloc à la fin' })).not.toHaveClass(
+      'opacity-0',
+    );
   });
 
   it('reorders with the keyboard, from the handle of a block', async () => {
