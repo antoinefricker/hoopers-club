@@ -1,5 +1,5 @@
 /**
- * Recaptures figures 1 to 3 of the plays glossary (`documentation/plays-glossary.md`) from the
+ * Recaptures figures 1 to 4 of the plays glossary (`documentation/plays-glossary.md`) from the
  * running app, and draws the numbered marks on them.
  *
  * Run it with `make plays-figures`, with the app running (`make dev`) and the demo content
@@ -12,7 +12,7 @@
  * or renames one of them makes this script fail loudly instead of leaving a figure silently out
  * of date. The numbers are the ones of the glossary.
  *
- * Figure 4 (the variant list) is not captured here.
+ * Figure 4 shows the variant list open, with the breadcrumb of the second variant on screen.
  */
 import { fileURLToPath } from 'node:url';
 
@@ -93,7 +93,8 @@ async function main() {
     await backToStart(page);
     await captureTimeline(page);
     await captureOverview(page);
-    console.log(`Figures 1 to 3 written to ${OUT_DIR}`);
+    await captureVariants(page);
+    console.log(`Figures 1 to 4 written to ${OUT_DIR}`);
   } finally {
     await browser.close();
   }
@@ -429,6 +430,71 @@ async function captureOverview(page: Page) {
     y: heading.y - 34,
     width: sand.x + sand.width - heading.x + 60,
     height: sand.y + sand.height - heading.y + 80,
+  });
+}
+
+/**
+ * Figure 4: the variant list, open under its button, and the breadcrumb beside it. The second
+ * variant is picked first so that the breadcrumb has two names, then the list is opened again.
+ */
+async function captureVariants(page: Page) {
+  const trigger = page.getByRole('button', { name: 'Variantes', exact: true });
+  await trigger.click();
+  const tree = page.getByRole('navigation', { name: 'Variantes du système' });
+  await tree.waitFor();
+  const variantName = (await tree.locator('li li > div > button').first().innerText()).trim();
+  await tree.getByRole('button', { name: variantName, exact: true }).click();
+  await tree.waitFor({ state: 'hidden' });
+  await trigger.click();
+  await tree.waitFor();
+  await page.waitForTimeout(400);
+
+  const marks: Mark[] = [];
+  const popover = await box(page, '[data-slot="popover-content"]');
+  const rows = tree.locator('li > div');
+  const baseRow = await boxOf(rows.nth(0), 'the base row');
+  const variantRow = await boxOf(rows.nth(1), 'the variant row');
+  const fork = await button(page, `Bifurquer à partir de ${variantName}`);
+  const remove = await button(page, `Supprimer ${variantName}`);
+  const crumbs = await boxOf(
+    page.getByRole('navigation', { name: 'Variante affichée' }),
+    'the breadcrumb',
+  );
+  const trigger2 = await boxOf(trigger, 'the variants button');
+
+  marks.push({ n: 5, rect: trigger2, pad: 4, circle: [trigger2.x - 4, trigger2.y + 4] });
+  marks.push({ n: 42, rect: crumbs, pad: 4, circle: [crumbs.x + crumbs.width + 4, crumbs.y - 4] });
+  marks.push({ n: 35, rect: popover, pad: 0 });
+  marks.push({
+    n: 36,
+    rect: baseRow,
+    pad: 2,
+    noBox: true,
+    circle: [baseRow.x - 9, baseRow.y + baseRow.height / 2],
+  });
+  marks.push({
+    n: 37,
+    rect: variantRow,
+    pad: 2,
+    noBox: true,
+    circle: [variantRow.x - 9, variantRow.y + variantRow.height / 2],
+  });
+  marks.push({ n: 38, rect: fork, pad: 3, circle: [fork.x - 18, fork.y + fork.height / 2] });
+  marks.push({
+    n: 39,
+    rect: remove,
+    pad: 3,
+    circle: [remove.x + remove.width / 2, remove.y + remove.height + 12],
+  });
+
+  await annotate(page, marks);
+  const x = Math.max(0, trigger2.x - 40);
+  const y = Math.max(0, trigger2.y - 30);
+  await screenshot(page, 'figure-4-variants.png', {
+    x,
+    y,
+    width: popover.x + popover.width + 40 - x,
+    height: popover.y + popover.height + 40 - y,
   });
 }
 

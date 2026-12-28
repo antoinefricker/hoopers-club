@@ -75,7 +75,7 @@ _Figure 3. The court, with the playhead on the first step so that the caption sh
 
 ![Figure 4: the variant list](assets/plays-editor/figure-4-variants.png)
 
-_Figure 4. The variant list, opened from the Variants button (5)._
+_Figure 4. The variant list, opened from the Variants button (5), with the breadcrumb (42) beside it._
 
 | #   | Term                                         | Code               | What it is                                                                                     |
 | --- | -------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------- |
