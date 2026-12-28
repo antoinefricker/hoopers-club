@@ -58,10 +58,10 @@ Read `documentation/backlog.md` before starting. No open item concerns the admin
 
 ### 2. Peek behaviour (`apps/pwa/app/components/ui/sidebar.tsx`)
 
-- [ ] `SidebarProvider`: `peek` state and `setPeek`, exposed by `useSidebar()`; forced to `false` when the sidebar is expanded or on mobile.
-- [ ] `Sidebar` (desktop branch): pointer and focus handlers as decided, with the two delays in constants and cleared on unmount; `Escape` closes; touch pointers ignored.
-- [ ] Styles: while peeking, `data-collapsible` is cleared on the group so the expanded styles apply, the gap keys on `data-state`, the container gets the shadow and `z-index`.
-- [ ] Tests (fake timers): hover opens after 150ms and not before; leaving closes after 250ms; re-entering before that keeps it open; focus opens at once and blur outside closes; `Escape` closes; a touch pointer does not open; the peek is never on when expanded; toggling while peeking collapses or expands without a stuck peek.
+- [x] `SidebarProvider`: `peek` state and `setPeek`, exposed by `useSidebar()`; forced to `false` when the sidebar is expanded or on mobile.
+- [x] `Sidebar` (desktop branch): pointer and focus handlers as decided, with the two delays in constants and cleared on unmount; `Escape` closes; touch pointers ignored.
+- [x] Styles: while peeking, `data-collapsible` is cleared on the group so the expanded styles apply, the gap keys on `data-state`, the container gets the shadow and `z-index`.
+- [x] Tests (fake timers): hover opens after 150ms and not before; leaving closes after 250ms; re-entering before that keeps it open; focus opens at once and blur outside closes; `Escape` closes; a touch pointer does not open; the peek is never on when expanded; toggling while peeking collapses or expands without a stuck peek.
 
 ### 3. Collapsed layout (`apps/pwa/app/features/admin/admin-layout.tsx`)
 

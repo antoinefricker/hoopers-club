@@ -25,6 +25,10 @@ const SIDEBAR_WIDTH = '296px'; // 256px (16rem) + 40px
 const SIDEBAR_WIDTH_MOBILE = '18rem';
 const SIDEBAR_WIDTH_ICON = '3rem';
 const SIDEBAR_KEYBOARD_SHORTCUT = 'b';
+/** The rail half-opens once the pointer has rested on it, so that crossing it opens nothing. */
+const PEEK_OPEN_DELAY_MS = 150;
+/** ... and folds back a little after the pointer left, so that leaving by a pixel does not drop it. */
+const PEEK_CLOSE_DELAY_MS = 250;
 
 type SidebarContextProps = {
   state: 'expanded' | 'collapsed';
@@ -34,6 +38,9 @@ type SidebarContextProps = {
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
+  /** A collapsed sidebar is half-open over the content (desktop only, never while expanded). */
+  peek: boolean;
+  setPeek: (peek: boolean) => void;
 };
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
@@ -66,10 +73,13 @@ function SidebarProvider({
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
   const [_open, _setOpen] = React.useState(defaultOpen);
+  const [peekState, setPeekState] = React.useState(false);
   const open = openProp ?? _open;
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === 'function' ? value(open) : value;
+      // A toggle is a deliberate choice: it never leaves a half-open state behind.
+      setPeekState(false);
       if (setOpenProp) {
         setOpenProp(openState);
       } else {
@@ -103,6 +113,7 @@ function SidebarProvider({
   // We add a state so that we can do data-state="expanded" or "collapsed".
   // This makes it easier to style the sidebar with Tailwind classes.
   const state = open ? 'expanded' : 'collapsed';
+  const peek = peekState && !open && !isMobile;
 
   const contextValue = React.useMemo<SidebarContextProps>(
     () => ({
@@ -113,8 +124,10 @@ function SidebarProvider({
       openMobile,
       setOpenMobile,
       toggleSidebar,
+      peek,
+      setPeek: setPeekState,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar, peek],
   );
 
   return (
@@ -140,6 +153,48 @@ function SidebarProvider({
   );
 }
 
+/**
+ * Pointer and focus handlers that half-open a collapsed sidebar. A touch pointer is ignored (a tap
+ * would open and close at once): on touch the toggle button is the way to expand.
+ */
+function usePeekHandlers(enabled: boolean, setPeek: (peek: boolean) => void) {
+  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const clear = React.useCallback(() => clearTimeout(timer.current), []);
+  const schedule = React.useCallback(
+    (peek: boolean, delay: number) => {
+      clear();
+      timer.current = setTimeout(() => setPeek(peek), delay);
+    },
+    [clear, setPeek],
+  );
+  const now = React.useCallback(
+    (peek: boolean) => {
+      clear();
+      setPeek(peek);
+    },
+    [clear, setPeek],
+  );
+  React.useEffect(() => clear, [clear]);
+
+  return {
+    onPointerEnter: (event: React.PointerEvent) => {
+      if (enabled && event.pointerType !== 'touch') schedule(true, PEEK_OPEN_DELAY_MS);
+    },
+    onPointerLeave: (event: React.PointerEvent) => {
+      if (enabled && event.pointerType !== 'touch') schedule(false, PEEK_CLOSE_DELAY_MS);
+    },
+    onFocus: () => {
+      if (enabled) now(true);
+    },
+    onBlur: (event: React.FocusEvent) => {
+      if (enabled && !event.currentTarget.contains(event.relatedTarget)) now(false);
+    },
+    onKeyDown: (event: React.KeyboardEvent) => {
+      if (enabled && event.key === 'Escape') now(false);
+    },
+  };
+}
+
 function Sidebar({
   side = 'left',
   variant = 'sidebar',
@@ -147,13 +202,19 @@ function Sidebar({
   className,
   children,
   dir,
+  onPointerEnter,
+  onPointerLeave,
+  onFocus,
+  onBlur,
+  onKeyDown,
   ...props
 }: React.ComponentProps<'div'> & {
   side?: 'left' | 'right';
   variant?: 'sidebar' | 'floating' | 'inset';
   collapsible?: 'offcanvas' | 'icon' | 'none';
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile, peek, setPeek } = useSidebar();
+  const peekHandlers = usePeekHandlers(collapsible === 'icon' && !isMobile, setPeek);
 
   if (collapsible === 'none') {
     return (
@@ -169,6 +230,8 @@ function Sidebar({
       </div>
     );
   }
+
+  const peeking = peek && collapsible === 'icon';
 
   if (isMobile) {
     return (
@@ -200,7 +263,9 @@ function Sidebar({
     <div
       className="group peer hidden text-sidebar-foreground md:block"
       data-state={state}
-      data-collapsible={state === 'collapsed' ? collapsible : ''}
+      // While half-open, the expanded styles apply; `data-state` still says collapsed.
+      data-collapsible={state === 'collapsed' && !peeking ? collapsible : ''}
+      data-peek={peeking}
       data-variant={variant}
       data-side={side}
       data-slot="sidebar"
@@ -209,26 +274,52 @@ function Sidebar({
       <div
         data-slot="sidebar-gap"
         className={cn(
-          'relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear',
+          'relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear motion-reduce:transition-none',
           'group-data-[collapsible=offcanvas]:w-0',
           'group-data-[side=right]:rotate-180',
-          variant === 'floating' || variant === 'inset'
-            ? 'group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]'
-            : 'group-data-[collapsible=icon]:w-(--sidebar-width-icon)',
+          // Keyed on the state, not on `data-collapsible`: the half-open rail clears the latter but
+          // must not push the content aside.
+          collapsible === 'icon' &&
+            (variant === 'floating' || variant === 'inset'
+              ? 'group-data-[state=collapsed]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]'
+              : 'group-data-[state=collapsed]:w-(--sidebar-width-icon)'),
         )}
       />
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- hover and focus only reveal the labels; every item stays reachable by keyboard */}
       <div
         data-slot="sidebar-container"
         data-side={side}
         className={cn(
-          'fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex',
+          'fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear motion-reduce:transition-none data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex',
           // Adjust the padding for floating and inset variants.
           variant === 'floating' || variant === 'inset'
             ? 'p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]'
             : 'group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l',
+          // Half-open: a layer over the content.
+          'group-data-[peek=true]:z-20 group-data-[peek=true]:shadow-xl',
           className,
         )}
         {...props}
+        onPointerEnter={(event) => {
+          onPointerEnter?.(event);
+          peekHandlers.onPointerEnter(event);
+        }}
+        onPointerLeave={(event) => {
+          onPointerLeave?.(event);
+          peekHandlers.onPointerLeave(event);
+        }}
+        onFocus={(event) => {
+          onFocus?.(event);
+          peekHandlers.onFocus();
+        }}
+        onBlur={(event) => {
+          onBlur?.(event);
+          peekHandlers.onBlur(event);
+        }}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          peekHandlers.onKeyDown(event);
+        }}
       >
         <div
           data-sidebar="sidebar"
