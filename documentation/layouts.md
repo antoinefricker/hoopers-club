@@ -115,7 +115,13 @@ Then the blocks are written (positions follow the array), the image links are re
 
 ## Markdown
 
-A markdown block is untrusted. `MarkdownView` drops raw HTML (`skipHtml`), sanitizes the output (`rehype-sanitize`), removes unsafe addresses such as `javascript:` links, gives links `rel="noopener noreferrer"` and renders no `img`: a remote image would be a tracking pixel for every visitor. Editors use the gallery, which goes through the library and its access rules. The editor is a text field with an "Aperçu" tab; it stores plain markdown.
+A markdown block is untrusted. `MarkdownView` drops raw HTML (`skipHtml`), sanitizes the output (`rehype-sanitize`), removes unsafe addresses such as `javascript:` links, gives links `rel="noopener noreferrer"` and renders no `img`: a remote image would be a tracking pixel for every visitor. Editors use the gallery, which goes through the library and its access rules. The editor is a text field that stores plain markdown; its preview is the preview mode of the block card (see "Preview and edit modes").
+
+## Preview and edit modes
+
+Each block card has two modes, switched by the pencil / eye button of its header. Every block opens in **preview**, which shows the block as a visitor sees it (`blockUi[type].Preview`); a block just added opens in **edit**, which shows its editor. The mode lives in `LayoutEditor` (a set of block ids in edit mode); it is not part of the editor state, is never saved and does not mark the form as changed, so switching it never changes the posted `layout` field. A new version of the layout from the host puts every block back in preview. A locked block has neither mode.
+
+The audience of a block ("Visible par") is the compact `RoleBadge` of its minimum role, which opens a menu of the roles the person may choose (`BlockVisibility`).
 
 ## Embedding in a page or a post
 
@@ -159,10 +165,10 @@ await updatePage(db, actor, params.id, input, layout); // createPage(db, actor, 
 
 1. **Core definition.** Write a `BlockDefinition` (data schema, `initialData`, `imageIds`, an optional `resolve`) and register it at startup with `blockRegistry.register(...)`.
 2. **Enable it.** A migration inserts a row in `layout_block_types` for each content type that may use it, with the scope and the role needed to add it if any. An admin can then change the rules in `/admin/types-de-blocs`.
-3. **Web.** Add an entry to `blockUi` in `block-ui.ts`: `label`, `initialData()`, a `View` and an `Editor` (`BlockEditorProps` is `{ data, onChange, blockMinRole, actor, disabled? }`).
+3. **Web.** Add an entry to `blockUi` in `block-ui.ts`: `label`, an `icon` (a `lucide-react` icon, shown by `BlockTypeLabel` in the card header, the add menu and the block types screen), `initialData()`, a `View`, a `Preview` and an `Editor` (`BlockEditorProps` is `{ data, onChange, blockMinRole, actor, disabled? }`). `Preview` renders the block from the data the editor holds: reuse `View` when the stored data is what the view needs (text, separator), otherwise build the view's data from the ids (gallery) or read it from the server (play, through `/admin/systemes/apercu/:id`, which applies the access rules of the public block). Show a `PreviewEmpty` when `View` would render nothing.
 4. **Parity.** `layout-view.test.tsx` fails when `blockUi` and the registry list different types, labels or initial data.
 5. **Story.** Add a view story and an edit story next to the component (`make storybook`).
 
 ## Storybook
 
-`make storybook` shows every block in its view and edit states, `LayoutView`, and `LayoutEditor` with a locked block and with a conflict. See the README.
+`make storybook` shows every block in its view and edit states, the block type icons, the audience badge, `LayoutView`, and `LayoutEditor` with a locked block and with a conflict. See the README.

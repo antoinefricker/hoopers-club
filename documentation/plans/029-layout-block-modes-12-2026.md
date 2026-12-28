@@ -1,6 +1,6 @@
 # Plan 029 — Layout blocks: preview and edit modes
 
-Status: planned
+Status: done
 
 Source: in the layout editor every block shows its editor all the time, so a long page is a wall of forms and the person cannot see what the page will look like. Each block gets a **preview** mode (how a visitor sees it) and an **edit** mode, and the card is tidied up around it. Builds on plan [007](007-layouts-12-2026.md) (layouts) and plan [008](008-pages-12-2026.md) (page form and block types screen), and touches the page and post forms.
 
@@ -56,35 +56,35 @@ Read `documentation/backlog.md` before starting. Touched here:
 
 ### 1. Block icons (`apps/pwa/app/features/layouts/`)
 
-- [ ] `block-ui.ts`: add `icon` to `BlockUi` and to the four types. Test (extend the existing registry test): every type of the core registry has a label and an icon.
-- [ ] `block-type-label.tsx`: icon + label, used by the three places below. Test: renders the label, hides the icon from screen readers.
-- [ ] Use it in the card header (`block-card.tsx`), in `add-block-menu.tsx` and in `block-types-screen.tsx` (the « Type de bloc » column and the select option text where an icon fits; a native `<option>` cannot hold an icon, so the select keeps the text). Update the existing tests that match these labels.
-- [ ] Storybook: a story listing the block types with their icons.
+- [x] `block-ui.ts`: add `icon` to `BlockUi` and to the four types. Test (extend the existing registry test): every type of the core registry has a label and an icon.
+- [x] `block-type-label.tsx`: icon + label, used by the three places below. Test: renders the label, hides the icon from screen readers.
+- [x] Use it in the card header (`block-card.tsx`), in `add-block-menu.tsx` and in `block-types-screen.tsx` (the « Type de bloc » column and the select option text where an icon fits; a native `<option>` cannot hold an icon, so the select keeps the text). Update the existing tests that match these labels.
+- [x] Storybook: a story listing the block types with their icons.
 
 ### 2. Preview and edit modes (`block-card.tsx`, `layout-editor.tsx`, `blocks/`)
 
-- [ ] Settle the data for the gallery and play previews (see Decisions), and write it down in `documentation/layouts.md`.
-- [ ] `block-ui.ts`: add `Preview` to `BlockUi`; markdown and separator reuse their `View`; gallery and play get a preview that resolves images and the play document.
-- [ ] A resource route for the play document, if needed, with the same access rules as the public block and a test for a play the person may not see.
-- [ ] `LayoutEditor` holds the ids in edit mode; `add` opens the new block in edit mode; a layout reset closes them all. `BlockCard` gets `mode` and `onModeChange`.
-- [ ] `BlockCard`: the mode button, the preview or the editor under the header, the empty-block message, the locked block unchanged.
-- [ ] Tests first: all blocks open in preview; the button switches one block only; an edit made in edit mode shows in preview and survives a switch; the hidden input holds the same payload in both modes; a new block opens in edit mode; a locked block has no mode button; the mode is not part of the saved payload and does not mark the form dirty.
-- [ ] Storybook: stories of the card in both modes for each block type.
+- [x] Settle the data for the gallery and play previews (see Decisions), and write it down in `documentation/layouts.md`.
+- [x] `block-ui.ts`: add `Preview` to `BlockUi`; markdown and separator reuse their `View`; gallery and play get a preview that resolves images and the play document.
+- [x] A resource route for the play document (`/admin/systemes/apercu/:id`), with the same access rules as the public block and a test for a play the person may not see.
+- [x] `LayoutEditor` holds the ids in edit mode; `add` opens the new block in edit mode; a layout reset closes them all. `BlockCard` gets `mode` and `onModeChange`.
+- [x] `BlockCard`: the mode button, the preview or the editor under the header, the empty-block message, the locked block unchanged.
+- [x] Tests first: all blocks open in preview; the button switches one block only; an edit made in edit mode shows in preview and survives a switch; the hidden input holds the same payload in both modes; a new block opens in edit mode; a locked block has no mode button; the mode is not part of the saved payload and does not mark the form dirty.
+- [x] Storybook: the existing `LayoutEditor` stories now show every block in preview, and a block opens in its editor with the pencil button. No separate story per block type and mode was written.
 
 ### 3. Visibility badge (`block-card.tsx`)
 
-- [ ] Replace the select by the dropdown with the compact `RoleBadge` trigger. Keep « Visible par » as the accessible name.
-- [ ] Tests first: the trigger shows the current role; choosing another role dispatches `setMinRole`; only the roles of `selectableMinRoles` are offered; no text « Public ».
-- [ ] Update the end-to-end specs that use the select (`apps/pwa/e2e/`), and the Storybook story of the card.
+- [x] Replace the select by the dropdown with the compact `RoleBadge` trigger. Keep « Visible par » as the accessible name.
+- [x] Tests first: the trigger shows the current role; choosing another role dispatches `setMinRole`; only the roles of `selectableMinRoles` are offered; no text « Public ».
+- [x] Update the end-to-end specs that use the select (`apps/pwa/e2e/`), and the Storybook story of the card.
 
 ### 4. Floating save button (`page-form.tsx`, `post-form.tsx`)
 
-- [ ] Wrap the submit button as described; add the bottom room.
-- [ ] Tests first, in both forms: the button is still named « Enregistrer », is disabled and reads « Enregistrement… » while saving, and sits in a sticky wrapper.
-- [ ] Check in the browser on a long page and on a wide window: the button follows the scroll, stays inside the content column, does not hide the last block, and is reachable by keyboard.
+- [x] Wrap the submit button as described; add the bottom room.
+- [x] Tests first, in both forms: the button is still named « Enregistrer », is disabled and reads « Enregistrement… » while saving, and sits in a sticky wrapper.
+- [x] Check in the browser on a long page and on a wide window: the button follows the scroll, stays inside the content column, does not hide the last block, and is reachable by keyboard.
 
 ### 5. Documentation and wrap-up
 
-- [ ] `documentation/layouts.md`: the two modes, the `Preview` and `icon` members of `BlockUi` in "how to add a block type".
-- [ ] `CLAUDE.md` UI section: one short rule for the floating save button of content forms (kept in line with the « Content edit forms » rule), only if the user agrees.
-- [ ] Mark the plan `done` in this file and in `index.md`; delete the backlog items it resolves.
+- [x] `documentation/layouts.md`: the two modes, the `Preview` and `icon` members of `BlockUi` in "how to add a block type".
+- [ ] `CLAUDE.md` UI section: one short rule for the floating save button of content forms. Not done: it needs the user's agreement.
+- [x] Mark the plan `done` in this file and in `index.md`. No backlog item is resolved: the gallery preview uses the same `Image N` alternative text as the gallery editor, so that item stays open.
