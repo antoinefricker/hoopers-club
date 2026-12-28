@@ -77,13 +77,14 @@ _Figure 3. The court, with the playhead on the first step so that the caption sh
 
 _Figure 4. The variant list, opened from the Variants button (5)._
 
-| #   | Term                             | Code           | What it is                                                                                     |
-| --- | -------------------------------- | -------------- | ---------------------------------------------------------------------------------------------- |
-| 35  | [Variant list](#35-variant-list) | `BranchTree`   | The panel that shows the tree of variants and switches the one the court shows.                |
-| 36  | [Base](#36-base)                 | root `Branch`  | The main play, from which every variant starts. It cannot be deleted.                          |
-| 37  | [Variant](#37-variant)           | child `Branch` | An alternative that follows the base up to a step, then goes another way. It has its own name. |
-| 38  | [Fork](#38-fork)                 | `forkBranch`   | Creates a variant from the step being watched.                                                 |
-| 39  | [Delete](#39-delete)             | `removeBranch` | Deletes a variant, after a confirmation.                                                       |
+| #   | Term                                         | Code               | What it is                                                                                     |
+| --- | -------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------- |
+| 35  | [Variant list](#35-variant-list)             | `BranchTree`       | The panel that shows the tree of variants and switches the one the court shows.                |
+| 36  | [Base](#36-base)                             | root `Branch`      | The main play, from which every variant starts. It cannot be deleted.                          |
+| 37  | [Variant](#37-variant)                       | child `Branch`     | An alternative that follows the base up to a step, then goes another way. It has its own name. |
+| 38  | [Fork](#38-fork)                             | `forkBranch`       | Creates a variant from the step being watched.                                                 |
+| 39  | [Delete](#39-delete)                         | `removeBranch`     | Deletes a variant, after a confirmation.                                                       |
+| 42  | [Variant breadcrumb](#42-variant-breadcrumb) | `BranchBreadcrumb` | The path from the base to the variant on screen, beside the Variants button.                   |
 
 ## Entries
 
@@ -250,6 +251,10 @@ An icon button (the `Split` icon of lucide) on every line of the list: on the ba
 ### 39. Delete
 
 An icon button (the trash) on every line, after a confirmation. Deleting a variant also deletes the variants forked from it. On the base it stays visible but disabled, and a tooltip says it cannot be deleted.
+
+### 42. Variant breadcrumb
+
+The path from the base to the variant on the court, on the row of the Variants button (5): "Base › Variant › Sub-variant". Clicking a name moves the playhead to where that variant departs from its parent (the time of its fork step, 0 for the base) on the timeline of the variant on screen. It does not switch variant: that is the variant list's job (35).
 
 ## Words that are easy to confuse
 
