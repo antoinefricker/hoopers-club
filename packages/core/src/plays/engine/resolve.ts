@@ -269,6 +269,24 @@ function prepareSpans(
   return spans;
 }
 
+/** A branch on the way from the root to another one, and the time it starts at. */
+export type BranchPathEntry = { id: BranchId; name: string; start: number };
+
+/**
+ * The branches from the root down to `branchId`, the branch itself last. `start` is where each one
+ * departs from its parent on the timeline of `branchId`: 0 for the root, the fork step's time for
+ * the others.
+ */
+export function branchPathOf(play: Play, branchId: BranchId): BranchPathEntry[] {
+  const chain = chainOf(play, branchId);
+
+  return chain.map((branch, index) => ({
+    id: branch.id,
+    name: branch.name,
+    start: forkTimeOf(chain, index),
+  }));
+}
+
 export function resolveBranch(play: Play, branchId: BranchId): ResolvedTimeline {
   const chain = chainOf(play, branchId);
   // Every ball of the play has an entry, so a ball with no keyframe yet still samples.
