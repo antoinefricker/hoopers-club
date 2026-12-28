@@ -65,9 +65,9 @@ Read `documentation/backlog.md` before starting. No open item concerns the admin
 
 ### 3. Collapsed layout (`apps/pwa/app/features/admin/admin-layout.tsx`)
 
-- [ ] `AdminLayout`: `collapsible="icon"`, `defaultOpen` prop, the toggle button in the header and the short mark for the title.
-- [ ] The section titles and the user name: rule only in the rail, text while peeking (adapt `SECTION_TITLE_CLASS`).
-- [ ] Tests first in `admin-layout.test.tsx`: the toggle collapses and expands and flips its label and `aria-expanded`; a collapsed menu keeps every link reachable by its accessible name; hovering the collapsed menu shows the labels and leaving hides them; the active item stays marked while collapsed; `defaultOpen={false}` renders collapsed on the first render; the toggle is the only new button (the mobile trigger keeps its own label).
+- [x] `AdminLayout`: `collapsible="icon"`, `defaultOpen` prop, the toggle button in the header and the short mark for the title.
+- [x] The section titles and the user name: rule only in the rail, text while peeking (adapt `SECTION_TITLE_CLASS`).
+- [x] Tests first in `admin-layout.test.tsx`: the toggle collapses and expands and flips its label and `aria-expanded`; a collapsed menu keeps every link reachable by its accessible name; hovering the collapsed menu shows the labels and leaving hides them; the active item stays marked while collapsed; `defaultOpen={false}` renders collapsed on the first render; the toggle is the only new button (the mobile trigger keeps its own label).
 
 ### 4. End-to-end
 

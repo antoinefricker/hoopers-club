@@ -1,7 +1,8 @@
-import { LogOut, User } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LogOut, User } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { Form, Link, NavLink } from 'react-router';
 
+import { Button } from '~/components/ui/button';
 import {
   Sidebar,
   SidebarContent,
@@ -16,15 +17,50 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
+  useSidebar,
 } from '~/components/ui/sidebar';
 import { TooltipProvider } from '~/components/ui/tooltip';
 
 import { adminIcons, siteIcon } from './icons';
 import type { AdminNavItem } from './navigation';
 
-/** A section title: bold, followed by a horizontal line that never gets narrower than 15px. */
+/**
+ * A section title: bold, followed by a horizontal line that never gets narrower than 25px.
+ * In the collapsed rail only the line is left, so that the groups stay apart.
+ */
 const SECTION_TITLE_CLASS =
-  "h-9 text-base font-semibold after:ml-3 after:h-px after:min-w-[25px] after:flex-1 after:bg-sidebar-border after:content-['']";
+  "h-9 text-base font-semibold after:ml-3 after:h-px after:min-w-[25px] after:flex-1 after:bg-sidebar-border after:content-[''] group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:h-6 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:opacity-100 group-data-[collapsible=icon]:after:ml-0";
+
+/** The text of a title, clipped (not removed) in the rail: screen readers still read it. */
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <SidebarGroupLabel className={SECTION_TITLE_CLASS}>
+      <span className="min-w-0 truncate group-data-[collapsible=icon]:sr-only">{children}</span>
+    </SidebarGroupLabel>
+  );
+}
+
+/** Folds the menu to its icon rail, or expands it. Desktop only: small screens use a drawer. */
+function MenuToggle() {
+  const { state, toggleSidebar } = useSidebar();
+  const expanded = state === 'expanded';
+  const label = expanded ? 'Réduire le menu' : 'Déployer le menu';
+  const Icon = expanded ? ChevronLeft : ChevronRight;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="icon"
+      aria-label={label}
+      aria-expanded={expanded}
+      title={label}
+      onClick={toggleSidebar}
+      className="hidden shrink-0 md:inline-flex"
+    >
+      <Icon aria-hidden="true" />
+    </Button>
+  );
+}
 
 type NavGroup = { section: string | undefined; items: AdminNavItem[] };
 
@@ -88,11 +124,21 @@ export function AdminLayout({ user, items, defaultOpen = true, children }: Admin
   return (
     <TooltipProvider>
       <SidebarProvider defaultOpen={defaultOpen}>
-        <Sidebar>
+        <Sidebar collapsible="icon">
           <SidebarHeader>
-            <Link to="/admin" className="px-2 py-1 text-lg font-semibold">
-              HoopersClub
-            </Link>
+            <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:flex-col">
+              <Link
+                to="/admin"
+                className="px-2 py-1 text-lg font-semibold group-data-[collapsible=icon]:px-0"
+              >
+                {/* The full name stays for screen readers; the rail shows a short mark. */}
+                <span className="group-data-[collapsible=icon]:sr-only">HoopersClub</span>
+                <span aria-hidden="true" className="hidden group-data-[collapsible=icon]:inline">
+                  H
+                </span>
+              </Link>
+              <MenuToggle />
+            </div>
           </SidebarHeader>
           <SidebarContent>
             <SidebarGroup>
@@ -108,9 +154,7 @@ export function AdminLayout({ user, items, defaultOpen = true, children }: Admin
                       ))
                     ) : (
                       <SidebarMenuItem key={group.section} className="mt-4">
-                        <SidebarGroupLabel className={SECTION_TITLE_CLASS}>
-                          {group.section}
-                        </SidebarGroupLabel>
+                        <SectionTitle>{group.section}</SectionTitle>
                         <SidebarMenu aria-label={group.section}>
                           {group.items.map((item) => (
                             <NavItem key={item.key} item={item} />
@@ -124,9 +168,7 @@ export function AdminLayout({ user, items, defaultOpen = true, children }: Admin
             </SidebarGroup>
           </SidebarContent>
           <SidebarFooter>
-            <SidebarGroupLabel className={SECTION_TITLE_CLASS}>
-              <span className="min-w-0 truncate">{user.name}</span>
-            </SidebarGroupLabel>
+            <SectionTitle>{user.name}</SectionTitle>
             <SidebarMenu aria-label="Compte">
               <SidebarMenuItem>
                 <NavLink to="/admin/compte">

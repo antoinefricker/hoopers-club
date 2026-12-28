@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRoutesStub } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -8,12 +8,16 @@ import { adminNavigation } from './navigation';
 
 const user = { name: 'Camille Martin' };
 
-function renderAdmin(permissions: Parameters<typeof adminNavigation>[0], path = '/admin') {
+function renderAdmin(
+  permissions: Parameters<typeof adminNavigation>[0],
+  path = '/admin',
+  defaultOpen?: boolean,
+) {
   const Stub = createRoutesStub([
     {
       path: '/admin',
       Component: () => (
-        <AdminLayout user={user} items={adminNavigation(permissions)}>
+        <AdminLayout user={user} items={adminNavigation(permissions)} defaultOpen={defaultOpen}>
           <p>Contenu</p>
         </AdminLayout>
       ),
@@ -21,7 +25,7 @@ function renderAdmin(permissions: Parameters<typeof adminNavigation>[0], path = 
     {
       path: '/admin/utilisateurs',
       Component: () => (
-        <AdminLayout user={user} items={adminNavigation(permissions)}>
+        <AdminLayout user={user} items={adminNavigation(permissions)} defaultOpen={defaultOpen}>
           <p>Page utilisateurs</p>
         </AdminLayout>
       ),
@@ -210,6 +214,8 @@ describe('AdminLayout', () => {
     await person.tab();
     expect(screen.getByRole('link', { name: 'HoopersClub' })).toHaveFocus();
     await person.tab();
+    expect(screen.getByRole('button', { name: 'Réduire le menu' })).toHaveFocus();
+    await person.tab();
     expect(screen.getByRole('link', { name: 'Tableau de bord' })).toHaveFocus();
     await person.tab();
     expect(screen.getByRole('link', { name: 'Accéder au site' })).toHaveFocus();
@@ -293,5 +299,104 @@ describe('AdminLayout', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(['Utilisateurs', 'Invitations', 'Périmètres']);
+  });
+});
+
+describe('AdminLayout collapsing', () => {
+  const all = {
+    pages: true,
+    posts: true,
+    plays: true,
+    taxonomy: true,
+    media: true,
+    users: true,
+    invitations: true,
+    scopes: true,
+    blockTypes: true,
+    siteHeader: true,
+    menus: true,
+    redirects: true,
+  };
+  const sidebar = () => document.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
+  const rail = () => document.querySelector<HTMLElement>('[data-slot="sidebar-container"]')!;
+
+  it('starts expanded, with a toggle that offers to collapse', () => {
+    renderAdmin(all);
+
+    expect(sidebar().dataset.state).toBe('expanded');
+    expect(screen.getByRole('button', { name: 'Réduire le menu' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+
+  it('renders collapsed from the first render when told so', () => {
+    renderAdmin(all, '/admin', false);
+
+    expect(sidebar().dataset.state).toBe('collapsed');
+    expect(sidebar().dataset.collapsible).toBe('icon');
+    expect(screen.getByRole('button', { name: 'Déployer le menu' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('collapses and expands with the toggle, and the label follows', async () => {
+    const person = userEvent.setup();
+    renderAdmin(all);
+
+    await person.click(screen.getByRole('button', { name: 'Réduire le menu' }));
+    expect(sidebar().dataset.state).toBe('collapsed');
+    expect(screen.queryByRole('button', { name: 'Réduire le menu' })).not.toBeInTheDocument();
+
+    await person.click(screen.getByRole('button', { name: 'Déployer le menu' }));
+    expect(sidebar().dataset.state).toBe('expanded');
+    expect(screen.getByRole('button', { name: 'Réduire le menu' })).toBeInTheDocument();
+  });
+
+  it('keeps every link reachable by its name while collapsed', () => {
+    renderAdmin(all, '/admin', false);
+
+    const navigation = screen.getByRole('list', { name: 'Administration' });
+    for (const name of ['Tableau de bord', 'Accéder au site', 'Pages', 'Utilisateurs']) {
+      expect(within(navigation).getByRole('link', { name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole('link', { name: 'HoopersClub' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mon compte' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeInTheDocument();
+    // The section titles stay in the page for screen readers.
+    expect(screen.getByText('Contenus')).toBeInTheDocument();
+    expect(screen.getByText('Camille Martin')).toBeInTheDocument();
+  });
+
+  it('marks the current section while collapsed', () => {
+    renderAdmin(all, '/admin/utilisateurs', false);
+
+    expect(screen.getByRole('link', { name: 'Utilisateurs' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('shows the labels while the pointer rests on the collapsed menu, and folds back', async () => {
+    const person = userEvent.setup();
+    renderAdmin(all, '/admin', false);
+
+    await person.hover(rail());
+    await waitFor(() => expect(sidebar().dataset.collapsible).toBe(''));
+    expect(sidebar().dataset.state).toBe('collapsed');
+
+    await person.unhover(rail());
+    await waitFor(() => expect(sidebar().dataset.collapsible).toBe('icon'));
+  });
+
+  it('adds only the toggle to the buttons of the page', () => {
+    renderAdmin(all);
+
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+    ).toEqual(['Réduire le menu', 'Se déconnecter', 'Ouvrir ou fermer le menu']);
   });
 });
