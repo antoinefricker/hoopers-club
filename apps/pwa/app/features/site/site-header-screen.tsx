@@ -246,7 +246,7 @@ export function SiteHeaderScreen({ values, result }: SiteHeaderScreenProps): Rea
             <ImageField name="headerLogoId" legend="Logo" image={logo} onChange={setLogo} />
           </div>
 
-          <div>
+          <div className="flex justify-end">
             <Button type="submit" variant="accent">
               Enregistrer
             </Button>

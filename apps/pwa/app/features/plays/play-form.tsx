@@ -8,6 +8,7 @@ import { Form, useBlocker, useNavigation } from 'react-router';
 
 import { BackButton } from '~/components/back-button';
 import { DeleteItemButton } from '~/components/delete-item-button';
+import { FloatingSaveButton } from '~/components/floating-save-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +19,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '~/components/ui/alert-dialog';
-import { Button } from '~/components/ui/button';
 import { Callout } from '~/components/ui/callout';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
@@ -335,11 +335,7 @@ function PlayFormBody({
           <PlayEditor />
         </section>
 
-        <div>
-          <Button type="submit" variant="accent" disabled={saving}>
-            {saving ? 'Enregistrement…' : 'Enregistrer'}
-          </Button>
-        </div>
+        <FloatingSaveButton saving={saving} />
 
         <AlertDialog open={blocker.state === 'blocked'}>
           <AlertDialogContent>

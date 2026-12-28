@@ -32,6 +32,7 @@ import {
 import { Form, useNavigation } from 'react-router';
 import { toast } from 'sonner';
 
+import { FloatingSaveButton } from '~/components/floating-save-button';
 import { SortableTree, type SortableTreeLabels } from '~/components/sortable-tree/sortable-tree';
 import { TreeDragHandle, useTreeRow } from '~/components/sortable-tree/tree-row';
 import { INDENT_PX, useTreeDrag } from '~/components/sortable-tree/use-tree-drag';
@@ -567,10 +568,9 @@ export function MenuEditor({ menu, onDirtyChange }: MenuEditorProps): ReactEleme
         <span className="text-sm text-muted-foreground">
           {state.items.length} sur {MAX_ITEMS_PER_MENU} éléments au plus
         </span>
-        <Button type="submit" variant="accent" className="ml-auto" disabled={saving}>
-          Enregistrer
-        </Button>
       </div>
+
+      <FloatingSaveButton saving={saving} />
     </Form>
   );
 }

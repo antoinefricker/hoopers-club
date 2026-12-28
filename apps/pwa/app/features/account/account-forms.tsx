@@ -99,7 +99,7 @@ export function NameForm({
         type="submit"
         variant="accent"
         disabled={pending}
-        className="order-last w-fit lg:order-none lg:col-span-12"
+        className="order-last w-fit justify-self-end lg:order-none lg:col-span-12"
       >
         Enregistrer
       </Button>
