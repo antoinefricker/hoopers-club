@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { PlayEditor } from './play-editor';
 import {
   branchButton,
+  breadcrumbButton,
   enterEditMode,
   leaveEditMode,
   readProbe,
@@ -84,13 +85,15 @@ describe('the add menu', () => {
   });
 
   it('adds no step before the fork of a child branch, and says nothing', async () => {
-    // Moved with the control it exercises. The playhead is at 0 and SWITCH forks at 2, so the
+    // Moved with the control it exercises. The playhead is put at 0 and SWITCH forks at 2, so the
     // mutation refuses; nothing tells the coach. Recorded in limitations.md.
     renderEditor(fixturePlay, <PlayEditor />, { wrapPlayback: false });
     await enterEditMode();
     // Through the app's own menu: PlayView owns the playback provider, so a test helper that
     // needs it cannot sit beside PlayView as a sibling.
     await userEvent.click(await branchButton('Defence switches'));
+    // Picking a variant puts the playhead at its fork, so go back before it.
+    await userEvent.click(await breadcrumbButton('Base'));
     const stepsOfSwitch = () => readProbe().play.branches.find((b) => b.id === SWITCH)?.steps ?? [];
 
     await userEvent.click(

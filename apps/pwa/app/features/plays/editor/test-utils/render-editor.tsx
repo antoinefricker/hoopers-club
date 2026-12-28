@@ -194,3 +194,10 @@ export async function branchMenu() {
 export async function branchButton(name: string) {
   return (await branchMenu()).getByRole('button', { name });
 }
+
+/** A token of the variant breadcrumb: it moves the playhead to where that variant departs. */
+export async function breadcrumbButton(name: string) {
+  const nav = await screen.findByRole('navigation', { name: 'Variante affichée' });
+
+  return within(nav).getByRole('button', { name });
+}

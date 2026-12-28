@@ -234,7 +234,7 @@ In edit mode, the curve button next to the path display shows the handles of the
 
 ### 35. Variant list
 
-A panel with the base and every variant under its parent, with the buttons that fork and delete. Clicking a name switches the variant shown on the court and on the timeline; a variant shows the moves of its parents up to its fork, and they are locked.
+A panel with the base and every variant under its parent, with the buttons that fork and delete. Clicking a name switches the variant shown on the court and on the timeline, and puts the playhead at the step the variant forks from (0 for the base); a variant shows the moves of its parents up to its fork, and they are locked.
 
 ### 36. Base
 

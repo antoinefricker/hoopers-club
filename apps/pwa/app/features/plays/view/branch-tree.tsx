@@ -1,4 +1,4 @@
-import type { BranchId, Play } from '@hoopers-club/core/plays/engine/index';
+import { type BranchId, branchPathOf, type Play } from '@hoopers-club/core/plays/engine/index';
 import { cn } from 'cn';
 import { type ReactNode, useMemo } from 'react';
 
@@ -28,9 +28,10 @@ export function BranchTree({ play, onBranchSelected, actions }: BranchTreeProps)
   const select = (id: BranchId) => {
     if (id === branchId) return;
     selectBranch(id);
-    // The new branch replays the shared opening, so the playhead returns to the start.
+    // The playhead goes to where the variant departs from its parent, the step it forks from
+    // (0 for the base). The shared opening before it is the parent's, so it is not what was picked.
     // Playback state is left alone: someone watching keeps watching.
-    seek(0);
+    seek(branchPathOf(play, id).at(-1)?.start ?? 0);
     onBranchSelected?.();
   };
 
