@@ -118,7 +118,7 @@ function VariantsButton() {
           Variantes
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80">
+      <PopoverContent align="start" className="w-[600px] max-w-[calc(100vw-2rem)]">
         <EditableBranchTree play={play} onBranchSelected={() => setBranchesOpen(false)} />
       </PopoverContent>
     </Popover>
