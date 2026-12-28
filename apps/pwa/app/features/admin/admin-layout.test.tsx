@@ -212,9 +212,9 @@ describe('AdminLayout', () => {
     });
 
     await person.tab();
-    expect(screen.getByRole('link', { name: 'HoopersClub' })).toHaveFocus();
-    await person.tab();
     expect(screen.getByRole('button', { name: 'Réduire le menu' })).toHaveFocus();
+    await person.tab();
+    expect(screen.getByRole('link', { name: 'HoopersClub' })).toHaveFocus();
     await person.tab();
     expect(screen.getByRole('link', { name: 'Tableau de bord' })).toHaveFocus();
     await person.tab();

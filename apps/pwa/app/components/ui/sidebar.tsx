@@ -154,6 +154,19 @@ function SidebarProvider({
 }
 
 /**
+ * Whether the focus came from the keyboard. A focus given by a tap or a click must not half-open
+ * the rail: the layout would move between the press and the release, and the click would be lost.
+ */
+function isKeyboardFocus(element: EventTarget) {
+  try {
+    return (element as Element).matches(':focus-visible');
+  } catch {
+    // A browser without `:focus-visible` (the keyboard is then the only way to focus a link).
+    return true;
+  }
+}
+
+/**
  * Pointer and focus handlers that half-open a collapsed sidebar. A touch pointer is ignored (a tap
  * would open and close at once): on touch the toggle button is the way to expand.
  */
@@ -183,8 +196,8 @@ function usePeekHandlers(enabled: boolean, setPeek: (peek: boolean) => void) {
     onPointerLeave: (event: React.PointerEvent) => {
       if (enabled && event.pointerType !== 'touch') schedule(false, PEEK_CLOSE_DELAY_MS);
     },
-    onFocus: () => {
-      if (enabled) now(true);
+    onFocus: (event: React.FocusEvent) => {
+      if (enabled && isKeyboardFocus(event.target)) now(true);
     },
     onBlur: (event: React.FocusEvent) => {
       if (enabled && !event.currentTarget.contains(event.relatedTarget)) now(false);
@@ -310,7 +323,7 @@ function Sidebar({
         }}
         onFocus={(event) => {
           onFocus?.(event);
-          peekHandlers.onFocus();
+          peekHandlers.onFocus(event);
         }}
         onBlur={(event) => {
           onBlur?.(event);

@@ -29,7 +29,7 @@ import type { AdminNavItem } from './navigation';
  * In the collapsed rail only the line is left, so that the groups stay apart.
  */
 const SECTION_TITLE_CLASS =
-  "h-9 text-base font-semibold after:ml-3 after:h-px after:min-w-[25px] after:flex-1 after:bg-sidebar-border after:content-[''] group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:h-6 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:opacity-100 group-data-[collapsible=icon]:after:ml-0";
+  "h-9 text-base font-semibold after:ml-3 after:h-px after:min-w-[25px] after:flex-1 after:bg-sidebar-border after:content-[''] group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:opacity-100 group-data-[collapsible=icon]:after:ml-0";
 
 /** The text of a title, clipped (not removed) in the rail: screen readers still read it. */
 function SectionTitle({ children }: { children: ReactNode }) {
@@ -126,18 +126,16 @@ export function AdminLayout({ user, items, defaultOpen = true, children }: Admin
       <SidebarProvider defaultOpen={defaultOpen}>
         <Sidebar collapsible="icon">
           <SidebarHeader>
-            <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:flex-col">
+            {/* The toggle sits at the same place in the rail and when it half-opens, so that it never
+                slips from under the pointer; the title only shows once there is room for it. */}
+            <div className="flex items-center gap-2">
+              <MenuToggle />
               <Link
                 to="/admin"
-                className="px-2 py-1 text-lg font-semibold group-data-[collapsible=icon]:px-0"
+                className="flex h-8 items-center px-2 text-lg font-semibold group-data-[collapsible=icon]:sr-only"
               >
-                {/* The full name stays for screen readers; the rail shows a short mark. */}
-                <span className="group-data-[collapsible=icon]:sr-only">HoopersClub</span>
-                <span aria-hidden="true" className="hidden group-data-[collapsible=icon]:inline">
-                  H
-                </span>
+                HoopersClub
               </Link>
-              <MenuToggle />
             </div>
           </SidebarHeader>
           <SidebarContent>
