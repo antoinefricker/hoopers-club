@@ -1,5 +1,5 @@
 import { extentOf } from '@hoopers-club/core/plays/engine/index';
-import { GitBranch } from 'lucide-react';
+import { Split } from 'lucide-react';
 import { type ReactElement, useMemo, useState } from 'react';
 
 import { Button } from '~/components/ui/button';
@@ -114,7 +114,7 @@ function VariantsButton() {
     <Popover open={branchesOpen} onOpenChange={setBranchesOpen}>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline">
-          <GitBranch aria-hidden="true" />
+          <Split aria-hidden="true" />
           Variantes
         </Button>
       </PopoverTrigger>
