@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { PlayEditor } from './play-editor';
 import {
   branchButton,
-  breadcrumbButton,
   enterEditMode,
   leaveEditMode,
   readProbe,
@@ -92,8 +91,8 @@ describe('the add menu', () => {
     // Through the app's own menu: PlayView owns the playback provider, so a test helper that
     // needs it cannot sit beside PlayView as a sibling.
     await userEvent.click(await branchButton('Defence switches'));
-    // Picking a variant puts the playhead at its fork, so go back before it.
-    await userEvent.click(await breadcrumbButton('Base'));
+    // Picking a variant puts the playhead at its fork, so step back before it.
+    await userEvent.click(screen.getByRole('button', { name: 'Étape précédente' }));
     const stepsOfSwitch = () => readProbe().play.branches.find((b) => b.id === SWITCH)?.steps ?? [];
 
     await userEvent.click(

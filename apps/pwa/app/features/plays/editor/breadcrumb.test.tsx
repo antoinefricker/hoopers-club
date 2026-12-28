@@ -40,7 +40,7 @@ describe('the variant breadcrumb', () => {
     expect(buttons[1]).toHaveAttribute('aria-current', 'true');
   });
 
-  it('moves the playhead to where the variant departs, without changing the variant', async () => {
+  it('shows the variant picked and puts the playhead where it departs', async () => {
     renderEditor(fixturePlay, <PlayEditor />, { wrapPlayback: false });
     await enterEditMode();
     await userEvent.click(await branchButton('Defence switches'));
@@ -52,9 +52,8 @@ describe('the variant breadcrumb', () => {
 
     await userEvent.click(within(nav).getByRole('button', { name: 'Base' }));
     expect(playheadTime()).toBe(0);
-    expect(within(nav).getByRole('button', { name: 'Defence switches' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
+    const buttons = within(await breadcrumb()).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Base']);
+    expect(buttons[0]).toHaveAttribute('aria-current', 'true');
   });
 });

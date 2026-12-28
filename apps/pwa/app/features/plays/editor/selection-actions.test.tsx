@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlayEditor } from './play-editor';
 import {
   branchButton,
-  breadcrumbButton,
   enterEditMode,
   leaveEditMode,
   readProbe,
@@ -102,8 +101,8 @@ describe('placing a screen', () => {
   it('writes nothing before the fork of a child branch, and gives no feedback', async () => {
     await renderView();
     await userEvent.click(await branchButton('Defence switches'));
-    // Picking a variant puts the playhead at its fork, so go back before it.
-    await userEvent.click(await breadcrumbButton('Base'));
+    // Picking a variant puts the playhead at its fork, so step back before it.
+    await userEvent.click(screen.getByRole('button', { name: 'Étape précédente' }));
     const screensOfSwitch = () =>
       readProbe().play.branches.find((b) => b.id === SWITCH)?.screens ?? [];
 

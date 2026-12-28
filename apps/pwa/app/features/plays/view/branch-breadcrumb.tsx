@@ -3,6 +3,7 @@ import { cn } from 'cn';
 import { ChevronRight } from 'lucide-react';
 import { Fragment, useMemo } from 'react';
 
+import { useGoToBranch } from './use-go-to-branch';
 import { usePlaybackContext } from './use-playback-context';
 
 type BranchBreadcrumbProps = {
@@ -11,11 +12,11 @@ type BranchBreadcrumbProps = {
 
 /**
  * Where the variant on screen comes from: the base, then each variant down to the one being
- * watched. A token moves the playhead to where that variant departs from its parent, on the
- * timeline of the variant on screen. It does not change the variant shown.
+ * watched. A token shows that variant and puts the playhead where it departs from its parent.
  */
 export function BranchBreadcrumb({ play }: BranchBreadcrumbProps) {
-  const { branchId, seek } = usePlaybackContext();
+  const { branchId } = usePlaybackContext();
+  const goToBranch = useGoToBranch(play);
   const path = useMemo(() => branchPathOf(play, branchId), [play, branchId]);
 
   return (
@@ -36,7 +37,7 @@ export function BranchBreadcrumb({ play }: BranchBreadcrumbProps) {
                   type="button"
                   aria-current={current ? 'true' : undefined}
                   title={`Aller au départ de ${entry.name}`}
-                  onClick={() => seek(entry.start)}
+                  onClick={() => goToBranch(entry.id)}
                   className={cn(
                     'max-w-48 truncate rounded-md px-2 py-1 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
                     current ? 'font-medium' : 'text-muted-foreground',

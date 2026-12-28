@@ -254,7 +254,7 @@ An icon button (the trash) on every line, after a confirmation. Deleting a varia
 
 ### 42. Variant breadcrumb
 
-The path from the base to the variant on the court, on the row of the Variants button (5): "Base › Variant › Sub-variant". Clicking a name moves the playhead to where that variant departs from its parent (the time of its fork step, 0 for the base) on the timeline of the variant on screen. It does not switch variant: that is the variant list's job (35).
+The path from the base to the variant on the court, on the row of the Variants button (5): "Base › Variant › Sub-variant". Clicking a name shows that variant, as the variant list (35) does, and puts the playhead at the step it forks from (0 for the base).
 
 ## Words that are easy to confuse
 

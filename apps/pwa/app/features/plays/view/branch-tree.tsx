@@ -1,8 +1,9 @@
-import { type BranchId, branchPathOf, type Play } from '@hoopers-club/core/plays/engine/index';
+import type { BranchId, Play } from '@hoopers-club/core/plays/engine/index';
 import { cn } from 'cn';
 import { type ReactNode, useMemo } from 'react';
 
 import { type BranchNode, branchTreeData } from './branch-tree-data';
+import { useGoToBranch } from './use-go-to-branch';
 import { usePlaybackContext } from './use-playback-context';
 
 type BranchTreeProps = {
@@ -22,16 +23,13 @@ type BranchTreeProps = {
 // activate on Enter and Space natively, which is what a branch switch needs.
 /** The branches of a play as a tree, the one on screen marked, each one a button that shows it. */
 export function BranchTree({ play, onBranchSelected, actions }: BranchTreeProps) {
-  const { branchId, selectBranch, seek } = usePlaybackContext();
+  const { branchId } = usePlaybackContext();
+  const goToBranch = useGoToBranch(play);
   const data = useMemo(() => branchTreeData(play), [play]);
 
   const select = (id: BranchId) => {
     if (id === branchId) return;
-    selectBranch(id);
-    // The playhead goes to where the variant departs from its parent, the step it forks from
-    // (0 for the base). The shared opening before it is the parent's, so it is not what was picked.
-    // Playback state is left alone: someone watching keeps watching.
-    seek(branchPathOf(play, id).at(-1)?.start ?? 0);
+    goToBranch(id);
     onBranchSelected?.();
   };
 
