@@ -245,11 +245,11 @@ A child branch. Created by a fork at a step; it starts from that step's time and
 
 ### 38. Fork
 
-The fork button appears on every line of the list: on the base it forks the base, on a variant it forks that variant.
+An icon button (the `Split` icon of lucide) on every line of the list: on the base it forks the base, on a variant it forks that variant. It stays visible but disabled when the branch has no step to fork from, and a tooltip says why.
 
 ### 39. Delete
 
-Only on variants, after a confirmation. Deleting a variant also deletes the variants forked from it.
+An icon button (the trash) on every line, after a confirmation. Deleting a variant also deletes the variants forked from it. On the base it stays visible but disabled, and a tooltip says it cannot be deleted.
 
 ## Words that are easy to confuse
 
