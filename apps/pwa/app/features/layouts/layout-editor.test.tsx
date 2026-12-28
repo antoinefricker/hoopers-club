@@ -147,6 +147,21 @@ describe('LayoutEditor', () => {
     expect(screen.getByRole('listitem', { name: 'Bloc 1 : Séparateur' })).toBeInTheDocument();
   });
 
+  it('lists the block types in a popover that closes once one is chosen', async () => {
+    const user = userEvent.setup();
+    renderEditor({ layout: layoutOf([]) });
+
+    expect(screen.queryByRole('button', { name: 'Texte' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ajouter un bloc' }));
+    const choice = screen.getByRole('button', { name: 'Texte' });
+    expect(choice.closest('ul')).toContainElement(
+      screen.getByRole('button', { name: 'Séparateur' }),
+    );
+
+    await user.click(choice);
+    expect(screen.queryByRole('button', { name: 'Séparateur' })).not.toBeInTheDocument();
+  });
+
   it('starts a new text block empty', async () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([]) });
