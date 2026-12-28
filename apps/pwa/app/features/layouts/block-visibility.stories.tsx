@@ -10,7 +10,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The compact badge of the audience of a block; it opens the list of the roles to choose from. */
+/** The icon button of the audience of a block; it opens the list of the roles to choose from. */
 export const Public: Story = {};
 
 export const Restricted: Story = { args: { value: 'member' } };

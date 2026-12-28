@@ -121,7 +121,7 @@ A markdown block is untrusted. `MarkdownView` drops raw HTML (`skipHtml`), sanit
 
 Each block card has two modes, switched by the pencil / eye button of its header. Every block opens in **preview**, which shows the block as a visitor sees it (`blockUi[type].Preview`); a block just added opens in **edit**, which shows its editor. The mode lives in `LayoutEditor` (a set of block ids in edit mode); it is not part of the editor state, is never saved and does not mark the form as changed, so switching it never changes the posted `layout` field. A new version of the layout from the host puts every block back in preview. A locked block has neither mode.
 
-The audience of a block ("Visible par") is the compact `RoleBadge` of its minimum role, which opens a menu of the roles the person may choose (`BlockVisibility`).
+The audience of a block ("Visible par") is an icon button (`BlockVisibility`) showing the icon of its minimum role, which opens a menu of the roles the person may choose.
 
 ## Embedding in a page or a post
 
@@ -171,4 +171,4 @@ await updatePage(db, actor, params.id, input, layout); // createPage(db, actor, 
 
 ## Storybook
 
-`make storybook` shows every block in its view and edit states, the block type icons, the audience badge, `LayoutView`, and `LayoutEditor` with a locked block and with a conflict. See the README.
+`make storybook` shows every block in its view and edit states, the block type icons, the audience button, `LayoutView`, and `LayoutEditor` with a locked block and with a conflict. See the README.

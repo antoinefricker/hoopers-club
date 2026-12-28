@@ -2,6 +2,7 @@ import type { Role } from '@hoopers-club/core/access/types';
 import { Check } from 'lucide-react';
 import type { ReactElement } from 'react';
 
+import { Button } from '~/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
 
-import { ROLE_ICON, RoleBadge } from '../access/role-badge';
+import { ROLE_ICON } from '../access/role-badge';
 import { audienceLabel } from '../pages/publication';
 
 type BlockVisibilityProps = {
@@ -20,20 +21,19 @@ type BlockVisibilityProps = {
 };
 
 /**
- * Who sees a block: the compact badge of the lowest role that does, which opens the list of the
- * roles the person may choose. The badge is a button; its name carries the current audience.
+ * Who sees a block: an icon button showing the icon of the lowest role that does, which opens the
+ * list of the roles the person may choose. Its name carries the current audience.
  */
 export function BlockVisibility({ value, roles, onChange }: BlockVisibilityProps): ReactElement {
   const name = `Visible par : ${audienceLabel(value)}`;
+  const CurrentIcon = ROLE_ICON[value];
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={name}
-        title={name}
-        className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        <RoleBadge level={value} compact aria-hidden="true" title={undefined} />
+      <DropdownMenuTrigger asChild>
+        <Button type="button" size="icon-sm" variant="outline" aria-label={name} title={name}>
+          <CurrentIcon aria-hidden="true" />
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {roles.map((role) => {

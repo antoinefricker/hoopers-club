@@ -257,12 +257,12 @@ describe('LayoutEditor', () => {
     expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual(['b']);
   });
 
-  it('shows the audience of a block as a compact badge, with no text', () => {
+  it('shows the audience of a block as an icon button, with no text', () => {
     renderEditor({ layout: layoutOf([text('a')]) });
 
     const trigger = within(cards()[0]!).getByRole('button', { name: 'Visible par : Public' });
-    // Nothing is written on the badge: the icon says it, the text is for screen readers only.
-    expect(trigger.querySelector('.sr-only')).toBeInTheDocument();
+    // Nothing is written on the button: the icon says it, the name is for screen readers.
+    expect(trigger).toHaveTextContent('');
     expect(trigger.querySelector('svg')).toBeInTheDocument();
   });
 
