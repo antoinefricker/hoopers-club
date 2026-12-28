@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router';
 
+import { parseSidebarCookie } from '~/components/ui/sidebar-state';
 import { AdminLayout } from '~/features/admin/admin-layout';
 import { adminNavigation, adminPermissions } from '~/features/admin/navigation';
 import { requireRole } from '~/lib/session.server';
@@ -17,12 +18,17 @@ export async function loader({ request }: Route.LoaderArgs) {
   return {
     user: { name: user.name },
     permissions: adminPermissions(actor),
+    sidebarOpen: parseSidebarCookie(request.headers.get('Cookie')),
   };
 }
 
 export default function Admin({ loaderData }: Route.ComponentProps) {
   return (
-    <AdminLayout user={loaderData.user} items={adminNavigation(loaderData.permissions)}>
+    <AdminLayout
+      user={loaderData.user}
+      items={adminNavigation(loaderData.permissions)}
+      defaultOpen={loaderData.sidebarOpen}
+    >
       <Outlet />
     </AdminLayout>
   );
