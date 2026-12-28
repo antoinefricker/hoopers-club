@@ -20,6 +20,7 @@ import { Form, Link, useBlocker, useNavigation } from 'react-router';
 
 import { BackButton } from '~/components/back-button';
 import { DeleteItemButton } from '~/components/delete-item-button';
+import { FloatingSaveButton } from '~/components/floating-save-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -603,11 +604,7 @@ export function PostForm({
           />
         </section>
 
-        <div>
-          <Button type="submit" disabled={saving}>
-            {saving ? 'Enregistrement…' : 'Enregistrer'}
-          </Button>
-        </div>
+        <FloatingSaveButton saving={saving} />
 
         <AlertDialog open={blocker.state === 'blocked'}>
           <AlertDialogContent>
