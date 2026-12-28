@@ -1,12 +1,12 @@
 import { Form, Link } from 'react-router';
 
-import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Callout } from '~/components/ui/callout';
 import { type ActionResult, useActionToast } from '~/hooks/use-action-toast';
 import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { EmailForm, NameForm, PasswordForm } from './account-forms';
+import { type AccountRole, AccountRoles } from './account-roles';
 import { DeleteAccountCallout } from './delete-account-callout';
 
 type AccountPageProps = {
@@ -14,7 +14,7 @@ type AccountPageProps = {
   /** What the user wrote about themselves, empty when nothing. */
   bio: string;
   /** The roles of the user as a person reads them, without the base role. */
-  roles: string[];
+  roles: AccountRole[];
   /** The user just followed a confirmation link of an email change. */
   emailConfirmed: boolean;
   /** Whether the account may be deleted: the last admin cannot leave. */
@@ -54,13 +54,7 @@ export function AccountPage({
           {roles.length > 0 && (
             <div className="order-last grid gap-2 lg:order-none lg:col-span-12 lg:row-start-3">
               <h3 className="text-sm font-medium">Vos rôles</h3>
-              <div className="flex flex-wrap items-center gap-2">
-                {roles.map((role) => (
-                  <Badge key={role} variant="secondary">
-                    {role}
-                  </Badge>
-                ))}
-              </div>
+              <AccountRoles roles={roles} />
               {!embedded && (
                 <p className="text-sm">
                   <Link to="/admin" className="underline underline-offset-4">
