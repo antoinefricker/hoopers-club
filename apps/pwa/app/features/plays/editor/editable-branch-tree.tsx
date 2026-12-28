@@ -1,7 +1,10 @@
 import type { BranchId, Play } from '@hoopers-club/core/plays/engine/index';
-import { useState } from 'react';
+import { resolveBranch } from '@hoopers-club/core/plays/engine/index';
+import { Split, Trash2 } from 'lucide-react';
+import { type ComponentProps, useState } from 'react';
 
 import { Button } from '~/components/ui/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '~/components/ui/tooltip';
 
 import { BranchTree } from '../view/branch-tree';
 import { usePlaybackContext } from '../view/use-playback-context';
@@ -14,6 +17,63 @@ type EditableBranchTreeProps = {
   play: Play;
   onBranchSelected?: () => void;
 };
+
+type BranchActionButtonProps = Omit<ComponentProps<typeof Button>, 'size' | 'children'> & {
+  label: string;
+  icon: typeof Split;
+  /** When set, the button stays visible but cannot be used, and the tooltip tells why. */
+  disabledReason?: string;
+};
+
+/**
+ * An icon button of a branch row. Disabled, it keeps the pointer and the focus (`aria-disabled`
+ * rather than `disabled`) so the tooltip can say why.
+ */
+function BranchActionButton({
+  label,
+  icon: Icon,
+  disabledReason,
+  onClick,
+  className,
+  ...props
+}: BranchActionButtonProps) {
+  if (disabledReason) {
+    return (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              {...props}
+              type="button"
+              size="icon-xs"
+              aria-disabled="true"
+              aria-label={label}
+              className="cursor-not-allowed opacity-50"
+              onClick={(event) => event.preventDefault()}
+            >
+              <Icon aria-hidden="true" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{disabledReason}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  }
+
+  return (
+    <Button
+      {...props}
+      type="button"
+      size="icon-xs"
+      aria-label={label}
+      title={label}
+      className={className}
+      onClick={onClick}
+    >
+      <Icon aria-hidden="true" />
+    </Button>
+  );
+}
 
 /** The branch tree with what authoring adds: fork a variant from a branch, and delete one. */
 export function EditableBranchTree({ play, onBranchSelected }: EditableBranchTreeProps) {
@@ -59,29 +119,28 @@ export function EditableBranchTree({ play, onBranchSelected }: EditableBranchTre
             ? undefined
             : (id, name) => (
                 <>
-                  <Button
-                    type="button"
-                    size="xs"
+                  <BranchActionButton
                     variant="ghost"
-                    aria-label={`Bifurquer à partir de ${name}`}
+                    icon={Split}
+                    label={`Bifurquer à partir de ${name}`}
+                    disabledReason={
+                      resolveBranch(play, id).steps.length === 0
+                        ? 'Cette variante n’a aucune étape à partir de laquelle bifurquer. Ajoutez d’abord une étape sur la frise.'
+                        : undefined
+                    }
                     onClick={() => setForkingFrom(id)}
-                  >
-                    Bifurquer
-                  </Button>
-                  {/* The root has no delete action at all, rather than one that fails on click. */}
-                  {id !== play.rootBranchId && (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="destructive"
-                      aria-label={`Supprimer ${name}`}
-                      onClick={() =>
-                        setDeleting((d) => ({ target: id, opened: true, count: d.count + 1 }))
-                      }
-                    >
-                      Supprimer
-                    </Button>
-                  )}
+                  />
+                  <BranchActionButton
+                    variant="destructive"
+                    icon={Trash2}
+                    label={`Supprimer ${name}`}
+                    disabledReason={
+                      id === play.rootBranchId ? 'La base ne peut pas être supprimée.' : undefined
+                    }
+                    onClick={() =>
+                      setDeleting((d) => ({ target: id, opened: true, count: d.count + 1 }))
+                    }
+                  />
                 </>
               )
         }

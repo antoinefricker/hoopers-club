@@ -77,31 +77,40 @@ describe('forking a branch', () => {
     expect(screen.getByRole('button', { name: 'Créer' })).toBeDisabled();
   });
 
-  it('offers no delete action on the root, and one on every other branch', async () => {
+  it('keeps the root delete button, disabled, and tells why on hover', async () => {
     renderEditor(fixturePlay, <PlayEditor />, { wrapPlayback: false });
     await enterEditMode();
 
-    // The root offers no delete action at all, rather than one that fails on click.
+    const root = await branchButton('Supprimer Base');
+    expect(root).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.hover(root);
     expect(
-      (await branchMenu()).queryByRole('button', { name: 'Supprimer Base' }),
-    ).not.toBeInTheDocument();
-    expect(await branchButton('Supprimer Defence switches')).toBeInTheDocument();
+      (await screen.findAllByText('La base ne peut pas être supprimée.')).length,
+    ).toBeGreaterThan(0);
+
+    // Clicking it does not open the confirmation.
+    await userEvent.click(root);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(await branchButton('Supprimer Defence switches')).not.toHaveAttribute('aria-disabled');
   });
 
-  it("keeps each action's visible label inside its accessible name", async () => {
-    renderEditor(fixturePlay, <PlayEditor />, { wrapPlayback: false });
+  it('keeps the fork button, disabled, on a branch without a step', async () => {
+    const noSteps: Play = {
+      ...fixturePlay,
+      branches: fixturePlay.branches.filter((b) => b.id === ROOT).map((b) => ({ ...b, steps: [] })),
+    };
+    renderEditor(noSteps, <PlayEditor />, { wrapPlayback: false });
     await enterEditMode();
 
-    // WCAG 2.5.3 Label in Name: a voice-control user saying "click Fork" must hit the button.
-    for (const name of [
-      'Bifurquer à partir de Base',
-      'Bifurquer à partir de Defence switches',
-      'Supprimer Defence switches',
-    ]) {
-      const button = await branchButton(name);
-      expect(button.getAttribute('aria-label') ?? '').toContain(button.textContent ?? '');
-      expect(button.textContent).not.toBe('');
-    }
+    const fork = await branchButton('Bifurquer à partir de Base');
+    expect(fork).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.hover(fork);
+    expect(
+      (await screen.findAllByText(/aucune étape à partir de laquelle bifurquer/)).length,
+    ).toBeGreaterThan(0);
+
+    await userEvent.click(fork);
+    expect(screen.queryByRole('dialog', { name: 'Créer une variante' })).not.toBeInTheDocument();
   });
 
   it('offers no fork or delete action outside edit mode', async () => {
