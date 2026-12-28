@@ -57,6 +57,12 @@ describe('blockUi', () => {
     }
   });
 
+  it('gives each type an icon', () => {
+    for (const type of blockRegistry.types()) {
+      expect(blockUi[type]?.icon).toBeTruthy();
+    }
+  });
+
   it('starts a new block with the same data as the registry of core', () => {
     for (const type of blockRegistry.types()) {
       expect(blockUi[type]?.initialData()).toEqual(blockRegistry.get(type)?.initialData());

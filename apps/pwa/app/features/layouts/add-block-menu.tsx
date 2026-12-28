@@ -2,6 +2,7 @@ import { type ReactElement, useState } from 'react';
 
 import { Button } from '~/components/ui/button';
 
+import { BlockTypeLabel } from './block-type-label';
 import { blockUi } from './block-ui';
 
 type AddBlockMenuProps = {
@@ -48,7 +49,7 @@ export function AddBlockMenu({ types, full, onAdd }: AddBlockMenuProps): ReactEl
                   setOpen(false);
                 }}
               >
-                {blockUi[type]!.label}
+                <BlockTypeLabel type={type} />
               </Button>
             </li>
           ))}

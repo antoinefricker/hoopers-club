@@ -11,6 +11,7 @@ import { Label } from '~/components/ui/label';
 import { NativeSelect } from '~/components/ui/native-select';
 
 import { audienceLabel } from '../pages/publication';
+import { BlockTypeLabel } from './block-type-label';
 import { blockUi } from './block-ui';
 import { type EditorBlock, isLocked } from './editor-state';
 import { SHIFT_TRANSITION, shiftTransition } from './shift-transition';
@@ -64,7 +65,9 @@ export function BlockCard({
     >
       <div className="flex flex-wrap items-center gap-2">
         <TreeDragHandle row={sortable} label={`Déplacer le bloc ${index + 1}`} />
-        <span className="font-medium">{label}</span>
+        <span className="font-medium">
+          <BlockTypeLabel type={block.type} />
+        </span>
         {lockedBlock && <Badge variant="secondary">Bloc réservé</Badge>}
         <div className="ml-auto flex flex-wrap items-center gap-1">
           {!lockedBlock && (
