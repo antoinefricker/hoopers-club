@@ -390,6 +390,8 @@ test.describe('scopes and ranks', () => {
 
     // The content is still there for the manager.
     await page.reload();
+    // Blocks open in preview: the text is read in the editor of the block.
+    await blockCards(page).nth(0).getByRole('button', { name: 'Modifier le bloc' }).click();
     await expect(blockCards(page).nth(0).getByLabel('Texte', { exact: true })).toHaveValue(
       `Secret ${runId}`,
     );

@@ -19,9 +19,11 @@ import type { EditableLayout, LayoutSubject } from '@hoopers-club/core/layouts/t
 import { type ReactElement, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import { AddBlockMenu } from './add-block-menu';
-import { BlockCard } from './block-card';
+import { BlockCard, type BlockMode } from './block-card';
 import { blockUi } from './block-ui';
 import { editorReducer, initialEditorState, toSaveInput } from './editor-state';
+
+const NONE: ReadonlySet<string> = new Set();
 
 type LayoutEditorProps = {
   layout: EditableLayout;
@@ -47,6 +49,14 @@ export function LayoutEditor({
   onDirtyChange,
 }: LayoutEditorProps): ReactElement {
   const [state, dispatch] = useReducer(editorReducer, layout, initialEditorState);
+  // Every block opens in preview; the ids here are the blocks shown in their editor. The mode is
+  // not saved and does not make the form dirty.
+  // A new version of the layout from the host starts over with every block in preview.
+  const [editingState, setEditingState] = useState<{ version: number; ids: ReadonlySet<string> }>({
+    version: layout.version,
+    ids: new Set(),
+  });
+  const editing = editingState.version === layout.version ? editingState.ids : NONE;
   const roles = useMemo(() => selectableMinRoles(actor, subject), [actor, subject]);
 
   // A newer version of the layout from the host replaces what was edited.
@@ -87,6 +97,15 @@ export function LayoutEditor({
     };
   }, [keyboardDrag]);
 
+  function setMode(id: string, mode: BlockMode) {
+    setEditingState((current) => {
+      const next = new Set(current.version === layout.version ? current.ids : NONE);
+      if (mode === 'edit') next.add(id);
+      else next.delete(id);
+      return { version: layout.version, ids: next };
+    });
+  }
+
   function onDragEnd({ active, over }: DragEndEvent) {
     setKeyboardDrag(false);
     if (!over || active.id === over.id) return;
@@ -118,6 +137,8 @@ export function LayoutEditor({
                 instant={keyboardDrag}
                 actor={actor}
                 roles={roles}
+                mode={editing.has(block.id) ? 'edit' : 'preview'}
+                onModeChange={(mode) => setMode(block.id, mode)}
                 onChange={(data) => dispatch({ type: 'change', id: block.id, data })}
                 onMinRole={(minRole) => dispatch({ type: 'setMinRole', id: block.id, minRole })}
                 onRemove={() => dispatch({ type: 'remove', id: block.id })}
@@ -130,14 +151,12 @@ export function LayoutEditor({
       <AddBlockMenu
         types={layout.allowedTypes}
         full={state.blocks.length >= MAX_BLOCKS}
-        onAdd={(blockType) =>
-          dispatch({
-            type: 'add',
-            id: crypto.randomUUID(),
-            blockType,
-            initialData: blockUi[blockType]!.initialData(),
-          })
-        }
+        onAdd={(blockType) => {
+          const id = crypto.randomUUID();
+          dispatch({ type: 'add', id, blockType, initialData: blockUi[blockType]!.initialData() });
+          // A new block is empty: it opens in its editor, so that it can be filled at once.
+          setMode(id, 'edit');
+        }}
       />
     </div>
   );

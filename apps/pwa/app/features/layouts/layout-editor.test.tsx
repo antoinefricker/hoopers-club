@@ -160,6 +160,22 @@ describe('LayoutEditor', () => {
     });
   });
 
+  it('opens a new block in its editor, and every block in preview again after a reload', async () => {
+    const user = userEvent.setup();
+    renderEditor({
+      layout: layoutOf([text('a')]),
+      reloaded: layoutOf([text('a')], { version: 4 }),
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Ajouter un bloc' }));
+    await user.click(screen.getByRole('button', { name: 'Texte' }));
+    expect(within(cards()[1]!).getByRole('textbox', { name: 'Texte' })).toBeInTheDocument();
+    expect(within(cards()[0]!).queryByRole('textbox', { name: 'Texte' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Recharger' }));
+    expect(screen.queryByRole('textbox', { name: 'Texte' })).not.toBeInTheDocument();
+  });
+
   it('cannot add a block above the limit', () => {
     const blocks = Array.from({ length: MAX_BLOCKS }, (_, index) => text(`b${index}`));
     renderEditor({ layout: layoutOf(blocks) });
@@ -265,11 +281,64 @@ describe('LayoutEditor', () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([text('a', 'Avant')]) });
 
+    await user.click(within(cards()[0]!).getByRole('button', { name: 'Modifier le bloc' }));
     const field = within(cards()[0]!).getByRole('textbox', { name: 'Texte' });
     await user.clear(field);
     await user.type(field, 'Après');
 
     expect(submitted(container).blocks[0].data).toEqual({ markdown: 'Après' });
+  });
+
+  it('opens every block in preview, with the public rendering and no editor', () => {
+    renderEditor({ layout: layoutOf([text('a', '# Titre'), text('b')]) });
+
+    expect(screen.getAllByRole('button', { name: 'Modifier le bloc' })).toHaveLength(2);
+    expect(screen.queryByRole('textbox', { name: 'Texte' })).not.toBeInTheDocument();
+    expect(within(cards()[0]!).getByRole('heading', { name: 'Titre' })).toBeInTheDocument();
+  });
+
+  it('switches one block at a time between its editor and its preview', async () => {
+    const user = userEvent.setup();
+    renderEditor({ layout: layoutOf([text('a'), text('b')]) });
+
+    await user.click(within(cards()[1]!).getByRole('button', { name: 'Modifier le bloc' }));
+    expect(within(cards()[1]!).getByRole('textbox', { name: 'Texte' })).toBeInTheDocument();
+    expect(within(cards()[0]!).queryByRole('textbox', { name: 'Texte' })).not.toBeInTheDocument();
+
+    await user.click(within(cards()[1]!).getByRole('button', { name: 'Aperçu du bloc' }));
+    expect(screen.queryByRole('textbox', { name: 'Texte' })).not.toBeInTheDocument();
+  });
+
+  it('shows in preview what was typed, and posts the same data in both modes', async () => {
+    const user = userEvent.setup();
+    const { container } = renderEditor({ layout: layoutOf([text('a', 'Avant')]) });
+
+    await user.click(within(cards()[0]!).getByRole('button', { name: 'Modifier le bloc' }));
+    const field = within(cards()[0]!).getByRole('textbox', { name: 'Texte' });
+    await user.clear(field);
+    await user.type(field, '**Après**');
+    const inEdit = submitted(container);
+
+    await user.click(within(cards()[0]!).getByRole('button', { name: 'Aperçu du bloc' }));
+    expect(within(cards()[0]!).getByText('Après')).toBeInTheDocument();
+    expect(submitted(container)).toEqual(inEdit);
+    expect(inEdit.blocks[0].data).toEqual({ markdown: '**Après**' });
+  });
+
+  it('says so when a block has nothing to show in preview', () => {
+    renderEditor({ layout: layoutOf([text('a', '')]) });
+
+    expect(within(cards()[0]!).getByText(/Bloc vide/)).toBeInTheDocument();
+  });
+
+  it('does not mark the form as changed when only the mode changes', async () => {
+    const user = userEvent.setup();
+    const onDirtyChange = vi.fn();
+    renderEditor({ layout: layoutOf([text('a')]), onDirtyChange });
+
+    await user.click(within(cards()[0]!).getByRole('button', { name: 'Modifier le bloc' }));
+
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true);
   });
 
   it('keeps a locked block as an id only, with no way to edit or remove it', async () => {
@@ -341,6 +410,7 @@ describe('the gallery editor and the image picker', () => {
   it('shows the images of the gallery and removes one', async () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([gallery('g', ['img-ok', 'img-x'])]) });
+    await user.click(screen.getByRole('button', { name: 'Modifier le bloc' }));
 
     expect(screen.getByText('2 / 24 images')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: "Retirer l'image 1" }));
@@ -351,6 +421,7 @@ describe('the gallery editor and the image picker', () => {
   it('reorders the images of the gallery', async () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([gallery('g', ['a', 'b'])]) });
+    await user.click(screen.getByRole('button', { name: 'Modifier le bloc' }));
 
     await user.click(screen.getByRole('button', { name: "Monter l'image 2" }));
 
@@ -360,6 +431,7 @@ describe('the gallery editor and the image picker', () => {
   it('disables an image that is more restricted than the block, and adds one that fits', async () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([gallery('g', [], 'viewer')]) });
+    await user.click(screen.getByRole('button', { name: 'Modifier le bloc' }));
 
     await user.click(screen.getByRole('button', { name: 'Ajouter des images' }));
 
@@ -378,6 +450,7 @@ describe('the gallery editor and the image picker', () => {
   it('shows an image that the gallery already holds as taken', async () => {
     const user = userEvent.setup();
     renderEditor({ layout: layoutOf([gallery('g', ['img-ok'], 'viewer')]) });
+    await user.click(screen.getByRole('button', { name: 'Modifier le bloc' }));
 
     await user.click(screen.getByRole('button', { name: 'Ajouter des images' }));
 

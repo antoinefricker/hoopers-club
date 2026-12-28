@@ -1,7 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Actor, Role } from '@hoopers-club/core/access/types';
-import { Trash2 } from 'lucide-react';
+import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { type ReactElement, useId } from 'react';
 
 import { TreeDragHandle } from '~/components/sortable-tree/tree-row';
@@ -16,6 +16,8 @@ import { blockUi } from './block-ui';
 import { type EditorBlock, isLocked } from './editor-state';
 import { SHIFT_TRANSITION, shiftTransition } from './shift-transition';
 
+export type BlockMode = 'preview' | 'edit';
+
 type BlockCardProps = {
   block: EditorBlock;
   /** From 0. */
@@ -23,6 +25,9 @@ type BlockCardProps = {
   actor: Actor;
   /** The roles the person may restrict a block to. */
   roles: Role[];
+  /** `preview` shows the block as visitors see it, `edit` its editor. */
+  mode: BlockMode;
+  onModeChange(mode: BlockMode): void;
   onChange(data: unknown): void;
   onMinRole(minRole: Role): void;
   onRemove(): void;
@@ -32,7 +37,7 @@ type BlockCardProps = {
 
 /**
  * One block of the layout: a handle to drag it (with the pointer or the keyboard), its
- * visibility, and its editor. A locked block (above the person's role) shows none of its content
+ * visibility, and its preview or its editor. A locked block (above the person's role) shows none of its content
  * and can only be moved.
  */
 export function BlockCard({
@@ -40,6 +45,8 @@ export function BlockCard({
   index,
   actor,
   roles,
+  mode,
+  onModeChange,
   onChange,
   onMinRole,
   onRemove,
@@ -51,6 +58,7 @@ export function BlockCard({
   const ui = blockUi[block.type];
   const label = ui?.label ?? block.type;
   const lockedBlock = isLocked(block);
+  const editing = mode === 'edit';
 
   return (
     <li
@@ -87,6 +95,18 @@ export function BlockCard({
               </NativeSelect>
             </div>
           )}
+          {!lockedBlock && ui && (
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="outline"
+              title={editing ? 'Aperçu du bloc' : 'Modifier le bloc'}
+              aria-label={editing ? 'Aperçu du bloc' : 'Modifier le bloc'}
+              onClick={() => onModeChange(editing ? 'preview' : 'edit')}
+            >
+              {editing ? <Eye aria-hidden="true" /> : <Pencil aria-hidden="true" />}
+            </Button>
+          )}
           {!lockedBlock && (
             <Button
               type="button"
@@ -110,12 +130,16 @@ export function BlockCard({
       ) : (
         <>
           {ui ? (
-            <ui.Editor
-              data={block.data}
-              onChange={onChange}
-              blockMinRole={block.minRole}
-              actor={actor}
-            />
+            editing ? (
+              <ui.Editor
+                data={block.data}
+                onChange={onChange}
+                blockMinRole={block.minRole}
+                actor={actor}
+              />
+            ) : (
+              <ui.Preview data={block.data} />
+            )
           ) : (
             <p className="text-sm text-muted-foreground">
               Ce type de bloc ne peut pas être modifié.
