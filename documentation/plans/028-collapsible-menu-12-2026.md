@@ -1,6 +1,6 @@
 # Plan 028 — Collapsible administration menu
 
-Status: planned
+Status: done
 
 Source: the administration menu always takes 296px of the screen, which is a lot for the edit screens (the plays editor, the page layout editor). The person wants to fold it to a thin icon rail and still read the labels when they need them. Builds on plan [003](003-access-module-11-2026.md) (admin shell).
 
@@ -78,8 +78,8 @@ Read `documentation/backlog.md` before starting. No open item concerns the admin
 
 ### 5. Documentation
 
-- [ ] `documentation/kickoff.md`, « Admin » paragraph (line about the navigation): say that the navigation folds to an icon rail that half-opens on hover or focus, and that the choice is a cookie read by the layout loader.
-- [ ] `documentation/plans/index.md`: set the status to « Done » in the last commit.
+- [x] `documentation/kickoff.md`, « Admin » paragraph (line about the navigation): say that the navigation folds to an icon rail that half-opens on hover or focus, and that the choice is a cookie read by the layout loader.
+- [x] `documentation/plans/index.md`: set the status to « Done » in the last commit.
 - [ ] Keyboard and accessibility note in the PR: the `Ctrl/Cmd + B` shortcut, labels kept in the accessible tree, `aria-expanded` on the toggle.
 
 ## Risks

@@ -220,7 +220,7 @@ Managers and admins reach the users screen. It lists every user (name, email, ro
 
 ### Administration area
 
-`/admin` is for `editor` and above. Its navigation is filtered by rank (users and invitations for managers, scopes, block types and the site header for admins) and becomes a drawer on small screens. Every route checks its own rank, since a child loader can be called without the layout: a visitor is redirected to the login page, and a signed-in user whose rank is too low gets a 403 shown as an "Accès refusé" page.
+`/admin` is for `editor` and above. Its navigation is filtered by rank (users and invitations for managers, scopes, block types and the site header for admins) and becomes a drawer on small screens. On larger screens it folds to an icon rail with a toggle (or `Ctrl/Cmd + B`); a folded rail half-opens over the page on hover or keyboard focus to show the labels, without moving anything. The choice is the `sidebar_state` cookie, read by the layout loader so the server renders the right state with no flash. Every route checks its own rank, since a child loader can be called without the layout: a visitor is redirected to the login page, and a signed-in user whose rank is too low gets a 403 shown as an "Accès refusé" page.
 
 ### Site settings
 
