@@ -66,7 +66,22 @@ describe('admin layout loader', () => {
         menus: false,
         redirects: false,
       },
+      sidebarOpen: true,
     });
+  });
+
+  it('returns the menu state saved in the cookie, expanded when there is none', async () => {
+    signedInAs([{ role: 'editor', scopeId: null }]);
+    const withCookie = (cookie: string) =>
+      ({ request: new Request(request, { headers: { Cookie: cookie } }) }) as never;
+
+    expect(await adminLoader(withCookie('sidebar_state=false'))).toMatchObject({
+      sidebarOpen: false,
+    });
+    expect(await adminLoader(withCookie('sidebar_state=true'))).toMatchObject({
+      sidebarOpen: true,
+    });
+    expect(await adminLoader(args)).toMatchObject({ sidebarOpen: true });
   });
 
   it('lets the redirect of a visitor, or the 403 of a plain user, through', async () => {
