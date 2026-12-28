@@ -85,7 +85,7 @@ describe('account loader', () => {
       signedInWith([...assignments]);
 
       expect(await loader(args())).toMatchObject({
-        roles: [expect.stringMatching(/^Membre · /)],
+        roles: [expect.objectContaining({ role: 'member' })],
       });
     },
   );

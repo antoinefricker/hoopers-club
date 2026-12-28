@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { dragByHandle } from './drag';
 import { dismissToasts } from './toast';
@@ -61,10 +61,20 @@ export async function insertPage(
   return { id: page.rows[0]!.id as string, path: row.path };
 }
 
+/**
+ * The « + » button at the end of the layout (the only one when the layout is empty). The buttons
+ * between the blocks are hidden until the pointer is over them; this one is as reachable as any.
+ */
+export function addBlockButton(page: Page): Locator {
+  return page.getByRole('button', { name: /^Ajouter un bloc( à la fin)?$/ });
+}
+
 /** Adds a block of this type (its label: "Texte", "Séparateur", "Galerie") to the editor. */
 export async function addBlock(page: Page, label: string) {
-  await page.getByRole('button', { name: 'Ajouter un bloc' }).click();
+  await addBlockButton(page).click();
   await page.getByRole('button', { name: label, exact: true }).click();
+  // The list closes with a short animation: wait for it, or the next add finds two lists.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 /** The cards of the layout editor, in order. */

@@ -60,7 +60,10 @@ describe('admin account loader', () => {
 
     expect(await loader(args('/admin/compte?email=confirm'))).toEqual({
       user: { name: 'Camille', email: 'camille@club.example' },
-      roles: ['Gestionnaire · global', 'Éditeur · Partenaires'],
+      roles: [
+        { role: 'manager', scope: null },
+        { role: 'editor', scope: 'Partenaires' },
+      ],
       emailConfirmed: true,
       canDelete: true,
       bio: '',

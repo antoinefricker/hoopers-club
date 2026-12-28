@@ -97,6 +97,14 @@ const options = (select: HTMLElement) =>
     .map((option) => option.textContent);
 
 describe('PostForm', () => {
+  it('keeps the save button in view in a floating wrapper at the end of the form', () => {
+    renderForm();
+
+    const button = screen.getByRole('button', { name: 'Enregistrer' });
+    expect(button).toHaveAttribute('type', 'submit');
+    expect(button.closest('[data-slot="floating-save"]')).toHaveClass('sticky', 'justify-end');
+  });
+
   it('shows the saved values', () => {
     renderForm();
 

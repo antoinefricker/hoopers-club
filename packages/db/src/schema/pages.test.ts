@@ -165,10 +165,16 @@ describe.skipIf(!process.env.DATABASE_URL)('pages schema', () => {
   });
 
   it('keeps one home page', async () => {
-    await pool.query('delete from pages where path = $1', ['']);
-    await addPage({ slug: '', path: '' });
-    expect(await constraintOf(addPage({ slug: '', path: '' }))).toBeDefined();
-    await pool.query('delete from pages where path = $1', ['']);
+    // The local database may hold the real home page (the demo): move it aside, then put it back.
+    const away = `home-away-${suffix}`;
+    await pool.query(`update pages set slug = $1, path = $1 where path = ''`, [away]);
+    try {
+      await addPage({ slug: '', path: '' });
+      expect(await constraintOf(addPage({ slug: '', path: '' }))).toBeDefined();
+    } finally {
+      await pool.query(`delete from pages where path = ''`);
+      await pool.query(`update pages set slug = '', path = '' where path = $1`, [away]);
+    }
   });
 
   it('refuses an end date that is not after the start date', async () => {

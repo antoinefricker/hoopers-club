@@ -30,6 +30,7 @@ import {
 import { useActionToast } from '~/hooks/use-action-toast';
 
 import { ROLE_LABELS } from '../access/roles';
+import { BlockTypeLabel } from './block-type-label';
 
 /** What an action answers: a message to show, as a success or as an error. */
 export type BlockTypesActionData = { ok: boolean; message: string } | undefined;
@@ -170,7 +171,7 @@ function RuleRow({ rule }: { rule: BlockTypeRuleSummary }) {
   return (
     <TableRow>
       <TableCell className="font-medium">
-        {rule.label}
+        <BlockTypeLabel type={rule.blockType} label={rule.label} />
         {!rule.registered && (
           <Badge variant="outline" className="ml-2">
             Type inconnu

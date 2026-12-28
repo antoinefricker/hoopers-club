@@ -14,7 +14,8 @@ export type EditorState = {
 };
 
 export type EditorAction =
-  | { type: 'add'; id: string; blockType: string; initialData: unknown }
+  /** `index` is where the block goes (from 0); the end when it is left out. */
+  | { type: 'add'; id: string; blockType: string; initialData: unknown; index?: number }
   | { type: 'change'; id: string; data: unknown }
   | { type: 'setMinRole'; id: string; minRole: Role }
   | { type: 'move'; id: string; toIndex: number }
@@ -46,15 +47,17 @@ function updateBlock(
 
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
-    case 'add':
-      return {
-        ...state,
-        dirty: true,
-        blocks: [
-          ...state.blocks,
-          { id: action.id, type: action.blockType, minRole: 'public', data: action.initialData },
-        ],
-      };
+    case 'add': {
+      const blocks = [...state.blocks];
+      const at = Math.min(Math.max(action.index ?? blocks.length, 0), blocks.length);
+      blocks.splice(at, 0, {
+        id: action.id,
+        type: action.blockType,
+        minRole: 'public',
+        data: action.initialData,
+      });
+      return { ...state, dirty: true, blocks };
+    }
     case 'change':
       return updateBlock(state, action.id, (block) => ({ ...block, data: action.data }));
     case 'setMinRole':

@@ -47,7 +47,7 @@ test.describe('who can enter the administration', () => {
     const member = await makeAccount({ roles: [{ role: 'member' }] });
     await signIn(page, member);
     await expect(page).toHaveURL(/\/compte$/);
-    await expect(page.getByText('Membre · global')).toBeVisible();
+    await expect(page.locator('[data-role="member"]').filter({ hasText: 'Membre' })).toBeVisible();
 
     const response = await page.goto('/admin');
 
@@ -654,7 +654,9 @@ test.describe('invitations', () => {
     // The account exists, with the role, and the person is signed in.
     await expect(guestPage).toHaveURL(/\/admin\/compte$/);
     await expect(guestPage.getByLabel('Email', { exact: true })).toHaveValue(invitee);
-    await expect(guestPage.getByText('Éditeur · global', { exact: true })).toBeVisible();
+    await expect(
+      guestPage.locator('[data-role="editor"]').filter({ hasText: 'Éditeur' }),
+    ).toBeVisible();
     expect(await rolesOf(database, invitee)).toEqual(['editor']);
 
     // They can sign out and sign in again with the password they chose.

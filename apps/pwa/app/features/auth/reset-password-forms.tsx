@@ -132,7 +132,7 @@ export function NewPasswordForm({ token }: { token: string }) {
           required
         />
       </div>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" variant="accent" disabled={pending}>
         Enregistrer le mot de passe
       </Button>
     </form>

@@ -1,5 +1,6 @@
 import {
   addBlock,
+  addBlockButton,
   blockCards,
   blockOrder,
   dragBlock,
@@ -49,6 +50,21 @@ test.describe('building and publishing a page', () => {
     await blockCards(page).nth(0).getByLabel('Texte', { exact: true }).fill(`Bienvenue ${runId}`);
     await addBlock(page, 'Séparateur');
     await addBlock(page, GALLERY);
+    expect(await blockOrder(page)).toEqual(['Texte', 'Séparateur', GALLERY]);
+
+    // The button between two blocks shows only while the pointer is over the strip, and adds the
+    // block at that place.
+    const between = page.getByRole('button', {
+      name: 'Ajouter un bloc entre le bloc 1 et le bloc 2',
+    });
+    await expect(between).toHaveCSS('opacity', '0');
+    await between.hover();
+    await expect(between).toHaveCSS('opacity', '1');
+    await between.click();
+    await page.getByRole('dialog').getByRole('button', { name: GALLERY, exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(await blockOrder(page)).toEqual(['Texte', GALLERY, 'Séparateur', GALLERY]);
+    await blockCards(page).nth(1).getByRole('button', { name: 'Supprimer le bloc' }).click();
     expect(await blockOrder(page)).toEqual(['Texte', 'Séparateur', GALLERY]);
 
     // The handle moves a block with the keyboard, and so does a real drag with the mouse.
@@ -370,7 +386,8 @@ test.describe('scopes and ranks', () => {
     await addBlock(page, 'Texte');
     const card = blockCards(page).nth(0);
     await card.getByLabel('Texte', { exact: true }).fill(`Secret ${runId}`);
-    await card.getByLabel('Visible par').selectOption('manager');
+    await card.getByRole('button', { name: /^Visible par/ }).click();
+    await page.getByRole('menuitem', { name: 'Gestionnaire' }).click();
     await savePage(page);
     await expect(toasts(page, 'La page a été créée.', 'success').first()).toBeVisible();
     const editUrl = page.url().replace(/\?.*$/, '');
@@ -390,6 +407,8 @@ test.describe('scopes and ranks', () => {
 
     // The content is still there for the manager.
     await page.reload();
+    // Blocks open in preview: the text is read in the editor of the block.
+    await blockCards(page).nth(0).getByRole('button', { name: 'Modifier le bloc' }).click();
     await expect(blockCards(page).nth(0).getByLabel('Texte', { exact: true })).toHaveValue(
       `Secret ${runId}`,
     );
@@ -471,7 +490,7 @@ test.describe('block types', () => {
       const editor = await editorContext.newPage();
       await signIn(editor, inScope);
       await editor.goto(`/admin/pages/${id}`);
-      await editor.getByRole('button', { name: 'Ajouter un bloc' }).click();
+      await addBlockButton(editor).click();
       await expect(editor.getByRole('button', { name: 'Texte', exact: true })).toBeVisible();
       await expect(editor.getByRole('button', { name: 'Séparateur', exact: true })).toHaveCount(0);
 
@@ -487,7 +506,7 @@ test.describe('block types', () => {
       await expect(toasts(page, 'Cette règle existe déjà.', 'error')).toBeVisible();
 
       await editor.reload();
-      await editor.getByRole('button', { name: 'Ajouter un bloc' }).click();
+      await addBlockButton(editor).click();
       await expect(editor.getByRole('button', { name: 'Séparateur', exact: true })).toBeVisible();
       await editorContext.close();
     } finally {

@@ -541,7 +541,9 @@ function EditDialog({
             </div>
           )}
           <DialogFooter>
-            <Button type="submit">Enregistrer</Button>
+            <Button type="submit" variant="accent">
+              Enregistrer
+            </Button>
           </DialogFooter>
         </Form>
       </DialogContent>

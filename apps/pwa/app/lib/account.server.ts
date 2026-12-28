@@ -1,11 +1,11 @@
 import { AccessError } from '@hoopers-club/core/access/errors';
 import { deleteOwnAccount, updateBio } from '@hoopers-club/core/access/mutations.server';
 import { getUser, isLastAdmin, listScopes } from '@hoopers-club/core/access/queries.server';
+import { roleRank } from '@hoopers-club/core/access/rules';
 import type { Actor } from '@hoopers-club/core/access/types';
 import { data, redirect } from 'react-router';
 
 import { accessErrorMessage, actionErrorMessage } from '~/features/access/access-errors';
-import { assignmentLabel } from '~/features/access/roles';
 
 import { auth } from './auth.server';
 import { database } from './db.server';
@@ -28,12 +28,20 @@ export async function accountPageData(
     // The last admin cannot leave: the site must keep one.
     canDelete: !(await isLastAdmin(database.db, actor.userId)),
     user: { name: user.name, email: user.email },
-    roles: actor.assignments.map((assignment) =>
-      assignmentLabel(
-        assignment,
-        assignment.scopeId ? (scopeLabel.get(assignment.scopeId) ?? null) : null,
+    // Highest role first; at the same role, a global one above the scoped ones, then by scope label.
+    roles: actor.assignments
+      .map((assignment) => ({
+        role: assignment.role,
+        scope: assignment.scopeId
+          ? (scopeLabel.get(assignment.scopeId) ?? 'périmètre supprimé')
+          : null,
+      }))
+      .sort(
+        (a, b) =>
+          roleRank(b.role) - roleRank(a.role) ||
+          Number(a.scope !== null) - Number(b.scope !== null) ||
+          (a.scope ?? '').localeCompare(b.scope ?? '', 'fr'),
       ),
-    ),
     emailConfirmed: new URL(request.url).searchParams.get('email') === 'confirm',
   };
 }

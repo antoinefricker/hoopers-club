@@ -147,6 +147,21 @@ describe('LayoutEditor', () => {
     expect(screen.getByRole('listitem', { name: 'Bloc 1 : Séparateur' })).toBeInTheDocument();
   });
 
+  it('lists the block types in a popover that closes once one is chosen', async () => {
+    const user = userEvent.setup();
+    renderEditor({ layout: layoutOf([]) });
+
+    expect(screen.queryByRole('button', { name: 'Texte' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ajouter un bloc' }));
+    const choice = screen.getByRole('button', { name: 'Texte' });
+    expect(choice.closest('ul')).toContainElement(
+      screen.getByRole('button', { name: 'Séparateur' }),
+    );
+
+    await user.click(choice);
+    expect(screen.queryByRole('button', { name: 'Séparateur' })).not.toBeInTheDocument();
+  });
+
   it('starts a new text block empty', async () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([]) });
@@ -160,12 +175,91 @@ describe('LayoutEditor', () => {
     });
   });
 
+  it('opens a new block in its editor, and every block in preview again after a reload', async () => {
+    const user = userEvent.setup();
+    renderEditor({
+      layout: layoutOf([text('a')]),
+      reloaded: layoutOf([text('a')], { version: 4 }),
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Ajouter un bloc à la fin' }));
+    await user.click(screen.getByRole('button', { name: 'Texte' }));
+    expect(within(cards()[1]!).getByRole('textbox', { name: 'Texte' })).toBeInTheDocument();
+    expect(within(cards()[0]!).queryByRole('textbox', { name: 'Texte' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Recharger' }));
+    expect(screen.queryByRole('textbox', { name: 'Texte' })).not.toBeInTheDocument();
+  });
+
   it('cannot add a block above the limit', () => {
     const blocks = Array.from({ length: MAX_BLOCKS }, (_, index) => text(`b${index}`));
     renderEditor({ layout: layoutOf(blocks) });
 
-    expect(screen.getByRole('button', { name: 'Ajouter un bloc' })).toBeDisabled();
+    for (const button of screen.getAllByRole('button', { name: /^Ajouter un bloc/ })) {
+      expect(button).toBeDisabled();
+    }
     expect(screen.getByText(/pas contenir plus de 50 blocs/)).toBeInTheDocument();
+  });
+
+  it('offers an add button at the start, between each pair of blocks and at the end', () => {
+    renderEditor({ layout: layoutOf([text('a'), text('b'), text('c')]) });
+
+    expect(
+      screen.getAllByRole('button', { name: /^Ajouter un bloc/ }).map((b) => b.ariaLabel),
+    ).toEqual([
+      'Ajouter un bloc au début',
+      'Ajouter un bloc entre le bloc 1 et le bloc 2',
+      'Ajouter un bloc entre le bloc 2 et le bloc 3',
+      'Ajouter un bloc à la fin',
+    ]);
+  });
+
+  it('keeps one always-visible add button when the layout is empty', () => {
+    renderEditor({ layout: layoutOf([]) });
+
+    const buttons = screen.getAllByRole('button', { name: /^Ajouter un bloc/ });
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).not.toHaveClass('opacity-0');
+  });
+
+  it.each([
+    ['Ajouter un bloc au début', ['n', 'a', 'b', 'c']],
+    ['Ajouter un bloc entre le bloc 1 et le bloc 2', ['a', 'n', 'b', 'c']],
+    ['Ajouter un bloc entre le bloc 2 et le bloc 3', ['a', 'b', 'n', 'c']],
+    ['Ajouter un bloc à la fin', ['a', 'b', 'c', 'n']],
+  ])('inserts the block where the button « %s » is', async (label, order) => {
+    const user = userEvent.setup();
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue(
+      'n' as `${string}-${string}-${string}-${string}-${string}`,
+    );
+    const { container } = renderEditor({ layout: layoutOf([text('a'), text('b'), text('c')]) });
+
+    await user.click(screen.getByRole('button', { name: label }));
+    await user.click(screen.getByRole('button', { name: 'Séparateur' }));
+
+    expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual(order);
+    vi.restoreAllMocks();
+  });
+
+  it('hides the buttons between blocks until the strip is hovered or focused', () => {
+    renderEditor({ layout: layoutOf([text('a'), text('b')]) });
+
+    const button = screen.getByRole('button', {
+      name: 'Ajouter un bloc entre le bloc 1 et le bloc 2',
+    });
+    expect(button).toHaveClass(
+      'opacity-0',
+      'group-hover:opacity-100',
+      'group-focus-within:opacity-100',
+    );
+  });
+
+  it('always shows the button at the end of the layout', () => {
+    renderEditor({ layout: layoutOf([text('a'), text('b')]) });
+
+    expect(screen.getByRole('button', { name: 'Ajouter un bloc à la fin' })).not.toHaveClass(
+      'opacity-0',
+    );
   });
 
   it('reorders with the keyboard, from the handle of a block', async () => {
@@ -241,35 +335,100 @@ describe('LayoutEditor', () => {
     expect(submitted(container).blocks.map((block: { id: string }) => block.id)).toEqual(['b']);
   });
 
-  it('offers a minimum role up to the role of the person, and no higher', async () => {
+  it('shows the audience of a block as an icon button, with no text', () => {
     renderEditor({ layout: layoutOf([text('a')]) });
 
-    const select = within(cards()[0]!).getByLabelText('Visible par');
-    const options = within(select)
-      .getAllByRole('option')
-      .map((option) => option.textContent);
+    const trigger = within(cards()[0]!).getByRole('button', { name: 'Visible par : Public' });
+    // Nothing is written on the button: the icon says it, the name is for screen readers.
+    expect(trigger).toHaveTextContent('');
+    expect(trigger.querySelector('svg')).toBeInTheDocument();
+  });
 
-    expect(options).toEqual(['Public', 'Lecteur', 'Membre', 'Éditeur']);
+  it('offers a minimum role up to the role of the person, and no higher', async () => {
+    const user = userEvent.setup();
+    renderEditor({ layout: layoutOf([text('a')]) });
+
+    await user.click(within(cards()[0]!).getByRole('button', { name: /^Visible par/ }));
+
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['Public', 'Lecteur', 'Membre', 'Éditeur']);
   });
 
   it('changes the minimum role of a block', async () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([text('a')]) });
 
-    await user.selectOptions(within(cards()[0]!).getByLabelText('Visible par'), 'member');
+    await user.click(within(cards()[0]!).getByRole('button', { name: /^Visible par/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Membre' }));
 
     expect(submitted(container).blocks[0]).toMatchObject({ id: 'a', minRole: 'member' });
+    expect(
+      within(cards()[0]!).getByRole('button', { name: 'Visible par : Membre' }),
+    ).toBeInTheDocument();
   });
 
   it('edits the text of a block', async () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([text('a', 'Avant')]) });
 
+    await user.click(within(cards()[0]!).getByRole('button', { name: 'Modifier le bloc' }));
     const field = within(cards()[0]!).getByRole('textbox', { name: 'Texte' });
     await user.clear(field);
     await user.type(field, 'Après');
 
     expect(submitted(container).blocks[0].data).toEqual({ markdown: 'Après' });
+  });
+
+  it('opens every block in preview, with the public rendering and no editor', () => {
+    renderEditor({ layout: layoutOf([text('a', '# Titre'), text('b')]) });
+
+    expect(screen.getAllByRole('button', { name: 'Modifier le bloc' })).toHaveLength(2);
+    expect(screen.queryByRole('textbox', { name: 'Texte' })).not.toBeInTheDocument();
+    expect(within(cards()[0]!).getByRole('heading', { name: 'Titre' })).toBeInTheDocument();
+  });
+
+  it('switches one block at a time between its editor and its preview', async () => {
+    const user = userEvent.setup();
+    renderEditor({ layout: layoutOf([text('a'), text('b')]) });
+
+    await user.click(within(cards()[1]!).getByRole('button', { name: 'Modifier le bloc' }));
+    expect(within(cards()[1]!).getByRole('textbox', { name: 'Texte' })).toBeInTheDocument();
+    expect(within(cards()[0]!).queryByRole('textbox', { name: 'Texte' })).not.toBeInTheDocument();
+
+    await user.click(within(cards()[1]!).getByRole('button', { name: 'Aperçu du bloc' }));
+    expect(screen.queryByRole('textbox', { name: 'Texte' })).not.toBeInTheDocument();
+  });
+
+  it('shows in preview what was typed, and posts the same data in both modes', async () => {
+    const user = userEvent.setup();
+    const { container } = renderEditor({ layout: layoutOf([text('a', 'Avant')]) });
+
+    await user.click(within(cards()[0]!).getByRole('button', { name: 'Modifier le bloc' }));
+    const field = within(cards()[0]!).getByRole('textbox', { name: 'Texte' });
+    await user.clear(field);
+    await user.type(field, '**Après**');
+    const inEdit = submitted(container);
+
+    await user.click(within(cards()[0]!).getByRole('button', { name: 'Aperçu du bloc' }));
+    expect(within(cards()[0]!).getByText('Après')).toBeInTheDocument();
+    expect(submitted(container)).toEqual(inEdit);
+    expect(inEdit.blocks[0].data).toEqual({ markdown: '**Après**' });
+  });
+
+  it('says so when a block has nothing to show in preview', () => {
+    renderEditor({ layout: layoutOf([text('a', '')]) });
+
+    expect(within(cards()[0]!).getByText(/Bloc vide/)).toBeInTheDocument();
+  });
+
+  it('does not mark the form as changed when only the mode changes', async () => {
+    const user = userEvent.setup();
+    const onDirtyChange = vi.fn();
+    renderEditor({ layout: layoutOf([text('a')]), onDirtyChange });
+
+    await user.click(within(cards()[0]!).getByRole('button', { name: 'Modifier le bloc' }));
+
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true);
   });
 
   it('keeps a locked block as an id only, with no way to edit or remove it', async () => {
@@ -285,7 +444,7 @@ describe('LayoutEditor', () => {
     expect(
       within(card).queryByRole('button', { name: 'Supprimer le bloc' }),
     ).not.toBeInTheDocument();
-    expect(within(card).queryByLabelText('Visible par')).not.toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: /^Visible par/ })).not.toBeInTheDocument();
     expect(within(card).queryByRole('textbox')).not.toBeInTheDocument();
     expect(within(card).getByRole('button', { name: /Déplacer le bloc/ })).toBeEnabled();
     expect(submitted(container).blocks[1]).toEqual({ id: 'l', locked: true });
@@ -341,6 +500,7 @@ describe('the gallery editor and the image picker', () => {
   it('shows the images of the gallery and removes one', async () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([gallery('g', ['img-ok', 'img-x'])]) });
+    await user.click(screen.getByRole('button', { name: 'Modifier le bloc' }));
 
     expect(screen.getByText('2 / 24 images')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: "Retirer l'image 1" }));
@@ -351,6 +511,7 @@ describe('the gallery editor and the image picker', () => {
   it('reorders the images of the gallery', async () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([gallery('g', ['a', 'b'])]) });
+    await user.click(screen.getByRole('button', { name: 'Modifier le bloc' }));
 
     await user.click(screen.getByRole('button', { name: "Monter l'image 2" }));
 
@@ -360,6 +521,7 @@ describe('the gallery editor and the image picker', () => {
   it('disables an image that is more restricted than the block, and adds one that fits', async () => {
     const user = userEvent.setup();
     const { container } = renderEditor({ layout: layoutOf([gallery('g', [], 'viewer')]) });
+    await user.click(screen.getByRole('button', { name: 'Modifier le bloc' }));
 
     await user.click(screen.getByRole('button', { name: 'Ajouter des images' }));
 
@@ -378,6 +540,7 @@ describe('the gallery editor and the image picker', () => {
   it('shows an image that the gallery already holds as taken', async () => {
     const user = userEvent.setup();
     renderEditor({ layout: layoutOf([gallery('g', ['img-ok'], 'viewer')]) });
+    await user.click(screen.getByRole('button', { name: 'Modifier le bloc' }));
 
     await user.click(screen.getByRole('button', { name: 'Ajouter des images' }));
 

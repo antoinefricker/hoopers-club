@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.mocked(countDashboardFigures).mockResolvedValue({});
   vi.mocked(accountPageData).mockResolvedValue({
     user: { name: 'Camille', email: 'camille@club.example' },
-    roles: ['Éditeur · global'],
+    roles: [{ role: 'editor', scope: null }],
     emailConfirmed: false,
     canDelete: true,
     bio: '',
@@ -132,7 +132,11 @@ describe('dashboard', () => {
     expect(screen.getByRole('heading', { name: 'Accéder au site' })).toBeInTheDocument();
     const account = screen.getByRole('link', { name: /Votre compte/ });
     expect(within(account).getByText('Camille')).toBeInTheDocument();
-    expect(within(account).getByText('Éditeur · global')).toBeInTheDocument();
+    // A global role is a light blue badge, as on the account page.
+    expect(within(account).getByText('Éditeur').closest('[data-role]')).toHaveAttribute(
+      'data-variant',
+      'info',
+    );
     expect(screen.getByRole('heading', { name: 'Médias' })).toBeInTheDocument();
   });
 

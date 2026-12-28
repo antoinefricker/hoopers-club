@@ -63,7 +63,7 @@ function StepEditor({ step, onDone }: EditorProps) {
           className="h-8 select-text"
         />
       </div>
-      <Button type="submit" size="sm">
+      <Button type="submit" size="sm" variant="accent">
         Enregistrer
       </Button>
       <Button

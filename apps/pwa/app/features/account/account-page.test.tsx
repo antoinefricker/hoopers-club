@@ -51,10 +51,18 @@ describe('AccountPage', () => {
   });
 
   it('lists the roles read-only and links to the administration', async () => {
-    renderPage({ roles: ['Gestionnaire · global', 'Éditeur · Partenaires'] });
+    renderPage({
+      roles: [
+        { role: 'manager', scope: null },
+        { role: 'editor', scope: 'Partenaires' },
+      ],
+    });
 
-    expect(await screen.findByText('Gestionnaire · global')).toBeInTheDocument();
-    expect(screen.getByText('Éditeur · Partenaires')).toBeInTheDocument();
+    // A global role is light blue, a scoped one light grey and names its scope.
+    const global = (await screen.findByText('Gestionnaire')).closest('[data-role]');
+    expect(global).toHaveAttribute('data-variant', 'info');
+    const scoped = screen.getByText('Éditeur · Partenaires').closest('[data-role]');
+    expect(scoped).toHaveAttribute('data-variant', 'secondary');
     expect(screen.getByRole('heading', { name: 'Vos rôles' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Aller à l’administration' })).toHaveAttribute(
       'href',
@@ -64,7 +72,7 @@ describe('AccountPage', () => {
   });
 
   it('leaves the frame, the administration link and the sign-out to the administration when embedded', async () => {
-    renderPage({ roles: ['Éditeur · global'], embedded: true });
+    renderPage({ roles: [{ role: 'editor', scope: null }], embedded: true });
 
     expect(await screen.findByRole('heading', { name: 'Mon compte' })).toBeInTheDocument();
     expect(screen.queryByRole('main')).not.toBeInTheDocument();

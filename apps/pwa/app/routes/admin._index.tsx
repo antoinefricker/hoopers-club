@@ -4,8 +4,8 @@ import { UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { Badge } from '~/components/ui/badge';
 import { Card, CardDescription, CardTitle } from '~/components/ui/card';
+import { AccountRoles } from '~/features/account/account-roles';
 import { figureText, isFigure } from '~/features/admin/figures';
 import { adminIcons, siteIcon } from '~/features/admin/icons';
 import { adminNavigation, type AdminNavItem, adminPermissions } from '~/features/admin/navigation';
@@ -102,15 +102,7 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
     to: '/admin/compte',
     icon: UserRound,
     description: loaderData.account.name,
-    extra: (
-      <div className="flex flex-wrap items-center gap-1">
-        {loaderData.account.roles.map((role) => (
-          <Badge key={role} variant="secondary">
-            {role}
-          </Badge>
-        ))}
-      </div>
-    ),
+    extra: <AccountRoles roles={loaderData.account.roles} />,
   };
 
   return (
