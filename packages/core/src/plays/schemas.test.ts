@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
 import { type PlayError } from './errors';
@@ -21,7 +23,7 @@ const SCOPE = '11111111-1111-4111-8111-111111111111';
 const input = {
   title: ' Horns ',
   publicationStatus: 'draft',
-  scopeId: null,
+  scopeIds: [],
   minRole: 'public',
   data: document,
 };
@@ -86,6 +88,13 @@ describe('plays schemas', () => {
     ).toEqual({ court: 'nba', extent: 'half' });
   });
 
+  it('accepts several distinct scopes, up to 20', () => {
+    const other = '22222222-2222-4222-8222-222222222222';
+    expect(parsePlayInput({ ...input, scopeIds: [SCOPE, other] }).scopeIds).toEqual([SCOPE, other]);
+    const twenty = Array.from({ length: 20 }, () => randomUUID());
+    expect(parsePlayInput({ ...input, scopeIds: twenty }).scopeIds).toHaveLength(20);
+  });
+
   it('trims the title and drops the expected version of a new play', () => {
     expect(parsePlayInput({ ...input, expectedVersion: 3 }).title).toBe('Horns');
   });
@@ -94,7 +103,10 @@ describe('plays schemas', () => {
     ['an empty title', { title: '  ' }],
     ['an unknown status', { publicationStatus: 'archived' }],
     ['an unknown role', { minRole: 'owner' }],
-    ['a scope that is not an id', { scopeId: 'nope' }],
+    ['a scope that is not an id', { scopeIds: ['nope'] }],
+    ['a repeated scope', { scopeIds: [SCOPE, SCOPE] }],
+    ['too many scopes', { scopeIds: Array.from({ length: 21 }, () => randomUUID()) }],
+    ['the old single scope', { scopeId: null }],
     ['an unknown field', { extra: 1 }],
   ])('refuses %s', (_name, change) => {
     expect(codeOf(() => parsePlayInput({ ...input, ...change }))).toBe('invalid_input');

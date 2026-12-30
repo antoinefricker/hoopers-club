@@ -4,14 +4,14 @@ import { DEFAULT_PLAY_DURATION, emptyPlayDocument, withDurationFloor } from './d
 import { validatePlay } from './engine';
 import { documentColumns, normalizeDocument, parsePlayDocument, parsePlayForm } from './schemas';
 
-const form = (fields: Record<string, string>) => ({
+const form = (fields: Record<string, string>, scopeIds: string[] = []) => ({
   get: (name: string) => fields[name] ?? null,
+  getAll: (name: string) => (name === 'scopeIds' ? scopeIds : []),
 });
 
 const base = {
   title: 'Horns',
   publicationStatus: 'draft',
-  scope: 'none',
   minRole: 'public',
   expectedVersion: '4',
 };
@@ -61,7 +61,7 @@ describe('parsePlayForm', () => {
     const input = parsePlayForm(form({ ...base, court: 'nba', extent: 'half' }));
     expect(input).toMatchObject({
       title: 'Horns',
-      scopeId: null,
+      scopeIds: [],
       expectedVersion: 4,
       data: { court: 'nba', extent: 'half', players: [] },
     });
@@ -92,10 +92,12 @@ describe('parsePlayForm', () => {
     expect(input.data).toMatchObject({ duration: 30 });
   });
 
-  it('reads a scope id, and none as no scope', () => {
-    const scope = '11111111-1111-4111-8111-111111111111';
-    expect(parsePlayForm(form({ ...base, scope })).scopeId).toBe(scope);
-    expect(parsePlayForm(form({ ...base, scope: '' })).scopeId).toBeNull();
+  it('reads the repeated scope ids, and none as no scope', () => {
+    const one = '11111111-1111-4111-8111-111111111111';
+    const two = '22222222-2222-4222-8222-222222222222';
+    expect(parsePlayForm(form(base, [one, two])).scopeIds).toEqual([one, two]);
+    expect(parsePlayForm(form(base, [one, ''])).scopeIds).toEqual([one]);
+    expect(parsePlayForm(form(base)).scopeIds).toEqual([]);
   });
 
   it('reads a missing version as 1', () => {

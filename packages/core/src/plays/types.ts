@@ -4,10 +4,10 @@ import type { PublicationStatus } from '../pages/types';
 import type { Issue, Play } from './engine';
 
 /** What decides who may view a play. */
-export type PlayAudience = { scopeId: string | null; minRole: Role };
+export type PlayAudience = { scopeIds: string[]; minRole: Role };
 
-/** The scope a rule is about: the play's own, or none. */
-export type PlaySubject = { scopeId: string | null };
+/** The scopes a rule is about: the play's own, or none. */
+export type PlaySubject = { scopeIds: string[] };
 
 /** What the rules need to know about a play, as stored. */
 export type PlayNode = PlayAudience & {
@@ -35,8 +35,8 @@ export type PlayListItem = {
   court: Play['court'];
   extent: 'full' | 'half';
   publicationStatus: PublicationStatus;
-  scopeId: string | null;
-  scopeLabel: string | null;
+  /** The scopes of the play, by label; none when the play has no scope. */
+  scopes: ScopeOption[];
   minRole: Role;
   updatedAt: Date;
   canPublish: boolean;

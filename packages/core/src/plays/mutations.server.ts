@@ -6,10 +6,11 @@ import { z } from 'zod';
 
 import { FOREIGN_KEY_VIOLATION, isConstraintViolation } from '../access/errors';
 import type { Executor } from '../access/queries.server';
+import { sameScopes } from '../access/rules';
 import type { Actor } from '../access/types';
 import { MAX_TITLE_LENGTH } from '../pages/schemas';
 import { PlayError } from './errors';
-import { toPlayRecord } from './queries.server';
+import { recordOf, toPlayRecord } from './queries.server';
 import {
   canChangePlayMinRole,
   canChangePlayScope,
@@ -31,7 +32,15 @@ import {
 } from './schemas';
 import type { PlayRecord } from './types';
 
-const { plays } = schema;
+const { plays, playScopes } = schema;
+
+/** Replaces the scopes of a play. */
+async function writePlayScopes(tx: Executor, playId: string, scopeIds: readonly string[]) {
+  await tx.delete(playScopes).where(eq(playScopes.playId, playId));
+  if (scopeIds.length > 0) {
+    await tx.insert(playScopes).values(scopeIds.map((scopeId) => ({ playId, scopeId })));
+  }
+}
 
 /** A database, or a transaction of one: both can open a (nested) transaction. */
 type Transactional = Executor & Pick<Database, 'transaction'>;
@@ -64,7 +73,7 @@ export async function createPlay(
   rawInput: unknown,
 ): Promise<PlayRecord> {
   const input = parsePlayInput(rawInput);
-  const subject = { scopeId: input.scopeId };
+  const subject = { scopeIds: input.scopeIds };
   requireAllowed(canCreatePlay(actor, subject));
   if (input.publicationStatus !== 'draft') requireAllowed(canPublishPlay(actor, subject));
   requireAllowed(canSetPlayMinRole(actor, subject, input.minRole));
@@ -74,21 +83,23 @@ export async function createPlay(
   requirePublishable(input.publicationStatus, data);
 
   try {
-    const [row] = await db
-      .insert(plays)
-      .values({
-        id,
-        title: input.title,
-        ...documentColumns(data),
-        schemaVersion: PLAY_SCHEMA_VERSION,
-        data,
-        publicationStatus: input.publicationStatus,
-        scopeId: input.scopeId,
-        minRole: input.minRole,
-        createdBy: actor.userId,
-      })
-      .returning();
-    return toPlayRecord(row!);
+    return await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(plays)
+        .values({
+          id,
+          title: input.title,
+          ...documentColumns(data),
+          schemaVersion: PLAY_SCHEMA_VERSION,
+          data,
+          publicationStatus: input.publicationStatus,
+          minRole: input.minRole,
+          createdBy: actor.userId,
+        })
+        .returning();
+      await writePlayScopes(tx, id, input.scopeIds);
+      return toPlayRecord(row!, input.scopeIds);
+    });
   } catch (error) {
     return mapInputFailure(error);
   }
@@ -113,17 +124,18 @@ export async function updatePlay(
     // The row is locked until the end: a second save waits, then sees the new version.
     const [found] = await tx.select().from(plays).where(eq(plays.id, playId)).for('update');
     if (!found) throw new PlayError('not_found');
-    const play = toPlayRecord(found);
+    const play = await recordOf(tx, found);
 
-    const currentSubject = { scopeId: play.scopeId };
-    const nextSubject = { scopeId: input.scopeId };
+    const currentSubject = { scopeIds: play.scopeIds };
+    const nextSubject = { scopeIds: input.scopeIds };
     requireAllowed(canEditPlay(actor, currentSubject));
     if (play.version !== input.expectedVersion) throw new PlayError('conflict');
 
     if (input.publicationStatus !== play.publicationStatus) {
       requireAllowed(canPublishPlay(actor, currentSubject));
     }
-    if (input.scopeId !== play.scopeId) {
+    const scopeChanged = !sameScopes(input.scopeIds, play.scopeIds);
+    if (scopeChanged) {
       requireAllowed(canChangePlayScope(actor, currentSubject, nextSubject));
     }
     requireAllowed(canChangePlayMinRole(actor, nextSubject, play.minRole, input.minRole));
@@ -140,14 +152,14 @@ export async function updatePlay(
           schemaVersion: PLAY_SCHEMA_VERSION,
           data,
           publicationStatus: input.publicationStatus,
-          scopeId: input.scopeId,
           minRole: input.minRole,
           version: play.version + 1,
           updatedAt: new Date(),
         })
         .where(eq(plays.id, play.id))
         .returning();
-      return toPlayRecord(row!);
+      if (scopeChanged) await writePlayScopes(tx, play.id, input.scopeIds);
+      return toPlayRecord(row!, input.scopeIds);
     } catch (error) {
       return mapInputFailure(error);
     }
@@ -169,16 +181,16 @@ export async function duplicatePlay(
   if (!z.uuid().safeParse(playId).success) throw new PlayError('not_found');
   const [found] = await db.select().from(plays).where(eq(plays.id, playId));
   if (!found) throw new PlayError('not_found');
-  const original = toPlayRecord(found);
+  const original = await recordOf(db, found);
 
-  requireAllowed(canEditPlay(actor, { scopeId: original.scopeId }));
+  requireAllowed(canEditPlay(actor, { scopeIds: original.scopeIds }));
   const title = (
     original.title.slice(0, MAX_TITLE_LENGTH - COPY_SUFFIX.length) + COPY_SUFFIX
   ).trim();
   return createPlay(db, actor, {
     title,
     publicationStatus: 'draft',
-    scopeId: original.scopeId,
+    scopeIds: original.scopeIds,
     minRole: original.minRole,
     data: original.data,
   });
@@ -194,9 +206,9 @@ export async function deletePlay(db: Transactional, actor: Actor, playId: string
   await db.transaction(async (tx) => {
     const [found] = await tx.select().from(plays).where(eq(plays.id, playId)).for('update');
     if (!found) throw new PlayError('not_found');
-    const play = toPlayRecord(found);
+    const play = await recordOf(tx, found);
 
-    const subject = { scopeId: play.scopeId };
+    const subject = { scopeIds: play.scopeIds };
     const asManager = canDeletePlay(actor, subject);
     if (!asManager.allowed && !canDeleteOwnDraft(actor, subject, play).allowed) {
       requireAllowed(asManager);
