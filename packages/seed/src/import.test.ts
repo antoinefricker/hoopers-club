@@ -170,6 +170,9 @@ describe.skipIf(!hasDatabase)('import and export on a database', () => {
     expect(unscoped.length).toBeGreaterThanOrEqual(2);
     // The scoped ones are spread over several teams, and the unscoped ones are not all alike.
     expect(new Set(scoped.map((row) => scopeOfPlay.get(row.id))).size).toBeGreaterThanOrEqual(3);
+    // One play is shared by two teams.
+    expect(links.filter((link) => link.playId === scoped[0]!.id).length).toBeGreaterThanOrEqual(1);
+    expect(new Set(links.map((link) => link.playId)).size).toBeLessThan(links.length);
     expect(new Set(unscoped.map((row) => row.publicationStatus)).size).toBeGreaterThan(1);
   });
 
