@@ -11,9 +11,9 @@ const S1 = '11111111-1111-4111-8111-111111111111';
 const S2 = '22222222-2222-4222-8222-222222222222';
 
 const existing: PlayFormValues = {
-  ...emptyPlayValues('none'),
+  ...emptyPlayValues(),
   title: 'Horns',
-  document: { ...emptyPlayValues('none').document, court: 'nba', extent: 'half' },
+  document: { ...emptyPlayValues().document, court: 'nba', extent: 'half' },
   publicationStatus: 'published',
   version: 7,
 };
@@ -22,6 +22,7 @@ type Overrides = Partial<Parameters<typeof PlayForm>[0]> & { result?: PlayFormRe
 
 function renderForm(overrides: Overrides = {}) {
   const posted: Record<string, FormDataEntryValue>[] = [];
+  const postedScopes: FormDataEntryValue[][] = [];
   const Stub = createRoutesStub([
     {
       path: '/admin/systemes/p1',
@@ -44,14 +45,16 @@ function renderForm(overrides: Overrides = {}) {
         />
       ),
       action: async ({ request }) => {
-        posted.push(Object.fromEntries(await request.formData()));
+        const form = await request.formData();
+        posted.push(Object.fromEntries(form));
+        postedScopes.push(form.getAll('scopeIds'));
         return null;
       },
     },
     { path: '/admin/systemes', Component: () => <p>Liste</p> },
   ]);
   render(<Stub initialEntries={['/admin/systemes/p1']} />);
-  return { posted };
+  return { posted, postedScopes };
 }
 
 const options = (select: HTMLElement) =>
@@ -76,7 +79,7 @@ describe('PlayForm', () => {
   });
 
   it('opens a new play on its first tab, as a draft', async () => {
-    renderForm({ mode: 'create', values: emptyPlayValues('none'), canDelete: false });
+    renderForm({ mode: 'create', values: emptyPlayValues(), canDelete: false });
     // The court dialog opens first; cancelling it keeps the default full court.
     await userEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
 
@@ -99,7 +102,6 @@ describe('PlayForm', () => {
       expectedVersion: '7',
       title: 'Horns',
       publicationStatus: 'published',
-      scope: 'none',
       minRole: 'public',
     });
     expect(JSON.parse(String(posted[0]?.data))).toMatchObject({ court: 'nba', extent: 'half' });
@@ -107,7 +109,7 @@ describe('PlayForm', () => {
 
   it('asks a new system for its court first, and posts the choice', async () => {
     const user = userEvent.setup();
-    const { posted } = renderForm({ mode: 'create', values: emptyPlayValues('none') });
+    const { posted } = renderForm({ mode: 'create', values: emptyPlayValues() });
 
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau système' });
     expect(within(dialog).getByRole('radio', { name: 'Terrain FIBA entier' })).toBeChecked();
@@ -140,23 +142,70 @@ describe('PlayForm', () => {
     expect(posted[0]).toMatchObject({ publicationStatus: 'published' });
   });
 
-  it('offers the scopes it was given, with "no scope" only when allowed', () => {
-    renderForm();
-    expect(options(screen.getByLabelText('Périmètre'))).toEqual([
-      'Aucun périmètre',
-      'Jeunes',
-      'Partenaires',
-    ]);
-  });
-
-  it('does not offer "no scope" to a person who cannot create an unscoped play', () => {
-    renderForm({ canBeUnscoped: false, values: { ...existing, scope: S1 } });
-    expect(options(screen.getByLabelText('Périmètre'))).toEqual(['Jeunes', 'Partenaires']);
-  });
-
-  it('locks the scope when the person cannot change it, and still posts it', async () => {
+  it('summarises the scopes of the play on the field and lists the ones it was given', async () => {
     const user = userEvent.setup();
-    const { posted } = renderForm({ canChangeScope: false, values: { ...existing, scope: S1 } });
+    renderForm({ values: { ...existing, scopeIds: [S1, S2] } });
+
+    const field = screen.getByLabelText('Périmètre');
+    expect(field).toHaveTextContent('Jeunes, Partenaires');
+    await user.click(field);
+    expect(await screen.findByRole('checkbox', { name: 'Jeunes' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Partenaires' })).toBeChecked();
+  });
+
+  it('shows "Aucun périmètre" when there is none, and posts none', async () => {
+    const user = userEvent.setup();
+    const { posted, postedScopes } = renderForm();
+
+    expect(screen.getByLabelText('Périmètre')).toHaveTextContent('Aucun périmètre');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted.length).toBe(1);
+    expect(postedScopes[0]).toEqual([]);
+  });
+
+  it('asks for a scope from a person who cannot create an unscoped play', () => {
+    renderForm({ canBeUnscoped: false });
+    expect(screen.getByText('Choisissez au moins un périmètre.')).toBeInTheDocument();
+  });
+
+  it('posts several scopes as repeated fields', async () => {
+    const user = userEvent.setup();
+    const { posted, postedScopes } = renderForm({ values: { ...existing, scopeIds: [S1] } });
+
+    await user.click(screen.getByLabelText('Périmètre'));
+    await user.click(await screen.findByRole('checkbox', { name: 'Partenaires' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted.length).toBe(1);
+    expect(postedScopes[0]).toEqual([S1, S2]);
+  });
+
+  it('keeps a locked scope ticked and posted', async () => {
+    const user = userEvent.setup();
+    const { posted, postedScopes } = renderForm({
+      values: { ...existing, scopeIds: [S1] },
+      scopeOptions: [
+        { id: S1, label: 'Jeunes', locked: true },
+        { id: S2, label: 'Partenaires' },
+      ],
+    });
+
+    await user.click(screen.getByLabelText('Périmètre'));
+    expect(await screen.findByRole('checkbox', { name: 'Jeunes' })).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'Partenaires' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted.length).toBe(1);
+    expect(postedScopes[0]).toEqual([S1, S2]);
+  });
+
+  it('locks the scopes when the person cannot change them, and still posts them', async () => {
+    const user = userEvent.setup();
+    const { posted, postedScopes } = renderForm({
+      canChangeScope: false,
+      values: { ...existing, scopeIds: [S1] },
+    });
 
     expect(screen.getByLabelText('Périmètre')).toBeDisabled();
     expect(
@@ -165,7 +214,7 @@ describe('PlayForm', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
     await expect.poll(() => posted.length).toBe(1);
-    expect(posted[0]).toMatchObject({ scope: S1 });
+    expect(postedScopes[0]).toEqual([S1]);
   });
 
   it('restricts the audience to the roles it was given, and keeps the one already saved', () => {

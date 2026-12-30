@@ -1,3 +1,4 @@
+import { listScopes } from '@hoopers-club/core/access/queries.server';
 import { getLayoutForEditing } from '@hoopers-club/core/layouts/queries.server';
 import { getImage } from '@hoopers-club/core/media/queries.server';
 import { imageUrl } from '@hoopers-club/core/media/urls';
@@ -12,7 +13,7 @@ import { publicationState } from '~/features/pages/publication';
 import { postFormValues } from '~/features/posts/form-values';
 import { postActionError, postErrorMessage, postErrorStatus } from '~/features/posts/post-errors';
 import { PostForm } from '~/features/posts/post-form';
-import { selectablePostRoles } from '~/features/posts/post-options';
+import { selectablePostRoles, selectablePostScopes } from '~/features/posts/post-options';
 import { database } from '~/lib/db.server';
 import { requireRole } from '~/lib/session.server';
 import { storage } from '~/lib/storage.server';
@@ -39,11 +40,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const { post } = editable;
   const layout = await getLayoutForEditing(database.db, actor, post.layoutId, {
-    scopeId: post.scopeId,
+    scopeIds: post.scopeIds,
   });
   if (!layout) throw new Response('Not Found', { status: 404, statusText: 'Not Found' });
 
-  const image = post.seoImageId ? await getImage(database.db, post.seoImageId) : null;
+  const [image, scopes] = await Promise.all([
+    post.seoImageId ? getImage(database.db, post.seoImageId) : null,
+    listScopes(database.db),
+  ]);
   const seoImage = image
     ? { id: image.id, altText: image.altText, src: imageUrl(storage, image, '320') }
     : null;
@@ -60,13 +64,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     actor,
     values: postFormValues(post, editable.categories, editable.tags, seoImage),
     layout,
-    layoutScopeId: post.scopeId,
+    layoutScopeIds: post.scopeIds,
     categoryOptions: editable.categoryOptions,
     tagOptions: editable.tagOptions,
-    scopeOptions: editable.scopeOptions,
-    canBeUnscoped: editable.canBeUnscoped,
-    canChangeScope: editable.canChangeScope,
-    roles: selectablePostRoles(actor, post.scopeId),
+    scopeChoices: selectablePostScopes(
+      actor,
+      post,
+      scopes.map((scope) => ({ id: scope.id, label: scope.label })),
+      editable.scopeOptions,
+    ),
+    roles: selectablePostRoles(actor, post.scopeIds),
     canPublish: editable.canPublish,
     publicationState: publicationState(post, new Date()),
     canDelete: editable.canDelete,
@@ -103,12 +110,10 @@ export default function EditPost({ loaderData, actionData }: Route.ComponentProp
       values={loaderData.values}
       layout={loaderData.layout}
       actor={loaderData.actor}
-      layoutScopeId={loaderData.layoutScopeId}
+      layoutScopeIds={loaderData.layoutScopeIds}
       categoryOptions={loaderData.categoryOptions}
       tagOptions={loaderData.tagOptions}
-      scopeOptions={loaderData.scopeOptions}
-      canBeUnscoped={loaderData.canBeUnscoped}
-      canChangeScope={loaderData.canChangeScope}
+      scopeChoices={loaderData.scopeChoices}
       roles={loaderData.roles}
       canPublish={loaderData.canPublish}
       publicationState={loaderData.publicationState}

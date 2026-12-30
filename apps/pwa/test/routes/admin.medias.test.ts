@@ -41,7 +41,7 @@ const image = (overrides: Partial<Image> = {}): Image => ({
   width: 800,
   height: 600,
   minRole: 'viewer',
-  scopeId: null,
+  scopeIds: [],
   createdBy: 'someone-else',
   createdAt: new Date('2026-12-05T10:00:00Z'),
   ...overrides,
@@ -59,9 +59,12 @@ function get(search = '') {
 
 type PostOptions = { contentLength?: number | null };
 
-function post(fields: Record<string, string | File>, options: PostOptions = {}) {
+function post(fields: Record<string, string | string[] | File>, options: PostOptions = {}) {
   const body = new FormData();
-  for (const [name, value] of Object.entries(fields)) body.set(name, value);
+  for (const [name, value] of Object.entries(fields)) {
+    if (Array.isArray(value)) for (const item of value) body.append(name, item);
+    else body.set(name, value);
+  }
   const headers = new Headers();
   if (options.contentLength !== null) {
     headers.set('content-length', String(options.contentLength ?? 1000));
@@ -121,8 +124,8 @@ describe('media loader', () => {
     signedInAs('manager-1', { role: 'manager', scopeId: S1 });
     vi.mocked(listImages).mockResolvedValue({
       images: [
-        image({ id: ID, minRole: 'public', scopeId: S1, createdBy: 'editor-9' }),
-        image({ id: 'b'.repeat(8) + '-0000-4000-8000-000000000000', scopeId: null }),
+        image({ id: ID, minRole: 'public', scopeIds: [S1, S2], createdBy: 'editor-9' }),
+        image({ id: 'b'.repeat(8) + '-0000-4000-8000-000000000000', scopeIds: [] }),
       ],
       total: 2,
       page: 1,
@@ -133,14 +136,14 @@ describe('media loader', () => {
 
     expect(data.images[0]).toMatchObject({
       src: `https://memory.invalid/public/images/${ID}/320.webp`,
-      scopeLabel: 'Partenaires',
+      scopeLabels: ['Partenaires', 'Jeunes'],
       canEdit: true,
       canChangeVisibility: true,
       canDelete: true,
     });
     expect(data.images[1]).toMatchObject({
       src: expect.stringMatching(/^\/medias\/.+\/320$/),
-      scopeLabel: null,
+      scopeLabels: [],
       canEdit: false,
       canChangeVisibility: false,
       canDelete: false,
@@ -259,7 +262,7 @@ describe('media action', () => {
           file: png(),
           altText: 'Le gymnase',
           minRole: 'public',
-          scopeId: S1,
+          scopeIds: [S1, S2],
         }),
       )) as ActionResult;
 
@@ -274,7 +277,7 @@ describe('media action', () => {
         file: { name: 'photo.png' },
         altText: 'Le gymnase',
         minRole: 'public',
-        scopeId: S1,
+        scopeIds: [S1, S2],
       });
       expect(Buffer.from(input.file.bytes)).toEqual(Buffer.from([137, 80, 78, 71]));
       expect(result).toEqual({
@@ -284,24 +287,15 @@ describe('media action', () => {
       });
     });
 
-    it.each([['global'], [''], [undefined]])(
-      'reads the scope %j as "no scope"',
-      async (scopeId) => {
-        vi.mocked(uploadImage).mockResolvedValue(image());
+    it.each([[[]], [['']]])('reads the scopes %j as "no scope"', async (scopeIds) => {
+      vi.mocked(uploadImage).mockResolvedValue(image());
 
-        await action(
-          post({
-            intent: 'upload',
-            file: png(),
-            altText: 'x',
-            minRole: 'viewer',
-            ...(scopeId === undefined ? {} : { scopeId }),
-          }),
-        );
+      await action(
+        post({ intent: 'upload', file: png(), altText: 'x', minRole: 'viewer', scopeIds }),
+      );
 
-        expect(vi.mocked(uploadImage).mock.calls[0]?.[3].scopeId).toBeNull();
-      },
-    );
+      expect(vi.mocked(uploadImage).mock.calls[0]?.[3].scopeIds).toEqual([]);
+    });
 
     it('asks for a file when there is none', async () => {
       const result = (await action(
@@ -319,7 +313,7 @@ describe('media action', () => {
       vi.mocked(uploadImage).mockRejectedValue(new MediaError('forbidden', 'out_of_scope'));
 
       const result = (await action(
-        post({ intent: 'upload', file: png(), altText: 'x', minRole: 'viewer', scopeId: S2 }),
+        post({ intent: 'upload', file: png(), altText: 'x', minRole: 'viewer', scopeIds: [S2] }),
       )) as ActionResult;
 
       expect(result).toMatchObject({
@@ -436,22 +430,175 @@ describe('media action', () => {
       vi.mocked(updateImage).mockResolvedValue(image());
 
       await action(
-        post({ intent: 'update', id: ID, altText: 'Même texte', minRole: 'editor', scopeId: S1 }),
+        post({
+          intent: 'update',
+          id: ID,
+          visibility: '1',
+          altText: 'Même texte',
+          minRole: 'editor',
+          scopeIds: [S1, S2],
+        }),
       );
 
       expect(vi.mocked(updateImage).mock.calls[0]?.[4]).toEqual({
         altText: 'Même texte',
         minRole: 'editor',
-        scopeId: S1,
+        scopeIds: [S1, S2],
       });
     });
 
-    it('turns "global" into no scope', async () => {
+    it('reads an update without scopeIds, sent with the visibility fields, as "no scope"', async () => {
       vi.mocked(updateImage).mockResolvedValue(image());
 
-      await action(post({ intent: 'update', id: ID, scopeId: 'global' }));
+      await action(post({ intent: 'update', id: ID, visibility: '1' }));
 
-      expect(vi.mocked(updateImage).mock.calls[0]?.[4]).toEqual({ scopeId: null });
+      expect(vi.mocked(updateImage).mock.calls[0]?.[4]).toEqual({ scopeIds: [] });
+    });
+
+    it('leaves the scopes alone when the form did not carry them', async () => {
+      vi.mocked(updateImage).mockResolvedValue(image());
+
+      await action(post({ intent: 'update', id: ID, altText: 'Texte' }));
+
+      expect(vi.mocked(updateImage).mock.calls[0]?.[4]).toEqual({ altText: 'Texte' });
+    });
+
+    it('says what a rule refused', async () => {
+      vi.mocked(uploadImage).mockRejectedValue(new MediaError('forbidden', 'out_of_scope'));
+
+      const result = (await action(
+        post({ intent: 'upload', file: png(), altText: 'x', minRole: 'viewer', scopeIds: [S2] }),
+      )) as ActionResult;
+
+      expect(result).toMatchObject({
+        init: { status: 403 },
+        data: { ok: false, message: 'Vous ne pouvez pas gérer les images de ce périmètre.' },
+      });
+    });
+
+    it('says what is wrong with the file', async () => {
+      vi.mocked(uploadImage).mockRejectedValue(new MediaError('unsupported_format'));
+
+      const result = (await action(
+        post({ intent: 'upload', file: png(), altText: 'x', minRole: 'viewer' }),
+      )) as ActionResult;
+
+      expect(result).toMatchObject({
+        init: { status: 415 },
+        data: {
+          ok: false,
+          message: 'Format non pris en charge : utilisez une image JPG, PNG ou WebP.',
+        },
+      });
+    });
+
+    it('refuses a body above the limit with a 413 before reading it', async () => {
+      const result = (await action(
+        post(
+          { intent: 'upload', file: png(), altText: 'x', minRole: 'viewer' },
+          { contentLength: MAX_UPLOAD_BYTES + 1024 * 1024 },
+        ),
+      )) as ActionResult;
+
+      expect(result).toMatchObject({
+        init: { status: 413 },
+        data: { ok: false, message: 'Le fichier dépasse 10 Mo.' },
+      });
+      expect(uploadImage).not.toHaveBeenCalled();
+    });
+
+    it('accepts a body just above 10 MB, since the form fields add to the file', async () => {
+      vi.mocked(uploadImage).mockResolvedValue(image());
+
+      const result = (await action(
+        post(
+          { intent: 'upload', file: png(), altText: 'x', minRole: 'viewer' },
+          { contentLength: MAX_UPLOAD_BYTES + 1024 },
+        ),
+      )) as ActionResult;
+
+      expect(result).toMatchObject({ ok: true });
+    });
+
+    it('stops reading a body above the limit even when its length is not announced', async () => {
+      const huge = new File([new Uint8Array(MAX_UPLOAD_BYTES + 1024 * 1024)], 'huge.png', {
+        type: 'image/png',
+      });
+
+      const result = (await action(
+        post(
+          { intent: 'upload', file: huge, altText: 'x', minRole: 'viewer' },
+          { contentLength: null },
+        ),
+      )) as ActionResult;
+
+      expect(result).toMatchObject({
+        init: { status: 413 },
+        data: { ok: false, message: 'Le fichier dépasse 10 Mo.' },
+      });
+      expect(uploadImage).not.toHaveBeenCalled();
+    });
+
+    it('lets the file size check of core decide when the length is not announced', async () => {
+      vi.mocked(uploadImage).mockResolvedValue(image());
+
+      const result = (await action(
+        post(
+          { intent: 'upload', file: png(), altText: 'x', minRole: 'viewer' },
+          { contentLength: null },
+        ),
+      )) as ActionResult;
+
+      expect(result).toMatchObject({ ok: true });
+    });
+
+    it('throws an unexpected error again', async () => {
+      const outage = new Error('database is down');
+      vi.mocked(uploadImage).mockRejectedValue(outage);
+
+      await expect(
+        action(post({ intent: 'upload', file: png(), altText: 'x', minRole: 'viewer' })),
+      ).rejects.toBe(outage);
+    });
+  });
+
+  describe('update', () => {
+    it('changes only the fields that were sent', async () => {
+      vi.mocked(updateImage).mockResolvedValue(image());
+
+      const result = (await action(
+        post({ intent: 'update', id: ID, altText: 'Nouveau texte' }),
+      )) as ActionResult;
+
+      expect(updateImage).toHaveBeenCalledWith(db, expect.anything(), expect.anything(), ID, {
+        altText: 'Nouveau texte',
+      });
+      expect(result).toEqual({
+        ok: true,
+        intent: 'update',
+        message: 'Les modifications ont été enregistrées.',
+      });
+    });
+
+    it('sends the visibility and the scope when they are given', async () => {
+      vi.mocked(updateImage).mockResolvedValue(image());
+
+      await action(
+        post({
+          intent: 'update',
+          id: ID,
+          visibility: '1',
+          altText: 'Même texte',
+          minRole: 'editor',
+          scopeIds: [S1, S2],
+        }),
+      );
+
+      expect(vi.mocked(updateImage).mock.calls[0]?.[4]).toEqual({
+        altText: 'Même texte',
+        minRole: 'editor',
+        scopeIds: [S1, S2],
+      });
     });
 
     it('says what a rule refused, and when the image is gone', async () => {

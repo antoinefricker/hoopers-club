@@ -11,7 +11,7 @@ export type PostRow = {
   start?: Date | null;
   end?: Date | null;
   minRole?: 'public' | 'viewer' | 'member' | 'editor' | 'manager' | 'admin';
-  scopeId?: string | null;
+  scopeIds?: string[];
   excerpt?: string | null;
   categoryIds?: string[];
   tagIds?: string[];
@@ -46,8 +46,8 @@ export async function insertPost(
   const post = await pool.query(
     `insert into posts
        (layout_id, slug, title, excerpt, publication_status, publication_start_date,
-        publication_end_date, scope_id, min_role)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        publication_end_date, min_role)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)
      returning id`,
     [
       layoutId,
@@ -57,11 +57,13 @@ export async function insertPost(
       status,
       start,
       row.end ?? null,
-      row.scopeId ?? null,
       row.minRole ?? 'public',
     ],
   );
   const id = post.rows[0]!.id as string;
+  for (const scopeId of row.scopeIds ?? []) {
+    await pool.query('insert into post_scopes (post_id, scope_id) values ($1, $2)', [id, scopeId]);
+  }
   for (const categoryId of row.categoryIds ?? []) {
     await pool.query('insert into post_categories (post_id, category_id) values ($1, $2)', [
       id,

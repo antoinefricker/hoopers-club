@@ -22,6 +22,7 @@ import { Form, Link, useBlocker, useNavigation } from 'react-router';
 import { BackButton } from '~/components/back-button';
 import { DeleteItemButton } from '~/components/delete-item-button';
 import { FloatingSaveButton } from '~/components/floating-save-button';
+import { ScopesField } from '~/components/scopes-field';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,8 +44,8 @@ import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { ImagePicker, type PickedImage } from '../layouts/image-picker';
 import { LayoutEditor } from '../layouts/layout-editor';
-import type { ScopeChoiceOption } from './page-options';
-import { audienceLabel, type PublicationState, scopeLabel, suggestSlug } from './publication';
+import type { PageScopeChoices } from './page-options';
+import { audienceLabel, type PublicationState, scopeNames, suggestSlug } from './publication';
 import { PublicationBadge } from './publication-badge';
 
 /** The fields of the form, as the strings the inputs hold. */
@@ -56,8 +57,9 @@ export type PageFormValues = {
   /** `YYYY-MM-DDTHH:mm` in Paris time, or empty. */
   publicationStartDate: string;
   publicationEndDate: string;
-  /** `inherit`, `none` or a scope id. */
-  scope: string;
+  scopeMode: 'inherit' | 'own';
+  /** The own scopes of the page; none when it inherits or has no scope. */
+  scopeIds: string[];
   /** Empty means inherit. */
   minRole: string;
   seoTitle: string;
@@ -81,8 +83,8 @@ type PageFormProps = {
   values: PageFormValues;
   layout: EditableLayout;
   actor: Actor;
-  /** The scope the layout is checked against: the effective scope of the page when it was loaded. */
-  layoutScopeId: string | null;
+  /** The scopes the layout is checked against: the effective scopes of the page when it was loaded. */
+  layoutScopeIds: string[];
   /** Whether the page is the home page: no parent and an empty address. */
   isHome: boolean;
   /** Whether the person may create the home page (and none exists yet). */
@@ -95,8 +97,8 @@ type PageFormProps = {
   scopes: { id: string; label: string }[];
   /** The roles the person may restrict the page to. */
   roles: Role[];
-  /** The scope choices the person may make, or null when only "inherit" is open to them. */
-  scopeChoices: ScopeChoiceOption[] | null;
+  /** The scopes the person may choose, and whether « Hériter du parent » is open to them. */
+  scopeChoices: PageScopeChoices;
   /** Whether the person may change the status and the dates (a manager). */
   canPublish: boolean;
   /** Whether the person may delete the page. */
@@ -145,7 +147,7 @@ export function PageForm({
   values,
   layout,
   actor,
-  layoutScopeId,
+  layoutScopeIds,
   isHome,
   canCreateHome,
   parentOptions,
@@ -180,7 +182,8 @@ export function PageForm({
   // A page that exists opens with every panel closed; a new page starts on its required fields.
   const [tab, setTab] = useState<PageTab | ''>(mode === 'edit' ? '' : 'page');
   const [home, setHome] = useState(isHome);
-  const [scope, setScope] = useState(values.scope);
+  const [scopeMode, setScopeMode] = useState(values.scopeMode);
+  const [scopeIds, setScopeIds] = useState(values.scopeIds);
   const [seoTitle, setSeoTitle] = useState(values.seoTitle);
   const [seoDescription, setSeoDescription] = useState(values.seoDescription);
   const [seoImage, setSeoImage] = useState(values.seoImage);
@@ -197,17 +200,12 @@ export function PageForm({
 
   const scopeLabels = new Map(scopes.map((item) => [item.id, item.label]));
   const parent = parentOptions.find((option) => option.id === parentId);
-  const inheritedScope = parent ? parent.scopeId : mode === 'edit' ? inherited.scopeId : null;
+  const inheritedScopeIds = parent ? parent.scopeIds : mode === 'edit' ? inherited.scopeIds : [];
   const inheritedRole = parent ? parent.minRole : inherited.minRole;
 
   const moved = mode === 'edit' && !isHome && parentId !== values.parentId;
   const scopeWillChange =
-    moved &&
-    scopeChangesOnMove(
-      { scopeMode: scope === 'inherit' ? 'inherit' : 'none' },
-      inherited.scopeId,
-      parent ? parent.scopeId : null,
-    );
+    moved && scopeChangesOnMove({ scopeMode }, inherited.scopeIds, parent ? parent.scopeIds : []);
   const addressWillChange =
     mode === 'edit' &&
     !isHome &&
@@ -400,38 +398,27 @@ export function PageForm({
                 </div>
                 <div className="grid content-start gap-2 sm:col-span-3 sm:col-start-7">
                   <Label htmlFor="page-scope">Périmètre</Label>
-                  {scopeChoices ? (
-                    <NativeSelect
-                      id="page-scope"
-                      name="scope"
-                      value={scope}
-                      onChange={(event) => setScope(event.target.value)}
-                      className="w-full"
-                    >
-                      {scopeChoices.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.value === 'inherit'
-                            ? `Hériter du parent (${scopeLabel(inheritedScope, scopeLabels)})`
-                            : option.label}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                  ) : (
-                    <>
-                      <NativeSelect id="page-scope" disabled className="w-full">
-                        <option>
-                          {scope === 'inherit'
-                            ? `Hérité : ${scopeLabel(inheritedScope, scopeLabels)}`
-                            : scope === 'none'
-                              ? 'Aucun périmètre'
-                              : scopeLabel(scope, scopeLabels)}
-                        </option>
-                      </NativeSelect>
-                      <input type="hidden" name="scope" value={scope} />
-                      <p className="text-xs text-muted-foreground">
-                        Seul un gestionnaire peut changer le périmètre d’une page.
-                      </p>
-                    </>
+                  <ScopesField
+                    id="page-scope"
+                    options={scopeChoices.options}
+                    value={scopeIds}
+                    onValueChange={setScopeIds}
+                    disabled={scopeChoices.disabled}
+                    inherit={
+                      mode === 'create' || scopeChoices.canInherit || scopeMode === 'inherit'
+                        ? {
+                            label: `Hériter du parent (${scopeNames(inheritedScopeIds, scopeLabels)})`,
+                            checked: scopeMode === 'inherit',
+                            onCheckedChange: (checked) => setScopeMode(checked ? 'inherit' : 'own'),
+                          }
+                        : undefined
+                    }
+                  />
+                  <input type="hidden" name="scopeMode" value={scopeMode} />
+                  {scopeChoices.disabled && (
+                    <p className="text-xs text-muted-foreground">
+                      Seul un gestionnaire peut changer le périmètre d’une page.
+                    </p>
                   )}
                 </div>
                 <div className="grid content-start gap-2 sm:col-span-3">
@@ -585,7 +572,7 @@ export function PageForm({
         <LayoutEditor
           layout={layout}
           actor={actor}
-          subject={{ scopeId: layoutScopeId }}
+          subject={{ scopeIds: layoutScopeIds }}
           onDirtyChange={onLayoutDirty}
         />
       </section>

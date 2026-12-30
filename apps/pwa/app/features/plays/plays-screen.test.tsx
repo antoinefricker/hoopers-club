@@ -13,8 +13,7 @@ const item = (overrides: Partial<PlayListItem> = {}): PlayListItem => ({
   court: 'fiba',
   extent: 'half',
   publicationStatus: 'published',
-  scopeId: null,
-  scopeLabel: null,
+  scopes: [],
   minRole: 'public',
   updatedAt: new Date('2026-12-01T10:30:00Z'),
   canPublish: true,
@@ -69,7 +68,7 @@ const row = (title: string) => screen.getByRole('row', { name: new RegExp(title)
 
 describe('PlaysScreen', () => {
   it('lists each play with its court, its state, its audience and its scope', () => {
-    renderScreen({ plays: [item({ minRole: 'member', scopeId: 's1', scopeLabel: 'Jeunes' })] });
+    renderScreen({ plays: [item({ minRole: 'member', scopes: [{ id: 's1', label: 'Jeunes' }] })] });
 
     const line = within(row('Horns'));
     expect(line.getByRole('link', { name: 'Horns' })).toHaveAttribute('href', '/admin/systemes/p1');
@@ -85,7 +84,12 @@ describe('PlaysScreen', () => {
     renderScreen({
       plays: [
         item({ id: 'a', title: 'Ouvert' }),
-        item({ id: 'b', title: 'Réservé', minRole: 'editor', scopeId: 's1', scopeLabel: 'Jeunes' }),
+        item({
+          id: 'b',
+          title: 'Réservé',
+          minRole: 'editor',
+          scopes: [{ id: 's1', label: 'Jeunes' }],
+        }),
       ],
     });
 
@@ -95,6 +99,25 @@ describe('PlaysScreen', () => {
     const cells = within(row('Réservé')).getAllByRole('cell');
     expect(cells[3]).toHaveTextContent(/^Éditeur$/);
     expect(cells[4]).toHaveTextContent(/^Jeunes$/);
+  });
+
+  it('lists several scopes as names separated by commas, with the full list in a tooltip', () => {
+    renderScreen({
+      plays: [
+        item({
+          id: 'a',
+          title: 'Partagé',
+          scopes: [
+            { id: 's1', label: 'Jeunes' },
+            { id: 's2', label: 'Partenaires' },
+          ],
+        }),
+      ],
+    });
+
+    const cell = within(row('Partagé')).getAllByRole('cell')[4]!;
+    expect(cell).toHaveTextContent(/^Jeunes, Partenaires$/);
+    expect(within(cell).getByTitle('Jeunes, Partenaires')).toBeInTheDocument();
   });
 
   it('shows a play that is not published with its full badge', () => {

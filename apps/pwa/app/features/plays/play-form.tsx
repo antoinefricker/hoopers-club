@@ -8,6 +8,7 @@ import { Form, useBlocker, useNavigation } from 'react-router';
 import { BackButton } from '~/components/back-button';
 import { DeleteItemButton } from '~/components/delete-item-button';
 import { FloatingSaveButton } from '~/components/floating-save-button';
+import { type ScopeChoice, ScopesField } from '~/components/scopes-field';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +19,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '~/components/ui/alert-dialog';
-import { type ScopeChoice, ScopesField } from '~/components/scopes-field';
 import { Callout } from '~/components/ui/callout';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';

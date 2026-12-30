@@ -316,6 +316,9 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
   const [files, setFiles] = useState<File[]>([]);
   const [outcomes, setOutcomes] = useState<UploadOutcome[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
+  // Without "no scope" among the choices, the first scope is ticked, so the form is never empty.
+  const defaultScopes = options.global ? [] : options.scopes.slice(0, 1).map((scope) => scope.id);
+  const [scopeIds, setScopeIds] = useState<string[]>(defaultScopes);
   // The upload in progress: the file being sent and the shared fields of the form.
   const [run, setRun] = useState<{ index: number; fields: FormData } | null>(null);
   // The last answer taken into account. Each request is answered with a new object, so an
@@ -333,7 +336,7 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
       if (value !== null) body.set(field, value);
     }
     // One `scopeIds` field per ticked scope: none means "no scope".
-    for (const scopeId of scopeIds) body.append('scopeIds', scopeId);
+    for (const scopeId of fields.getAll('scopeIds')) body.append('scopeIds', scopeId);
     lastAnswer.current = fetcher.data;
     setRun({ index, fields });
     fetcher.submit(body, { method: 'post', encType: 'multipart/form-data' });
@@ -364,6 +367,7 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
       setRun(null);
       setFiles([]);
       formRef.current?.reset();
+      setScopeIds(defaultScopes);
     }
     // `send` only reads `files`, which does not change while an upload runs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -421,10 +425,11 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="upload-scope">Périmètre</Label>
-              <ScopeSelect
+              <ScopesField
                 id="upload-scope"
-                choices={options}
-                defaultValue={options.global ? 'global' : (options.scopes[0]?.id ?? '')}
+                options={options.scopes}
+                value={scopeIds}
+                onValueChange={setScopeIds}
               />
             </div>
           </div>
@@ -459,18 +464,16 @@ function EditDialog({
   visibilityOptions: ScopeChoices;
 }) {
   const [open, setOpen] = useState(false);
-  const scopeValue = image.scopeId ?? 'global';
-  // The current scope is always offered, even to a manager who could not pick it again.
-  const choices: ScopeChoices = {
-    global: visibilityOptions.global || image.scopeId === null,
-    scopes:
-      image.scopeId && !visibilityOptions.scopes.some((scope) => scope.id === image.scopeId)
-        ? [
-            { id: image.scopeId, label: image.scopeLabel ?? 'Périmètre' },
-            ...visibilityOptions.scopes,
-          ]
-        : visibilityOptions.scopes,
-  };
+  const [scopeIds, setScopeIds] = useState<string[]>(image.scopeIds);
+  // The current scopes are always shown. One the person cannot manage stays ticked and locked.
+  const manageable = new Set(visibilityOptions.scopes.map((scope) => scope.id));
+  const choices = [
+    ...image.scopeIds
+      .map((id, index) => ({ id, label: image.scopeLabels[index] ?? 'Périmètre', index }))
+      .filter((scope) => !manageable.has(scope.id))
+      .map(({ id, label }) => ({ id, label, locked: true })),
+    ...visibilityOptions.scopes,
+  ];
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -488,6 +491,8 @@ function EditDialog({
         <Form method="post" onSubmit={() => setOpen(false)} className="grid gap-4">
           <input type="hidden" name="intent" value="update" />
           <input type="hidden" name="id" value={image.id} />
+          {/* No ticked scope posts nothing: this field tells that the scopes were part of the form. */}
+          {image.canChangeVisibility && <input type="hidden" name="visibility" value="1" />}
           <DialogHeader>
             <DialogTitle>Modifier l’image</DialogTitle>
             {/* The name of the file is not shown, but screen readers still hear it. */}
@@ -522,7 +527,12 @@ function EditDialog({
               </div>
               <div className="grid gap-2">
                 <Label htmlFor={`scope-${image.id}`}>Périmètre</Label>
-                <ScopeSelect id={`scope-${image.id}`} choices={choices} defaultValue={scopeValue} />
+                <ScopesField
+                  id={`scope-${image.id}`}
+                  options={choices}
+                  value={scopeIds}
+                  onValueChange={setScopeIds}
+                />
               </div>
             </div>
           )}

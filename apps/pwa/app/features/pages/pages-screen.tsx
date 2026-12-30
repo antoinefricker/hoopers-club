@@ -32,7 +32,7 @@ import { useFlashToast } from '~/hooks/use-flash-toast';
 
 import { ROLE_LABELS } from '../access/roles';
 import { applyPlacement, moveEffects, PAGE_TREE, type Placement } from './page-drop';
-import { publicationState, publicationWindow, scopeLabel } from './publication';
+import { publicationState, publicationWindow, scopeNames } from './publication';
 import { PublicationBadge } from './publication-badge';
 
 /** What an action answers: a message to show, as a success or as an error. */
@@ -272,10 +272,12 @@ function PageRow({
         )}
       </TableCell>
       <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
-        {item.effective.scopeId !== null && (
-          <Inheritable inherited={item.scopeMode === 'inherit' && item.depth > 1}>
-            {scopeLabel(item.effective.scopeId, names)}
-          </Inheritable>
+        {item.effective.scopeIds.length > 0 && (
+          <span className="block truncate" title={scopeNames(item.effective.scopeIds, names)}>
+            <Inheritable inherited={item.scopeMode === 'inherit' && item.depth > 1}>
+              {scopeNames(item.effective.scopeIds, names)}
+            </Inheritable>
+          </span>
         )}
       </TableCell>
       <TableCell className="w-px">

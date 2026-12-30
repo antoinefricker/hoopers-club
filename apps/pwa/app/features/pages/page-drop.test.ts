@@ -21,7 +21,7 @@ const node = (
   publicationEndDate: null,
   scopeMode: 'inherit',
   minRole: null,
-  effective: { scopeId: null, minRole: 'public' },
+  effective: { scopeIds: [], minRole: 'public' },
   hasChildren: false,
   canPublish: true,
   canDelete: true,
@@ -125,7 +125,7 @@ describe('moveEffects', () => {
   it('says when the inherited scope or audience changes, and only for what is inherited', () => {
     const items = tree().map((entry) => {
       if (entry.id === 'club') {
-        return { ...entry, effective: { scopeId: 's1', minRole: 'member' as const } };
+        return { ...entry, effective: { scopeIds: ['s1'], minRole: 'member' as const } };
       }
       return entry;
     });
@@ -138,7 +138,7 @@ describe('moveEffects', () => {
     // Its own scope and role stay with the page.
     const own = items.map((entry) =>
       entry.id === 'teams'
-        ? { ...entry, scopeMode: 'scope' as const, minRole: 'manager' as const }
+        ? { ...entry, scopeMode: 'own' as const, minRole: 'manager' as const }
         : entry,
     );
     expect(moveEffects(own, 'teams', toRoot)).toMatchObject({

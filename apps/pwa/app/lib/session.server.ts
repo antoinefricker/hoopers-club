@@ -55,7 +55,8 @@ export async function requireAccess(request: Request): Promise<Access> {
 
 /**
  * The signed-in user of a request and their assignments, who must have at least `minimum`:
- * on the scope given in `options.scopeId` (null for global rights), or, when it is left out,
+ * on the scope given in `options.scopeId` (null for global rights, or a list of scopes of which
+ * one is enough), or, when it is left out,
  * anywhere (the highest role they hold in any scope).
  *
  * A visitor is redirected to the login page, which brings them back after signing in. A signed-in
@@ -65,7 +66,7 @@ export async function requireAccess(request: Request): Promise<Access> {
 export async function requireRole(
   request: Request,
   minimum: Role,
-  options: { scopeId?: string | null } = {},
+  options: { scopeId?: string | readonly string[] | null } = {},
 ): Promise<Access & { role: Role }> {
   const access = await requireAccess(request);
 

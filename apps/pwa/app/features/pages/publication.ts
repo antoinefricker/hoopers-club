@@ -56,6 +56,16 @@ export function scopeLabel(scopeId: string | null, names: ReadonlyMap<string, st
   return scopeId === null ? 'Aucun périmètre' : (names.get(scopeId) ?? 'Périmètre supprimé');
 }
 
+/** The names of several scopes, comma separated; « Aucun périmètre » when there is none. */
+export function scopeNames(
+  scopeIds: readonly string[],
+  names: ReadonlyMap<string, string>,
+): string {
+  return scopeIds.length === 0
+    ? 'Aucun périmètre'
+    : scopeIds.map((id) => names.get(id) ?? 'Périmètre supprimé').join(', ');
+}
+
 /** The audience of a page: "Public" for everyone, else the name of the role needed. */
 export function audienceLabel(minRole: Role): string {
   return minRole === 'public' ? 'Public' : ROLE_LABELS[minRole];

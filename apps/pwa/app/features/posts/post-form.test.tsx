@@ -36,7 +36,7 @@ const tags = Array.from({ length: 11 }, (_, index) => ({
 }));
 
 const existing: PostFormValues = {
-  ...emptyPostValues(new Date('2026-12-10T08:00:00Z'), 'none'),
+  ...emptyPostValues(new Date('2026-12-10T08:00:00Z')),
   title: 'Victoire des U13',
   slug: 'victoire-u13',
   publicationStatus: 'published',
@@ -57,15 +57,16 @@ function renderForm(overrides: Overrides = {}) {
           values={existing}
           layout={layout}
           actor={manager}
-          layoutScopeId={null}
+          layoutScopeIds={[]}
           categoryOptions={categories}
           tagOptions={tags}
-          scopeOptions={[
-            { id: S1, label: 'Jeunes' },
-            { id: S2, label: 'Partenaires' },
-          ]}
-          canBeUnscoped
-          canChangeScope
+          scopeChoices={{
+            options: [
+              { id: S1, label: 'Jeunes' },
+              { id: S2, label: 'Partenaires' },
+            ],
+            disabled: false,
+          }}
           roles={['manager', 'editor', 'member', 'viewer', 'public']}
           canPublish
           canDelete
@@ -139,31 +140,79 @@ describe('PostForm', () => {
     });
   });
 
-  it('offers the scopes it was given, and none when the person must pick one', () => {
+  it('offers the scopes it was given as checkboxes in a popover', async () => {
+    const user = userEvent.setup();
     renderForm();
-    expect(options(screen.getByLabelText('Périmètre'))).toEqual([
-      'Aucun périmètre',
-      'Jeunes',
-      'Partenaires',
-    ]);
+
+    expect(screen.getByLabelText('Périmètre')).toHaveTextContent('Aucun périmètre');
+    await user.click(screen.getByLabelText('Périmètre'));
+    expect(screen.getByRole('checkbox', { name: 'Jeunes' })).not.toBeChecked();
+    expect(
+      within(screen.getByRole('group', { name: 'Périmètres' })).getByRole('checkbox', {
+        name: 'Partenaires',
+      }),
+    ).not.toBeChecked();
   });
 
-  it('does not offer "no scope" to a person who cannot create an unscoped post', () => {
-    renderForm({
-      mode: 'create',
-      canBeUnscoped: false,
-      values: emptyPostValues(new Date(), S1),
+  it('posts one scopeIds field per ticked scope', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm();
+
+    await user.click(screen.getByLabelText('Périmètre'));
+    await user.click(screen.getByRole('checkbox', { name: 'Jeunes' }));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Périmètres' })).getByRole('checkbox', {
+        name: 'Partenaires',
+      }),
+    );
+    expect(screen.getByLabelText('Périmètre')).toHaveTextContent('Jeunes, Partenaires');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted[0]?.scopeIds).toEqual([S1, S2]);
+  });
+
+  it('starts a new post on the scopes it was given', async () => {
+    const user = userEvent.setup();
+    renderForm({ mode: 'create', values: emptyPostValues(new Date(), [S1]) });
+
+    expect(screen.getByLabelText('Périmètre')).toHaveTextContent('Jeunes');
+    await user.click(screen.getByLabelText('Périmètre'));
+    expect(screen.getByRole('checkbox', { name: 'Jeunes' })).toBeChecked();
+  });
+
+  it('keeps a locked scope ticked, and posts it, when the person manages only the other', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm({
+      scopeChoices: {
+        options: [
+          { id: S1, label: 'Jeunes' },
+          { id: S2, label: 'Partenaires', locked: true },
+        ],
+        disabled: false,
+      },
+      values: { ...existing, scopeIds: [S1, S2] },
     });
-    expect(options(screen.getByLabelText('Périmètre'))).toEqual(['Jeunes', 'Partenaires']);
-    expect(screen.getByLabelText('Périmètre')).toHaveValue(S1);
+
+    await user.click(screen.getByLabelText('Périmètre'));
+    expect(
+      within(screen.getByRole('group', { name: 'Périmètres' })).getByRole('checkbox', {
+        name: 'Partenaires',
+      }),
+    ).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'Jeunes' }));
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted[0]?.scopeIds).toBe(S2);
   });
 
   it('shows the scope disabled, and posts it, when the person cannot change it', async () => {
     const user = userEvent.setup();
     const { posted } = renderForm({
       actor: editor,
-      canChangeScope: false,
-      values: { ...existing, scope: S1 },
+      scopeChoices: { options: [{ id: S1, label: 'Jeunes', locked: true }], disabled: true },
+      values: { ...existing, scopeIds: [S1] },
     });
 
     expect(screen.getByLabelText('Périmètre')).toBeDisabled();
@@ -172,7 +221,7 @@ describe('PostForm', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
-    await expect.poll(() => posted[0]?.scope).toBe(S1);
+    await expect.poll(() => posted[0]?.scopeIds).toBe(S1);
   });
 
   it('limits the roles to the ones given', () => {
@@ -233,7 +282,7 @@ describe('PostForm', () => {
 
   it('suggests the address from the title of a new post, until it is edited by hand', async () => {
     const user = userEvent.setup();
-    renderForm({ mode: 'create', values: emptyPostValues(new Date(), 'none') });
+    renderForm({ mode: 'create', values: emptyPostValues(new Date()) });
 
     await user.type(screen.getByLabelText('Titre'), 'Notre équipe gagne');
     expect(screen.getByLabelText('Adresse')).toHaveValue('notre-equipe-gagne');
@@ -246,7 +295,7 @@ describe('PostForm', () => {
   it('pre-fills the start date of a new post with the current time, as a draft', () => {
     renderForm({
       mode: 'create',
-      values: emptyPostValues(new Date('2026-12-10T08:30:00Z'), 'none'),
+      values: emptyPostValues(new Date('2026-12-10T08:30:00Z')),
     });
 
     expect(screen.getByLabelText('Publier à partir du')).toHaveValue('2026-12-10T09:30');
@@ -319,7 +368,6 @@ describe('PostForm', () => {
       title: 'Victoire des U13',
       slug: 'victoire-u13',
       expectedVersion: '7',
-      scope: 'none',
       minRole: 'public',
     });
     expect(parseSaveLayoutInput(String(posted[0]!.layout))).toEqual({
@@ -447,7 +495,7 @@ describe('PostForm', () => {
   });
 
   it('opens the Article tab for a new post', () => {
-    renderForm({ mode: 'create', values: emptyPostValues(new Date(), 'none') });
+    renderForm({ mode: 'create', values: emptyPostValues(new Date()) });
 
     expect(screen.getByRole('tab', { name: 'Article' })).toHaveAttribute('aria-selected', 'true');
   });

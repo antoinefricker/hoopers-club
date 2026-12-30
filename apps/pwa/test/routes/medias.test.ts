@@ -29,7 +29,7 @@ const image = (overrides: Partial<Image> = {}): Image => ({
   width: 800,
   height: 600,
   minRole: 'viewer',
-  scopeId: null,
+  scopeIds: [],
   createdBy: null,
   createdAt: new Date('2026-12-05T10:00:00Z'),
   ...overrides,
@@ -96,7 +96,7 @@ describe('GET /medias/:id/:variant', () => {
     });
 
     it('redirects an editor on the scope of the image', async () => {
-      vi.mocked(getImage).mockResolvedValue(image({ minRole: 'editor', scopeId: SCOPE_A }));
+      vi.mocked(getImage).mockResolvedValue(image({ minRole: 'editor', scopeIds: [SCOPE_A] }));
       signedInAs({ role: 'editor', scopeId: SCOPE_A });
 
       const response = await ask('original');
@@ -120,12 +120,12 @@ describe('GET /medias/:id/:variant', () => {
       ['a viewer, for an editor-only image', image({ minRole: 'editor' }), []],
       [
         'an editor on another scope',
-        image({ minRole: 'editor', scopeId: SCOPE_A }),
+        image({ minRole: 'editor', scopeIds: [SCOPE_A] }),
         [{ role: 'editor' as const, scopeId: SCOPE_B }],
       ],
       [
         'a scoped editor, for an image with no scope',
-        image({ minRole: 'editor', scopeId: null }),
+        image({ minRole: 'editor', scopeIds: [] }),
         [{ role: 'editor' as const, scopeId: SCOPE_A }],
       ],
     ])('answers 403 to %s', async (_label, restricted, assignments) => {

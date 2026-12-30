@@ -1,8 +1,8 @@
 import { listScopes } from '@hoopers-club/core/access/queries.server';
 import { PlayError } from '@hoopers-club/core/plays/errors';
 import { deletePlay, updatePlay } from '@hoopers-club/core/plays/mutations.server';
-import { canChangePlayScope } from '@hoopers-club/core/plays/rules';
 import { getPlayForEditing } from '@hoopers-club/core/plays/queries.server';
+import { canChangePlayScope } from '@hoopers-club/core/plays/rules';
 import { parsePlayForm } from '@hoopers-club/core/plays/schemas';
 import { useState } from 'react';
 import { data, redirect } from 'react-router';

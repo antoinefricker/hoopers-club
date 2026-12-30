@@ -89,11 +89,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     images: library.images.map((image) => ({
       ...image,
       src: imageUrl(storage, image, '320'),
-      scopeLabel: image.scopeId ? (scopeLabel.get(image.scopeId) ?? null) : null,
+      scopeLabels: image.scopeIds.map((id) => scopeLabel.get(id) ?? 'Périmètre supprimé'),
       canEdit: canEditImage(actor, image).allowed,
       canChangeVisibility: canChangeImageVisibility(actor, image, {
         minRole: image.minRole,
-        scopeId: image.scopeId,
+        scopeIds: image.scopeIds,
       }).allowed,
       canDelete: canDeleteImage(actor, image).allowed,
       usage: {
@@ -115,10 +115,13 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
-/** The scope chosen in a form: `global`, nothing or an empty value all mean "no scope". */
-function readScope(value: FormDataEntryValue | null): string | null {
-  if (typeof value !== 'string' || value === '' || value === 'global') return null;
-  return value;
+/** The scopes ticked in a form: one `scopeIds` field each. None means "no scope". */
+function readScopes(form: FormData): string[] {
+  return [
+    ...new Set(
+      form.getAll('scopeIds').filter((id): id is string => typeof id === 'string' && id !== ''),
+    ),
+  ];
 }
 
 /**
@@ -186,7 +189,7 @@ export async function action({ request }: Route.ActionArgs) {
           file: { name: file.name, bytes: Buffer.from(await file.arrayBuffer()) },
           altText: String(form.get('altText') ?? ''),
           minRole: String(form.get('minRole') ?? '') as Role,
-          scopeId: readScope(form.get('scopeId')),
+          scopeIds: readScopes(form),
         });
         return {
           ok: true,
@@ -199,7 +202,8 @@ export async function action({ request }: Route.ActionArgs) {
         const patch: ImagePatch = {};
         if (form.has('altText')) patch.altText = String(form.get('altText'));
         if (form.has('minRole')) patch.minRole = String(form.get('minRole')) as Role;
-        if (form.has('scopeId')) patch.scopeId = readScope(form.get('scopeId'));
+        // An empty list is a valid answer, so the form says whether the scopes were part of it.
+        if (form.has('visibility')) patch.scopeIds = readScopes(form);
         await updateImage(database.db, storage, actor, String(form.get('id') ?? ''), patch);
         return {
           ok: true,
