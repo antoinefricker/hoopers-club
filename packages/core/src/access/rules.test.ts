@@ -13,9 +13,12 @@ import {
   canManageUsers,
   canRevoke,
   canView,
+  changedScopes,
   effectiveRole,
   highestRole,
+  mayChangeScopes,
   roleRank,
+  sameScopes,
 } from './rules';
 import type { Actor, Assignment, DenialReason, Role } from './types';
 
@@ -113,6 +116,77 @@ describe('effectiveRole', () => {
   it('takes the highest of several roles on the same scope', () => {
     expect(effectiveRole([editorOn(S1), managerOn(S1)], S1)).toBe('manager');
     expect(effectiveRole([admin, managerOn(S1)], S1)).toBe('admin');
+  });
+});
+
+describe('effectiveRole on several scopes', () => {
+  it('is reached through any one of the scopes of the content', () => {
+    const assignments = [editorOn(S1)];
+
+    expect(effectiveRole(assignments, [S1, S2])).toBe('editor');
+    expect(effectiveRole(assignments, [S2, S1])).toBe('editor');
+    expect(effectiveRole(assignments, [S2])).toBe('viewer');
+  });
+
+  it('takes the highest role among the scopes it matches', () => {
+    expect(effectiveRole([editorOn(S1), managerOn(S2)], [S1, S2])).toBe('manager');
+    expect(effectiveRole([globalMember, editorOn(S1)], [S1, S2])).toBe('editor');
+  });
+
+  it('counts only global assignments for an empty list, like no scope', () => {
+    expect(effectiveRole([editorOn(S1)], [])).toBe('viewer');
+    expect(effectiveRole([globalEditor, managerOn(S1)], [])).toBe('editor');
+    expect(effectiveRole(null, [S1, S2])).toBe('public');
+  });
+});
+
+describe('changedScopes and sameScopes', () => {
+  it('lists what a change adds and removes', () => {
+    expect(changedScopes([S1], [S1, S2])).toEqual([S2]);
+    expect(changedScopes([S1, S2], [S2])).toEqual([S1]);
+    expect(changedScopes([S1], [S2])).toEqual([S1, S2]);
+    expect(changedScopes([S1], [S1])).toEqual([]);
+  });
+
+  it('compares two lists whatever their order', () => {
+    expect(sameScopes([S1, S2], [S2, S1])).toBe(true);
+    expect(sameScopes([S1], [S1, S2])).toBe(false);
+    expect(sameScopes([], [])).toBe(true);
+  });
+});
+
+describe('mayChangeScopes', () => {
+  it('lets a manager of a scope add and remove their own scopes', () => {
+    const actor = person('a', managerOn(S1), managerOn(S2));
+
+    expect(mayChangeScopes(actor, [S1], [S1, S2])).toBe(true);
+    expect(mayChangeScopes(actor, [S1, S2], [S1])).toBe(true);
+  });
+
+  it('keeps the scopes the actor does not hold as they are', () => {
+    const actor = person('a', managerOn(S1));
+
+    expect(mayChangeScopes(actor, [S1, S2], [S1, S2])).toBe(true);
+    // Adding or removing the scope of another team is refused.
+    expect(mayChangeScopes(actor, [S1], [S1, S2])).toBe(false);
+    expect(mayChangeScopes(actor, [S1, S2], [S1])).toBe(false);
+  });
+
+  it('needs manager on the content as it stands', () => {
+    expect(mayChangeScopes(person('a', editorOn(S1)), [S1], [S1])).toBe(false);
+    expect(mayChangeScopes(person('a', managerOn(S2)), [S1], [S1, S2])).toBe(false);
+  });
+
+  it('needs a global manager to end with no scope', () => {
+    expect(mayChangeScopes(person('a', managerOn(S1)), [S1], [])).toBe(false);
+    expect(mayChangeScopes(person('a', globalManager), [S1], [])).toBe(true);
+  });
+
+  it('lets a global manager change the whole set', () => {
+    const actor = person('a', globalManager);
+
+    expect(mayChangeScopes(actor, [S1, S2], [])).toBe(true);
+    expect(mayChangeScopes(actor, [], [S1, S2])).toBe(true);
   });
 });
 
