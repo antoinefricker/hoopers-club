@@ -25,6 +25,8 @@ export type PageErrorCode =
   | 'invalid_publication_dates'
   /** The SEO image does not exist or is not public. */
   | 'seo_image_not_public'
+  /** The SEO image is reserved to scopes that the content does not have. */
+  | 'seo_image_out_of_scope'
   /** The parent does not exist, is the page itself or one of its descendants. */
   | 'invalid_parent'
   /** The page after which a page is dropped is not a child of the chosen parent. */

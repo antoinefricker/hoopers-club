@@ -16,6 +16,7 @@ const CODES: PageErrorCode[] = [
   'home_page',
   'invalid_publication_dates',
   'seo_image_not_public',
+  'seo_image_out_of_scope',
   'invalid_parent',
   'invalid_position',
   'invalid_input',

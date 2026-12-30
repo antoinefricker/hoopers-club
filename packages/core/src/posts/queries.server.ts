@@ -112,6 +112,23 @@ export async function scopesOfPosts(
   return byPost;
 }
 
+/** Post rows with their scopes, in the order of the rows. */
+export async function recordsOf(
+  db: Executor,
+  rows: (typeof posts.$inferSelect)[],
+): Promise<PostRecord[]> {
+  const found = await scopesOfPosts(
+    db,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) =>
+    toPostRecord(
+      row,
+      (found.get(row.id) ?? []).map((scope) => scope.id),
+    ),
+  );
+}
+
 /** A post row with its scopes, as the module sees it. */
 export async function recordOf(db: Executor, row: typeof posts.$inferSelect): Promise<PostRecord> {
   const found = (await scopesOfPosts(db, [row.id])).get(row.id) ?? [];

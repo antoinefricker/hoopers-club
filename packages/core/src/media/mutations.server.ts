@@ -10,12 +10,12 @@ import { type Database, schema } from '@hoopers-club/db';
 import { eq } from 'drizzle-orm';
 
 import { FOREIGN_KEY_VIOLATION, isConstraintViolation } from '../access/errors';
-import { atLeast } from '../access/rules';
+import { atLeast, sameScopes } from '../access/rules';
 import type { Actor, Role } from '../access/types';
 import { VARIANTS } from './constants';
 import { MediaError } from './errors';
 import { processImage, storedContentType, variantKey } from './process.server';
-import { isImageId, toImage } from './queries.server';
+import { isImageId, toImage, withScopes } from './queries.server';
 import {
   canChangeImageVisibility,
   canDeleteImage,
@@ -28,7 +28,19 @@ import type { Bucket, ImageStorage } from './storage.server';
 import type { Image, ImagePatch, UploadInput } from './types';
 import { imageUsage, postSeoImageUsage, seoImageUsage, siteImageUsage } from './usage.server';
 
-const { images } = schema;
+const { images, imageScopes } = schema;
+
+/** Replaces the scopes of an image. */
+async function writeImageScopes(
+  tx: Pick<Database, 'delete' | 'insert'>,
+  imageId: string,
+  scopeIds: readonly string[],
+) {
+  await tx.delete(imageScopes).where(eq(imageScopes.imageId, imageId));
+  if (scopeIds.length > 0) {
+    await tx.insert(imageScopes).values(scopeIds.map((scopeId) => ({ imageId, scopeId })));
+  }
+}
 
 /** Public images are in the public bucket, everything else in the private one. */
 const bucketOf = (minRole: Role): Bucket => (minRole === 'public' ? 'public' : 'private');
@@ -77,7 +89,7 @@ export async function uploadImage(
   actor: Actor,
   input: UploadInput,
 ): Promise<Image> {
-  requireAllowed(canUploadImage(actor, input.scopeId));
+  requireAllowed(canUploadImage(actor, input.scopeIds));
   const altText = parseAltText(input.altText);
   const minRole = minRoleSchema.parse(input.minRole);
 
@@ -107,25 +119,27 @@ export async function uploadImage(
   }
 
   try {
-    const [row] = await db
-      .insert(images)
-      .values({
-        id,
-        filename: displayName(input.file.name),
-        altText,
-        mimeType: processed.mimeType,
-        sizeBytes: processed.original.length,
-        width: processed.width,
-        height: processed.height,
-        minRole,
-        scopeId: input.scopeId,
-        createdBy: actor.userId,
-      })
-      .returning();
-    return toImage(row!);
+    return await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(images)
+        .values({
+          id,
+          filename: displayName(input.file.name),
+          altText,
+          mimeType: processed.mimeType,
+          sizeBytes: processed.original.length,
+          width: processed.width,
+          height: processed.height,
+          minRole,
+          createdBy: actor.userId,
+        })
+        .returning();
+      await writeImageScopes(tx, id, input.scopeIds);
+      return toImage(row!, input.scopeIds);
+    });
   } catch (error) {
     await removeQuietly(storage, bucket, keys);
-    if (isConstraintViolation(error, FOREIGN_KEY_VIOLATION, 'images_scope_id_scopes_id_fk')) {
+    if (isConstraintViolation(error, FOREIGN_KEY_VIOLATION, 'image_scopes_scope_id_scopes_id_fk')) {
       throw new MediaError('scope_not_found');
     }
     throw error;
@@ -139,7 +153,7 @@ async function lockImage(tx: Transaction, id: string): Promise<Image> {
   if (!isImageId(id)) throw new MediaError('not_found');
   const [row] = await tx.select().from(images).where(eq(images.id, id)).for('update');
   if (!row) throw new MediaError('not_found');
-  return toImage(row);
+  return (await withScopes(tx, [row]))[0]!;
 }
 
 /**
@@ -192,8 +206,8 @@ export async function updateImage(
 
   const updated = await db.transaction(async (tx) => {
     const current = await lockImage(tx, id);
-    const changes: Partial<Pick<typeof images.$inferInsert, 'altText' | 'minRole' | 'scopeId'>> =
-      {};
+    const changes: Partial<Pick<typeof images.$inferInsert, 'altText' | 'minRole'>> = {};
+    let scopeIds: string[] | undefined;
 
     if (patch.altText !== undefined) {
       requireAllowed(canEditImage(actor, current));
@@ -203,15 +217,16 @@ export async function updateImage(
 
     const next = {
       minRole: minRole ?? current.minRole,
-      scopeId: patch.scopeId === undefined ? current.scopeId : patch.scopeId,
+      scopeIds: patch.scopeIds === undefined ? current.scopeIds : patch.scopeIds,
     };
-    if (next.minRole !== current.minRole || next.scopeId !== current.scopeId) {
+    const scopesChanged = !sameScopes(next.scopeIds, current.scopeIds);
+    if (next.minRole !== current.minRole || scopesChanged) {
       requireAllowed(canChangeImageVisibility(actor, current, next));
       await requireFitsBlocks(tx, id, next.minRole);
       changes.minRole = next.minRole;
-      changes.scopeId = next.scopeId;
+      if (scopesChanged) scopeIds = next.scopeIds;
     }
-    if (Object.keys(changes).length === 0) return current;
+    if (Object.keys(changes).length === 0 && scopeIds === undefined) return current;
 
     const from = bucketOf(current.minRole);
     const to = bucketOf(next.minRole);
@@ -233,7 +248,10 @@ export async function updateImage(
     // private copies are the only complete set and must stay.
     let keepCopies = false;
     try {
-      [row] = await tx.update(images).set(changes).where(eq(images.id, id)).returning();
+      if (Object.keys(changes).length > 0) {
+        [row] = await tx.update(images).set(changes).where(eq(images.id, id)).returning();
+      }
+      if (scopeIds !== undefined) await writeImageScopes(tx, id, scopeIds);
       if (moves && to === 'private') {
         // Leaving the public bucket must succeed before the change is committed.
         try {
@@ -257,7 +275,7 @@ export async function updateImage(
     if (moves && to === 'public') {
       afterCommit = () => removeQuietly(storage, 'private', keys);
     }
-    return toImage(row!);
+    return toImage(row ?? current, scopeIds ?? current.scopeIds);
   });
 
   await afterCommit?.();

@@ -116,13 +116,13 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
   async function upload(
     storage: MemoryStorage,
     actor: Actor,
-    options: { name?: string; altText?: string; minRole?: Role; scopeId?: string | null } = {},
+    options: { name?: string; altText?: string; minRole?: Role; scopeIds?: string[] } = {},
   ): Promise<Image> {
     return uploadImage(db, storage, actor, {
       file: { name: `${options.name ?? 'photo'}-${suffix}.png`, bytes: await png() },
       altText: options.altText ?? 'Une photo',
       minRole: options.minRole ?? 'viewer',
-      scopeId: options.scopeId ?? null,
+      scopeIds: options.scopeIds ?? [],
     });
   }
 
@@ -190,7 +190,7 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
         width: 64,
         height: 48,
         minRole: 'viewer',
-        scopeId: null,
+        scopeIds: [],
         createdBy: editor.userId,
       });
       expect(image.sizeBytes).toBeGreaterThan(0);
@@ -218,9 +218,9 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       const scopeId = await makeScope('upload-scope');
       const editor = await person('scoped-editor', on('editor', scopeId));
 
-      const image = await upload(storage, editor, { name: 'scoped', scopeId });
+      const image = await upload(storage, editor, { name: 'scoped', scopeIds: [scopeId] });
 
-      expect(image.scopeId).toBe(scopeId);
+      expect(image.scopeIds).toEqual([scopeId]);
     });
 
     it('refuses a viewer and a member, and stores nothing', async () => {
@@ -241,9 +241,9 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       const other = await makeScope('other');
       const editor = await person('narrow-editor', on('editor', mine));
 
-      for (const scopeId of [null, other]) {
+      for (const scopeIds of [[], [other], [mine, other]]) {
         const error = await mediaErrorOf(
-          upload(storage, editor, { name: 'refused-scope', scopeId }),
+          upload(storage, editor, { name: 'refused-scope', scopeIds }),
         );
 
         expect(error).toMatchObject({ code: 'forbidden', reason: 'out_of_scope' });
@@ -251,6 +251,34 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
 
       expect(storage.objects.size).toBe(0);
       expect(await rowsNamed('refused-scope')).toHaveLength(0);
+    });
+
+    it('uploads to several scopes and stores one link per scope', async () => {
+      const storage = createMemoryStorage();
+      const a = await makeScope('multi-up-a');
+      const b = await makeScope('multi-up-b');
+      const editor = await person('multi-up-editor', on('editor', a), on('editor', b));
+
+      const image = await upload(storage, editor, { name: 'multi-up', scopeIds: [a, b] });
+
+      expect([...image.scopeIds].sort()).toEqual([a, b].sort());
+      const stored = await getImage(db, image.id);
+      expect([...stored!.scopeIds].sort()).toEqual([a, b].sort());
+    });
+
+    it('refuses an upload to several scopes when the person lacks one, and stores nothing', async () => {
+      const storage = createMemoryStorage();
+      const a = await makeScope('multi-lack-a');
+      const b = await makeScope('multi-lack-b');
+      const editor = await person('multi-lack-editor', on('editor', a));
+
+      const error = await mediaErrorOf(
+        upload(storage, editor, { name: 'multi-lack', scopeIds: [a, b] }),
+      );
+
+      expect(error).toMatchObject({ code: 'forbidden', reason: 'out_of_scope' });
+      expect(storage.objects.size).toBe(0);
+      expect(await rowsNamed('multi-lack')).toHaveLength(0);
     });
 
     it('refuses a blank or too long alternative text, and stores nothing', async () => {
@@ -277,7 +305,7 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
         file: { name: `photo-${suffix}.png`, bytes: Buffer.from('<html>not an image</html>') },
         altText: 'Faux',
         minRole: 'viewer',
-        scopeId: null,
+        scopeIds: [],
       });
 
       await refusedWith(attempt, 'unsupported_format');
@@ -292,7 +320,7 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
         file: { name: `big-${suffix}.png`, bytes: Buffer.alloc(MAX_UPLOAD_BYTES + 1) },
         altText: 'Trop gros',
         minRole: 'viewer',
-        scopeId: null,
+        scopeIds: [],
       });
 
       await refusedWith(attempt, 'too_large');
@@ -307,7 +335,7 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
         file: { name: longName, bytes: await png() },
         altText: 'Nom long',
         minRole: 'viewer',
-        scopeId: null,
+        scopeIds: [],
       });
 
       expect(image.filename).toHaveLength(200);
@@ -323,7 +351,7 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       const editor = await person('orphan-editor', on('editor'));
 
       // A global editor may choose any scope, so the rules pass, but this one does not exist.
-      const attempt = upload(storage, editor, { name: 'orphan', scopeId: randomUUID() });
+      const attempt = upload(storage, editor, { name: 'orphan', scopeIds: [randomUUID()] });
 
       await refusedWith(attempt, 'scope_not_found');
       expect(storage.objects.size).toBe(0);
@@ -363,7 +391,7 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       const restricted = await upload(storage, uploader, {
         name: 'restricted',
         minRole: 'editor',
-        scopeId: scopeA,
+        scopeIds: [scopeA],
       });
       const open = await upload(storage, uploader, { name: 'open', minRole: 'viewer' });
       const editorA = await person('list-editor-a', on('editor', scopeA));
@@ -387,7 +415,7 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       const scopeId = await makeScope('count-scope');
       const uploader = await person('count-uploader', on('editor'));
       for (const name of ['c1', 'c2']) {
-        await upload(storage, uploader, { name, minRole: 'editor', scopeId });
+        await upload(storage, uploader, { name, minRole: 'editor', scopeIds: [scopeId] });
       }
       await upload(storage, uploader, { name: 'c3' });
       const outsider = await person('count-outsider', on('member'));
@@ -471,8 +499,8 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       const scopeId = await makeScope('filter-scope');
       const editor = await person('scope-filter-editor', on('editor'));
       const tag = `scope-${randomUUID()}`;
-      const scoped = await upload(storage, editor, { name: `${tag}-a`, scopeId });
-      const loose = await upload(storage, editor, { name: `${tag}-b`, scopeId: null });
+      const scoped = await upload(storage, editor, { name: `${tag}-a`, scopeIds: [scopeId] });
+      const loose = await upload(storage, editor, { name: `${tag}-b` });
 
       const inScope = await listImages(db, editor, { query: tag, scopeId });
       const noScope = await listImages(db, editor, { query: tag, scopeId: null });
@@ -482,6 +510,55 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       expect(inScope.total).toBe(1);
       expect(noScope.images.map((image) => image.id)).toEqual([loose.id]);
       expect(any.total).toBe(2);
+    });
+
+    it('shows an image with two scopes to someone who holds only one, once', async () => {
+      const storage = createMemoryStorage();
+      const a = await makeScope('two-a');
+      const b = await makeScope('two-b');
+      const c = await makeScope('two-c');
+      const uploader = await person('two-uploader', on('editor'));
+      const tag = `two-${randomUUID()}`;
+      const both = await upload(storage, uploader, {
+        name: tag,
+        minRole: 'editor',
+        scopeIds: [a, b],
+      });
+      const editorA = await person('two-editor-a', on('editor', a));
+      const editorB = await person('two-editor-b', on('editor', b));
+      const editorC = await person('two-editor-c', on('editor', c));
+
+      for (const actor of [editorA, editorB]) {
+        const seen = await listImages(db, actor, { query: tag });
+        expect(seen.images.map((image) => image.id)).toEqual([both.id]);
+        expect(seen.total).toBe(1);
+      }
+      expect((await listImages(db, editorC, { query: tag })).total).toBe(0);
+    });
+
+    it('lists an image with several scopes once, whatever the scope filter', async () => {
+      const storage = createMemoryStorage();
+      const a = await makeScope('dupfree-a');
+      const b = await makeScope('dupfree-b');
+      const uploader = await person('dupfree-uploader', on('editor'));
+      const tag = `dupfree-${randomUUID()}`;
+      const both = await upload(storage, uploader, { name: `${tag}-1`, scopeIds: [a, b] });
+      const onlyB = await upload(storage, uploader, { name: `${tag}-2`, scopeIds: [b] });
+      const loose = await upload(storage, uploader, { name: `${tag}-3` });
+
+      const all = await listImages(db, uploader, { query: tag });
+      const inA = await listImages(db, uploader, { query: tag, scopeId: a });
+      const inB = await listImages(db, uploader, { query: tag, scopeId: b });
+      const none = await listImages(db, uploader, { query: tag, scopeId: null });
+
+      expect(all.total).toBe(3);
+      expect(all.images).toHaveLength(3);
+      expect(inA.images.map((image) => image.id)).toEqual([both.id]);
+      expect(inB.images.map((image) => image.id).sort()).toEqual([both.id, onlyB.id].sort());
+      expect(inB.total).toBe(2);
+      expect(none.images.map((image) => image.id)).toEqual([loose.id]);
+      expect(none.total).toBe(1);
+      expect(inB.images.find((image) => image.id === both.id)?.scopeIds).toHaveLength(2);
     });
 
     it('keeps only the images a given role can view, and counts only those', async () => {
@@ -522,7 +599,7 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       const storage = createMemoryStorage();
       const scopeId = await makeScope('alt-scope');
       const editor = await person('edit-alt', on('editor', scopeId));
-      const image = await upload(storage, editor, { name: 'alt', scopeId });
+      const image = await upload(storage, editor, { name: 'alt', scopeIds: [scopeId] });
 
       const updated = await updateImage(db, storage, editor, image.id, { altText: ' Nouveau ' });
 
@@ -535,7 +612,7 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       const scopeId = await makeScope('alt2-scope');
       const owner = await person('alt2-owner', on('editor', scopeId));
       const stranger = await person('alt2-stranger', on('editor', await makeScope('alt2-other')));
-      const image = await upload(storage, owner, { name: 'alt2', scopeId });
+      const image = await upload(storage, owner, { name: 'alt2', scopeIds: [scopeId] });
 
       await refusedWith(
         updateImage(db, storage, owner, image.id, { altText: ' ' }),
@@ -618,17 +695,84 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       const uploader = await person('scope-up', on('editor'));
       const globalManager = await person('scope-gm', on('manager'));
       const scopedManager = await person('scope-sm', on('manager', from));
-      const image = await upload(storage, uploader, { name: 'scope-move', scopeId: from });
+      const image = await upload(storage, uploader, { name: 'scope-move', scopeIds: [from] });
 
       const refused = await mediaErrorOf(
-        updateImage(db, storage, scopedManager, image.id, { scopeId: to }),
+        updateImage(db, storage, scopedManager, image.id, { scopeIds: [to] }),
       );
-      const moved = await updateImage(db, storage, globalManager, image.id, { scopeId: to });
-      const unscoped = await updateImage(db, storage, globalManager, image.id, { scopeId: null });
+      const moved = await updateImage(db, storage, globalManager, image.id, { scopeIds: [to] });
+      const unscoped = await updateImage(db, storage, globalManager, image.id, { scopeIds: [] });
 
       expect(refused).toMatchObject({ code: 'forbidden', reason: 'out_of_scope' });
-      expect(moved.scopeId).toBe(to);
-      expect(unscoped.scopeId).toBeNull();
+      expect(moved.scopeIds).toEqual([to]);
+      expect(unscoped.scopeIds).toEqual([]);
+    });
+
+    it('keeps a scope the scoped manager does not hold, and refuses to add or remove one', async () => {
+      const storage = createMemoryStorage();
+      const mine = await makeScope('keep-mine');
+      const theirs = await makeScope('keep-theirs');
+      const extra = await makeScope('keep-extra');
+      const uploader = await person('keep-up', on('editor'));
+      const manager = await person('keep-sm', on('manager', mine));
+      const image = await upload(storage, uploader, {
+        name: 'keep-scope',
+        scopeIds: [mine, theirs],
+      });
+
+      const kept = await updateImage(db, storage, manager, image.id, {
+        minRole: 'editor',
+        scopeIds: [mine, theirs],
+      });
+      const added = await mediaErrorOf(
+        updateImage(db, storage, manager, image.id, { scopeIds: [mine, theirs, extra] }),
+      );
+      const removed = await mediaErrorOf(
+        updateImage(db, storage, manager, image.id, { scopeIds: [mine] }),
+      );
+      const emptied = await mediaErrorOf(
+        updateImage(db, storage, manager, image.id, { scopeIds: [] }),
+      );
+
+      expect([...kept.scopeIds].sort()).toEqual([mine, theirs].sort());
+      for (const error of [added, removed, emptied]) {
+        expect(error).toMatchObject({ code: 'forbidden', reason: 'out_of_scope' });
+      }
+      expect([...(await getImage(db, image.id))!.scopeIds].sort()).toEqual([mine, theirs].sort());
+    });
+
+    it('lets a manager swap a scope they hold for another they hold, keeping the others', async () => {
+      const storage = createMemoryStorage();
+      const a = await makeScope('swap-a');
+      const b = await makeScope('swap-b');
+      const theirs = await makeScope('swap-theirs');
+      const uploader = await person('swap-up', on('editor'));
+      const manager = await person('swap-sm', on('manager', a), on('manager', b));
+      const image = await upload(storage, uploader, { name: 'swap-scope', scopeIds: [a, theirs] });
+
+      const swapped = await updateImage(db, storage, manager, image.id, {
+        scopeIds: [b, theirs],
+      });
+
+      expect([...swapped.scopeIds].sort()).toEqual([b, theirs].sort());
+      expect([...(await getImage(db, image.id))!.scopeIds].sort()).toEqual([b, theirs].sort());
+    });
+
+    it('lets a global manager give an image several scopes, then none', async () => {
+      const storage = createMemoryStorage();
+      const a = await makeScope('gm-a');
+      const b = await makeScope('gm-b');
+      const uploader = await person('gm-up', on('editor'));
+      const globalManager = await person('gm-gm', on('manager'));
+      const image = await upload(storage, uploader, { name: 'gm-scopes' });
+
+      const several = await updateImage(db, storage, globalManager, image.id, {
+        scopeIds: [a, b],
+      });
+      const none = await updateImage(db, storage, globalManager, image.id, { scopeIds: [] });
+
+      expect([...several.scopeIds].sort()).toEqual([a, b].sort());
+      expect(none.scopeIds).toEqual([]);
     });
 
     it('changes nothing, and touches no file, when the patch changes nothing', async () => {
@@ -640,7 +784,7 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
 
       const same = await updateImage(db, storage, manager, image.id, {
         minRole: 'viewer',
-        scopeId: null,
+        scopeIds: [],
       });
       const empty = await updateImage(db, storage, editor, image.id, {});
 
@@ -771,7 +915,7 @@ describe.skipIf(!process.env.DATABASE_URL)('media module (database)', () => {
       const owner = await person('del-scoped-owner', on('editor'));
       const inside = await person('del-inside', on('manager', scopeId));
       const outside = await person('del-outside', on('manager', await makeScope('del-elsewhere')));
-      const image = await upload(storage, owner, { name: 'del-managed', scopeId });
+      const image = await upload(storage, owner, { name: 'del-managed', scopeIds: [scopeId] });
 
       await refusedWith(deleteImage(db, storage, outside, image.id), 'forbidden');
       await deleteImage(db, storage, inside, image.id);

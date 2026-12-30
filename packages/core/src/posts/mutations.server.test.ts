@@ -26,6 +26,7 @@ import { getPostForEditing } from './queries.server';
 const {
   categories,
   images,
+  imageScopes,
   layoutBlocks,
   layouts,
   menuItems,
@@ -95,7 +96,7 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
       .returning({ id: scopes.id });
     return created!.id;
   }
-  async function makeImage(minRole: Role, name: string) {
+  async function makeImage(minRole: Role, name: string, ...imageScopeIds: string[]) {
     const [image] = await db
       .insert(images)
       .values({
@@ -108,6 +109,11 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
         minRole,
       })
       .returning();
+    if (imageScopeIds.length > 0) {
+      await db
+        .insert(imageScopes)
+        .values(imageScopeIds.map((scopeId) => ({ imageId: image!.id, scopeId })));
+    }
     return image!;
   }
 
@@ -624,6 +630,71 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
         code: 'seo_image_not_public',
       });
       expect((await db.select().from(posts).where(eq(posts.id, post.id)))[0]!.version).toBe(1);
+    });
+
+    it('refuses a SEO image that shares no scope with the post, and accepts one that does or that has none', async () => {
+      const admin = await person('img-admin', on('admin'));
+      const scopeA = await makeScope('o-seo-a');
+      const scopeB = await makeScope('o-seo-b');
+      const inA = await makeImage('public', 'o-in-a', scopeA);
+      const inB = await makeImage('public', 'o-in-b', scopeB);
+      const unscoped = await makeImage('public', 'o-unscoped');
+
+      // Creating.
+      expect(
+        await failure(
+          createPost(db, admin, input('o-other', { scopeIds: [scopeA], seoImageId: inB.id })),
+        ),
+      ).toMatchObject({ code: 'seo_image_out_of_scope' });
+      expect(
+        await failure(createPost(db, admin, input('o-none', { seoImageId: inA.id }))),
+      ).toMatchObject({ code: 'seo_image_out_of_scope' });
+      const same = await createPost(
+        db,
+        admin,
+        input('o-same', { scopeIds: [scopeA], seoImageId: inA.id }),
+      );
+      expect(same.post.seoImageId).toBe(inA.id);
+      await createPost(db, admin, input('o-free', { scopeIds: [scopeA], seoImageId: unscoped.id }));
+      await createPost(db, admin, input('o-global', { seoImageId: unscoped.id }));
+      const multi = await createPost(
+        db,
+        admin,
+        input('o-multi', { scopeIds: [scopeA, scopeB], seoImageId: inB.id }),
+      );
+
+      // Updating the image.
+      const keep = { scopeIds: [scopeA], seoImageId: inA.id };
+      expect(
+        await failure(
+          updatePost(db, admin, same.post.id, next(same.post, { ...keep, seoImageId: inB.id })),
+        ),
+      ).toMatchObject({ code: 'seo_image_out_of_scope' });
+      expect(
+        (
+          await updatePost(
+            db,
+            admin,
+            same.post.id,
+            next(same.post, { ...keep, seoImageId: unscoped.id }),
+          )
+        ).post.seoImageId,
+      ).toBe(unscoped.id);
+
+      // Changing the scopes so the existing image no longer fits.
+      expect(
+        await failure(
+          updatePost(
+            db,
+            admin,
+            multi.post.id,
+            next(multi.post, { scopeIds: [scopeA], seoImageId: inB.id }),
+          ),
+        ),
+      ).toMatchObject({ code: 'seo_image_out_of_scope' });
+      expect((await db.select().from(posts).where(eq(posts.id, multi.post.id)))[0]!.version).toBe(
+        1,
+      );
     });
 
     it('does not roll the layout back on a failed save, nor save it on a refused post', async () => {

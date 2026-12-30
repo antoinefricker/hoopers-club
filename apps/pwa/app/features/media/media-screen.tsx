@@ -5,6 +5,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Form, useFetcher } from 'react-router';
 
 import { Pagination } from '~/components/pagination';
+import { ScopesField } from '~/components/scopes-field';
 import { SearchInput } from '~/components/search-input';
 import {
   AlertDialog,
@@ -51,7 +52,8 @@ import {
 export type MediaItem = Image & {
   /** The address of the 320 px variant. */
   src: string;
-  scopeLabel: string | null;
+  /** The names of the scopes of the image, in the order of `scopeIds`. */
+  scopeLabels: string[];
   canEdit: boolean;
   canChangeVisibility: boolean;
   canDelete: boolean;
@@ -215,8 +217,12 @@ export function MediaScreen({
               <div className="grid gap-1">
                 <div className="grid justify-items-start gap-1">
                   {/* An image without a scope has no badge, but keeps the line, so cards stay aligned. */}
-                  {image.scopeLabel !== null ? (
-                    <ScopeBadge label={image.scopeLabel} />
+                  {image.scopeLabels.length > 0 ? (
+                    <ScopeBadge
+                      label={image.scopeLabels.join(', ')}
+                      title={image.scopeLabels.join(', ')}
+                      className="max-w-full"
+                    />
                   ) : (
                     <span data-slot="scope-badge-space" aria-hidden="true" className="h-6" />
                   )}
@@ -243,28 +249,6 @@ export function MediaScreen({
         hrefFor={pageHref}
       />
     </div>
-  );
-}
-
-/** The scope chooser shared by the upload and the edit forms. */
-function ScopeSelect({
-  id,
-  choices,
-  defaultValue,
-}: {
-  id: string;
-  choices: ScopeChoices;
-  defaultValue: string;
-}) {
-  return (
-    <NativeSelect id={id} name="scopeId" defaultValue={defaultValue}>
-      {choices.global && <NativeSelectOption value="global">Aucun périmètre</NativeSelectOption>}
-      {choices.scopes.map((scope) => (
-        <NativeSelectOption key={scope.id} value={scope.id}>
-          {scope.label}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
   );
 }
 
@@ -344,10 +328,12 @@ function UploadDialog({ options }: { options: ScopeChoices }) {
     const body = new FormData();
     body.set('intent', 'upload');
     body.set('file', file);
-    for (const field of ['altText', 'minRole', 'scopeId']) {
+    for (const field of ['altText', 'minRole']) {
       const value = fields.get(field);
       if (value !== null) body.set(field, value);
     }
+    // One `scopeIds` field per ticked scope: none means "no scope".
+    for (const scopeId of scopeIds) body.append('scopeIds', scopeId);
     lastAnswer.current = fetcher.data;
     setRun({ index, fields });
     fetcher.submit(body, { method: 'post', encType: 'multipart/form-data' });

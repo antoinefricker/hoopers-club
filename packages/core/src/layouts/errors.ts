@@ -21,6 +21,8 @@ export type LayoutErrorCode =
   | 'duplicate_block_id'
   /** A gallery uses an image that does not exist, that the actor cannot view or that is too restricted for the block. */
   | 'image_not_allowed'
+  /** A gallery uses an image that shares no scope with the content that carries the layout. */
+  | 'image_out_of_scope'
   /** A locked block was changed, removed or left out. */
   | 'locked_block'
   /** The same block type rule (type, content type, scope and role) already exists. */

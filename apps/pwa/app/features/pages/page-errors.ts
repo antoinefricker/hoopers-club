@@ -17,6 +17,8 @@ const messages: Record<Exclude<PageErrorCode, 'forbidden'>, string> = {
   has_children: "Cette page a des sous-pages : déplacez-les ou supprimez-les d'abord.",
   home_page: "La page d'accueil n'a ni parent ni sous-pages, et son adresse reste vide.",
   invalid_publication_dates: 'La date de fin doit être après la date de début.',
+  seo_image_out_of_scope:
+    "L'image de partage est réservée à d'autres périmètres que ceux de cette page.",
   seo_image_not_public: "L'image de partage doit être une image visible par tout le monde.",
   invalid_parent: "Cette page parente n'est pas valide.",
   invalid_position: 'La liste a changé : rechargez la page et recommencez.',

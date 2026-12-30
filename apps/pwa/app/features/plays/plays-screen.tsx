@@ -193,7 +193,12 @@ export function PlaysScreen({ page, filters, scopes, deleted, result }: PlaysScr
                   {play.minRole !== 'public' && ROLE_LABELS[play.minRole]}
                 </TableCell>
                 <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
-                  {play.scopeLabel}
+                  <span
+                    className="block truncate"
+                    title={play.scopes.map((scope) => scope.label).join(', ') || undefined}
+                  >
+                    {play.scopes.map((scope) => scope.label).join(', ')}
+                  </span>
                 </TableCell>
                 <TableCell className="w-px">
                   <div className="flex justify-end gap-2 whitespace-nowrap">

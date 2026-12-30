@@ -23,7 +23,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const firstScope = choices.canBeUnscoped ? null : (choices.scopeOptions[0]?.id ?? null);
 
   return {
-    values: emptyPlayValues(firstScope ?? 'none'),
+    values: emptyPlayValues(firstScope ? [firstScope] : []),
     ...choices,
     roles: selectablePlayRoles(actor, 'any'),
   };

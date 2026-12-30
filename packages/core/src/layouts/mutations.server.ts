@@ -15,7 +15,7 @@ import type { Executor } from '../access/queries.server';
 import type { Actor, Role } from '../access/types';
 import { ROLES } from '../access/types';
 import { getImagesByIds } from '../media/queries.server';
-import { canViewImage } from '../media/rules';
+import { canViewImage, imageUsableIn } from '../media/rules';
 import { MAX_BLOCKS } from './constants';
 import { LayoutError } from './errors';
 import { getLayoutForEditing } from './queries.server';
@@ -213,6 +213,7 @@ export async function saveLayout(
         if (!image || !canViewImage(actor, image) || !imageFitsBlock(image, entry.minRole)) {
           throw new LayoutError('image_not_allowed');
         }
+        if (!imageUsableIn(image, subject.scopeIds)) throw new LayoutError('image_out_of_scope');
       }
     }
 

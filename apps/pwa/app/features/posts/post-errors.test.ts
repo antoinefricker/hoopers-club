@@ -24,6 +24,7 @@ const POST_CODES: PostErrorCode[] = [
   'invalid_slug',
   'invalid_publication_dates',
   'seo_image_not_public',
+  'seo_image_out_of_scope',
   'invalid_category',
   'invalid_tag',
   'too_many_categories',

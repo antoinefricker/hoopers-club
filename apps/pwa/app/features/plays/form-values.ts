@@ -4,12 +4,12 @@ import type { PlayRecord } from '@hoopers-club/core/plays/types';
 import type { PlayFormValues } from './play-form';
 
 /** The values of an empty form: a draft on the whole floor of a FIBA court, with no audience limit. */
-export function emptyPlayValues(scope: string): PlayFormValues {
+export function emptyPlayValues(scopeIds: string[] = []): PlayFormValues {
   return {
     title: '',
     document: emptyPlayDocument('fiba'),
     publicationStatus: 'draft',
-    scope,
+    scopeIds,
     minRole: 'public',
     version: 1,
   };
@@ -21,7 +21,7 @@ export function playFormValues(play: PlayRecord): PlayFormValues {
     title: play.title,
     document: play.data,
     publicationStatus: play.publicationStatus,
-    scope: play.scopeId ?? 'none',
+    scopeIds: play.scopeIds,
     minRole: play.minRole,
     version: play.version,
   };

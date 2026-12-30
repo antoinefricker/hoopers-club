@@ -15,6 +15,7 @@ import { createLayout, deleteLayout, saveLayout } from '../layouts/mutations.ser
 import { getLayoutForEditing } from '../layouts/queries.server';
 import type { EditableLayout, SaveLayoutInput } from '../layouts/types';
 import { getImage } from '../media/queries.server';
+import { imageUsableIn } from '../media/rules';
 import { validateSlug } from '../pages/rules';
 import { PostError, TaxonomyError } from './errors';
 import { recordOf, toPostRecord } from './queries.server';
@@ -50,10 +51,15 @@ function requireAllowed(decision: PostDecision) {
 }
 
 /** The SEO image must exist and be public: it is shown to everyone, and by its public address. */
-async function requirePublicImage(db: Executor, imageId: string | null) {
+async function requirePublicImage(
+  db: Executor,
+  imageId: string | null,
+  scopeIds: readonly string[],
+) {
   if (imageId === null) return;
   const image = await getImage(db, imageId);
   if (!image || image.minRole !== 'public') throw new PostError('seo_image_not_public');
+  if (!imageUsableIn(image, scopeIds)) throw new PostError('seo_image_out_of_scope');
 }
 
 /**
@@ -163,7 +169,7 @@ export async function createPost(
     requireValidDates(input);
     if (input.publicationStatus !== 'draft') requireAllowed(canPublishPost(actor, subject));
     requireAllowed(canSetPostMinRole(actor, subject, input.minRole));
-    await requirePublicImage(tx, input.seoImageId);
+    await requirePublicImage(tx, input.seoImageId, input.scopeIds);
     await requireTaxonomy(tx, input);
 
     const layout = await createLayout(tx, actor, subject, 'post');
@@ -247,7 +253,9 @@ export async function updatePost(
     // Nobody opens up a post restricted above their rank, or restricts one above it.
     requireAllowed(canChangePostMinRole(actor, nextSubject, post.minRole, input.minRole));
 
-    if (input.seoImageId !== post.seoImageId) await requirePublicImage(tx, input.seoImageId);
+    if (input.seoImageId !== post.seoImageId || scopeChanged) {
+      await requirePublicImage(tx, input.seoImageId, input.scopeIds);
+    }
     await requireTaxonomy(tx, input);
 
     try {

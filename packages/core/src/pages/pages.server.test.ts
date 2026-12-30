@@ -22,7 +22,8 @@ import {
 import { RESERVED_SLUGS } from './rules';
 import type { PageRecord, PageScopeMode, PublicationStatus } from './types';
 
-const { layouts, layoutBlocks, pages, pageScopes, redirects, images, scopes, user } = schema;
+const { layouts, layoutBlocks, pages, pageScopes, redirects, images, imageScopes, scopes, user } =
+  schema;
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
@@ -93,7 +94,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
     return created!.id;
   }
 
-  async function makeImage(minRole: Role, name: string) {
+  async function makeImage(minRole: Role, name: string, ...imageScopeIds: string[]) {
     const [image] = await db
       .insert(images)
       .values({
@@ -106,6 +107,11 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
         minRole,
       })
       .returning();
+    if (imageScopeIds.length > 0) {
+      await db
+        .insert(imageScopes)
+        .values(imageScopeIds.map((scopeId) => ({ imageId: image!.id, scopeId })));
+    }
     return image!;
   }
 
@@ -906,6 +912,49 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       expect(await codeOf(update(admin, ok.page, { seoImageId: restricted.id }))).toBe(
         'seo_image_not_public',
       );
+    });
+
+    it('refuses a SEO image that shares no scope with the page, and accepts one that does or that has none', async () => {
+      const admin = await makeActor('img-admin', on('admin'));
+      const scopeA = await makeScope('seo-a');
+      const scopeB = await makeScope('seo-b');
+      const inA = await makeImage('public', 'seo-in-a', scopeA);
+      const inB = await makeImage('public', 'seo-in-b', scopeB);
+      const unscoped = await makeImage('public', 'seo-unscoped');
+      const own = (...scopeIds: string[]) => ({ mode: 'own', scopeIds });
+
+      // Creating.
+      expect(
+        await codeOf(
+          createPage(db, admin, base('o-other', { scope: own(scopeA), seoImageId: inB.id })),
+        ),
+      ).toBe('seo_image_out_of_scope');
+      expect(await codeOf(createPage(db, admin, base('o-none', { seoImageId: inA.id })))).toBe(
+        'seo_image_out_of_scope',
+      );
+      const same = await create(admin, 'o-same', { scope: own(scopeA), seoImageId: inA.id });
+      expect(same.page.seoImageId).toBe(inA.id);
+      await create(admin, 'o-free', { scope: own(scopeA), seoImageId: unscoped.id });
+      await create(admin, 'o-global', { seoImageId: unscoped.id });
+      const multi = await create(admin, 'o-multi', {
+        scope: own(scopeA, scopeB),
+        seoImageId: inB.id,
+      });
+
+      // Updating the image.
+      expect(await codeOf(update(admin, same.page, { seoImageId: inB.id }))).toBe(
+        'seo_image_out_of_scope',
+      );
+      expect((await update(admin, same.page, { seoImageId: unscoped.id })).page.seoImageId).toBe(
+        unscoped.id,
+      );
+
+      // Changing the own scopes so the existing image no longer fits.
+      expect(await codeOf(update(admin, multi.page, { scope: own(scopeA) }))).toBe(
+        'seo_image_out_of_scope',
+      );
+      expect(await scopesOf(multi.page.id)).toEqual([scopeA, scopeB].sort());
+      await update(admin, multi.page, { scope: own(scopeA, scopeB), title: 'Still fits' });
     });
 
     it('rolls the page back when the layout is refused', async () => {

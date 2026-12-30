@@ -193,7 +193,7 @@ function page(id: string, override: Partial<PageRecord> = {}): PageRecord {
     slug: id,
     path: id,
     scopeMode: 'inherit',
-    scopeId: null,
+    scopeIds: [],
     minRole: null,
     publicationStatus: 'published',
     publicationStartDate: null,
@@ -229,7 +229,7 @@ function post(id: string, override: Partial<PostNode> = {}): PostNode {
   return {
     id,
     slug: id,
-    scopeId: null,
+    scopeIds: [],
     minRole: 'public',
     publicationStatus: 'published',
     publicationStartDate: new Date(NOW.getTime() - DAY),
@@ -247,7 +247,7 @@ const posts = new Map(
     post('upcoming', { publicationStartDate: new Date(NOW.getTime() + DAY) }),
     post('expired', { publicationEndDate: new Date(NOW.getTime() - DAY) }),
     post('members', { minRole: 'member' }),
-    post('scoped', { minRole: 'member', scopeId: SCOPE }),
+    post('scoped', { minRole: 'member', scopeIds: [SCOPE] }),
   ].map((entry) => [entry.id, entry]),
 );
 

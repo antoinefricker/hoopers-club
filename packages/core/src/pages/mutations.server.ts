@@ -15,6 +15,7 @@ import { createLayout, deleteLayout, saveLayout } from '../layouts/mutations.ser
 import { getLayoutForEditing } from '../layouts/queries.server';
 import type { EditableLayout, SaveLayoutInput } from '../layouts/types';
 import { getImage } from '../media/queries.server';
+import { imageUsableIn } from '../media/rules';
 import { PageError } from './errors';
 import { loadPageIndex, toPageRecord } from './queries.server';
 import {
@@ -80,10 +81,15 @@ function mapInputFailure(error: unknown): never {
 }
 
 /** The SEO image must exist and be public: it is shown to everyone, and by its public address. */
-async function requirePublicImage(db: Executor, imageId: string | null) {
+async function requirePublicImage(
+  db: Executor,
+  imageId: string | null,
+  scopeIds: readonly string[],
+) {
   if (imageId === null) return;
   const image = await getImage(db, imageId);
   if (!image || image.minRole !== 'public') throw new PageError('seo_image_not_public');
+  if (!imageUsableIn(image, scopeIds)) throw new PageError('seo_image_out_of_scope');
 }
 
 function requireOrderedDates(
@@ -163,7 +169,6 @@ export async function createPage(
     requireAllowed(canCreatePage(actor, parentSubject));
     checkPlacement(parent, parentChain.length, input.slug);
     requireOrderedDates(input);
-    await requirePublicImage(tx, input.seoImageId);
 
     const subject = {
       scopeIds: resolveEffective([
@@ -171,6 +176,7 @@ export async function createPage(
         ...parentChain,
       ]).scopeIds,
     };
+    await requirePublicImage(tx, input.seoImageId, subject.scopeIds);
     const home = input.slug === '';
     // The home page is shown to everyone, so only a global manager creates it.
     if (home) requireAllowed(canPublish(actor, { scopeIds: [] }));
@@ -297,7 +303,9 @@ export async function updatePage(
     ]);
     requireAllowed(canChangeMinRole(actor, current, nextEffective));
 
-    if (input.seoImageId !== page.seoImageId) await requirePublicImage(tx, input.seoImageId);
+    if (input.seoImageId !== page.seoImageId || scopeChanged || moved) {
+      await requirePublicImage(tx, input.seoImageId, nextEffective.scopeIds);
+    }
 
     // New paths for the page and its descendants.
     const newPath = pathOf(parent, input.slug);

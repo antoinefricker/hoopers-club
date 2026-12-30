@@ -1221,6 +1221,74 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
         expect(await storedVersion(layout.id)).toBe(2);
       });
 
+      it('refuses an image that shares no scope with the content, and nothing is written', async () => {
+        const scopeA = await makeScope('fit-a');
+        const scopeB = await makeScope('fit-b');
+        const other = await makeImage('public', 'fit-other', scopeB);
+        const layout = await makeLayout();
+
+        await refusedWith(
+          saveLayout(
+            db,
+            admin,
+            layout.id,
+            { scopeIds: [scopeA] },
+            {
+              expectedVersion: 1,
+              blocks: [gallery(randomUUID(), [other.id])],
+            },
+          ),
+          'image_out_of_scope',
+        );
+
+        expect(await storedBlocks(layout.id)).toHaveLength(0);
+        expect(await storedVersion(layout.id)).toBe(1);
+      });
+
+      it('accepts an image that shares one of the scopes of the content, and an image with no scope', async () => {
+        const scopeA = await makeScope('share-a');
+        const scopeB = await makeScope('share-b');
+        const scopeC = await makeScope('share-c');
+        const shared = await makeImage('public', 'share-shared', scopeB, scopeC);
+        const unscoped = await makeImage('public', 'share-unscoped');
+        const layout = await makeLayout();
+
+        await saveLayout(
+          db,
+          admin,
+          layout.id,
+          { scopeIds: [scopeA, scopeB] },
+          {
+            expectedVersion: 1,
+            blocks: [gallery(randomUUID(), [shared.id, unscoped.id])],
+          },
+        );
+
+        expect(await storedBlocks(layout.id)).toHaveLength(1);
+        expect(await storedVersion(layout.id)).toBe(2);
+      });
+
+      it('refuses an image with a scope on a content with no scope, and accepts one with none', async () => {
+        const scopeA = await makeScope('none-a');
+        const scoped = await makeImage('public', 'none-scoped', scopeA);
+        const unscoped = await makeImage('public', 'none-unscoped');
+        const layout = await makeLayout();
+
+        await refusedWith(
+          saveLayout(db, admin, layout.id, nobody, {
+            expectedVersion: 1,
+            blocks: [gallery(randomUUID(), [scoped.id])],
+          }),
+          'image_out_of_scope',
+        );
+        await saveLayout(db, admin, layout.id, nobody, {
+          expectedVersion: 1,
+          blocks: [gallery(randomUUID(), [unscoped.id])],
+        });
+
+        expect(await storedVersion(layout.id)).toBe(2);
+      });
+
       it('replaces the links of a gallery when its images change, and removes them with the block', async () => {
         const first = await makeImage('public', 'link-first');
         const second = await makeImage('public', 'link-second');
