@@ -5,13 +5,15 @@ import type { ViewBlock } from '../layouts/types';
 export const PUBLICATION_STATUSES = ['draft', 'published', 'withdrawn'] as const;
 export type PublicationStatus = (typeof PUBLICATION_STATUSES)[number];
 
-/** How a page gets its scope: from its parent, none at all, or a given scope. */
-export const PAGE_SCOPE_MODES = ['inherit', 'none', 'scope'] as const;
+/**
+ * How a page gets its scopes: from its parent (`inherit`), or from its own list (`own`), which
+ * replaces the parent's. An own list with no scope means no scope.
+ */
+export const PAGE_SCOPE_MODES = ['inherit', 'own'] as const;
 export type PageScopeMode = (typeof PAGE_SCOPE_MODES)[number];
 
-/** A scope choice for a page: `scopeId` is set exactly when the mode is `scope`. */
-export type PageScopeChoice =
-  { mode: 'inherit' | 'none'; scopeId: null } | { mode: 'scope'; scopeId: string };
+/** A scope choice for a page: `scopeIds` is empty when the mode is `inherit`. */
+export type PageScopeChoice = { mode: PageScopeMode; scopeIds: string[] };
 
 /** What the rules need to know about a page, as stored. */
 export type PageNode = {
@@ -20,7 +22,8 @@ export type PageNode = {
   slug: string;
   path: string;
   scopeMode: PageScopeMode;
-  scopeId: string | null;
+  /** The page's own scopes, used when the mode is `own`. */
+  scopeIds: string[];
   /** Null means the page inherits the role of its parent. */
   minRole: Role | null;
   publicationStatus: PublicationStatus;
@@ -30,13 +33,13 @@ export type PageNode = {
 };
 
 /**
- * The effective scope of a page, or null when it has none (then only global assignments count).
- * It decides which of the actor's roles apply to the page.
+ * The effective scopes of a page, none when it has no scope (then only global assignments count).
+ * They decide which of the actor's roles apply to the page.
  */
-export type PageSubject = { scopeId: string | null };
+export type PageSubject = { scopeIds: string[] };
 
 /** What a page's ancestors and itself add up to. */
-export type EffectivePage = { scopeId: string | null; minRole: Role };
+export type EffectivePage = { scopeIds: string[]; minRole: Role };
 
 /** A page as stored, with everything the screens and the public view need. */
 export type PageRecord = PageNode & {
@@ -79,8 +82,8 @@ export type ParentOption = {
   path: string;
   /** 1 for a root page. */
   depth: number;
-  /** The scope a child inheriting from it would get. */
-  scopeId: string | null;
+  /** The scopes a child inheriting from it would get. */
+  scopeIds: string[];
   /** The role a child inheriting from it would get. */
   minRole: Role;
 };
@@ -88,9 +91,9 @@ export type ParentOption = {
 /** What the page form needs. */
 export type EditablePage = {
   page: PageRecord;
-  /** The scope and role the page gets after inheritance, with its own settings applied. */
+  /** The scopes and role the page gets after inheritance, with its own settings applied. */
   effective: EffectivePage;
-  /** The scope and role the page would inherit from its parent (the root default if none). */
+  /** The scopes and role the page would inherit from its parent (the root default if none). */
   inherited: EffectivePage;
   depth: number;
   hasChildren: boolean;

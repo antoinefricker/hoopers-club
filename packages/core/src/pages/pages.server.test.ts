@@ -22,7 +22,7 @@ import {
 import { RESERVED_SLUGS } from './rules';
 import type { PageRecord, PageScopeMode, PublicationStatus } from './types';
 
-const { layouts, layoutBlocks, pages, redirects, images, scopes, user } = schema;
+const { layouts, layoutBlocks, pages, pageScopes, redirects, images, scopes, user } = schema;
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
@@ -118,7 +118,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
     start?: Date | null;
     end?: Date | null;
     scopeMode?: PageScopeMode;
-    scopeId?: string | null;
+    scopeIds?: string[];
     minRole?: Role | null;
     seoTitle?: string;
     seoDescription?: string;
@@ -157,7 +157,6 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
         publicationStartDate: seed.start ?? null,
         publicationEndDate: seed.end ?? null,
         scopeMode: seed.scopeMode ?? 'inherit',
-        scopeId: seed.scopeId ?? null,
         minRole: seed.minRole ?? null,
         seoTitle: seed.seoTitle,
         seoDescription: seed.seoDescription,
@@ -166,6 +165,11 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       })
       .returning();
     pageIds.push(page!.id);
+    if (seed.scopeIds?.length) {
+      await db
+        .insert(pageScopes)
+        .values(seed.scopeIds.map((scopeId) => ({ pageId: page!.id, scopeId })));
+    }
     return page!;
   }
 
@@ -177,8 +181,8 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       const club = await makePage({
         slug: 'club',
         position: 1,
-        scopeMode: 'scope',
-        scopeId: scopeA,
+        scopeMode: 'own',
+        scopeIds: [scopeA],
       });
       const news = await makePage({ slug: 'news', position: 0 });
       const teams = await makePage({ slug: 'teams', parent: club, position: 1 });
@@ -203,17 +207,17 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
         hasChildren: true,
         canPublish: true,
         canDelete: true,
-        effective: { scopeId: scopeA, minRole: 'public' },
+        effective: { scopeIds: [scopeA], minRole: 'public' },
       });
-      expect(byId[u13.id]).toMatchObject({ hasChildren: false, effective: { scopeId: scopeA } });
+      expect(byId[u13.id]).toMatchObject({ hasChildren: false, effective: { scopeIds: [scopeA] } });
     });
 
     it('shows a scoped editor only the pages of their scope', async () => {
       const scopeA = await makeScope('scoped-a');
       const scopeB = await makeScope('scoped-b');
-      const inA = await makePage({ slug: 'in-a', scopeMode: 'scope', scopeId: scopeA });
+      const inA = await makePage({ slug: 'in-a', scopeMode: 'own', scopeIds: [scopeA] });
       const childOfA = await makePage({ slug: 'child-a', parent: inA });
-      const inB = await makePage({ slug: 'in-b', scopeMode: 'scope', scopeId: scopeB });
+      const inB = await makePage({ slug: 'in-b', scopeMode: 'own', scopeIds: [scopeB] });
       const global = await makePage({ slug: 'global' });
 
       const items = await listPageTree(db, person('editor-a', on('editor', scopeA)));
@@ -257,7 +261,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
 
     it('offers a scoped editor only the parents in their scope', async () => {
       const scopeA = await makeScope('opt-a');
-      const inA = await makePage({ slug: 'opt-in-a', scopeMode: 'scope', scopeId: scopeA });
+      const inA = await makePage({ slug: 'opt-in-a', scopeMode: 'own', scopeIds: [scopeA] });
       const global = await makePage({ slug: 'opt-global' });
 
       const options = (await listParentOptions(db, person('e', on('editor', scopeA)))).map(
@@ -273,8 +277,8 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       const scopeA = await makeScope('edit-a');
       const parent = await makePage({
         slug: 'edit-parent',
-        scopeMode: 'scope',
-        scopeId: scopeA,
+        scopeMode: 'own',
+        scopeIds: [scopeA],
         minRole: 'member',
       });
       const page = await makePage({ slug: 'edit-page', parent });
@@ -283,8 +287,8 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
 
       expect(result).toMatchObject({
         page: { id: page.id, version: 1 },
-        effective: { scopeId: scopeA, minRole: 'member' },
-        inherited: { scopeId: scopeA, minRole: 'member' },
+        effective: { scopeIds: [scopeA], minRole: 'member' },
+        inherited: { scopeIds: [scopeA], minRole: 'member' },
         depth: 2,
         hasChildren: false,
         canPublish: true,
@@ -292,6 +296,63 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
         canBeRoot: true,
       });
       expect(result!.parentOptions.map((option) => option.id)).toContain(parent.id);
+    });
+
+    it('returns the scopes of a page sorted, and the whole parent set to a child that inherits', async () => {
+      const scopeA = await makeScope('edit-multi-a');
+      const scopeB = await makeScope('edit-multi-b');
+      const sorted = [scopeA, scopeB].sort();
+      const parent = await makePage({
+        slug: 'edit-multi-parent',
+        scopeMode: 'own',
+        scopeIds: [scopeB, scopeA],
+      });
+      const child = await makePage({ slug: 'edit-multi-child', parent });
+
+      const asParent = await getPageForEditing(db, admin, parent.id);
+      expect(asParent!.page.scopeIds).toEqual(sorted);
+      expect(asParent!.effective.scopeIds).toEqual(sorted);
+
+      const asChild = await getPageForEditing(db, admin, child.id);
+      expect(asChild!.page).toMatchObject({ scopeMode: 'inherit', scopeIds: [] });
+      expect(asChild!.effective.scopeIds).toEqual(sorted);
+      expect(asChild!.inherited.scopeIds).toEqual(sorted);
+    });
+
+    it('lets an editor of one of several scopes open the page, and refuses the others', async () => {
+      const scopeA = await makeScope('edit-any-a');
+      const scopeB = await makeScope('edit-any-b');
+      const scopeC = await makeScope('edit-any-c');
+      const page = await makePage({
+        slug: 'edit-any',
+        scopeMode: 'own',
+        scopeIds: [scopeA, scopeB],
+      });
+      expect(
+        await getPageForEditing(db, person('ea', on('editor', scopeA)), page.id),
+      ).toMatchObject({ page: { id: page.id } });
+      expect(
+        await getPageForEditing(db, person('eb', on('editor', scopeB)), page.id),
+      ).toMatchObject({ page: { id: page.id } });
+      await expect(
+        getPageForEditing(db, person('ec', on('editor', scopeC)), page.id),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    });
+
+    it('lists a page with several scopes for an editor of one of them, and offers it as a parent', async () => {
+      const scopeA = await makeScope('list-any-a');
+      const scopeB = await makeScope('list-any-b');
+      const scopeC = await makeScope('list-any-c');
+      const page = await makePage({
+        slug: 'list-any',
+        scopeMode: 'own',
+        scopeIds: [scopeB, scopeA],
+      });
+      const editorB = person('list-eb', on('editor', scopeB));
+      expect((await listPageTree(db, editorB)).map((item) => item.id)).toContain(page.id);
+      expect((await listParentOptions(db, editorB)).map((option) => option.id)).toContain(page.id);
+      const editorC = person('list-ec', on('editor', scopeC));
+      expect((await listPageTree(db, editorC)).map((item) => item.id)).not.toContain(page.id);
     });
 
     it('is null for an unknown or malformed id and refused for someone who cannot edit', async () => {
@@ -378,8 +439,8 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       const draft = await makePage({
         slug: 'view-draft-a',
         status: 'draft',
-        scopeMode: 'scope',
-        scopeId: scopeA,
+        scopeMode: 'own',
+        scopeIds: [scopeA],
       });
 
       const editor = await view(person('e-a', on('editor', scopeA)), draft.path);
@@ -427,14 +488,63 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       const scopeB = await makeScope('role-b');
       const page = await makePage({
         slug: 'view-scoped',
-        scopeMode: 'scope',
-        scopeId: scopeA,
+        scopeMode: 'own',
+        scopeIds: [scopeA],
         minRole: 'editor',
       });
       expect((await view(person('ea', on('editor', scopeA)), page.path)).kind).toBe('page');
       expect(await view(person('eb', on('editor', scopeB)), page.path)).toEqual({
         kind: 'forbidden',
       });
+    });
+
+    it('lets someone who holds the role on any one of the scopes view the page', async () => {
+      const scopeA = await makeScope('view-any-a');
+      const scopeB = await makeScope('view-any-b');
+      const scopeC = await makeScope('view-any-c');
+      const page = await makePage({
+        slug: 'view-any',
+        scopeMode: 'own',
+        scopeIds: [scopeA, scopeB],
+        minRole: 'editor',
+      });
+      expect((await view(person('va', on('editor', scopeA)), page.path)).kind).toBe('page');
+      expect((await view(person('vb', on('editor', scopeB)), page.path)).kind).toBe('page');
+      expect(await view(person('vc', on('editor', scopeC)), page.path)).toEqual({
+        kind: 'forbidden',
+      });
+    });
+
+    it('gives a child that inherits the whole set of scopes of its parent', async () => {
+      const scopeA = await makeScope('view-inh-a');
+      const scopeB = await makeScope('view-inh-b');
+      const parent = await makePage({
+        slug: 'view-inh-parent',
+        scopeMode: 'own',
+        scopeIds: [scopeA, scopeB],
+      });
+      const child = await makePage({ slug: 'view-inh-child', parent, minRole: 'editor' });
+      expect((await view(person('ia', on('editor', scopeA)), child.path)).kind).toBe('page');
+      expect((await view(person('ib', on('editor', scopeB)), child.path)).kind).toBe('page');
+    });
+
+    it('replaces the scopes of the parent with the own list of the child', async () => {
+      const scopeA = await makeScope('view-rep-a');
+      const scopeB = await makeScope('view-rep-b');
+      const parent = await makePage({
+        slug: 'view-rep-parent',
+        scopeMode: 'own',
+        scopeIds: [scopeA, scopeB],
+      });
+      const child = await makePage({
+        slug: 'view-rep-child',
+        parent,
+        scopeMode: 'own',
+        scopeIds: [scopeB],
+        minRole: 'editor',
+      });
+      expect((await view(person('ra', on('editor', scopeA)), child.path)).kind).toBe('forbidden');
+      expect((await view(person('rb', on('editor', scopeB)), child.path)).kind).toBe('page');
     });
 
     it('never sends a block above the viewer role', async () => {
@@ -528,7 +638,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       publicationStatus: 'draft',
       publicationStartDate: null,
       publicationEndDate: null,
-      scope: { mode: 'inherit', scopeId: null },
+      scope: { mode: 'inherit', scopeIds: [] },
       minRole: null,
       seoTitle: null,
       seoDescription: null,
@@ -567,7 +677,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
           publicationStatus: page.publicationStatus,
           publicationStartDate: page.publicationStartDate,
           publicationEndDate: page.publicationEndDate,
-          scope: { mode: page.scopeMode, scopeId: page.scopeId },
+          scope: { mode: page.scopeMode, scopeIds: page.scopeIds },
           minRole: page.minRole,
           seoTitle: page.seoTitle,
           seoDescription: page.seoDescription,
@@ -598,6 +708,21 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
 
     const pageRow = async (id: string) =>
       (await db.select().from(pages).where(eq(pages.id, id)))[0];
+    /** The own scopes of a page as stored, sorted. */
+    const scopesOf = async (id: string) =>
+      (await db.select().from(pageScopes).where(eq(pageScopes.pageId, id)))
+        .map((row) => row.scopeId)
+        .sort();
+    /** A page as the module sees it, with its own scopes. */
+    const pageRecord = async (id: string): Promise<PageRecord> => {
+      const row = (await pageRow(id))!;
+      return {
+        ...row,
+        scopeMode: row.scopeMode as PageScopeMode,
+        publicationStatus: row.publicationStatus as PublicationStatus,
+        scopeIds: await scopesOf(id),
+      };
+    };
     const redirectsOf = async (pageId: string) =>
       (await db.select().from(redirects).where(eq(redirects.pageId, pageId))).map(
         (row) => row.fromPath,
@@ -694,12 +819,12 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       const editorA = await makeActor('r-ea', on('editor', scopeA));
       const managerA = await makeActor('r-ma', on('manager', scopeA));
       const viewerOnly = await makeActor('r-viewer');
-      const inA = await create(admin, 'r-in-a', { scope: { mode: 'scope', scopeId: scopeA } });
+      const inA = await create(admin, 'r-in-a', { scope: { mode: 'own', scopeIds: [scopeA] } });
 
       // A scoped editor creates under a parent in their scope, not at the root, not elsewhere.
       await create(editorA, 'r-child', { parentId: inA.page.id });
       expect(await codeOf(createPage(db, editorA, base('r-root')))).toBe('forbidden');
-      const inB = await create(admin, 'r-in-b', { scope: { mode: 'scope', scopeId: scopeB } });
+      const inB = await create(admin, 'r-in-b', { scope: { mode: 'own', scopeIds: [scopeB] } });
       expect(await codeOf(createPage(db, editorA, base('r-b', { parentId: inB.page.id })))).toBe(
         'forbidden',
       );
@@ -716,7 +841,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
           createPage(
             db,
             globalEditor,
-            base('r-scope', { scope: { mode: 'scope', scopeId: scopeA } }),
+            base('r-scope', { scope: { mode: 'own', scopeIds: [scopeA] } }),
           ),
         ),
       ).toBe('forbidden');
@@ -734,7 +859,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
             managerA,
             base('r-wrong-scope', {
               parentId: inA.page.id,
-              scope: { mode: 'scope', scopeId: scopeB },
+              scope: { mode: 'own', scopeIds: [scopeB] },
             }),
           ),
         ),
@@ -761,7 +886,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
           createPage(
             db,
             admin,
-            base('d-scope', { scope: { mode: 'scope', scopeId: randomUUID() } }),
+            base('d-scope', { scope: { mode: 'own', scopeIds: [randomUUID()] } }),
           ),
         ),
       ).toBe('invalid_input');
@@ -841,23 +966,15 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       expect((await pageRow(created.page.id))!.title).toBe('Premier');
 
       // A stale layout rolls back the page fields of the same save.
-      const fresh = (await pageRow(created.page.id)) as PageRecord;
+      const fresh = await pageRecord(created.page.id);
       const staleLayout = { expectedVersion: 5, blocks: [block('Perdu')] };
-      expect(await codeOf(update(admin, toRecord(fresh), { title: 'Annulé' }, staleLayout))).toBe(
+      expect(await codeOf(update(admin, fresh, { title: 'Annulé' }, staleLayout))).toBe(
         'layout:conflict',
       );
       const after = (await pageRow(created.page.id))!;
       expect(after.title).toBe('Premier');
       expect(after.version).toBe(fresh.version);
     });
-
-    function toRecord(row: typeof pages.$inferSelect): PageRecord {
-      return {
-        ...row,
-        scopeMode: row.scopeMode as PageScopeMode,
-        publicationStatus: row.publicationStatus as PublicationStatus,
-      };
-    }
 
     it('gives one success and one conflict to two saves of the same version', async () => {
       const admin = await makeActor('k-admin', on('admin'));
@@ -876,24 +993,195 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       expect((await pageRow(created.page.id))!.version).toBe(2);
     });
 
+    describe('several scopes', () => {
+      it('stores the own scopes of a page, returns them and replaces them on save', async () => {
+        const scopeA = await makeScope('ms-a');
+        const scopeB = await makeScope('ms-b');
+        const scopeC = await makeScope('ms-c');
+        const admin = await makeActor('ms-admin', on('admin'));
+        const created = await create(admin, 'ms-page', {
+          scope: { mode: 'own', scopeIds: [scopeB, scopeA] },
+        });
+        expect(created.page.scopeIds).toEqual([scopeB, scopeA]);
+        expect(await scopesOf(created.page.id)).toEqual([scopeA, scopeB].sort());
+
+        const saved = await update(admin, await pageRecord(created.page.id), {
+          scope: { mode: 'own', scopeIds: [scopeC, scopeA] },
+        });
+        expect(saved.page.scopeIds).toEqual([scopeC, scopeA]);
+        expect(await scopesOf(created.page.id)).toEqual([scopeA, scopeC].sort());
+
+        // Back to inherit: no row is left, and the mode says so.
+        await update(admin, await pageRecord(created.page.id), {
+          scope: { mode: 'inherit', scopeIds: [] },
+        });
+        expect(await scopesOf(created.page.id)).toEqual([]);
+        expect((await pageRow(created.page.id))!.scopeMode).toBe('inherit');
+      });
+
+      it('keeps no scope for an own list that is empty', async () => {
+        const scopeA = await makeScope('ms-empty-a');
+        const admin = await makeActor('ms-empty-admin', on('admin'));
+        const parent = await create(admin, 'ms-empty-parent', {
+          scope: { mode: 'own', scopeIds: [scopeA] },
+        });
+        const child = await create(admin, 'ms-empty-child', {
+          parentId: parent.page.id,
+          scope: { mode: 'own', scopeIds: [] },
+        });
+        expect(await scopesOf(child.page.id)).toEqual([]);
+        const editing = await getPageForEditing(db, admin, child.page.id);
+        expect(editing!.effective.scopeIds).toEqual([]);
+        expect(editing!.inherited.scopeIds).toEqual([scopeA]);
+      });
+
+      it('leaves the scopes alone when a save does not change them', async () => {
+        const scopeA = await makeScope('ms-same-a');
+        const scopeB = await makeScope('ms-same-b');
+        const admin = await makeActor('ms-same-admin', on('admin'));
+        const created = await create(admin, 'ms-same', {
+          scope: { mode: 'own', scopeIds: [scopeA, scopeB] },
+        });
+        await update(admin, await pageRecord(created.page.id), {
+          title: 'Autre titre',
+          scope: { mode: 'own', scopeIds: [scopeB, scopeA] },
+        });
+        expect(await scopesOf(created.page.id)).toEqual([scopeA, scopeB].sort());
+      });
+
+      it('refuses an unknown scope in the list and deletes the page links with the page', async () => {
+        const scopeA = await makeScope('ms-bad-a');
+        const admin = await makeActor('ms-bad-admin', on('admin'));
+        expect(
+          await codeOf(
+            createPage(
+              db,
+              admin,
+              base('ms-bad', { scope: { mode: 'own', scopeIds: [scopeA, randomUUID()] } }),
+            ),
+          ),
+        ).toBe('invalid_input');
+
+        const created = await create(admin, 'ms-del', {
+          scope: { mode: 'own', scopeIds: [scopeA] },
+        });
+        await deletePage(db, admin, created.page.id);
+        expect(await scopesOf(created.page.id)).toEqual([]);
+      });
+
+      it('lets a scoped manager keep the scopes they do not hold while they change their own', async () => {
+        const scopeA = await makeScope('ms-m-a');
+        const scopeB = await makeScope('ms-m-b');
+        const admin = await makeActor('ms-m-admin', on('admin'));
+        const managerAB = await makeActor('ms-m-ab', on('manager', scopeA), on('manager', scopeB));
+        const managerA = await makeActor('ms-m-ma', on('manager', scopeA));
+        const created = await create(admin, 'ms-m-page', {
+          scope: { mode: 'own', scopeIds: [scopeA, scopeB] },
+        });
+
+        // Saving the page as it is, with B kept, is allowed: B is not theirs to change.
+        await update(managerA, await pageRecord(created.page.id), { title: 'Titre' });
+        expect(await scopesOf(created.page.id)).toEqual([scopeA, scopeB].sort());
+
+        // Removing or adding a scope they do not hold is refused.
+        expect(
+          await codeOf(
+            update(managerA, await pageRecord(created.page.id), {
+              scope: { mode: 'own', scopeIds: [scopeA] },
+            }),
+          ),
+        ).toBe('forbidden');
+        const other = await makeScope('ms-m-other');
+        expect(
+          await codeOf(
+            update(managerA, await pageRecord(created.page.id), {
+              scope: { mode: 'own', scopeIds: [scopeA, scopeB, other] },
+            }),
+          ),
+        ).toBe('forbidden');
+        expect(await scopesOf(created.page.id)).toEqual([scopeA, scopeB].sort());
+
+        // A manager of both may drop one of them, but not all of them.
+        await update(managerAB, await pageRecord(created.page.id), {
+          scope: { mode: 'own', scopeIds: [scopeA] },
+        });
+        expect(await scopesOf(created.page.id)).toEqual([scopeA]);
+        expect(
+          await codeOf(
+            update(managerAB, await pageRecord(created.page.id), {
+              scope: { mode: 'own', scopeIds: [] },
+            }),
+          ),
+        ).toBe('forbidden');
+        expect(
+          await codeOf(
+            update(managerAB, await pageRecord(created.page.id), {
+              scope: { mode: 'inherit', scopeIds: [] },
+            }),
+          ),
+        ).toBe('forbidden');
+        expect(await scopesOf(created.page.id)).toEqual([scopeA]);
+      });
+
+      it('lets a global manager empty the list or inherit', async () => {
+        const scopeA = await makeScope('ms-g-a');
+        const admin = await makeActor('ms-g-admin', on('admin'));
+        const globalManager = await makeActor('ms-g-gm', on('manager'));
+        const created = await create(admin, 'ms-g-page', {
+          scope: { mode: 'own', scopeIds: [scopeA] },
+        });
+        await update(globalManager, await pageRecord(created.page.id), {
+          scope: { mode: 'own', scopeIds: [] },
+        });
+        expect(await scopesOf(created.page.id)).toEqual([]);
+      });
+
+      it('lets an editor of one of the scopes edit the text of a page with several scopes', async () => {
+        const scopeA = await makeScope('ms-e-a');
+        const scopeB = await makeScope('ms-e-b');
+        const admin = await makeActor('ms-e-admin', on('admin'));
+        const editorB = await makeActor('ms-e-eb', on('editor', scopeB));
+        const created = await create(admin, 'ms-e-page', {
+          scope: { mode: 'own', scopeIds: [scopeA, scopeB] },
+        });
+        await update(editorB, await pageRecord(created.page.id), { title: 'Édité' });
+        expect((await pageRow(created.page.id))!.title).toBe('Édité');
+        expect(await scopesOf(created.page.id)).toEqual([scopeA, scopeB].sort());
+      });
+
+      it('lets a scoped editor create under a parent that has several scopes, one of them theirs', async () => {
+        const scopeA = await makeScope('ms-c-a');
+        const scopeB = await makeScope('ms-c-b');
+        const admin = await makeActor('ms-c-admin', on('admin'));
+        const editorB = await makeActor('ms-c-eb', on('editor', scopeB));
+        const parent = await create(admin, 'ms-c-parent', {
+          scope: { mode: 'own', scopeIds: [scopeA, scopeB] },
+        });
+        const child = await create(editorB, 'ms-c-child', { parentId: parent.page.id });
+        expect(child.page.scopeIds).toEqual([]);
+        const editing = await getPageForEditing(db, admin, child.page.id);
+        expect(editing!.effective.scopeIds).toEqual([scopeA, scopeB].sort());
+      });
+    });
+
     it('checks each changed field against its rule', async () => {
       const scopeA = await makeScope('f-a');
       const scopeB = await makeScope('f-b');
       const admin = await makeActor('f-admin', on('admin'));
       const editorA = await makeActor('f-ea', on('editor', scopeA));
       const managerA = await makeActor('f-ma', on('manager', scopeA));
-      const root = await create(admin, 'f-root', { scope: { mode: 'scope', scopeId: scopeA } });
+      const root = await create(admin, 'f-root', { scope: { mode: 'own', scopeIds: [scopeA] } });
       const draft = await create(editorA, 'f-draft', { parentId: root.page.id });
       const page = draft.page;
 
       // An editor edits the text, but not the status, the scope or a role above their own.
       await update(editorA, page, { title: 'Titre' });
-      const fresh = async () => toRecord((await pageRow(page.id))!);
+      const fresh = async () => await pageRecord(page.id);
       expect(await codeOf(update(editorA, await fresh(), { publicationStatus: 'published' }))).toBe(
         'forbidden',
       );
       expect(
-        await codeOf(update(editorA, await fresh(), { scope: { mode: 'none', scopeId: null } })),
+        await codeOf(update(editorA, await fresh(), { scope: { mode: 'own', scopeIds: [] } })),
       ).toBe('forbidden');
       expect(await codeOf(update(editorA, await fresh(), { minRole: 'manager' }))).toBe(
         'forbidden',
@@ -908,7 +1196,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       await update(managerA, await fresh(), { publicationStatus: 'published' });
       expect(
         await codeOf(
-          update(managerA, await fresh(), { scope: { mode: 'scope', scopeId: scopeB } }),
+          update(managerA, await fresh(), { scope: { mode: 'own', scopeIds: [scopeB] } }),
         ),
       ).toBe('forbidden');
       // Someone with no right on the page cannot save it at all.
@@ -924,14 +1212,14 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       const admin = await makeActor('minrole-admin', on('admin'));
       const editorA = await makeActor('minrole-ea', on('editor', scopeA));
       const managerA = await makeActor('minrole-ma', on('manager', scopeA));
-      const inScope = { scope: { mode: 'scope', scopeId: scopeA } };
+      const inScope = { scope: { mode: 'own', scopeIds: [scopeA] } };
       const restricted = await create(admin, 'minrole-restricted', {
         ...inScope,
         minRole: 'manager',
       });
       const open = await create(admin, 'minrole-open', { ...inScope, minRole: 'public' });
       const child = await create(admin, 'minrole-child', { parentId: restricted.page.id });
-      const fresh = async (id: string) => toRecord((await pageRow(id))!);
+      const fresh = async (id: string) => await pageRecord(id);
 
       // Lowering the restriction, or removing it, is refused; the text can still be edited.
       expect(
@@ -986,7 +1274,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       expect(await redirectsOf(grandchild.page.id)).toEqual([oldGrand]);
 
       // A second rename does not build a chain: every old path points at the page itself.
-      const again = await update(admin, toRecord((await pageRow(root.page.id))!), {
+      const again = await update(admin, await pageRecord(root.page.id), {
         slug: label('n-newer'),
       });
       expect(again.page.path).toBe(label('n-newer'));
@@ -1049,7 +1337,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       // `a` with its child is 2 levels: under `y` (level 2) it would reach level 4.
       expect(await codeOf(update(admin, a.page, { parentId: y.page.id }))).toBe('max_depth');
       // A leaf fits under a level 2 page.
-      await update(admin, toRecord((await pageRow(b.page.id))!), { parentId: y.page.id });
+      await update(admin, await pageRecord(b.page.id), { parentId: y.page.id });
     });
 
     it('refuses a move that takes a path that exists, and a move outside the scope', async () => {
@@ -1060,7 +1348,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       await create(admin, 't-same', { parentId: target.page.id, slug: label('same') });
       const mine = await create(admin, 't-mine', {
         slug: label('same'),
-        scope: { mode: 'scope', scopeId: scopeA },
+        scope: { mode: 'own', scopeIds: [scopeA] },
       });
 
       expect(await codeOf(update(admin, mine.page, { parentId: target.page.id }))).toBe(
@@ -1265,7 +1553,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
         const admin = await makeActor('rs-admin', on('admin'));
         const editorA = await makeActor('rs-ea', on('editor', scopeA));
         const viewerOnly = await makeActor('rs-viewer');
-        const inScope = { scope: { mode: 'scope', scopeId: scopeA } };
+        const inScope = { scope: { mode: 'own', scopeIds: [scopeA] } };
         const mine = await create(admin, 'rs-mine', inScope);
         const mineParent = await create(admin, 'rs-mine-parent', inScope);
         const outside = await create(admin, 'rs-outside');
@@ -1284,7 +1572,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
         const admin = await makeActor('rq-admin', on('admin'));
         const editorA = await makeActor('rq-ea', on('editor', scopeA));
         const managerA = await makeActor('rq-ma', on('manager', scopeA));
-        const inScope = { scope: { mode: 'scope', scopeId: scopeA } };
+        const inScope = { scope: { mode: 'own', scopeIds: [scopeA] } };
         const restricted = await create(admin, 'rq-restricted', { ...inScope, minRole: 'manager' });
         const open = await create(admin, 'rq-open', { ...inScope, minRole: 'public' });
         const child = await create(admin, 'rq-child', { parentId: restricted.page.id });
@@ -1306,11 +1594,11 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
         const admin = await makeActor('rh-admin', on('admin'));
         const editorA = await makeActor('rh-ea', on('editor', scopeA));
         const parent = await create(admin, 'rh-parent');
-        const inA = { parentId: parent.page.id, scope: { mode: 'scope', scopeId: scopeA } };
+        const inA = { parentId: parent.page.id, scope: { mode: 'own', scopeIds: [scopeA] } };
         const mine = await create(admin, 'rh-mine', inA);
         const hidden = await create(admin, 'rh-hidden', {
           parentId: parent.page.id,
-          scope: { mode: 'scope', scopeId: scopeB },
+          scope: { mode: 'own', scopeIds: [scopeB] },
         });
         const last = await create(admin, 'rh-last', inA);
 
@@ -1383,7 +1671,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages module (database)', () => {
       const editorA = await makeActor('e-ea', on('editor', scopeA));
       const otherEditor = await makeActor('e-other', on('editor', scopeA));
       const managerA = await makeActor('e-ma', on('manager', scopeA));
-      const root = await create(admin, 'e-root', { scope: { mode: 'scope', scopeId: scopeA } });
+      const root = await create(admin, 'e-root', { scope: { mode: 'own', scopeIds: [scopeA] } });
 
       const mine = await create(editorA, 'e-mine', { parentId: root.page.id });
       const theirs = await create(otherEditor, 'e-theirs', { parentId: root.page.id });

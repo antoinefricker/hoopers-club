@@ -124,7 +124,7 @@ describe('the play block', () => {
   });
 
   it('resolves to no play without touching the database when none is picked', async () => {
-    const context = { db: null, storage: null, viewer: null, subject: { scopeId: null } };
+    const context = { db: null, storage: null, viewer: null, subject: { scopeIds: [] } };
     expect(await playBlock.resolve?.({ playId: null }, context as never)).toEqual({ play: null });
   });
 });

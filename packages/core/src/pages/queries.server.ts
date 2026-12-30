@@ -2,7 +2,7 @@
 // see, applying the Publication rule and the role of the page; the others serve the
 // administration and leave the caller to apply the rules before writing.
 import { schema } from '@hoopers-club/db';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Executor } from '../access/queries.server';
@@ -30,6 +30,7 @@ import type {
   EffectivePage,
   PageRecord,
   PageScopeMode,
+  PageSubject,
   PageTreeItem,
   PageView,
   ParentOption,
@@ -37,30 +38,48 @@ import type {
   SeoData,
 } from './types';
 
-const { pages, redirects } = schema;
+const { pages, pageScopes, redirects } = schema;
 
-/** A database row as the module sees it. The database only accepts the known values. */
-export function toPageRecord(row: typeof pages.$inferSelect): PageRecord {
+/**
+ * A database row as the module sees it, with its own scopes (the `page_scopes` rows). The
+ * database only accepts the known values.
+ */
+export function toPageRecord(row: typeof pages.$inferSelect, scopeIds: string[]): PageRecord {
   return {
     ...row,
     scopeMode: row.scopeMode as PageScopeMode,
+    scopeIds,
     publicationStatus: row.publicationStatus as PublicationStatus,
   };
 }
 
+/** The own scopes of each of the pages, by page id, in a stable order. */
+async function scopeIdsByPage(db: Executor, pageIds?: string[]): Promise<Map<string, string[]>> {
+  const links = await db
+    .select()
+    .from(pageScopes)
+    .where(pageIds ? inArray(pageScopes.pageId, pageIds) : undefined)
+    .orderBy(pageScopes.scopeId);
+  const byPage = new Map<string, string[]>();
+  for (const { pageId, scopeId } of links)
+    byPage.set(pageId, [...(byPage.get(pageId) ?? []), scopeId]);
+  return byPage;
+}
+
 /** Every page, in no particular order. */
 export async function loadPageIndex(db: Executor): Promise<PageIndex> {
-  return indexPages((await db.select().from(pages)).map(toPageRecord));
+  const [rows, scopeIds] = await Promise.all([db.select().from(pages), scopeIdsByPage(db)]);
+  return indexPages(rows.map((row) => toPageRecord(row, scopeIds.get(row.id) ?? [])));
 }
 
 /** A manager deletes a page; an editor deletes their own drafts (see `deletePage`). */
-function mayDelete(actor: Actor, subject: { scopeId: string | null }, page: PageRecord): boolean {
+function mayDelete(actor: Actor, subject: PageSubject, page: PageRecord): boolean {
   return (
     canDeletePage(actor, subject, page).allowed || canDeleteDraft(actor, subject, page).allowed
   );
 }
 
-const NO_PARENT: EffectivePage = { scopeId: null, minRole: 'public' };
+const NO_PARENT: EffectivePage = { scopeIds: [], minRole: 'public' };
 
 /**
  * The pages the actor could choose as a parent: not the home page, not the page being edited or
@@ -79,9 +98,9 @@ function parentOptionsFor(
     if (excluded.has(page.id)) continue;
     const depth = index.chainOf(page.id).length;
     if (!canHaveChild(page, depth + subtreeHeight - 1).allowed) continue;
-    const { scopeId, minRole } = index.effectiveOf(page.id);
-    if (!canCreatePage(actor, { scopeId }).allowed) continue;
-    options.push({ id: page.id, title: page.title, path: page.path, depth, scopeId, minRole });
+    const { scopeIds, minRole } = index.effectiveOf(page.id);
+    if (!canCreatePage(actor, { scopeIds }).allowed) continue;
+    options.push({ id: page.id, title: page.title, path: page.path, depth, scopeIds, minRole });
   }
   return options;
 }
@@ -105,7 +124,7 @@ export async function listPageTree(db: Executor, actor: Actor): Promise<PageTree
   for (const page of index.inTreeOrder()) {
     const chain = index.chainOf(page.id);
     const effective = index.effectiveOf(page.id);
-    const subject = { scopeId: effective.scopeId };
+    const subject = { scopeIds: effective.scopeIds };
     if (!canEditPage(actor, subject).allowed) continue;
 
     items.push({
@@ -145,7 +164,7 @@ export async function getPageForEditing(
 
   const chain = index.chainOf(page.id);
   const effective = index.effectiveOf(page.id);
-  const subject = { scopeId: effective.scopeId };
+  const subject = { scopeIds: effective.scopeIds };
   const edit = canEditPage(actor, subject);
   if (!edit.allowed) throw new PageError('forbidden', edit.reason);
 
@@ -166,16 +185,20 @@ export async function getPageForEditing(
 async function pageChain(db: Executor, path: string): Promise<PageRecord[] | null> {
   const [row] = await db.select().from(pages).where(eq(pages.path, path));
   if (!row) return null;
-  const chain = [toPageRecord(row)];
-  while (chain.at(-1)!.parentId && chain.length < 10) {
+  const rows = [row];
+  while (rows.at(-1)!.parentId && rows.length < 10) {
     const [parent] = await db
       .select()
       .from(pages)
-      .where(eq(pages.id, chain.at(-1)!.parentId!));
+      .where(eq(pages.id, rows.at(-1)!.parentId!));
     if (!parent) break;
-    chain.push(toPageRecord(parent));
+    rows.push(parent);
   }
-  return chain;
+  const scopeIds = await scopeIdsByPage(
+    db,
+    rows.map((page) => page.id),
+  );
+  return rows.map((page) => toPageRecord(page, scopeIds.get(page.id) ?? []));
 }
 
 export type FoundPage =
@@ -213,7 +236,7 @@ type Access =
 function accessTo(chain: PageRecord[], viewer: Actor | null, now: Date): Access {
   const page = chain[0]!;
   const effective = resolveEffective(chain);
-  const canEdit = viewer !== null && canEditPage(viewer, { scopeId: effective.scopeId }).allowed;
+  const canEdit = viewer !== null && canEditPage(viewer, { scopeIds: effective.scopeIds }).allowed;
 
   if (!isPubliclyVisible(page, now)) {
     return canEdit
@@ -265,7 +288,7 @@ export async function getPageForViewer(
   const page = found.chain[0]!;
   const blocks =
     (await getLayoutForViewer(db, storage, viewer, page.layoutId, {
-      scopeId: access.effective.scopeId,
+      scopeIds: access.effective.scopeIds,
     })) ?? [];
 
   return {

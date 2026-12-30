@@ -1,12 +1,12 @@
 // Zod schemas shared by the form and the mutations, and the reading of the page form.
 import { z } from 'zod';
 
-import { ROLES } from '../access/types';
+import { MAX_SCOPES, ROLES } from '../access/types';
 import { parseSaveLayoutInput } from '../layouts/schemas';
 import type { SaveLayoutInput } from '../layouts/types';
 import { parseParisDateTime } from './dates';
 import { PageError } from './errors';
-import { PUBLICATION_STATUSES } from './types';
+import { PAGE_SCOPE_MODES, PUBLICATION_STATUSES } from './types';
 
 export const MAX_TITLE_LENGTH = 120;
 export const MAX_SEO_TITLE_LENGTH = 70;
@@ -24,10 +24,14 @@ const optionalText = (max: number) =>
     .transform((value) => (value === '' ? null : value))
     .nullable();
 
-const scopeSchema = z.union([
-  z.strictObject({ mode: z.enum(['inherit', 'none']), scopeId: z.null() }),
-  z.strictObject({ mode: z.literal('scope'), scopeId: z.uuid() }),
-]);
+/** `inherit` carries no scope; `own` carries any number of distinct scopes, none meaning no scope. */
+const scopeSchema = z
+  .strictObject({
+    mode: z.enum(PAGE_SCOPE_MODES),
+    scopeIds: z.array(z.uuid()).max(MAX_SCOPES),
+  })
+  .refine((scope) => new Set(scope.scopeIds).size === scope.scopeIds.length)
+  .refine((scope) => scope.mode === 'own' || scope.scopeIds.length === 0);
 
 /**
  * What an editor gives for a page. The slug is checked by `validateSlug` (an empty slug is the home
@@ -93,7 +97,7 @@ export function parseRepositionPageInput(raw: unknown): RepositionPageInput {
 }
 
 /** Something that reads form values by name, like `FormData`. */
-export type FormValues = { get(name: string): unknown };
+export type FormValues = { get(name: string): unknown; getAll?(name: string): unknown[] };
 
 export type ParsedPageForm = {
   input: UpdatePageInput;
@@ -103,7 +107,8 @@ export type ParsedPageForm = {
 
 /**
  * Reads the page form. Text fields are strings, a blank parent or role is none, the dates are
- * `datetime-local` values in Paris time, and the scope is `inherit`, `none` or a scope id. A new
+ * `datetime-local` values in Paris time, and the scope is `scopeMode` (`inherit` or `own`) with the
+ * repeated `scopeIds` fields. A new
  * page has no `expectedVersion`, so it reads as 1 and `createPage` ignores it. Anything that does
  * not match gives `invalid_input`; the layout field is read by `parseSaveLayoutInput`.
  */
@@ -119,7 +124,8 @@ export function parsePageForm(form: FormValues): ParsedPageForm {
     return parsed;
   };
 
-  const scope = text('scope').trim() || 'inherit';
+  const scopeMode = text('scopeMode').trim() || 'inherit';
+  const scopeIds = form.getAll?.('scopeIds') ?? [];
   const raw = {
     title: text('title'),
     slug: text('slug'),
@@ -127,10 +133,10 @@ export function parsePageForm(form: FormValues): ParsedPageForm {
     publicationStatus: text('publicationStatus') || 'draft',
     publicationStartDate: date('publicationStartDate'),
     publicationEndDate: date('publicationEndDate'),
-    scope:
-      scope === 'inherit' || scope === 'none'
-        ? { mode: scope, scopeId: null }
-        : { mode: 'scope', scopeId: scope },
+    scope: {
+      mode: scopeMode,
+      scopeIds: scopeIds.filter((id): id is string => typeof id === 'string' && id !== ''),
+    },
     minRole: orNull('minRole'),
     seoTitle: text('seoTitle'),
     seoDescription: text('seoDescription'),

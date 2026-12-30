@@ -8,6 +8,9 @@ export type Role = (typeof ROLES)[number];
  * The roles that can be given to a user and stored. `viewer` is implicit for every account and
  * `public` is a visitor, so neither is ever assigned.
  */
+/** The most scopes one content can have, to bound the form and the queries. */
+export const MAX_SCOPES = 20;
+
 export const ASSIGNABLE_ROLES = ['admin', 'manager', 'editor', 'member'] as const;
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
