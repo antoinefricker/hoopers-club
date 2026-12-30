@@ -73,11 +73,11 @@ export function PlayEditor(): ReactElement {
                 <StepCaption />
                 <CourtDisplayControls />
                 {mode === 'edit' && courtHint !== null && (
-                  // Top right, clear of the step caption on the left. Polite: it explains a
+                  // Top right, clear of the step caption on the left and of the display controls on the right. Polite: it explains a
                   // gesture that changed nothing, it does not interrupt.
                   <p
                     role="status"
-                    className="pointer-events-none absolute top-2 right-2 rounded-md bg-background px-2 py-1 text-sm shadow-lg"
+                    className="pointer-events-none absolute top-2 right-24 rounded-md bg-background px-2 py-1 text-sm shadow-lg"
                   >
                     {courtHint}
                   </p>

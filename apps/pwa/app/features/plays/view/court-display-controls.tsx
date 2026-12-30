@@ -29,7 +29,7 @@ export function CourtDisplayControls(): ReactElement {
   const Icon = mode === 'none' ? RouteOff : Route;
 
   return (
-    <div className="absolute right-2 bottom-2 flex gap-2">
+    <div className="absolute top-2 right-2 flex gap-2">
       {editing && (
         <Toggle
           variant="outline"
@@ -55,7 +55,7 @@ export function CourtDisplayControls(): ReactElement {
             <Icon aria-hidden="true" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" side="top" className="w-48">
+        <PopoverContent align="end" side="bottom" className="w-48">
           <RadioGroup
             aria-label="Affichage des tracés"
             value={mode}
