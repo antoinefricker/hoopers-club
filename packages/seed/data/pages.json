@@ -110,7 +110,11 @@
             "minRole": "public",
             "file": "content/nos-equipes/senior-masculins-1/0.md"
           },
-          { "type": "gallery", "minRole": "public", "images": ["senior-masculins-1.png"] }
+          {
+            "type": "gallery",
+            "minRole": "public",
+            "images": ["senior-masculins-1.png", "terrain-des-equipes-seniors.jpg"]
+          }
         ],
         "children": []
       },
@@ -129,7 +133,11 @@
             "minRole": "public",
             "file": "content/nos-equipes/senior-feminines/0.md"
           },
-          { "type": "gallery", "minRole": "public", "images": ["senior-feminines-1.png"] }
+          {
+            "type": "gallery",
+            "minRole": "public",
+            "images": ["senior-feminines-1.png", "terrain-des-equipes-seniors.jpg"]
+          }
         ],
         "children": []
       },

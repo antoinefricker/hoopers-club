@@ -107,6 +107,15 @@ describe.skipIf(!hasDatabase)('import and export on a database', () => {
     }
   });
 
+  it('imports an image shared by two scopes, used by a page of one of them', async () => {
+    const image = (await database.db.select().from(schema.images)).find(
+      (row) => row.filename === 'terrain-des-equipes-seniors.jpg',
+    );
+    expect(image).toBeDefined();
+    const links = await database.db.select().from(schema.imageScopes);
+    expect(links.filter((link) => link.imageId === image!.id)).toHaveLength(2);
+  });
+
   it('imports the posts with their status, scope, taxonomy and layout', async () => {
     const rows = await database.db.select().from(schema.posts);
     const bySlug = new Map(rows.map((row) => [row.slug, row]));

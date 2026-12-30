@@ -27,5 +27,11 @@
     "minRole": "public",
     "scopes": []
   },
+  {
+    "file": "terrain-des-equipes-seniors.jpg",
+    "altText": "Terrain des équipes seniors",
+    "minRole": "public",
+    "scopes": ["2026-sf1", "2026-sm1"]
+  },
   { "file": "u13-masculins.png", "altText": "U13 Masculins", "minRole": "public", "scopes": [] }
 ]
