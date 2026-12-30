@@ -49,7 +49,7 @@ export function PlaybackTransport({ leading, frame, gutterWidth }: PlaybackTrans
   usePlayPauseShortcut(togglePlayback);
   const { displayTime } = usePlaybackTimeContext();
   const max = sliderMax(end);
-  // The track reads in three tones: what has elapsed (the range, in the brand colour), the time
+  // The track reads in three tones: what has elapsed (the range, in team A's blue), the time
   // the play still has content for (medium grey) and the empty time after it (light grey).
   const availablePct = Math.min(Math.max(playEnd / max, 0), 1) * 100;
 
@@ -83,7 +83,7 @@ export function PlaybackTransport({ leading, frame, gutterWidth }: PlaybackTrans
           className="-mx-1.5 w-[calc(100%+0.75rem)]"
           style={{ '--available': `${availablePct}%` } as CSSProperties}
           trackClassName="mx-1.5 bg-[linear-gradient(to_right,color-mix(in_oklch,var(--muted-foreground)_50%,transparent)_var(--available),var(--border)_var(--available))]"
-          rangeClassName="bg-brand"
+          rangeClassName="bg-[#228be6]"
           min={0}
           max={max}
           step={TIME_GRID_S}
