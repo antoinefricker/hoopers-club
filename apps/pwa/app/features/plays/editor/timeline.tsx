@@ -260,7 +260,8 @@ export function Timeline() {
       <div
         ref={rowsViewportRef}
         data-testid="timeline-viewport"
-        className="max-h-72 min-h-0 flex-1 overflow-y-auto"
+        // The rows scroll without a bar of their own, so no strip is lost on the right of the axis.
+        className="max-h-72 min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={{ paddingRight: SCROLLBAR_GUTTER_PX }}
       >
         {/* Keys arrive from the focused marker button and bubble up to here. */}
@@ -341,7 +342,7 @@ export function Timeline() {
               zIndex: 2,
             }}
           >
-            <TimeWindow testId="timeline-axis" contentRef={axisContentRef}>
+            <TimeWindow testId="timeline-axis" contentRef={axisContentRef} bleedEnd>
               {/* Dims what the branch inherits and cannot change. Presentation only: the court
                 layer and the mutations refuse the same writes on their own. */}
               {forkTime > 0 && (

@@ -117,7 +117,7 @@ export function StepRuler() {
       <div style={{ width: LABEL_WIDTH, flexShrink: 0 }} />
       {/* The one window that reports its width: the ruler is rendered exactly once and is the
           same width as every row beside it, while rows come and go as players are added. */}
-      <TimeWindow testId="step-ruler-window" contentRef={trackRef} measure>
+      <TimeWindow testId="step-ruler-window" contentRef={trackRef} measure bleedEnd>
         <div
           data-testid="step-ruler-track"
           style={{ position: 'relative', width: '100%', height: '100%' }}

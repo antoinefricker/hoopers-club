@@ -117,16 +117,27 @@ describe('a keyframe marker occupies its grid cell', () => {
     };
 
     beforeEach(() => {
-      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
-        left: 0,
-        top: 0,
-        right: WINDOW_PX,
-        bottom: 10,
-        width: WINDOW_PX,
-        height: 10,
-        x: 0,
-        y: 0,
-        toJSON: () => ({}),
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        // The ruler's window is the measured one, and its box includes the padding the clip bleeds
+        // into, which the measure takes back out.
+        const width =
+          this.getAttribute('data-testid') === 'step-ruler-window'
+            ? WINDOW_PX + TRACK_INSET_END_PX
+            : WINDOW_PX;
+
+        return {
+          left: 0,
+          top: 0,
+          right: width,
+          bottom: 10,
+          width,
+          height: 10,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        };
       });
     });
 
@@ -142,12 +153,14 @@ describe('a keyframe marker occupies its grid cell', () => {
       expect(padding[0]).toBe(0);
     });
 
-    it('keeps the clip at the axis edge before the end is reached', async () => {
+    it('runs the clip on to the panel edge before the end is reached', async () => {
       await renderTimeline();
       const { padding, margin } = edges();
 
-      expect(padding).toEqual([0, 0]);
-      expect(margin).toEqual([TRACK_INSET_START_PX, TRACK_INSET_END_PX]);
+      // The end inset is padding, not margin: a bar in the middle of a long play is not cut short
+      // of the edge, and the axis still ends where it did.
+      expect(padding).toEqual([0, TRACK_INSET_END_PX]);
+      expect(margin).toEqual([TRACK_INSET_START_PX, 0]);
     });
   });
 });

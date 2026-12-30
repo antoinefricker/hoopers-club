@@ -32,9 +32,10 @@ export const cellPx = (pxPerCell: number): string => `${xOfTime(TIME_GRID_S, pxP
 // The insets live with the shared axis geometry because the transport needs them too: each is the
 // room an end of the axis keeps, so the scrubber, the tracks and the scrollbar start and stop at
 // one x. The end must stay at or above the widest cell, or a marker on the last time overhangs
-// the panel again; the gutter is the scrollbar's width, reserved on the scrubber as well as on
-// the tracks so the axis ends at one x.
+// the panel again; the gutter is whatever a vertical scrollbar would take, reserved on the
+// scrubber as well as on the tracks so the axis ends at one x.
 export {
+  HORIZONTAL_SCROLLBAR_PX,
   SCROLLBAR_GUTTER_PX,
   SCRUBBER_AXIS_PX,
   TRACK_INSET_END_PX,

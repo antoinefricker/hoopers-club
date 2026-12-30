@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlayEditor } from './play-editor';
 import { enterEditMode, renderEditor } from './test-utils/render-editor';
 import { stubViewportWidth } from './test-utils/viewport';
+import { TRACK_INSET_END_PX } from './timeline-geometry';
 
 beforeEach(() => stubViewportWidth(1440));
 afterEach(() => vi.restoreAllMocks());
@@ -13,16 +14,23 @@ afterEach(() => vi.restoreAllMocks());
 // from its box. The fixture's play is 4 s, 960 px at the opening zoom, so a window narrower than
 // that has somewhere to scroll and one wider has not.
 const stubWindowWidth = (width: number) =>
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
-    left: 0,
-    top: 0,
-    right: width,
-    bottom: 10,
-    width,
-    height: 10,
-    x: 0,
-    y: 0,
-    toJSON: () => ({}),
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    // The ruler's window is the measured one, and its box includes the padding the clip bleeds
+    // into, which the measure takes back out.
+    const boxWidth =
+      this.getAttribute('data-testid') === 'step-ruler-window' ? width + TRACK_INSET_END_PX : width;
+
+    return {
+      left: 0,
+      top: 0,
+      right: boxWidth,
+      bottom: 10,
+      width: boxWidth,
+      height: 10,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    };
   });
 
 const renderTimeline = async (windowPx: number) => {

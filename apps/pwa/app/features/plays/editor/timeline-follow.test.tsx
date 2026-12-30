@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlayEditor } from './play-editor';
 import { enterEditMode, readProbe, renderEditor, trackOf } from './test-utils/render-editor';
 import { stubViewportWidth } from './test-utils/viewport';
+import { TRACK_INSET_END_PX } from './timeline-geometry';
 
 // jsdom lays nothing out, so the window is given a width by hand: 400px is narrower than the
 // 960px the fixture's four seconds take at the opening zoom, so there is something to scroll.
@@ -37,10 +38,14 @@ beforeEach(() => {
     const el = this as HTMLElement;
     const id = el.getAttribute('data-testid') ?? '';
     const shift = /translateX\((-?[\d.]+)px\)/.exec(el.style.transform)?.[1] ?? '0';
+    // The ruler's window is the one measured, and its box includes the padding the clip bleeds
+    // into, which the measure takes back out.
     const width =
-      id.endsWith('-window') || id === 'step-ruler-window' || id === 'timeline-axis-area'
-        ? WINDOW_PX
-        : 0;
+      id === 'step-ruler-window'
+        ? WINDOW_PX + TRACK_INSET_END_PX
+        : id.endsWith('-window') || id === 'timeline-axis-area'
+          ? WINDOW_PX
+          : 0;
 
     // A keyframe marker sits at its time along the content, wherever the view has carried it.
     const at = /^Position à ([\d.]+) s$/.exec(el.getAttribute('aria-label') ?? '')?.[1];
