@@ -46,6 +46,13 @@ interface Props {
    * margin non-negative.
    */
   overhangEndPx?: number;
+  /**
+   * Lets the clip run on to the panel's edge, past the end inset, whatever the view's position. The
+   * axis still ends where every other surface's does (the inset is given back as padding), but a
+   * bar or a line in the middle of a long play is no longer cut short of the edge while the play
+   * goes on beyond it. Not for the window that reports the width: its measure leaves the bleed out.
+   */
+  bleedEnd?: boolean;
 }
 
 /**
@@ -70,9 +77,12 @@ export function TimeWindow({
   measure = false,
   overhangPx = 0,
   overhangEndPx = 0,
+  bleedEnd = false,
 }: Props) {
   const { scrollLeft, scrollTo, contentWidthPx, viewportWidthPx, setViewportWidthPx } =
     useTimelineViewportContext();
+  // The room the clip takes back from the end inset, which the reported width leaves out.
+  const bleed = bleedEnd ? TRACK_INSET_END_PX : 0;
 
   // A ref callback, not an effect: `react-hooks/set-state-in-effect` forbids a setter in an
   // effect body, and the width has to be read once on mount — the observer only ever fires on a
@@ -82,14 +92,15 @@ export function TimeWindow({
     (node: HTMLDivElement | null): (() => void) | undefined => {
       if (node === null) return undefined;
 
-      const report = () => setViewportWidthPx(node.getBoundingClientRect().width);
+      const report = () =>
+        setViewportWidthPx(Math.max(0, node.getBoundingClientRect().width - bleed));
       report();
       const observer = new ResizeObserver(report);
       observer.observe(node);
 
       return () => observer.disconnect();
     },
-    [setViewportWidthPx],
+    [setViewportWidthPx, bleed],
   );
 
   // `overflow: hidden` still lets the browser scroll the box natively when focus lands on a
@@ -127,8 +138,10 @@ export function TimeWindow({
 
   const overhangLeft = scrollLeft <= 0 ? overhangPx : 0;
   // A play shorter than the window has both ends in view, which this reads as the end reached.
-  const overhangRight =
-    scrollLeft >= contentWidthPx - viewportWidthPx ? Math.max(overhangPx, overhangEndPx) : 0;
+  const overhangRight = Math.max(
+    bleed,
+    scrollLeft >= contentWidthPx - viewportWidthPx ? Math.max(overhangPx, overhangEndPx) : 0,
+  );
 
   return (
     <div
@@ -145,7 +158,7 @@ export function TimeWindow({
         position: 'relative',
         marginLeft: TRACK_INSET_START_PX - overhangLeft,
         marginRight: TRACK_INSET_END_PX - overhangRight,
-        ...(Math.max(overhangPx, overhangEndPx) > 0 && {
+        ...(Math.max(overhangPx, overhangEndPx, bleed) > 0 && {
           paddingLeft: overhangLeft,
           paddingRight: overhangRight,
           overflowX: 'clip',

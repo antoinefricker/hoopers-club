@@ -70,12 +70,15 @@ export const TRANSPORT_ROW_HEIGHT_PX = 28;
 // instead of crossing it — a scrubber carries one line of time, not a height of it.
 export const SCRUBBER_AXIS_PX = TRANSPORT_ROW_HEIGHT_PX / 2;
 
-// The tracks scroll vertically and the scrubber does not, so the scrollbar's width is taken
-// from the tracks alone and the two axes end at different x the moment the rows overflow.
-// Both surfaces reserve it unconditionally instead: a gutter that appears with the scrollbar
-// would move the axis under the coach's pointer as a row is added. Mantine's own scrollbar
-// size, `--scrollarea-scrollbar-size`, which is 0.75rem at the default scale.
-export const SCROLLBAR_GUTTER_PX = 12;
+// The tracks scroll vertically and the scrubber does not, so a scrollbar's width taken from the
+// tracks alone would make the two axes end at different x the moment the rows overflow. The
+// rows' own scrollbar is hidden (the wheel, the trackpad and the selection's reveal still scroll
+// them), so no surface gives up a strip to it and every axis ends at the panel's edge. Kept as a
+// constant, still applied by every surface, so a gutter can come back in one place.
+export const SCROLLBAR_GUTTER_PX = 0;
+
+// The height of the strip under the rows that scrolls the axis horizontally.
+export const HORIZONTAL_SCROLLBAR_PX = 12;
 
 export function snapToStep(t: number, steps: readonly Step[], threshold: number): number {
   let best: number | undefined;

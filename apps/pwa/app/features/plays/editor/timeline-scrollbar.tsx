@@ -1,6 +1,11 @@
 import { useEffect, useRef } from 'react';
 
-import { SCROLLBAR_GUTTER_PX, TRACK_INSET_END_PX, TRACK_INSET_START_PX } from './timeline-geometry';
+import {
+  HORIZONTAL_SCROLLBAR_PX,
+  SCROLLBAR_GUTTER_PX,
+  TRACK_INSET_END_PX,
+  TRACK_INSET_START_PX,
+} from './timeline-geometry';
 import { LABEL_WIDTH } from './timeline-row';
 import { useTimelineViewportContext } from './use-timeline-viewport-context';
 
@@ -61,18 +66,20 @@ export function TimelineScrollbar() {
       style={{
         // Aligned with the axis it drives rather than with the panel: the gutter on the left
         // holds names, the inset at each end is room the axis does not span, and the rows'
-        // vertical scrollbar takes its own gutter off the right. Measured, a strip 12px wider
+        // vertical scrollbar takes its own gutter off the right. The strip runs on to the panel's edge
+        // like the surfaces it drives, over the end inset, and its spacer is longer by the same inset,
+        // so its range stays the one the context clamps to. Measured, a strip 12px wider
         // than its axis cannot reach the last 12px of the play, its own range being shorter
         // than the one the context clamps to.
         marginLeft: `calc(${LABEL_WIDTH} + ${TRACK_INSET_START_PX}px)`,
-        marginRight: SCROLLBAR_GUTTER_PX + TRACK_INSET_END_PX,
-        height: SCROLLBAR_GUTTER_PX,
+        marginRight: SCROLLBAR_GUTTER_PX,
+        height: HORIZONTAL_SCROLLBAR_PX,
         flexShrink: 0,
         overflowX: 'auto',
         overflowY: 'hidden',
       }}
     >
-      <div style={{ width: contentWidthPx, height: 1 }} />
+      <div style={{ width: contentWidthPx + TRACK_INSET_END_PX, height: 1 }} />
     </div>
   );
 }

@@ -86,7 +86,7 @@ export function EditorTransport() {
       leading={add}
       gutterWidth={GUTTER_WIDTH}
       frame={(scrubber) => (
-        <TimeWindow testId="scrubber-window" overhangPx={THUMB_OVERHANG_PX}>
+        <TimeWindow testId="scrubber-window" overhangPx={THUMB_OVERHANG_PX} bleedEnd>
           <div className="flex h-full flex-col justify-center">{scrubber}</div>
         </TimeWindow>
       )}

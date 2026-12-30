@@ -109,7 +109,7 @@ describe('PlayView', () => {
     expect(box.className).not.toMatch(/flex-1/);
   });
 
-  it('tells elapsed time (brand), available time and empty time apart on the scrubber', () => {
+  it('tells elapsed time (blue), available time and empty time apart on the scrubber', () => {
     // Watching, the content ends where the scrubber does, so every tone but the elapsed one is
     // the available grey.
     render(<PlayView play={hornsPlay} />);
@@ -118,7 +118,7 @@ describe('PlayView', () => {
       .getByRole('slider', { name: 'Position de lecture' })
       .closest<HTMLElement>('[data-slot="slider"]')!;
 
-    expect(slider.querySelector('[data-slot="slider-range"]')?.className).toMatch(/bg-brand/);
+    expect(slider.querySelector('[data-slot="slider-range"]')?.className).toMatch(/bg-\[#228be6\]/);
     expect(slider.style.getPropertyValue('--available')).toBe('100%');
     expect(slider.querySelector('[data-slot="slider-track"]')?.className).toMatch(
       /var\(--available\)/,

@@ -453,6 +453,7 @@ export function TimelineRow({
         testId={`timeline-window-${row.entityId}`}
         contentRef={trackRef}
         overhangEndPx={pxPerCell}
+        bleedEnd
       >
         <ContextMenu>
           <ContextMenuTrigger asChild>

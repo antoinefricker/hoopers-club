@@ -863,7 +863,9 @@ describe('track alignment', () => {
     // hangs past the axis. The ruler and the overlay keep the same ends the rows do.
     for (const surface of windows) {
       expect(surface.style.marginLeft).toBe(`${TRACK_INSET_START_PX}px`);
-      expect(surface.style.marginRight).toBe(`${TRACK_INSET_END_PX}px`);
+      // The end inset is given back as padding, so the clip runs on to the panel's edge.
+      expect(surface.style.marginRight).toBe('0px');
+      expect(surface.style.paddingRight).toBe(`${TRACK_INSET_END_PX}px`);
     }
   });
 

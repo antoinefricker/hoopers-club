@@ -44,7 +44,7 @@ export function TimeGrid() {
         zIndex: 0,
       }}
     >
-      <TimeWindow testId="time-grid-window">
+      <TimeWindow testId="time-grid-window" bleedEnd>
         {gridTicks(duration).map(({ t, major }) => (
           <div
             key={t}
