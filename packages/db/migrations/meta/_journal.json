@@ -120,6 +120,13 @@
       "when": 1797859058566,
       "tag": "0016_play_block_type",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798597943148,
+      "tag": "0017_multi_scope",
+      "breakpoints": true
     }
   ]
 }

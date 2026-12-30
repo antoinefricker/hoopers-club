@@ -20,7 +20,7 @@ type PageOptions = {
   path?: string;
   parentId?: string | null;
   scopeMode?: string;
-  scopeId?: string | null;
+  scopeIds?: string[];
   layoutId?: string;
   seoImageId?: string | null;
   start?: string | null;
@@ -72,9 +72,9 @@ describe.skipIf(!process.env.DATABASE_URL)('pages schema', () => {
     const parentId = options.parentId ?? null;
     const path = options.path ?? slug;
     const { rows } = await pool.query(
-      `insert into pages (layout_id, parent_id, slug, path, position, title, scope_mode, scope_id,
+      `insert into pages (layout_id, parent_id, slug, path, position, title, scope_mode,
          seo_image_id, publication_start_date, publication_end_date)
-       values ($1, $2, $3, $4, 0, 'Titre', coalesce($5::page_scope_mode, 'inherit'), $6, $7, $8, $9)
+       values ($1, $2, $3, $4, 0, 'Titre', coalesce($5::page_scope_mode, 'inherit'), $6, $7, $8)
        returning id`,
       [
         options.layoutId ?? (await addLayout()),
@@ -82,13 +82,18 @@ describe.skipIf(!process.env.DATABASE_URL)('pages schema', () => {
         slug,
         path,
         options.scopeMode ?? null,
-        options.scopeId ?? null,
         options.seoImageId ?? null,
         options.start ?? null,
         options.end ?? null,
       ],
     );
     pageIds.push(rows[0].id);
+    for (const scopeId of options.scopeIds ?? []) {
+      await pool.query('insert into page_scopes (page_id, scope_id) values ($1, $2)', [
+        rows[0].id,
+        scopeId,
+      ]);
+    }
     return rows[0].id as string;
   }
 
@@ -121,14 +126,23 @@ describe.skipIf(!process.env.DATABASE_URL)('pages schema', () => {
     });
   });
 
-  it('needs a scope with the scope mode, and refuses one otherwise', async () => {
-    const scopeId = await addScope();
-    await addPage({ scopeMode: 'scope', scopeId });
-    expect(await constraintOf(addPage({ scopeMode: 'scope' }))).toBe('pages_scope_id_matches_mode');
-    expect(await constraintOf(addPage({ scopeMode: 'none', scopeId }))).toBe(
-      'pages_scope_id_matches_mode',
-    );
-    expect(await constraintOf(addPage({ scopeId }))).toBe('pages_scope_id_matches_mode');
+  it('refuses the old scope modes', async () => {
+    await expect(addPage({ scopeMode: 'scope' })).rejects.toThrow(/invalid input value for enum/);
+    await expect(addPage({ scopeMode: 'none' })).rejects.toThrow(/invalid input value for enum/);
+  });
+
+  it('holds several scopes, once each, and frees them with the page', async () => {
+    const first = await addScope();
+    const second = await addScope();
+    const id = await addPage({ scopeMode: 'own', scopeIds: [first, second] });
+    expect(
+      await constraintOf(
+        pool.query('insert into page_scopes (page_id, scope_id) values ($1, $2)', [id, first]),
+      ),
+    ).toBe('page_scopes_page_id_scope_id_pk');
+    await pool.query('delete from pages where id = $1', [id]);
+    const { rows } = await pool.query('select 1 from page_scopes where page_id = $1', [id]);
+    expect(rows).toHaveLength(0);
   });
 
   it('refuses a duplicate slug among siblings, at the root included', async () => {
@@ -192,7 +206,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages schema', () => {
     const layoutId = await addLayout();
     const imageId = await addImage();
     const scopeId = await addScope();
-    await addPage({ layoutId, seoImageId: imageId, scopeMode: 'scope', scopeId });
+    await addPage({ layoutId, seoImageId: imageId, scopeMode: 'own', scopeIds: [scopeId] });
 
     expect(await constraintOf(pool.query('delete from layouts where id = $1', [layoutId]))).toBe(
       'pages_layout_id_layouts_id_fk',
@@ -201,7 +215,7 @@ describe.skipIf(!process.env.DATABASE_URL)('pages schema', () => {
       'pages_seo_image_id_images_id_fk',
     );
     expect(await constraintOf(pool.query('delete from scopes where id = $1', [scopeId]))).toBe(
-      'pages_scope_id_scopes_id_fk',
+      'page_scopes_scope_id_scopes_id_fk',
     );
   });
 

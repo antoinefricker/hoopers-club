@@ -8,6 +8,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -25,11 +26,12 @@ const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 export const publicationStatus = pgEnum('publication_status', ['draft', 'published', 'withdrawn']);
 
 /**
- * How a page gets its scope: from its parent (`inherit`), none at all, or a given scope. The
- * effective scope is computed by walking the ancestors, so nothing has to be rewritten when a
- * parent changes.
+ * How a page gets its scopes: from its parent (`inherit`) or from its own list (`own`, in
+ * `page_scopes`), which replaces the parent's; an empty own list means no scope. The effective
+ * scopes are computed by walking the ancestors, so nothing has to be rewritten when a parent
+ * changes.
  */
-export const pageScopeMode = pgEnum('page_scope_mode', ['inherit', 'none', 'scope']);
+export const pageScopeMode = pgEnum('page_scope_mode', ['inherit', 'own']);
 
 /**
  * A page. `path` is the parent's path plus the slug, stored because URLs need it, and empty for
@@ -55,8 +57,6 @@ export const pages = pgTable(
     publicationStartDate: timestamptz('publication_start_date'),
     publicationEndDate: timestamptz('publication_end_date'),
     scopeMode: pageScopeMode('scope_mode').notNull().default('inherit'),
-    // A scope in use cannot be deleted: the administration lists what blocks it.
-    scopeId: uuid('scope_id').references(() => scopes.id, { onDelete: 'restrict' }),
     minRole: minRole('min_role'),
     seoTitle: text('seo_title'),
     seoDescription: text('seo_description'),
@@ -73,10 +73,6 @@ export const pages = pgTable(
     check('pages_position_non_negative', sql`${table.position} >= 0`),
     check('pages_version_positive', sql`${table.version} > 0`),
     check(
-      'pages_scope_id_matches_mode',
-      sql`(${table.scopeMode} = 'scope') = (${table.scopeId} IS NOT NULL)`,
-    ),
-    check(
       'pages_publication_dates_ordered',
       sql`${table.publicationStartDate} IS NULL OR ${table.publicationEndDate} IS NULL OR ${table.publicationEndDate} > ${table.publicationStartDate}`,
     ),
@@ -88,8 +84,27 @@ export const pages = pgTable(
     ),
     check('pages_empty_slug_only_at_root', sql`${table.slug} <> '' OR ${table.parentId} IS NULL`),
     index('pages_parent_id_idx').on(table.parentId),
-    index('pages_scope_id_idx').on(table.scopeId),
     index('pages_seo_image_id_idx').on(table.seoImageId),
+  ],
+);
+
+/**
+ * The own scopes of a page whose `scope_mode` is `own`. A scope in use cannot be deleted: the
+ * administration lists what blocks it.
+ */
+export const pageScopes = pgTable(
+  'page_scopes',
+  {
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    scopeId: uuid('scope_id')
+      .notNull()
+      .references(() => scopes.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.pageId, table.scopeId] }),
+    index('page_scopes_scope_id_idx').on(table.scopeId),
   ],
 );
 

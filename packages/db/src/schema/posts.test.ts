@@ -20,7 +20,7 @@ type PostOptions = {
   status?: string;
   start?: string | null;
   end?: string | null;
-  scopeId?: string | null;
+  scopeIds?: string[];
   seoImageId?: string | null;
   excerpt?: string | null;
 };
@@ -69,8 +69,8 @@ describe.skipIf(!process.env.DATABASE_URL)('posts schema', () => {
     const slug = options.slug ?? `post-${suffix}-${counter++}`;
     const { rows } = await pool.query(
       `insert into posts (layout_id, slug, title, publication_status, publication_start_date,
-         publication_end_date, scope_id, seo_image_id, excerpt)
-       values ($1, $2, 'Titre', coalesce($3::publication_status, 'draft'), $4, $5, $6, $7, $8)
+         publication_end_date, seo_image_id, excerpt)
+       values ($1, $2, 'Titre', coalesce($3::publication_status, 'draft'), $4, $5, $6, $7)
        returning id`,
       [
         await addLayout(),
@@ -78,12 +78,17 @@ describe.skipIf(!process.env.DATABASE_URL)('posts schema', () => {
         options.status ?? null,
         options.start ?? null,
         options.end ?? null,
-        options.scopeId ?? null,
         options.seoImageId ?? null,
         options.excerpt ?? null,
       ],
     );
     postIds.push(rows[0].id);
+    for (const scopeId of options.scopeIds ?? []) {
+      await pool.query('insert into post_scopes (post_id, scope_id) values ($1, $2)', [
+        rows[0].id,
+        scopeId,
+      ]);
+    }
     return rows[0].id as string;
   }
 
@@ -119,13 +124,12 @@ describe.skipIf(!process.env.DATABASE_URL)('posts schema', () => {
   it('defaults a post to a public draft with no scope, at version 1', async () => {
     const id = await addPost();
     const { rows } = await pool.query(
-      'select publication_status, min_role, scope_id, excerpt, version from posts where id = $1',
+      'select publication_status, min_role, excerpt, version from posts where id = $1',
       [id],
     );
     expect(rows[0]).toEqual({
       publication_status: 'draft',
       min_role: 'public',
-      scope_id: null,
       excerpt: null,
       version: 1,
     });
@@ -183,11 +187,11 @@ describe.skipIf(!process.env.DATABASE_URL)('posts schema', () => {
   it('refuses to delete a scope, an image or a layout that a post uses', async () => {
     const scopeId = await addScope();
     const seoImageId = await addImage();
-    const id = await addPost({ scopeId, seoImageId });
+    const id = await addPost({ scopeIds: [scopeId], seoImageId });
     const { rows } = await pool.query('select layout_id from posts where id = $1', [id]);
 
     expect(await constraintOf(pool.query('delete from scopes where id = $1', [scopeId]))).toBe(
-      'posts_scope_id_scopes_id_fk',
+      'post_scopes_scope_id_scopes_id_fk',
     );
     expect(await constraintOf(pool.query('delete from images where id = $1', [seoImageId]))).toBe(
       'posts_seo_image_id_images_id_fk',

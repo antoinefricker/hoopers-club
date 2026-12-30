@@ -51,7 +51,7 @@ export const tags = pgTable(
 
 /**
  * A post. The publication date is `publication_start_date`, so a published post must have one.
- * `scope_id` null means no scope and `min_role` is never null (`public` by default): a post has
+ * A post with no row in `post_scopes` has no scope and `min_role` is never null (`public` by default): a post has
  * no parent to inherit from. `excerpt` is the optional summary of the feed; when it is empty the
  * feed shows a preview derived from the layout, which is never stored. `version` goes up with
  * every save, so two people cannot overwrite each other silently.
@@ -71,8 +71,6 @@ export const posts = pgTable(
     publicationStatus: publicationStatus('publication_status').notNull().default('draft'),
     publicationStartDate: timestamptz('publication_start_date'),
     publicationEndDate: timestamptz('publication_end_date'),
-    // A scope in use cannot be deleted: the administration lists what blocks it.
-    scopeId: uuid('scope_id').references(() => scopes.id, { onDelete: 'restrict' }),
     minRole: minRole('min_role').notNull().default('public'),
     seoTitle: text('seo_title'),
     seoDescription: text('seo_description'),
@@ -98,10 +96,26 @@ export const posts = pgTable(
       'posts_excerpt_length',
       sql`${table.excerpt} IS NULL OR char_length(${table.excerpt}) <= 300`,
     ),
-    index('posts_scope_id_idx').on(table.scopeId),
     index('posts_seo_image_id_idx').on(table.seoImageId),
     // The feed: newest first, then by id for a stable order.
     index('posts_feed_idx').on(table.publicationStartDate.desc(), table.id),
+  ],
+);
+
+/** The scopes of a post. A scope in use cannot be deleted; deleting a post frees them. */
+export const postScopes = pgTable(
+  'post_scopes',
+  {
+    postId: uuid('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    scopeId: uuid('scope_id')
+      .notNull()
+      .references(() => scopes.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.postId, table.scopeId] }),
+    index('post_scopes_scope_id_idx').on(table.scopeId),
   ],
 );
 
