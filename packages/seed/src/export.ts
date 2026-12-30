@@ -61,6 +61,19 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
   const scopeRows = await db.select().from(schema.scopes);
   const scopeName = new Map(scopeRows.map((scope) => [scope.id, scope.name]));
   const scopeOf = (id: string | null) => (id === null ? null : (scopeName.get(id) ?? null));
+  /** The names of the scopes of each kind of content, sorted so that the export is stable. */
+  const linkNames = (links: { scopeId: string; [key: string]: string }[], key: string) => {
+    const found = new Map<string, string[]>();
+    for (const link of links) {
+      found.set(link[key]!, [...(found.get(link[key]!) ?? []), scopeName.get(link.scopeId)!]);
+    }
+    for (const names of found.values()) names.sort(byText);
+    return (id: string) => found.get(id) ?? [];
+  };
+  const imageScopes = linkNames(await db.select().from(schema.imageScopes), 'imageId');
+  const pageScopes = linkNames(await db.select().from(schema.pageScopes), 'pageId');
+  const playScopes = linkNames(await db.select().from(schema.playScopes), 'playId');
+  const postScopes = linkNames(await db.select().from(schema.postScopes), 'postId');
   files.set(
     'scopes.json',
     json(
@@ -99,7 +112,7 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
       file,
       altText: image.altText,
       minRole: image.minRole,
-      scope: scopeOf(image.scopeId),
+      scopes: imageScopes(image.id),
     });
   }
   files.set('images.json', json(imageEntries.sort((a, b) => byText(a.file, b.file))));
@@ -170,7 +183,7 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
           return {
             title: play.title,
             status: play.publicationStatus,
-            scope: scopeOf(play.scopeId),
+            scopes: playScopes(play.id),
             minRole: play.minRole,
             document: sortKeys(document) as Record<string, unknown>,
           };
@@ -243,9 +256,9 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
         publicationStartDate: page.publicationStartDate?.toISOString() ?? null,
         publicationEndDate: page.publicationEndDate?.toISOString() ?? null,
         scope:
-          page.scopeMode === 'scope'
-            ? { mode: 'scope', name: scopeOf(page.scopeId)! }
-            : { mode: page.scopeMode },
+          page.scopeMode === 'own'
+            ? { mode: 'own', names: pageScopes(page.id) }
+            : { mode: 'inherit' },
         minRole: page.minRole,
         seo: {
           title: page.seoTitle,
@@ -283,7 +296,7 @@ export async function buildExport(db: Database, options: ExportOptions): Promise
           status: post.publicationStatus,
           publicationStartDate: post.publicationStartDate?.toISOString() ?? null,
           publicationEndDate: post.publicationEndDate?.toISOString() ?? null,
-          scope: scopeOf(post.scopeId),
+          scopes: postScopes(post.id),
           minRole: post.minRole,
           seo: {
             title: post.seoTitle,

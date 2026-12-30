@@ -46,14 +46,14 @@ Table `plays` (`packages/db/src/schema/plays.ts`, migration `0015_plays.sql`, in
 | `schema_version`                         | The version of the document format (`PLAY_SCHEMA_VERSION`), written with every row so a later format can be migrated.       |
 | `data`                                   | The document, `jsonb`. Postgres keeps the keys in its own order, so never compare the text of two documents.                |
 | `publication_status`                     | `draft`, `published` or `withdrawn`. A play has no dates: it is visible as soon as it is published.                         |
-| `scope_id`                               | Null means no scope. A scope in use cannot be deleted (`restrict`).                                                         |
+| `play_scopes`                            | The scopes of the play (link table, none means no scope). A scope in use cannot be deleted (`restrict`).                    |
 | `min_role`                               | Never null, `public` by default: the « Visible par » audience.                                                              |
 | `version`                                | Optimistic concurrency: the form sends the version it loaded, and a save after someone else's save is refused (`conflict`). |
 | `created_by`, `created_at`, `updated_at` | `created_by` is only a trace of the author, and lets an editor delete their own draft. A play has no owner.                 |
 
 ## Access
 
-A play follows the access model of the posts, without the dates (`rules.ts`): the role that counts is the highest of the person's global role and their role on the play's scope.
+A play follows the access model of the posts, without the dates (`rules.ts`): the role that counts is the highest of the person's global role and their role on any of the play's scopes.
 
 | Action                | Who                                                                                              |
 | --------------------- | ------------------------------------------------------------------------------------------------ |

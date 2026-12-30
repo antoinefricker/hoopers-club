@@ -103,7 +103,7 @@ function checkReferences(data: SeedData, files: SeedFiles) {
   };
 
   for (const entry of data['images.json']) {
-    scope(entry.scope, `images.json (${entry.file})`);
+    for (const name of entry.scopes) scope(name, `images.json (${entry.file})`);
     if (!(files.get(`images/${entry.file}`) instanceof Buffer)) {
       throw new SeedDataError(
         `images.json (${entry.file}): the file images/${entry.file} is missing.`,
@@ -125,7 +125,7 @@ function checkReferences(data: SeedData, files: SeedFiles) {
     const where = `plays.json (${play.title})`;
     if (playTitles.has(play.title)) throw new SeedDataError(`${where}: this title is used twice.`);
     playTitles.add(play.title);
-    scope(play.scope, where);
+    for (const name of play.scopes) scope(name, where);
   }
   const playBlock = (block: SeedBlock, where: string) => {
     if (block.type === 'play' && block.play !== null && !playTitles.has(block.play)) {
@@ -138,7 +138,7 @@ function checkReferences(data: SeedData, files: SeedFiles) {
     const where = `pages.json (${pagePath === '' ? 'home' : pagePath})`;
     if (paths.has(pagePath)) throw new SeedDataError(`${where}: this path is used twice.`);
     paths.add(pagePath);
-    if (page.scope.mode === 'scope') scope(page.scope.name, where);
+    if (page.scope.mode === 'own') for (const name of page.scope.names) scope(name, where);
     image(page.seo.image, where);
     for (const block of page.blocks) {
       if (block.type === 'markdown' && typeof files.get(block.file) !== 'string') {
@@ -156,7 +156,7 @@ function checkReferences(data: SeedData, files: SeedFiles) {
     const where = `posts.json (${post.slug})`;
     if (postSlugs.has(post.slug)) throw new SeedDataError(`${where}: this slug is used twice.`);
     postSlugs.add(post.slug);
-    scope(post.scope, where);
+    for (const name of post.scopes) scope(name, where);
     image(post.seo.image, where);
     for (const slug of post.categories) {
       if (!categories.has(slug)) {

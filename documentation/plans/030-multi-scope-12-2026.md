@@ -1,6 +1,6 @@
 # Plan 030 — Several scopes per page, post, play and image
 
-Status: planned
+Status: done
 
 Source: `documentation/kickoff.md` (Access module: "a scope is applied to content: … a post carries its scope directly") and plans 003 (Access module), 008 (Pages), 009 (Posts), 006 (Media library) and 023 (Plays), whose single `scope_id` this plan replaces.
 
@@ -57,7 +57,7 @@ Done when: `make db-reset` applies the migration and the `packages/db` tests pas
 Commit: `feat: compute the effective role over several scopes`
 
 - `packages/core/src/access/rules.ts`: `effectiveRole` takes a list of scope ids (empty means none); add the helpers that split a requested set into the scopes the actor may change and the ones that stay as they are.
-- Each module's `rules.ts` (`pages`, `posts`, `plays`, `media`, plus `site` and `redirects` where they call the access rules): read, create and change checks follow the decisions above.
+- Each module's `rules.ts` (`pages`, `posts`, `plays`, `media`, plus `site` and `redirects` where they call the access rules): read, create and change checks follow the decisions above. As implemented, these module rules landed with their own sections (3 to 6) rather than here, so the intermediate commits did not typecheck repository-wide until section 7.
 - `layouts/rules.ts`: a block type rule with a scope matches when the content has that scope.
 - Tests in `access/rules.test.ts` and each `rules.test.ts`: any-scope reading, the scoped actor who cannot touch the other scopes, an empty set, and a global manager.
 

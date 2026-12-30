@@ -14,7 +14,7 @@ Tables `posts`, `categories`, `tags`, `post_categories` and `post_tags` (`packag
 | `excerpt`                                        | Optional, at most 300 characters. When empty, the feed shows a preview derived from the layout, which is never stored.                                                    |
 | `publication_status`                             | `draft`, `published` or `withdrawn`.                                                                                                                                      |
 | `publication_start_date`, `publication_end_date` | `timestamptz`. The end must be after the start. A published post must have a start date (check constraint), because it is the publication date and the order of the feed. |
-| `scope_id`                                       | Null means no scope. A scope in use cannot be deleted (`restrict`).                                                                                                       |
+| `post_scopes`                                    | The scopes of the post (link table, none means no scope). A scope in use cannot be deleted (`restrict`).                                                                  |
 | `min_role`                                       | Never null, `public` by default: a post has no parent to inherit from.                                                                                                    |
 | `seo_title`, `seo_description`, `seo_image_id`   | At most 70 and 200 characters (60 and 160 recommended); the image must be public, and an image used this way cannot be deleted or restricted.                             |
 | `version`                                        | Optimistic concurrency, beside the layout version.                                                                                                                        |
@@ -33,14 +33,14 @@ A post may carry up to 3 categories and 10 tags (`MAX_CATEGORIES_PER_POST`, `MAX
 
 ## Rights
 
-| Action                          | Who                                                                                                                                    |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Create and edit a post          | `editor` on the scope of the post. A post with no scope needs a global role, so a scoped person must pick one of their own scopes.     |
-| Change the status and the dates | `manager` on the post. Others see the fields disabled, and the server refuses a change.                                                |
-| Delete a post                   | `manager` on the post, or an `editor` for their own draft.                                                                             |
-| Change the scope                | `manager` on the current scope, to a scope they hold as a manager. No scope needs a global `manager`, since it can widen the audience. |
-| Set `minRole`                   | Up to the person's own role on the post, and the restriction in force must not be above that role either.                              |
-| Manage categories and tags      | A global `manager` or `admin` (`canManageTaxonomy`), like the menus.                                                                   |
+| Action                          | Who                                                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create and edit a post          | `editor` on the scope of the post. A post with no scope needs a global role, so a scoped person must pick one of their own scopes.                                  |
+| Change the status and the dates | `manager` on the post. Others see the fields disabled, and the server refuses a change.                                                                             |
+| Delete a post                   | `manager` on the post, or an `editor` for their own draft.                                                                                                          |
+| Change the scope                | `manager` on the post, adding or removing only scopes they hold as a manager (the others stay). No scope needs a global `manager`, since it can widen the audience. |
+| Set `minRole`                   | Up to the person's own role on the post, and the restriction in force must not be above that role either.                                                           |
+| Manage categories and tags      | A global `manager` or `admin` (`canManageTaxonomy`), like the menus.                                                                                                |
 
 The rules are pure functions in `rules.ts` (`canCreatePost`, `canEditPost`, `canPublishPost`, `canDeletePost`, `canDeleteOwnDraft`, `canChangePostScope`, `canSetPostMinRole`, `canChangePostMinRole`, `canViewPost`, `canManageTaxonomy`); mutations enforce them again and screens only offer what they allow. A refusal is `PostError('forbidden', reason)` with the reason `insufficient_role`, `out_of_scope`, `above_own_rank` or `not_own_draft`.
 

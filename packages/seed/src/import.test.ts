@@ -120,7 +120,12 @@ describe.skipIf(!hasDatabase)('import and export on a database', () => {
       'stage-de-noel-annule': 'withdrawn',
     });
     expect(bySlug.get('informations-membres')!.minRole).toBe('member');
-    expect(bySlug.get('recap-sm1')!.scopeId).not.toBeNull();
+    const postLinks = await database.db.select().from(schema.postScopes);
+    const scopesOfPost = (slug: string) =>
+      postLinks.filter((link) => link.postId === bySlug.get(slug)!.id);
+    expect(scopesOfPost('recap-sm1').length).toBeGreaterThanOrEqual(1);
+    // One article of the demo content belongs to two scopes.
+    expect(rows.some((row) => scopesOfPost(row.slug).length === 2)).toBe(true);
     expect(bySlug.get('victoire-u13')!.excerpt).toMatch(/52 à 47/);
 
     const links = await database.db.select().from(schema.postCategories);
@@ -140,7 +145,8 @@ describe.skipIf(!hasDatabase)('import and export on a database', () => {
       publicationStatus: 'published',
       minRole: 'editor',
     });
-    expect(play!.scopeId).not.toBeNull();
+    const playLinks = await database.db.select().from(schema.playScopes);
+    expect(playLinks.some((link) => link.playId === play!.id)).toBe(true);
     // The document takes the id and the name of the row, not the ones of the sample.
     expect(play!.data).toMatchObject({ id: play!.id, name: play!.title });
 
@@ -156,12 +162,14 @@ describe.skipIf(!hasDatabase)('import and export on a database', () => {
     const rows = await database.db.select().from(schema.plays);
     expect(rows).toHaveLength(7);
 
-    const scoped = rows.filter((row) => row.scopeId !== null);
-    const unscoped = rows.filter((row) => row.scopeId === null);
+    const links = await database.db.select().from(schema.playScopes);
+    const scopeOfPlay = new Map(links.map((link) => [link.playId, link.scopeId]));
+    const scoped = rows.filter((row) => scopeOfPlay.has(row.id));
+    const unscoped = rows.filter((row) => !scopeOfPlay.has(row.id));
     expect(scoped.length).toBeGreaterThanOrEqual(3);
     expect(unscoped.length).toBeGreaterThanOrEqual(2);
     // The scoped ones are spread over several teams, and the unscoped ones are not all alike.
-    expect(new Set(scoped.map((row) => row.scopeId)).size).toBeGreaterThanOrEqual(3);
+    expect(new Set(scoped.map((row) => scopeOfPlay.get(row.id))).size).toBeGreaterThanOrEqual(3);
     expect(new Set(unscoped.map((row) => row.publicationStatus)).size).toBeGreaterThan(1);
   });
 
@@ -215,14 +223,14 @@ describe('a file with a wrong reference', () => {
     files.set('plays.json', JSON.stringify([...plays, plays[0]]));
     expect(() => parseSeed(files)).toThrow(/this title is used twice/);
 
-    files.set('plays.json', JSON.stringify([{ ...plays[0], scope: 'no-such-scope' }]));
+    files.set('plays.json', JSON.stringify([{ ...plays[0], scopes: ['no-such-scope'] }]));
     expect(() => parseSeed(files)).toThrow(/no-such-scope/);
   });
 
   it('is refused before anything is written', async () => {
     const files = await readFiles(DATA_DIRECTORY);
     const pages = JSON.parse(files.get('pages.json') as string);
-    pages[0].scope = { mode: 'scope', name: 'no-such-scope' };
+    pages[0].scope = { mode: 'own', names: ['no-such-scope'] };
     files.set('pages.json', JSON.stringify(pages));
     expect(() => parseSeed(files)).toThrow(SeedDataError);
     expect(() => parseSeed(files)).toThrow(/no-such-scope/);
@@ -248,7 +256,7 @@ describe('a file with a wrong reference', () => {
     };
 
     check(
-      (list) => (first(list).scope = 'no-such-scope'),
+      (list) => (first(list).scopes = ['no-such-scope']),
       /posts\.json \(victoire-u13\).*no-such-scope/,
     );
     check((list) => (first(list).seo.image = 'no-such.png'), /no-such\.png/);
