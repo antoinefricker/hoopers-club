@@ -9,7 +9,7 @@ import { data, redirect } from 'react-router';
 import { emptyFormValues } from '~/features/pages/form-values';
 import { pageActionError } from '~/features/pages/page-errors';
 import { PageForm } from '~/features/pages/page-form';
-import { selectablePageRoles, selectableScopeChoices } from '~/features/pages/page-options';
+import { selectablePageRoles, selectablePageScopes } from '~/features/pages/page-options';
 import { database } from '~/lib/db.server';
 import { requireRole } from '~/lib/session.server';
 
@@ -28,24 +28,24 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
   const canBeRoot = canCreatePage(actor, null).allowed;
   // Who only edits under some pages gets their scope for the blocks until the parent is saved.
-  const layoutScopeId = canBeRoot ? null : (parentOptions[0]?.scopeId ?? null);
+  const layoutScopeIds = canBeRoot ? [] : (parentOptions[0]?.scopeIds ?? []);
   const layout = await getNewLayoutForEditing(database.db, actor, 'page', {
-    scopeId: layoutScopeId,
+    scopeIds: layoutScopeIds,
   });
   const scopeList = scopes.map((scope) => ({ id: scope.id, label: scope.label }));
 
   return {
     actor,
     layout,
-    layoutScopeId,
+    layoutScopeIds,
     parentOptions,
     canBeRoot,
     // Only a global manager creates the home page, and there is one at most.
-    canCreateHome: home === null && canPublish(actor, { scopeId: null }).allowed,
-    canPublish: canPublish(actor, { scopeId: layoutScopeId }).allowed,
+    canCreateHome: home === null && canPublish(actor, { scopeIds: [] }).allowed,
+    canPublish: canPublish(actor, { scopeIds: layoutScopeIds }).allowed,
     scopes: scopeList,
     roles: selectablePageRoles(actor, 'any'),
-    scopeChoices: selectableScopeChoices(actor, null, scopeList, 'Hériter du parent'),
+    scopeChoices: selectablePageScopes(actor, null, scopeList),
   };
 }
 
@@ -69,12 +69,12 @@ export default function NewPage({ loaderData, actionData }: Route.ComponentProps
       values={emptyFormValues()}
       layout={loaderData.layout}
       actor={loaderData.actor}
-      layoutScopeId={loaderData.layoutScopeId}
+      layoutScopeIds={loaderData.layoutScopeIds}
       isHome={false}
       canCreateHome={loaderData.canCreateHome}
       parentOptions={loaderData.parentOptions}
       canBeRoot={loaderData.canBeRoot}
-      inherited={{ scopeId: null, minRole: 'public' }}
+      inherited={{ scopeIds: [], minRole: 'public' }}
       scopes={loaderData.scopes}
       roles={loaderData.roles}
       scopeChoices={loaderData.scopeChoices}

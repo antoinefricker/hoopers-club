@@ -61,7 +61,17 @@ import type {
   TaxonomyPage,
 } from './types';
 
-const { categories, images, layoutBlocks, postCategories, posts, postTags, scopes, tags } = schema;
+const {
+  categories,
+  images,
+  layoutBlocks,
+  postCategories,
+  posts,
+  postScopes,
+  postTags,
+  scopes,
+  tags,
+} = schema;
 
 /** The posts of one page of the public feed. */
 export const FEED_PAGE_SIZE = 10;
@@ -70,13 +80,62 @@ export const ADMIN_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 /** The newest posts of the RSS feed. */
 export const RSS_POST_LIMIT = 20;
 
-/** A database row as the module sees it. The database only accepts the known values. */
-export function toPostRecord(row: typeof posts.$inferSelect): PostRecord {
+/**
+ * A database row as the module sees it, with its scopes (the `post_scopes` rows). The database
+ * only accepts the known values.
+ */
+export function toPostRecord(row: typeof posts.$inferSelect, scopeIds: string[]): PostRecord {
   return {
     ...row,
+    scopeIds,
     minRole: row.minRole as Role,
     publicationStatus: row.publicationStatus as PublicationStatus,
   };
+}
+
+/** The scopes of each of the posts, by post id, ordered by label. */
+export async function scopesOfPosts(
+  db: Executor,
+  postIds: string[],
+): Promise<Map<string, ScopeOption[]>> {
+  const byPost = new Map<string, ScopeOption[]>();
+  if (postIds.length === 0) return byPost;
+  const links = await db
+    .select({ postId: postScopes.postId, id: scopes.id, label: scopes.label })
+    .from(postScopes)
+    .innerJoin(scopes, eq(postScopes.scopeId, scopes.id))
+    .where(inArray(postScopes.postId, postIds))
+    .orderBy(asc(scopes.label), asc(scopes.id));
+  for (const { postId, id, label } of links) {
+    byPost.set(postId, [...(byPost.get(postId) ?? []), { id, label }]);
+  }
+  return byPost;
+}
+
+/** Post rows with their scopes, in the order of the rows. */
+export async function recordsOf(
+  db: Executor,
+  rows: (typeof posts.$inferSelect)[],
+): Promise<PostRecord[]> {
+  const found = await scopesOfPosts(
+    db,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) =>
+    toPostRecord(
+      row,
+      (found.get(row.id) ?? []).map((scope) => scope.id),
+    ),
+  );
+}
+
+/** A post row with its scopes, as the module sees it. */
+export async function recordOf(db: Executor, row: typeof posts.$inferSelect): Promise<PostRecord> {
+  const found = (await scopesOfPosts(db, [row.id])).get(row.id) ?? [];
+  return toPostRecord(
+    row,
+    found.map((scope) => scope.id),
+  );
 }
 
 const taxonomyTable = (kind: TaxonomyKind) => (kind === 'category' ? categories : tags);
@@ -207,7 +266,10 @@ export function visibleTo(viewer: Actor | null, now: Date): SQL {
   const audience = or(
     inArray(posts.minRole, rolesAtOrBelow(reach.globalRole)),
     ...reach.scopes.map(({ scopeId, role }) =>
-      and(eq(posts.scopeId, scopeId), inArray(posts.minRole, rolesAtOrBelow(role))),
+      and(
+        sql`exists (select 1 from ${postScopes} where ${postScopes.postId} = ${posts.id} and ${postScopes.scopeId} = ${scopeId})`,
+        inArray(posts.minRole, rolesAtOrBelow(role)),
+      ),
     ),
   )!;
   return and(
@@ -229,7 +291,9 @@ function editableBy(actor: Actor): SQL | null | undefined {
         .map((assignment) => assignment.scopeId!),
     ),
   ];
-  return scopeIds.length === 0 ? null : inArray(posts.scopeId, scopeIds);
+  return scopeIds.length === 0
+    ? null
+    : sql`exists (select 1 from ${postScopes} where ${postScopes.postId} = ${posts.id} and ${inArray(postScopes.scopeId, scopeIds)})`;
 }
 
 // ---- Administration --------------------------------------------------------------------------
@@ -284,21 +348,23 @@ export async function listPostsForAdmin(
 
   const [counted] = await db.select({ total: count() }).from(posts).where(where);
   const rows = await db
-    .select({ post: posts, scopeLabel: scopes.label })
+    .select({ post: posts })
     .from(posts)
-    .leftJoin(scopes, eq(posts.scopeId, scopes.id))
     .where(where)
     .orderBy(desc(sql`coalesce(${posts.publicationStartDate}, ${posts.createdAt})`), asc(posts.id))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
 
-  const carried = await taxonomyOf(
-    db,
-    rows.map((row) => row.post.id),
-  );
-  const items: PostListItem[] = rows.map(({ post: row, scopeLabel }) => {
-    const post = toPostRecord(row);
-    const subject = { scopeId: post.scopeId };
+  const ids = rows.map((row) => row.post.id);
+  const carried = await taxonomyOf(db, ids);
+  const scopesOf = await scopesOfPosts(db, ids);
+  const items: PostListItem[] = rows.map(({ post: row }) => {
+    const ownScopes = scopesOf.get(row.id) ?? [];
+    const post = toPostRecord(
+      row,
+      ownScopes.map((scope) => scope.id),
+    );
+    const subject = { scopeIds: post.scopeIds };
     return {
       id: post.id,
       title: post.title,
@@ -306,8 +372,7 @@ export async function listPostsForAdmin(
       publicationStatus: post.publicationStatus,
       publicationStartDate: post.publicationStartDate,
       publicationEndDate: post.publicationEndDate,
-      scopeId: post.scopeId,
-      scopeLabel,
+      scopes: ownScopes,
       minRole: post.minRole,
       categories: carried.get(post.id)?.categories ?? [],
       tags: carried.get(post.id)?.tags ?? [],
@@ -325,21 +390,21 @@ async function scopeOptionsFor(db: Executor, actor: Actor): Promise<ScopeOption[
     .select({ id: scopes.id, label: scopes.label })
     .from(scopes)
     .orderBy(asc(scopes.label), asc(scopes.id));
-  return rows.filter((scope) => canCreatePost(actor, { scopeId: scope.id }).allowed);
+  return rows.filter((scope) => canCreatePost(actor, { scopeIds: [scope.id] }).allowed);
 }
 
 /** The choices of the post form, for a new post. */
 export async function getNewPostChoices(db: Executor, actor: Actor): Promise<NewPostChoices> {
   const scopeOptions = await scopeOptionsFor(db, actor);
-  const canBeUnscoped = canCreatePost(actor, { scopeId: null }).allowed;
+  const canBeUnscoped = canCreatePost(actor, { scopeIds: [] }).allowed;
   return {
     categoryOptions: await taxonomyOptions(db, 'category'),
     tagOptions: await taxonomyOptions(db, 'tag'),
     scopeOptions,
     canBeUnscoped,
     canPublish:
-      canPublishPost(actor, { scopeId: null }).allowed ||
-      scopeOptions.some((scope) => canPublishPost(actor, { scopeId: scope.id }).allowed),
+      canPublishPost(actor, { scopeIds: [] }).allowed ||
+      scopeOptions.some((scope) => canPublishPost(actor, { scopeIds: [scope.id] }).allowed),
   };
 }
 
@@ -356,8 +421,8 @@ export async function getPostForEditing(
   if (!z.uuid().safeParse(postId).success) return null;
   const [row] = await db.select().from(posts).where(eq(posts.id, postId));
   if (!row) return null;
-  const post = toPostRecord(row);
-  const subject = { scopeId: post.scopeId };
+  const post = await recordOf(db, row);
+  const subject = { scopeIds: post.scopeIds };
   const edit = canEditPost(actor, subject);
   if (!edit.allowed) throw new PostError('forbidden', edit.reason);
 
@@ -369,7 +434,7 @@ export async function getPostForEditing(
     categoryOptions: await taxonomyOptions(db, 'category'),
     tagOptions: await taxonomyOptions(db, 'tag'),
     scopeOptions: await scopeOptionsFor(db, actor),
-    canBeUnscoped: canCreatePost(actor, { scopeId: null }).allowed,
+    canBeUnscoped: canCreatePost(actor, { scopeIds: [] }).allowed,
     canPublish: canPublishPost(actor, subject).allowed,
     canDelete:
       canDeletePost(actor, subject).allowed || canDeleteOwnDraft(actor, subject, post).allowed,
@@ -607,9 +672,9 @@ export async function getPostForViewer(
 ): Promise<PostView> {
   const [row] = await db.select().from(posts).where(eq(posts.slug, rawSlug.trim().toLowerCase()));
   if (!row) return { kind: 'not_found' };
-  const post = toPostRecord(row);
+  const post = await recordOf(db, row);
 
-  const canEdit = viewer !== null && canEditPost(viewer, { scopeId: post.scopeId }).allowed;
+  const canEdit = viewer !== null && canEditPost(viewer, { scopeIds: post.scopeIds }).allowed;
   let unpublished = false;
   if (!isPubliclyVisible(post, now)) {
     if (!canEdit) return { kind: 'not_found' };
@@ -619,7 +684,9 @@ export async function getPostForViewer(
   }
 
   const blocks =
-    (await getLayoutForViewer(db, storage, viewer, post.layoutId, { scopeId: post.scopeId })) ?? [];
+    (await getLayoutForViewer(db, storage, viewer, post.layoutId, {
+      scopeIds: post.scopeIds,
+    })) ?? [];
   const carried = (await taxonomyOf(db, [post.id])).get(post.id)!;
   const picture = post.seoImageId
     ? (await publicImages(db, [post.seoImageId])).get(post.seoImageId)

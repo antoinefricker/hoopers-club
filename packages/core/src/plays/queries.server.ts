@@ -1,7 +1,7 @@
 // Reads of the plays (Drizzle). `listPublishedPlaysForViewer` and `getPlayForViewer` decide what a
 // reader may see; the others serve the administration.
 import { schema } from '@hoopers-club/db';
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { DEFAULT_PAGE_SIZE, type Executor, likePattern } from '../access/queries.server';
@@ -32,13 +32,16 @@ import type {
   ViewPlay,
 } from './types';
 
-const { plays, scopes } = schema;
+const { plays, playScopes, scopes } = schema;
 
 /** The plays of one page of the administration (the default page size of the lists). */
 export const ADMIN_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
-/** A database row as the module sees it. The database only accepts the known values. */
-export function toPlayRecord(row: typeof plays.$inferSelect): PlayRecord {
+/**
+ * A database row as the module sees it, with its scopes (the `play_scopes` rows). The database
+ * only accepts the known values.
+ */
+export function toPlayRecord(row: typeof plays.$inferSelect, scopeIds: string[]): PlayRecord {
   return {
     id: row.id,
     title: row.title,
@@ -47,13 +50,38 @@ export function toPlayRecord(row: typeof plays.$inferSelect): PlayRecord {
     schemaVersion: row.schemaVersion,
     data: row.data as Play,
     publicationStatus: row.publicationStatus as PublicationStatus,
-    scopeId: row.scopeId,
+    scopeIds,
     minRole: row.minRole as Role,
     version: row.version,
     createdBy: row.createdBy,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+/** The scopes of each of the plays, by play id, ordered by label. */
+async function scopesOfPlays(db: Executor, playIds: string[]): Promise<Map<string, ScopeOption[]>> {
+  const byPlay = new Map<string, ScopeOption[]>();
+  if (playIds.length === 0) return byPlay;
+  const links = await db
+    .select({ playId: playScopes.playId, id: scopes.id, label: scopes.label })
+    .from(playScopes)
+    .innerJoin(scopes, eq(playScopes.scopeId, scopes.id))
+    .where(inArray(playScopes.playId, playIds))
+    .orderBy(asc(scopes.label), asc(scopes.id));
+  for (const { playId, id, label } of links) {
+    byPlay.set(playId, [...(byPlay.get(playId) ?? []), { id, label }]);
+  }
+  return byPlay;
+}
+
+/** A play row with its scopes, as the module sees it. */
+export async function recordOf(db: Executor, row: typeof plays.$inferSelect): Promise<PlayRecord> {
+  const found = (await scopesOfPlays(db, [row.id])).get(row.id) ?? [];
+  return toPlayRecord(
+    row,
+    found.map((scope) => scope.id),
+  );
 }
 
 /** The page number of a request: a positive integer, else the first page. */
@@ -73,7 +101,10 @@ export function visibleTo(viewer: Actor | null): SQL {
   const audience = or(
     inArray(plays.minRole, rolesAtOrBelow(reach.globalRole)),
     ...reach.scopes.map(({ scopeId, role }) =>
-      and(eq(plays.scopeId, scopeId), inArray(plays.minRole, rolesAtOrBelow(role))),
+      and(
+        sql`exists (select 1 from ${playScopes} where ${playScopes.playId} = ${plays.id} and ${playScopes.scopeId} = ${scopeId})`,
+        inArray(plays.minRole, rolesAtOrBelow(role)),
+      ),
     ),
   )!;
   return and(eq(plays.publicationStatus, 'published'), audience)!;
@@ -90,7 +121,9 @@ function editableBy(actor: Actor): SQL | null | undefined {
         .map((assignment) => assignment.scopeId!),
     ),
   ];
-  return scopeIds.length === 0 ? null : inArray(plays.scopeId, scopeIds);
+  return scopeIds.length === 0
+    ? null
+    : sql`exists (select 1 from ${playScopes} where ${playScopes.playId} = ${plays.id} and ${inArray(playScopes.scopeId, scopeIds)})`;
 }
 
 // ---- Administration --------------------------------------------------------------------------
@@ -124,9 +157,9 @@ export async function listPlaysForAdmin(
     text ? ilike(plays.title, likePattern(text)) : undefined,
     options.status ? eq(plays.publicationStatus, options.status) : undefined,
     options.scope === 'global'
-      ? isNull(plays.scopeId)
+      ? sql`not exists (select 1 from ${playScopes} where ${playScopes.playId} = ${plays.id})`
       : options.scope && z.uuid().safeParse(options.scope).success
-        ? eq(plays.scopeId, options.scope)
+        ? sql`exists (select 1 from ${playScopes} where ${playScopes.playId} = ${plays.id} and ${playScopes.scopeId} = ${options.scope})`
         : undefined,
   );
 
@@ -138,21 +171,23 @@ export async function listPlaysForAdmin(
       court: plays.court,
       extent: plays.extent,
       publicationStatus: plays.publicationStatus,
-      scopeId: plays.scopeId,
-      scopeLabel: scopes.label,
       minRole: plays.minRole,
       createdBy: plays.createdBy,
       updatedAt: plays.updatedAt,
     })
     .from(plays)
-    .leftJoin(scopes, eq(plays.scopeId, scopes.id))
     .where(where)
     .orderBy(desc(plays.updatedAt), asc(plays.id))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
 
+  const scopesOf = await scopesOfPlays(
+    db,
+    rows.map((row) => row.id),
+  );
   const items: PlayListItem[] = rows.map((row) => {
-    const subject = { scopeId: row.scopeId };
+    const ownScopes = scopesOf.get(row.id) ?? [];
+    const subject = { scopeIds: ownScopes.map((scope) => scope.id) };
     const node = {
       createdBy: row.createdBy,
       publicationStatus: row.publicationStatus as PublicationStatus,
@@ -163,8 +198,7 @@ export async function listPlaysForAdmin(
       court: row.court as PlayListItem['court'],
       extent: row.extent as PlayListItem['extent'],
       publicationStatus: node.publicationStatus,
-      scopeId: row.scopeId,
-      scopeLabel: row.scopeLabel,
+      scopes: ownScopes,
       minRole: row.minRole as Role,
       updatedAt: row.updatedAt,
       canPublish: canPublishPlay(actor, subject).allowed,
@@ -181,7 +215,7 @@ async function scopeOptionsFor(db: Executor, actor: Actor): Promise<ScopeOption[
     .select({ id: scopes.id, label: scopes.label })
     .from(scopes)
     .orderBy(asc(scopes.label), asc(scopes.id));
-  return rows.filter((scope) => canCreatePlay(actor, { scopeId: scope.id }).allowed);
+  return rows.filter((scope) => canCreatePlay(actor, { scopeIds: [scope.id] }).allowed);
 }
 
 /** The choices of the play form, for a new play. */
@@ -189,10 +223,10 @@ export async function getNewPlayChoices(db: Executor, actor: Actor): Promise<Pla
   const scopeOptions = await scopeOptionsFor(db, actor);
   return {
     scopeOptions,
-    canBeUnscoped: canCreatePlay(actor, { scopeId: null }).allowed,
+    canBeUnscoped: canCreatePlay(actor, { scopeIds: [] }).allowed,
     canPublish:
-      canPublishPlay(actor, { scopeId: null }).allowed ||
-      scopeOptions.some((scope) => canPublishPlay(actor, { scopeId: scope.id }).allowed),
+      canPublishPlay(actor, { scopeIds: [] }).allowed ||
+      scopeOptions.some((scope) => canPublishPlay(actor, { scopeIds: [scope.id] }).allowed),
   };
 }
 
@@ -209,8 +243,8 @@ export async function getPlayForEditing(
   if (!z.uuid().safeParse(playId).success) return null;
   const [row] = await db.select().from(plays).where(eq(plays.id, playId));
   if (!row) return null;
-  const play = toPlayRecord(row);
-  const subject = { scopeId: play.scopeId };
+  const play = await recordOf(db, row);
+  const subject = { scopeIds: play.scopeIds };
   const edit = canEditPlay(actor, subject);
   if (!edit.allowed) throw new PlayError('forbidden', edit.reason);
 
@@ -235,7 +269,7 @@ export async function getPlayForViewer(
   if (!z.uuid().safeParse(playId).success) return null;
   const [row] = await db.select().from(plays).where(eq(plays.id, playId));
   if (!row) return null;
-  const play = toPlayRecord(row);
+  const play = await recordOf(db, row);
   if (!canViewPublishedPlay(viewer, play)) return null;
   return { id: play.id, title: play.title, play: play.data };
 }

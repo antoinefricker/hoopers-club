@@ -8,15 +8,17 @@ import { z } from 'zod';
 
 import { FOREIGN_KEY_VIOLATION, isConstraintViolation, UNIQUE_VIOLATION } from '../access/errors';
 import type { Executor } from '../access/queries.server';
+import { sameScopes } from '../access/rules';
 import type { Actor } from '../access/types';
 import { LayoutError } from '../layouts/errors';
 import { createLayout, deleteLayout, saveLayout } from '../layouts/mutations.server';
 import { getLayoutForEditing } from '../layouts/queries.server';
 import type { EditableLayout, SaveLayoutInput } from '../layouts/types';
 import { getImage } from '../media/queries.server';
+import { imageUsableIn } from '../media/rules';
 import { validateSlug } from '../pages/rules';
 import { PostError, TaxonomyError } from './errors';
-import { toPostRecord } from './queries.server';
+import { recordOf, toPostRecord } from './queries.server';
 import {
   canChangePostMinRole,
   canChangePostScope,
@@ -38,7 +40,7 @@ import {
 } from './schemas';
 import type { PostRecord, TaxonomyItem, TaxonomyKind } from './types';
 
-const { categories, postCategories, posts, postTags, tags } = schema;
+const { categories, postCategories, posts, postScopes, postTags, tags } = schema;
 
 /** A database, or a transaction of one: both can open a (nested) transaction. */
 type Transactional = Executor & Pick<Database, 'transaction'>;
@@ -49,10 +51,15 @@ function requireAllowed(decision: PostDecision) {
 }
 
 /** The SEO image must exist and be public: it is shown to everyone, and by its public address. */
-async function requirePublicImage(db: Executor, imageId: string | null) {
+async function requirePublicImage(
+  db: Executor,
+  imageId: string | null,
+  scopeIds: readonly string[],
+) {
   if (imageId === null) return;
   const image = await getImage(db, imageId);
   if (!image || image.minRole !== 'public') throw new PostError('seo_image_not_public');
+  if (!imageUsableIn(image, scopeIds)) throw new PostError('seo_image_out_of_scope');
 }
 
 /**
@@ -84,6 +91,14 @@ async function requireTaxonomy(db: Executor, input: Pick<PostInput, 'categoryIds
   if (input.tagIds.length > 0) {
     const found = await db.select({ id: tags.id }).from(tags).where(inArray(tags.id, input.tagIds));
     if (found.length !== input.tagIds.length) throw new PostError('invalid_tag');
+  }
+}
+
+/** Replaces the scopes of a post. */
+async function writePostScopes(tx: Executor, postId: string, scopeIds: readonly string[]) {
+  await tx.delete(postScopes).where(eq(postScopes.postId, postId));
+  if (scopeIds.length > 0) {
+    await tx.insert(postScopes).values(scopeIds.map((scopeId) => ({ postId, scopeId })));
   }
 }
 
@@ -146,7 +161,7 @@ export async function createPost(
   layoutInput?: SaveLayoutInput,
 ): Promise<SavedPost> {
   const input = parsePostInput(rawInput);
-  const subject = { scopeId: input.scopeId };
+  const subject = { scopeIds: input.scopeIds };
 
   return db.transaction(async (tx) => {
     requireAllowed(canCreatePost(actor, subject));
@@ -154,7 +169,7 @@ export async function createPost(
     requireValidDates(input);
     if (input.publicationStatus !== 'draft') requireAllowed(canPublishPost(actor, subject));
     requireAllowed(canSetPostMinRole(actor, subject, input.minRole));
-    await requirePublicImage(tx, input.seoImageId);
+    await requirePublicImage(tx, input.seoImageId, input.scopeIds);
     await requireTaxonomy(tx, input);
 
     const layout = await createLayout(tx, actor, subject, 'post');
@@ -169,7 +184,6 @@ export async function createPost(
           publicationStatus: input.publicationStatus,
           publicationStartDate: input.publicationStartDate,
           publicationEndDate: input.publicationEndDate,
-          scopeId: input.scopeId,
           minRole: input.minRole,
           seoTitle: input.seoTitle,
           seoDescription: input.seoDescription,
@@ -177,6 +191,7 @@ export async function createPost(
           createdBy: actor.userId,
         })
         .returning();
+      await writePostScopes(tx, row!.id, input.scopeIds);
       await writeTaxonomy(tx, row!.id, input);
 
       const saved = layoutInput
@@ -185,7 +200,7 @@ export async function createPost(
             expectedVersion: layout.version,
           })
         : layout;
-      return { post: toPostRecord(row!), layout: saved };
+      return { post: toPostRecord(row!, input.scopeIds), layout: saved };
     } catch (error) {
       if (error instanceof LayoutError || error instanceof PostError) throw error;
       return mapInputFailure(error);
@@ -215,10 +230,10 @@ export async function updatePost(
     // The row is locked until the end: a second save waits, then sees the new version.
     const [found] = await tx.select().from(posts).where(eq(posts.id, postId)).for('update');
     if (!found) throw new PostError('not_found');
-    const post = toPostRecord(found);
+    const post = await recordOf(tx, found);
 
-    const currentSubject = { scopeId: post.scopeId };
-    const nextSubject = { scopeId: input.scopeId };
+    const currentSubject = { scopeIds: post.scopeIds };
+    const nextSubject = { scopeIds: input.scopeIds };
     requireAllowed(canEditPost(actor, currentSubject));
     if (post.version !== input.expectedVersion) throw new PostError('conflict');
 
@@ -231,13 +246,16 @@ export async function updatePost(
       !sameDate(input.publicationEndDate, post.publicationEndDate);
     if (statusChanged) requireAllowed(canPublishPost(actor, currentSubject));
 
-    if (input.scopeId !== post.scopeId) {
+    const scopeChanged = !sameScopes(input.scopeIds, post.scopeIds);
+    if (scopeChanged) {
       requireAllowed(canChangePostScope(actor, currentSubject, nextSubject));
     }
     // Nobody opens up a post restricted above their rank, or restricts one above it.
     requireAllowed(canChangePostMinRole(actor, nextSubject, post.minRole, input.minRole));
 
-    if (input.seoImageId !== post.seoImageId) await requirePublicImage(tx, input.seoImageId);
+    if (input.seoImageId !== post.seoImageId || scopeChanged) {
+      await requirePublicImage(tx, input.seoImageId, input.scopeIds);
+    }
     await requireTaxonomy(tx, input);
 
     try {
@@ -250,7 +268,6 @@ export async function updatePost(
           publicationStatus: input.publicationStatus,
           publicationStartDate: input.publicationStartDate,
           publicationEndDate: input.publicationEndDate,
-          scopeId: input.scopeId,
           minRole: input.minRole,
           seoTitle: input.seoTitle,
           seoDescription: input.seoDescription,
@@ -260,12 +277,13 @@ export async function updatePost(
         })
         .where(eq(posts.id, post.id))
         .returning();
+      if (scopeChanged) await writePostScopes(tx, post.id, input.scopeIds);
       await writeTaxonomy(tx, post.id, input);
 
       const layout = layoutInput
         ? await saveLayout(tx, actor, post.layoutId, currentSubject, layoutInput)
         : (await getLayoutForEditing(tx, actor, post.layoutId, currentSubject))!;
-      return { post: toPostRecord(row!), layout };
+      return { post: toPostRecord(row!, input.scopeIds), layout };
     } catch (error) {
       if (error instanceof LayoutError || error instanceof PostError) throw error;
       return mapInputFailure(error);
@@ -284,9 +302,9 @@ export async function deletePost(db: Transactional, actor: Actor, postId: string
   await db.transaction(async (tx) => {
     const [found] = await tx.select().from(posts).where(eq(posts.id, postId)).for('update');
     if (!found) throw new PostError('not_found');
-    const post = toPostRecord(found);
+    const post = await recordOf(tx, found);
 
-    const subject = { scopeId: post.scopeId };
+    const subject = { scopeIds: post.scopeIds };
     const asManager = canDeletePost(actor, subject);
     if (!asManager.allowed && !canDeleteOwnDraft(actor, subject, post).allowed) {
       requireAllowed(asManager);

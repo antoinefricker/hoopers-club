@@ -15,7 +15,8 @@ export type Image = {
   height: number;
   /** Public means the files are in the public bucket. */
   minRole: Role;
-  scopeId: string | null;
+  /** The scopes of the image, none when it has no scope. */
+  scopeIds: string[];
   /** The uploader, or null once their account was deleted. */
   createdBy: string | null;
   createdAt: Date;
@@ -33,12 +34,12 @@ export type UploadInput = {
   file: { name: string; bytes: Buffer };
   altText: string;
   minRole: Role;
-  scopeId: string | null;
+  scopeIds: string[];
 };
 
 /** What can be changed on an image. A field that is left out stays as it is. */
 export type ImagePatch = {
   altText?: string;
   minRole?: Role;
-  scopeId?: string | null;
+  scopeIds?: string[];
 };

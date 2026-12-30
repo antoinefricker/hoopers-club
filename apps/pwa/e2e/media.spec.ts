@@ -31,7 +31,12 @@ async function upload(page: Page, options: Upload) {
   await dialog.getByLabel('Texte alternatif').fill(options.alt);
   if (options.visibility)
     await dialog.getByLabel('Visible par').selectOption({ label: options.visibility });
-  if (options.scope) await dialog.getByLabel('Périmètre').selectOption({ label: options.scope });
+  if (options.scope) {
+    // The scopes are a popover of checkboxes: `check` keeps a scope that is already ticked.
+    await dialog.getByLabel('Périmètre').click();
+    await page.getByRole('checkbox', { name: options.scope }).check();
+    await page.keyboard.press('Escape');
+  }
   await dialog.getByRole('button', { name: 'Téléverser', exact: true }).click();
   return dialog;
 }

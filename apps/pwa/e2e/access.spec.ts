@@ -243,7 +243,10 @@ test.describe('scopes', () => {
       ),
     });
     await upload.getByLabel('Texte alternatif').fill(alt);
-    await upload.getByLabel('Périmètre').selectOption({ label });
+    // The scopes are a popover of checkboxes.
+    await upload.getByLabel('Périmètre').click();
+    await page.getByRole('checkbox', { name: label }).check();
+    await page.keyboard.press('Escape');
     await upload.getByRole('button', { name: 'Téléverser', exact: true }).click();
     await expect(upload.getByText('a été ajoutée')).toBeVisible();
     await page.keyboard.press('Escape');

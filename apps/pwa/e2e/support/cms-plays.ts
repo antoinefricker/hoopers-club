@@ -13,7 +13,8 @@ export type PlayRow = {
   title: string;
   status?: 'draft' | 'published' | 'withdrawn';
   minRole?: 'public' | 'viewer' | 'member' | 'editor' | 'manager' | 'admin';
-  scopeId?: string | null;
+  /** The scopes of the play; none by default. */
+  scopeIds?: string[];
 };
 
 /**
@@ -26,18 +27,19 @@ export async function insertPlay(
 ): Promise<{ id: string; title: string }> {
   const data = { ...emptyPlayDocument('fiba'), name: row.title };
   const play = await database.pool.query(
-    `insert into plays (title, court, extent, data, publication_status, scope_id, min_role)
-     values ($1, 'fiba', 'full', $2, $3, $4, $5)
+    `insert into plays (title, court, extent, data, publication_status, min_role)
+     values ($1, 'fiba', 'full', $2, $3, $4)
      returning id`,
-    [
-      row.title,
-      JSON.stringify(data),
-      row.status ?? 'draft',
-      row.scopeId ?? null,
-      row.minRole ?? 'public',
-    ],
+    [row.title, JSON.stringify(data), row.status ?? 'draft', row.minRole ?? 'public'],
   );
-  return { id: play.rows[0]!.id as string, title: row.title };
+  const id = play.rows[0]!.id as string;
+  for (const scopeId of row.scopeIds ?? []) {
+    await database.pool.query('insert into play_scopes (play_id, scope_id) values ($1, $2)', [
+      id,
+      scopeId,
+    ]);
+  }
+  return { id, title: row.title };
 }
 
 /** The row of a play in the library, found by its title. */

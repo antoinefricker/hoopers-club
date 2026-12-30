@@ -21,11 +21,11 @@ const item = (overrides: Partial<MediaItem> = {}): MediaItem => ({
   width: 1600,
   height: 900,
   minRole: 'viewer',
-  scopeId: null,
+  scopeIds: [],
   createdBy: 'u1',
   createdAt: new Date('2026-12-05T10:00:00Z'),
   src: '/medias/img-1/320',
-  scopeLabel: null,
+  scopeLabels: [],
   canEdit: true,
   canChangeVisibility: false,
   canDelete: true,
@@ -54,6 +54,7 @@ type Overrides = {
 function renderScreen(overrides: Overrides = {}) {
   const submissions: Record<string, FormDataEntryValue>[] = [];
   const uploads: string[] = [];
+  const forms: FormData[] = [];
   const images = overrides.images ?? [item()];
   const Stub = createRoutesStub([
     {
@@ -81,20 +82,22 @@ function renderScreen(overrides: Overrides = {}) {
           // jsdom and the fetch implementation of Node do not agree on files: read the raw body.
           uploads.push(await request.text());
         } else {
-          submissions.push(Object.fromEntries(await request.formData()));
+          const form = await request.formData();
+          forms.push(form);
+          submissions.push(Object.fromEntries(form));
         }
         return { ok: true, message: 'Fait.' };
       },
     },
   ]);
   render(<Stub initialEntries={['/admin/medias']} />);
-  return { submissions, uploads };
+  return { submissions, uploads, forms };
 }
 
 describe('MediaScreen', () => {
   it('shows each image with its alternative text, size, visibility and scope', () => {
     renderScreen({
-      images: [item({ minRole: 'public', scopeId: 's1', scopeLabel: 'Partenaires' })],
+      images: [item({ minRole: 'public', scopeIds: ['s1'], scopeLabels: ['Partenaires'] })],
     });
 
     const card = screen
@@ -109,6 +112,18 @@ describe('MediaScreen', () => {
     expect(card).toHaveTextContent('05/12/2026');
     expect(within(card).getByText('Public')).toBeInTheDocument();
     expect(within(card).getByText('Partenaires')).toBeInTheDocument();
+  });
+
+  it('shows the names of several scopes in one badge, separated by commas', () => {
+    renderScreen({
+      images: [item({ scopeIds: ['s1', 's2'], scopeLabels: ['Partenaires', 'Jeunes'] })],
+    });
+
+    const card = screen
+      .getByRole('img', { name: 'Les joueurs du tournoi' })
+      .closest('li') as HTMLElement;
+    expect(within(card).getByText('Partenaires, Jeunes')).toBeInTheDocument();
+    expect(card.querySelector('[data-slot="scope-badge-space"]')).toBeNull();
   });
 
   it('puts the edit and delete buttons in the top right corner, above the picture', () => {
@@ -131,7 +146,7 @@ describe('MediaScreen', () => {
   });
 
   it('shows the role badge above the picture and the scope badge under it', () => {
-    renderScreen({ images: [item({ scopeId: 's1', scopeLabel: 'Partenaires' })] });
+    renderScreen({ images: [item({ scopeIds: ['s1'], scopeLabels: ['Partenaires'] })] });
 
     const card = screen
       .getByRole('img', { name: 'Les joueurs du tournoi' })
@@ -161,7 +176,7 @@ describe('MediaScreen', () => {
   });
 
   it('shows the name of the scope of an image that has one', () => {
-    renderScreen({ images: [item({ scopeId: 's1', scopeLabel: 'Partenaires' })] });
+    renderScreen({ images: [item({ scopeIds: ['s1'], scopeLabels: ['Partenaires'] })] });
 
     const card = screen
       .getByRole('img', { name: 'Les joueurs du tournoi' })
@@ -543,7 +558,9 @@ describe('MediaScreen', () => {
     await person.click(screen.getByRole('button', { name: 'Modifier l’image tournoi.png' }));
     const dialog = screen.getByRole('dialog');
     await person.selectOptions(within(dialog).getByLabelText('Visible par'), 'public');
-    await person.selectOptions(within(dialog).getByLabelText('Périmètre'), 's1');
+    await person.click(within(dialog).getByLabelText('Périmètre'));
+    await person.click(await screen.findByRole('checkbox', { name: 'Partenaires' }));
+    await person.keyboard('{Escape}');
     await person.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
 
     await waitFor(() =>
@@ -552,11 +569,95 @@ describe('MediaScreen', () => {
           intent: 'update',
           id: 'img-1',
           altText: 'Les joueurs du tournoi',
+          visibility: '1',
           minRole: 'public',
-          scopeId: 's1',
+          scopeIds: 's1',
         },
       ]),
     );
+  });
+
+  it('posts one scopeIds field per ticked scope, and keeps a scope the person cannot manage', async () => {
+    const person = userEvent.setup();
+    const { forms } = renderScreen({
+      images: [
+        item({
+          canChangeVisibility: true,
+          scopeIds: ['s9'],
+          scopeLabels: ['Équipe fanion'],
+        }),
+      ],
+      visibilityOptions: {
+        global: false,
+        scopes: [
+          { id: 's1', label: 'Partenaires' },
+          { id: 's2', label: 'Jeunes' },
+        ],
+      },
+    });
+
+    await person.click(screen.getByRole('button', { name: 'Modifier l’image tournoi.png' }));
+    const dialog = screen.getByRole('dialog');
+    await person.click(within(dialog).getByLabelText('Périmètre'));
+    // The current scope is shown, ticked and locked.
+    expect(await screen.findByRole('checkbox', { name: 'Équipe fanion' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Équipe fanion' })).toBeDisabled();
+    await person.click(screen.getByRole('checkbox', { name: 'Partenaires' }));
+    await person.click(screen.getByRole('checkbox', { name: 'Jeunes' }));
+    await person.keyboard('{Escape}');
+    await person.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+
+    await waitFor(() => expect(forms).toHaveLength(1));
+    expect(forms[0]?.getAll('scopeIds')).toEqual(['s9', 's1', 's2']);
+  });
+
+  it('posts the update with no scopeIds field when every scope is unticked', async () => {
+    const person = userEvent.setup();
+    const { forms } = renderScreen({
+      images: [item({ canChangeVisibility: true, scopeIds: ['s1'], scopeLabels: ['Partenaires'] })],
+      visibilityOptions: everywhere,
+    });
+
+    await person.click(screen.getByRole('button', { name: 'Modifier l’image tournoi.png' }));
+    const dialog = screen.getByRole('dialog');
+    await person.click(within(dialog).getByLabelText('Périmètre'));
+    await person.click(await screen.findByRole('checkbox', { name: 'Partenaires' }));
+    await person.keyboard('{Escape}');
+    await person.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+
+    await waitFor(() => expect(forms).toHaveLength(1));
+    expect(forms[0]?.has('scopeIds')).toBe(false);
+    expect(forms[0]?.get('visibility')).toBe('1');
+  });
+
+  it('uploads with one scopeIds field per ticked scope', async () => {
+    const person = userEvent.setup();
+    const { uploads } = renderScreen({
+      uploadOptions: {
+        global: true,
+        scopes: [
+          { id: 's1', label: 'Partenaires' },
+          { id: 's2', label: 'Jeunes' },
+        ],
+      },
+    });
+
+    await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
+    const dialog = screen.getByRole('dialog');
+    await person.upload(
+      within(dialog).getByLabelText('Images'),
+      new File(['x'], 'un.png', { type: 'image/png' }),
+    );
+    await person.type(within(dialog).getByLabelText('Texte alternatif'), 'Le gymnase');
+    await person.click(within(dialog).getByLabelText('Périmètre'));
+    await person.click(await screen.findByRole('checkbox', { name: 'Partenaires' }));
+    await person.click(screen.getByRole('checkbox', { name: 'Jeunes' }));
+    await person.keyboard('{Escape}');
+    await person.click(within(dialog).getByRole('button', { name: 'Téléverser' }));
+
+    await waitFor(() => expect(uploads).toHaveLength(1), { timeout: 3000 });
+    expect(uploads[0]).toMatch(/name="scopeIds"\r?\n\r?\ns1/);
+    expect(uploads[0]).toMatch(/name="scopeIds"\r?\n\r?\ns2/);
   });
 
   it('asks for confirmation before deleting, then deletes', async () => {
@@ -580,12 +681,12 @@ describe('MediaScreen', () => {
     await person.click(screen.getByRole('button', { name: 'Téléverser des images' }));
     const scope = within(screen.getByRole('dialog')).getByLabelText('Périmètre');
 
-    expect(
-      within(scope)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['Partenaires']);
-    expect(within(screen.getByRole('dialog')).getByLabelText('Visible par')).toHaveValue('viewer');
+    // Without "no scope", the only scope is ticked at once.
+    expect(scope).toHaveTextContent('Partenaires');
+    await person.click(scope);
+    expect(await screen.findAllByRole('checkbox')).toHaveLength(1);
+    await person.keyboard('{Escape}');
+    expect(screen.getByLabelText('Visible par')).toHaveValue('viewer');
   });
 
   it('asks for a file before uploading', async () => {
@@ -625,7 +726,7 @@ describe('MediaScreen', () => {
       expect(body).toContain('upload');
       expect(body).toContain('Le gymnase');
       expect(body).toMatch(/name="minRole"\r?\n\r?\npublic/);
-      expect(body).toMatch(/name="scopeId"\r?\n\r?\nglobal/);
+      expect(body).not.toContain('name="scopeIds"');
     }
     await waitFor(() => expect(screen.getAllByText(/Fait\./)).toHaveLength(2));
   });

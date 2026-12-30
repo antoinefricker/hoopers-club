@@ -30,7 +30,7 @@ Limits are in `constants.ts`: 50 blocks per layout, 20 000 characters of markdow
 
 ## Rules
 
-The rules are pure functions in `rules.ts`. A person's role is the one they hold on the effective scope of the carrying content (`LayoutSubject = { scopeId: string | null }`; with no scope only global assignments count).
+The rules are pure functions in `rules.ts`. A person's role is the one they hold on the effective scope of the carrying content (`LayoutSubject = { scopeIds: string[] }`; with no scope only global assignments count).
 
 - `canEditLayout(actor, subject)`: `editor` or above on the scope. Denial reasons: `insufficient_role`, `out_of_scope`, `above_own_rank`.
 - `selectableMinRoles(actor, subject)` and `canSetBlockMinRole`: a block can be restricted up to the person's own role, never above, so nobody locks themselves out.
@@ -111,7 +111,7 @@ Then the blocks are written (positions follow the array), the image links are re
 - A saved layout links each block to the images it uses (`layout_block_images`). `imageUsage(db, imageIds)` in `packages/core/src/media/usage.server.ts` reads it for the media module (the number of blocks, the lowest block role, the number of public blocks), so media never imports layouts.
 - `deleteImage` refuses an image in use (`MediaError('in_use')`, with the number of blocks). `updateImage` refuses a `minRole` above the lowest block that uses the image (`used_by_lower_block`). Both answer `409`. See [media-routes.md](media-routes.md).
 - The media library shows "Utilisée dans N blocs", and a warning for a public image that only restricted blocks use: the image stays reachable at its direct address.
-- The scope of an image is not compared with the scope of the content: a viewer who cannot see a scoped image simply does not get it.
+- An image of a gallery must have no scope or share at least one scope with the content that carries the layout (`imageUsableIn`); otherwise the save is refused with `image_out_of_scope`.
 
 ## Markdown
 
@@ -131,8 +131,10 @@ The editor is a field of the host form, not a screen. The page form (`apps/pwa/a
 
 ```tsx
 // Loader: what the editor needs. The scope is the effective scope of the page when it was loaded.
-const layout = await getLayoutForEditing(db, actor, page.layoutId, { scopeId: effective.scopeId });
-// For a new page: getNewLayoutForEditing(db, actor, 'page', { scopeId }).
+const layout = await getLayoutForEditing(db, actor, page.layoutId, {
+  scopeIds: effective.scopeIds,
+});
+// For a new page: getNewLayoutForEditing(db, actor, 'page', { scopeIds }).
 
 // View: a hidden input named `layout` holds the JSON to save. There is no save button of its own:
 // the page form has one, and it posts the page fields and the layout together.
@@ -141,7 +143,7 @@ const layout = await getLayoutForEditing(db, actor, page.layoutId, { scopeId: ef
   <LayoutEditor
     layout={layout}
     actor={actor}
-    subject={{ scopeId: layoutScopeId }}
+    subject={{ scopeIds: layoutScopeIds }}
     errorCode={actionData?.layoutError?.code}
     errorReason={actionData?.layoutError?.reason}
     onDirtyChange={setLayoutDirty} // to guard against leaving with unsaved changes (useBlocker)

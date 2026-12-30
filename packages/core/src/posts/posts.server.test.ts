@@ -30,6 +30,7 @@ const {
   pages,
   postCategories,
   posts,
+  postScopes,
   postTags,
   scopes,
   tags,
@@ -127,7 +128,7 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
     status?: PublicationStatus;
     start?: Date | null;
     end?: Date | null;
-    scopeId?: string | null;
+    scopeIds?: string[];
     minRole?: Role;
     seoTitle?: string;
     seoDescription?: string;
@@ -167,7 +168,6 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
         publicationStatus: status,
         publicationStartDate: seed.start === undefined ? daysAgo(1) : seed.start,
         publicationEndDate: seed.end ?? null,
-        scopeId: seed.scopeId ?? null,
         minRole: seed.minRole ?? 'public',
         seoTitle: seed.seoTitle,
         seoDescription: seed.seoDescription,
@@ -175,6 +175,11 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
         createdBy: seed.createdBy ?? null,
       })
       .returning();
+    if (seed.scopeIds?.length) {
+      await db
+        .insert(postScopes)
+        .values(seed.scopeIds.map((scopeId) => ({ postId: post!.id, scopeId })));
+    }
     if (seed.categoryIds?.length) {
       await db
         .insert(postCategories)
@@ -225,14 +230,14 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
         slug: 'reach-member-a',
         start: daysAgo(4),
         minRole: 'member',
-        scopeId: scopeA,
+        scopeIds: [scopeA],
         categoryIds: c,
       });
       const memberB = await makePost({
         slug: 'reach-member-b',
         start: daysAgo(3),
         minRole: 'member',
-        scopeId: scopeB,
+        scopeIds: [scopeB],
         categoryIds: c,
       });
       const memberNone = await makePost({
@@ -245,7 +250,7 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
         slug: 'reach-manager',
         start: daysAgo(1),
         minRole: 'manager',
-        scopeId: scopeB,
+        scopeIds: [scopeB],
         categoryIds: c,
       });
 
@@ -273,6 +278,41 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
         open.slug,
       ]);
       expect(await list(admin)).toHaveLength(6);
+    });
+
+    it('shows a post with several scopes once, to a reader who reaches any of them', async () => {
+      const category = await makeCategory('multi-feed');
+      const scopeA = await makeScope('multi-feed-a');
+      const scopeB = await makeScope('multi-feed-b');
+      const scopeC = await makeScope('multi-feed-c');
+      const shared = await makePost({
+        slug: 'multi-feed',
+        minRole: 'member',
+        scopeIds: [scopeA, scopeB],
+        categoryIds: [category.id],
+      });
+      const list = async (actor: Actor | null) => {
+        const feed = await listPublicPosts(db, storage, actor, now, {
+          categorySlug: category.slug,
+        });
+        return { slugs: slugsOf(feed), total: feed.total };
+      };
+
+      expect(await list(person('multi-a', on('member', scopeA)))).toEqual({
+        slugs: [shared.slug],
+        total: 1,
+      });
+      expect(await list(person('multi-b', on('member', scopeB)))).toEqual({
+        slugs: [shared.slug],
+        total: 1,
+      });
+      // A reader of both scopes gets one row, not one per scope.
+      expect(await list(person('multi-ab', on('member', scopeA), on('member', scopeB)))).toEqual({
+        slugs: [shared.slug],
+        total: 1,
+      });
+      expect((await list(person('multi-c', on('member', scopeC)))).slugs).toEqual([]);
+      expect((await list(viewer)).slugs).toEqual([]);
     });
 
     it('filters by a category and a tag, both of which must match', async () => {
@@ -492,7 +532,7 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
         ['v-expired', { slug: 'v-expired', start: daysAgo(9), end: daysAgo(1) }],
       ];
       for (const [slug, seed] of cases) {
-        await makePost({ ...seed, scopeId });
+        await makePost({ ...seed, scopeIds: [scopeId] });
         const slugOf = label(slug);
         expect(await getPostForViewer(db, storage, null, slugOf, now)).toEqual({
           kind: 'not_found',
@@ -527,7 +567,7 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
     it('counts a scoped role on the scope of the post only', async () => {
       const scopeA = await makeScope('v-a');
       const scopeB = await makeScope('v-b');
-      await makePost({ slug: 'v-scoped', minRole: 'member', scopeId: scopeA });
+      await makePost({ slug: 'v-scoped', minRole: 'member', scopeIds: [scopeA] });
       const slug = label('v-scoped');
       expect(
         (await getPostForViewer(db, storage, person('m-a', on('member', scopeA)), slug, now)).kind,
@@ -535,6 +575,19 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
       expect(
         (await getPostForViewer(db, storage, person('m-b', on('member', scopeB)), slug, now)).kind,
       ).toBe('forbidden');
+    });
+
+    it('lets a reader of any scope of the post view it', async () => {
+      const scopeA = await makeScope('v-multi-a');
+      const scopeB = await makeScope('v-multi-b');
+      const scopeC = await makeScope('v-multi-c');
+      await makePost({ slug: 'v-multi', minRole: 'member', scopeIds: [scopeA, scopeB] });
+      const slug = label('v-multi');
+      const kindFor = async (actor: Actor) =>
+        (await getPostForViewer(db, storage, actor, slug, now)).kind;
+      expect(await kindFor(person('vm-a', on('member', scopeA)))).toBe('post');
+      expect(await kindFor(person('vm-b', on('member', scopeB)))).toBe('post');
+      expect(await kindFor(person('vm-c', on('member', scopeC)))).toBe('forbidden');
     });
 
     it('sends only the blocks the viewer may see', async () => {
@@ -597,17 +650,17 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
       const category = await makeCategory('adm');
       const mine = await makePost({
         slug: 'adm-mine',
-        scopeId: scopeA,
+        scopeIds: [scopeA],
         categoryIds: [category.id],
       });
-      const theirs = await makePost({ slug: 'adm-theirs', scopeId: scopeB });
+      const theirs = await makePost({ slug: 'adm-theirs', scopeIds: [scopeB] });
       const none = await makePost({ slug: 'adm-none' });
 
       const editorA = person('adm-editor-a', on('editor', scopeA));
       const seen = (await listPostsForAdmin(db, editorA, { query: suffix })).posts;
       expect(seen.map((post) => post.slug)).toEqual([mine.slug]);
       expect(seen[0]).toMatchObject({
-        scopeLabel: `Label ${label('adm-a')}`,
+        scopes: [{ id: scopeA, label: `Label ${label('adm-a')}` }],
         canPublish: false,
         canDelete: false,
       });
@@ -621,10 +674,33 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
         expect.arrayContaining([mine.slug, theirs.slug, none.slug]),
       );
       expect(all.find((post) => post.slug === none.slug)).toMatchObject({
-        scopeLabel: null,
+        scopes: [],
         canPublish: true,
         canDelete: true,
       });
+    });
+
+    it('lists a post with several scopes once, with its scope labels sorted', async () => {
+      const scopeA = await makeScope('adm-multi-a');
+      const scopeB = await makeScope('adm-multi-b');
+      const scopeC = await makeScope('adm-multi-c');
+      // Created in reverse order, so that the order of the labels is not the one of the rows.
+      const post = await makePost({ slug: 'adm-multi', scopeIds: [scopeC, scopeB, scopeA] });
+      const other = await makePost({ slug: 'adm-multi-other', scopeIds: [scopeC] });
+
+      const holder = person('adm-multi-editor', on('editor', scopeA), on('editor', scopeB));
+      const result = await listPostsForAdmin(db, holder, { query: suffix });
+      expect(result.posts.map((item) => item.slug)).toEqual([post.slug]);
+      expect(result.total).toBe(1);
+      expect(result.posts[0]!.scopes).toEqual([
+        { id: scopeA, label: `Label ${label('adm-multi-a')}` },
+        { id: scopeB, label: `Label ${label('adm-multi-b')}` },
+        { id: scopeC, label: `Label ${label('adm-multi-c')}` },
+      ]);
+
+      const onlyC = person('adm-multi-c', on('editor', scopeC));
+      const seenByC = await listPostsForAdmin(db, onlyC, { query: suffix });
+      expect(seenByC.posts.map((item) => item.slug).sort()).toEqual([post.slug, other.slug].sort());
     });
 
     it('shows nothing to someone who edits nothing', async () => {
@@ -651,11 +727,16 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
         slug: 'adm-own-draft',
         status: 'draft',
         start: null,
-        scopeId,
+        scopeIds: [scopeId],
         createdBy: author!.id,
       });
-      await makePost({ slug: 'adm-own-published', scopeId, createdBy: author!.id });
-      await makePost({ slug: 'adm-other-draft', status: 'draft', start: null, scopeId });
+      await makePost({ slug: 'adm-own-published', scopeIds: [scopeId], createdBy: author!.id });
+      await makePost({
+        slug: 'adm-other-draft',
+        status: 'draft',
+        start: null,
+        scopeIds: [scopeId],
+      });
 
       const list = (await listPostsForAdmin(db, editor, { query: suffix })).posts;
       const flag = (slug: string) => list.find((post) => post.slug === label(slug))?.canDelete;
@@ -709,7 +790,7 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
 
     it('refuses someone who cannot edit the post', async () => {
       const scopeId = await makeScope('edit-a');
-      const post = await makePost({ slug: 'edit-refused', scopeId });
+      const post = await makePost({ slug: 'edit-refused', scopeIds: [scopeId] });
       await expect(getPostForEditing(db, viewer, post.id)).rejects.toMatchObject({
         code: 'forbidden',
         reason: 'insufficient_role',
@@ -727,7 +808,7 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
       const tag = await makeTag('edit');
       const post = await makePost({
         slug: 'edit-full',
-        scopeId: scopeA,
+        scopeIds: [scopeA],
         categoryIds: [category.id],
         tagIds: [tag.id],
       });
@@ -757,6 +838,23 @@ describe.skipIf(!process.env.DATABASE_URL)('posts module (database)', () => {
         canPublish: true,
         canDelete: true,
         canChangeScope: true,
+      });
+    });
+
+    it('gives the post with all its scopes to the holder of one of them', async () => {
+      const scopeA = await makeScope('edit-multi-a');
+      const scopeB = await makeScope('edit-multi-b');
+      const post = await makePost({ slug: 'edit-multi', scopeIds: [scopeB, scopeA] });
+      const editor = person('edit-multi', on('editor', scopeA));
+      const editable = (await getPostForEditing(db, editor, post.id))!;
+      expect([...editable.post.scopeIds].sort()).toEqual([scopeA, scopeB].sort());
+      expect(editable.scopeOptions.map((scope) => scope.id)).toEqual([scopeA]);
+      expect(editable).toMatchObject({ canChangeScope: false, canPublish: false });
+
+      const manager = person('edit-multi-manager', on('manager', scopeA));
+      expect((await getPostForEditing(db, manager, post.id))!).toMatchObject({
+        canChangeScope: true,
+        canPublish: true,
       });
     });
 

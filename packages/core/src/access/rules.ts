@@ -42,20 +42,64 @@ function highest(roles: Iterable<Role>, floor: Role): Role {
 }
 
 /**
- * The role a user has on a piece of content in `scopeId` (null when the content has no scope):
- * the highest role among their global assignments and their assignments on that scope.
+ * The role a user has on a piece of content in `scopes`: one scope id, a list of them, or none
+ * (null or an empty list). It is the highest role among their global assignments and their
+ * assignments on any one of those scopes: holding the role on a single scope is enough.
  * A signed-in user is at least `viewer`; `null` assignments mean a visitor, who is `public`.
  */
 export function effectiveRole(
   assignments: readonly Assignment[] | null,
-  scopeId: string | null,
+  scopes: string | readonly string[] | null,
 ): Role {
   if (assignments === null) return 'public';
+  const scopeIds = typeof scopes === 'string' ? [scopes] : (scopes ?? []);
   return highest(
     assignments
-      .filter((assignment) => assignment.scopeId === null || assignment.scopeId === scopeId)
+      .filter((assignment) => assignment.scopeId === null || scopeIds.includes(assignment.scopeId))
       .map((assignment) => assignment.role),
     'viewer',
+  );
+}
+
+/** The scopes that are in one list and not in the other: what a change adds or removes. */
+export function changedScopes(current: readonly string[], next: readonly string[]): string[] {
+  return [
+    ...current.filter((id) => !next.includes(id)),
+    ...next.filter((id) => !current.includes(id)),
+  ];
+}
+
+/** Whether two lists hold the same scopes, whatever their order. */
+export function sameScopes(a: readonly string[], b: readonly string[]): boolean {
+  return changedScopes(a, b).length === 0;
+}
+
+/**
+ * Whether the actor may give a new content these scopes: they must hold `role` on every one of
+ * them, so a scoped person gives only their own, or hold it globally when the list is empty.
+ */
+export function mayGiveScopes(actor: Actor, role: Role, scopeIds: readonly string[]): boolean {
+  if (scopeIds.length === 0) return atLeast(effectiveRole(actor.assignments, null), role);
+  return scopeIds.every((id) => atLeast(effectiveRole(actor.assignments, id), role));
+}
+
+/**
+ * Whether the actor may change the scopes of a content from `current` to `next`: they must hold
+ * `manager` on the content as it stands, and on every scope the change adds or removes, so the
+ * scopes they do not hold stay as they are. Ending with no scope at all needs a global manager.
+ * It says only whether the change is allowed; each module words the refusal its own way.
+ */
+export function mayChangeScopes(
+  actor: Actor,
+  current: readonly string[],
+  next: readonly string[],
+): boolean {
+  if (!atLeast(effectiveRole(actor.assignments, current), 'manager')) return false;
+  if (next.length === 0 && !atLeast(effectiveRole(actor.assignments, null), 'manager')) {
+    return false;
+  }
+  return changedScopes(current, next).every((id) =>
+    atLeast(effectiveRole(actor.assignments, id), 'manager'),
   );
 }
 

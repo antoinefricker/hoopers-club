@@ -20,7 +20,7 @@ const item = (overrides: Partial<PageTreeItem> = {}): PageTreeItem => ({
   publicationEndDate: null,
   scopeMode: 'inherit',
   minRole: null,
-  effective: { scopeId: null, minRole: 'public' },
+  effective: { scopeIds: [], minRole: 'public' },
   hasChildren: false,
   canPublish: true,
   canDelete: true,
@@ -50,7 +50,7 @@ function renderScreen({
       Component: () => (
         <PagesScreen
           items={items}
-          scopeLabels={{ s1: 'Jeunes' }}
+          scopeLabels={{ s1: 'Jeunes', s2: 'Partenaires' }}
           canCreate={canCreate}
           now={NOW}
           deleted={deleted}
@@ -104,7 +104,7 @@ describe('PagesScreen', () => {
           title: 'Équipes',
           path: 'club/equipes',
           depth: 2,
-          effective: { scopeId: 's1', minRole: 'member' },
+          effective: { scopeIds: ['s1'], minRole: 'member' },
           scopeMode: 'inherit',
           minRole: null,
         }),
@@ -113,8 +113,8 @@ describe('PagesScreen', () => {
           title: 'U13',
           path: 'club/equipes/u13',
           depth: 3,
-          effective: { scopeId: 's1', minRole: 'manager' },
-          scopeMode: 'scope',
+          effective: { scopeIds: ['s1'], minRole: 'manager' },
+          scopeMode: 'own',
           minRole: 'manager',
         }),
       ],
@@ -130,6 +130,23 @@ describe('PagesScreen', () => {
     expect(within(equipes).getByText('Membre')).toHaveClass('italic', 'opacity-70');
     expect(within(row('U13')).getByText('Gestionnaire')).not.toHaveClass('italic');
     expect(within(row('U13')).queryByText('(hérité)')).not.toBeInTheDocument();
+  });
+
+  it('lists several scopes as names separated by commas, with the full list as a tooltip', () => {
+    renderScreen({
+      items: [
+        item({
+          title: 'Le club',
+          path: 'club',
+          scopeMode: 'own',
+          effective: { scopeIds: ['s1', 's2'], minRole: 'public' },
+        }),
+      ],
+    });
+
+    const scope = within(row('Le club')).getByText('Jeunes, Partenaires');
+    expect(scope.closest('[title]')).toHaveAttribute('title', 'Jeunes, Partenaires');
+    expect(scope.closest('[data-slot="badge"]')).toBeNull();
   });
 
   it('sizes the audience and scope columns, in the header and in the cells', () => {

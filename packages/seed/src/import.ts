@@ -66,6 +66,7 @@ export async function runImport(
     scopeId.set(scope.name, created.id);
   }
   const scopeOf = (name: string | null) => (name === null ? null : scopeId.get(name)!);
+  const scopesOf = (names: readonly string[]) => names.map((name) => scopeId.get(name)!);
 
   // Accounts and their roles.
   for (const account of data['accounts.json']) {
@@ -86,7 +87,7 @@ export async function runImport(
       file: { name: image.file, bytes: files.get(`images/${image.file}`) as Buffer },
       altText: image.altText,
       minRole: image.minRole,
-      scopeId: scopeOf(image.scope),
+      scopeIds: scopesOf(image.scopes),
     });
     imageId.set(image.file, created.id);
   }
@@ -108,7 +109,7 @@ export async function runImport(
     const created = await createPlay(db, actor, {
       title: play.title,
       publicationStatus: play.status,
-      scopeId: scopeOf(play.scope),
+      scopeIds: scopesOf(play.scopes),
       minRole: play.minRole,
       data: play.document,
     });
@@ -145,9 +146,9 @@ export async function runImport(
             : null,
           publicationEndDate: page.publicationEndDate ? new Date(page.publicationEndDate) : null,
           scope:
-            page.scope.mode === 'scope'
-              ? { mode: 'scope', scopeId: scopeOf(page.scope.name) }
-              : { mode: page.scope.mode, scopeId: null },
+            page.scope.mode === 'own'
+              ? { mode: 'own', scopeIds: scopesOf(page.scope.names) }
+              : { mode: 'inherit', scopeIds: [] },
           minRole: page.minRole,
           seoTitle: page.seo.title,
           seoDescription: page.seo.description,
@@ -186,7 +187,7 @@ export async function runImport(
           ? new Date(post.publicationStartDate)
           : null,
         publicationEndDate: post.publicationEndDate ? new Date(post.publicationEndDate) : null,
-        scopeId: scopeOf(post.scope),
+        scopeIds: scopesOf(post.scopes),
         minRole: post.minRole,
         categoryIds: post.categories.map((slug) => categoryId.get(slug)!),
         tagIds: post.tags.map((slug) => tagId.get(slug)!),

@@ -1,7 +1,7 @@
 // Zod schemas shared by the client and the server. Messages are shown to users, so they are French.
 import { z } from 'zod';
 
-import { ROLES } from '../access/types';
+import { MAX_SCOPES, ROLES } from '../access/types';
 
 export const ALT_TEXT_MAX_LENGTH = 300;
 
@@ -20,5 +20,8 @@ export const altTextSchema = z
 /** Who may see an image. */
 export const minRoleSchema = z.enum(ROLES, { error: 'Choisissez qui peut voir cette image.' });
 
-/** A scope, or none. */
-export const scopeIdSchema = z.uuid({ error: 'Périmètre invalide.' }).nullable();
+/** Any number of distinct scopes; none means no scope. */
+export const scopeIdsSchema = z
+  .array(z.uuid({ error: 'Périmètre invalide.' }), { error: 'Périmètre invalide.' })
+  .max(MAX_SCOPES, { error: 'Périmètre invalide.' })
+  .refine((ids) => new Set(ids).size === ids.length, { error: 'Périmètre invalide.' });

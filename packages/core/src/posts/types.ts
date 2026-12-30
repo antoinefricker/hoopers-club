@@ -7,8 +7,8 @@ import type { PublicationStatus } from '../pages/types';
 export type PostNode = {
   id: string;
   slug: string;
-  /** Null: the post has no scope, so only global assignments count. */
-  scopeId: string | null;
+  /** Empty: the post has no scope, so only global assignments count. */
+  scopeIds: string[];
   minRole: Role;
   publicationStatus: PublicationStatus;
   publicationStartDate: Date | null;
@@ -16,11 +16,11 @@ export type PostNode = {
   createdBy: string | null;
 };
 
-/** The scope a rule is about: the post's own, or none. It decides which roles of the actor apply. */
-export type PostSubject = { scopeId: string | null };
+/** The scopes a rule is about: the post's own, or none. They decide which roles of the actor apply. */
+export type PostSubject = { scopeIds: string[] };
 
 /** What decides who may view a post. */
-export type PostAudience = { scopeId: string | null; minRole: Role };
+export type PostAudience = { scopeIds: string[]; minRole: Role };
 
 /** A post as stored, with everything the screens and the public view need. */
 export type PostRecord = PostNode & {
@@ -36,7 +36,7 @@ export type PostRecord = PostNode & {
 };
 
 /**
- * What a viewer holds, ready to be turned into a query on `scope_id` and `min_role`: their role
+ * What a viewer holds, ready to be turned into a query on `post_scopes` and `min_role`: their role
  * everywhere (`public` for a visitor, at least `viewer` for an account) and, for each scope where
  * they hold more than that, their effective role on it.
  */
@@ -77,9 +77,8 @@ export type PostListItem = {
   publicationStatus: PublicationStatus;
   publicationStartDate: Date | null;
   publicationEndDate: Date | null;
-  scopeId: string | null;
-  /** The label of the scope, null when the post has none. */
-  scopeLabel: string | null;
+  /** The scopes of the post, by label; none when the post has no scope. */
+  scopes: ScopeOption[];
   minRole: Role;
   categories: TaxonomyItem[];
   tags: TaxonomyItem[];

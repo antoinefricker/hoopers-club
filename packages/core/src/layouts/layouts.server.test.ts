@@ -23,8 +23,18 @@ import { getLayoutForEditing, getLayoutForViewer, listBlockTypeRules } from './q
 import { type BlockDefinition, blockRegistry, createBlockRegistry } from './registry';
 import type { ContentType, LayoutSubject, SaveBlock } from './types';
 
-const { layouts, layoutBlocks, layoutBlockImages, layoutBlockTypes, images, plays, scopes, user } =
-  schema;
+const {
+  layouts,
+  layoutBlocks,
+  layoutBlockImages,
+  layoutBlockTypes,
+  images,
+  imageScopes,
+  plays,
+  playScopes,
+  scopes,
+  user,
+} = schema;
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
 describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
@@ -113,7 +123,7 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
     return { id: layout!.id, version: layout!.version, blocks };
   }
 
-  async function makeImage(minRole: Role, name: string, scopeId: string | null = null) {
+  async function makeImage(minRole: Role, name: string, ...imageScopeIds: string[]) {
     const [image] = await db
       .insert(images)
       .values({
@@ -124,16 +134,21 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
         width: 800,
         height: 600,
         minRole,
-        scopeId,
       })
       .returning();
+    if (imageScopeIds.length > 0) {
+      await db
+        .insert(imageScopes)
+        .values(imageScopeIds.map((scopeId) => ({ imageId: image!.id, scopeId })));
+    }
     return image!;
   }
 
   async function makePlay(
     name: string,
-    extra: Partial<typeof plays.$inferInsert> = {},
+    extra: Partial<typeof plays.$inferInsert> & { scopeIds?: string[] } = {},
   ): Promise<{ id: string; title: string }> {
+    const { scopeIds: playScopeIds = [], ...playFields } = extra;
     const title = label(name);
     const [created] = await db
       .insert(plays)
@@ -144,13 +159,18 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
         publicationStatus: 'published',
         minRole: 'public',
         data: { ...emptyPlayDocument('fiba'), name: title },
-        ...extra,
+        ...playFields,
       })
       .returning({ id: plays.id, title: plays.title });
+    if (playScopeIds.length > 0) {
+      await db
+        .insert(playScopes)
+        .values(playScopeIds.map((scopeId) => ({ playId: created!.id, scopeId })));
+    }
     return created!;
   }
 
-  const nobody: LayoutSubject = { scopeId: null };
+  const nobody: LayoutSubject = { scopeIds: [] };
 
   describe('getLayoutForViewer', () => {
     const seeds: BlockSeed[] = [
@@ -212,11 +232,29 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
       const editorA = person('editor-a', on('editor', scopeA));
       const layout = await makeLayout([{ minRole: 'editor' }]);
 
-      const inA = await getLayoutForViewer(db, storage, editorA, layout.id, { scopeId: scopeA });
-      const inB = await getLayoutForViewer(db, storage, editorA, layout.id, { scopeId: scopeB });
+      const inA = await getLayoutForViewer(db, storage, editorA, layout.id, { scopeIds: [scopeA] });
+      const inB = await getLayoutForViewer(db, storage, editorA, layout.id, { scopeIds: [scopeB] });
 
       expect(inA).toHaveLength(1);
       expect(inB).toHaveLength(0);
+    });
+
+    it('evaluates the role on any one of the scopes of the content', async () => {
+      const scopeA = await makeScope('any-a');
+      const scopeB = await makeScope('any-b');
+      const scopeC = await makeScope('any-c');
+      const editorB = person('editor-any-b', on('editor', scopeB));
+      const layout = await makeLayout([{ minRole: 'editor' }]);
+
+      const both = await getLayoutForViewer(db, storage, editorB, layout.id, {
+        scopeIds: [scopeA, scopeB],
+      });
+      const other = await getLayoutForViewer(db, storage, editorB, layout.id, {
+        scopeIds: [scopeA, scopeC],
+      });
+
+      expect(both).toHaveLength(1);
+      expect(other).toHaveLength(0);
     });
 
     it('never returns a block of a type that is not registered', async () => {
@@ -335,7 +373,7 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
         const layout = await makeLayout([{ type: 'gallery', data: { imageIds: [scoped.id] } }]);
 
         const [block] =
-          (await getLayoutForViewer(db, storage, editorB, layout.id, { scopeId: scopeB })) ?? [];
+          (await getLayoutForViewer(db, storage, editorB, layout.id, { scopeIds: [scopeB] })) ?? [];
 
         expect(block?.data).toEqual({ images: [] });
       });
@@ -385,14 +423,14 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
       it('evaluates a play against its own scope, not the scope of the layout', async () => {
         const scopeA = await makeScope('play-a');
         const scopeB = await makeScope('play-b');
-        const play = await makePlay('scoped', { scopeId: scopeA, minRole: 'editor' });
+        const play = await makePlay('scoped', { scopeIds: [scopeA], minRole: 'editor' });
         const editorB = person('play-editor-b', on('editor', scopeB));
         const editorA = person('play-editor-a', on('editor', scopeA));
 
-        expect((await playOf(play.id, editorB, { scopeId: scopeB }))?.data).toEqual({
+        expect((await playOf(play.id, editorB, { scopeIds: [scopeB] }))?.data).toEqual({
           play: null,
         });
-        expect(await playOf(play.id, editorA, { scopeId: scopeB })).toMatchObject({
+        expect(await playOf(play.id, editorA, { scopeIds: [scopeB] })).toMatchObject({
           data: { play: { id: play.id } },
         });
       });
@@ -459,8 +497,8 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
       const editorA = person('lock-editor-a', on('editor', scopeA));
       const layout = await makeLayout([{ minRole: 'editor' }]);
 
-      const inA = await getLayoutForEditing(db, editorA, layout.id, { scopeId: scopeA });
-      const inB = await getLayoutForEditing(db, editorA, layout.id, { scopeId: scopeB });
+      const inA = await getLayoutForEditing(db, editorA, layout.id, { scopeIds: [scopeA] });
+      const inB = await getLayoutForEditing(db, editorA, layout.id, { scopeIds: [scopeB] });
 
       expect(inA?.blocks[0]).not.toHaveProperty('locked');
       expect(inB?.blocks[0]).toHaveProperty('locked', true);
@@ -500,8 +538,15 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
           .values({ contentType: 'page', blockType: quoteType, scopeId: scopeA });
         const layout = await makeLayout();
         const typesIn = async (scopeId: string | null) =>
-          (await getLayoutForEditing(db, globalEditor, layout.id, { scopeId }, registryWithQuote))
-            ?.allowedTypes;
+          (
+            await getLayoutForEditing(
+              db,
+              globalEditor,
+              layout.id,
+              { scopeIds: scopeId === null ? [] : [scopeId] },
+              registryWithQuote,
+            )
+          )?.allowedTypes;
 
         expect(await typesIn(scopeA)).toContain(quoteType);
         expect(await typesIn(scopeB)).not.toContain(quoteType);
@@ -632,7 +677,7 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
       await refusedWith(createLayout(db, viewer, nobody, 'page'), 'forbidden', 'insufficient_role');
       await refusedWith(createLayout(db, scoped, nobody, 'page'), 'forbidden', 'out_of_scope');
       expect(
-        await createLayout(db, scoped, { scopeId: scopeA }, 'page').then(trackLayout),
+        await createLayout(db, scoped, { scopeIds: [scopeA] }, 'page').then(trackLayout),
       ).toBeTruthy();
     });
 
@@ -920,7 +965,7 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
           'insufficient_role',
         );
         await refusedWith(
-          saveLayout(db, editorA, layout.id, { scopeId: scopeB }, input),
+          saveLayout(db, editorA, layout.id, { scopeIds: [scopeB] }, input),
           'forbidden',
           'out_of_scope',
         );
@@ -970,7 +1015,7 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
             db,
             globalEditor,
             layout.id,
-            { scopeId },
+            { scopeIds: scopeId === null ? [] : [scopeId] },
             { expectedVersion: 1, blocks: [quoteBlock(randomUUID(), blockType)] },
             registry,
           );
@@ -1132,7 +1177,7 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
             db,
             editorB,
             layout.id,
-            { scopeId: scopeB },
+            { scopeIds: [scopeB] },
             { expectedVersion: 1, blocks: [block] },
           );
 
@@ -1173,6 +1218,74 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
             gallery(randomUUID(), [accounts.id], 'viewer'),
           ],
         });
+        expect(await storedVersion(layout.id)).toBe(2);
+      });
+
+      it('refuses an image that shares no scope with the content, and nothing is written', async () => {
+        const scopeA = await makeScope('fit-a');
+        const scopeB = await makeScope('fit-b');
+        const other = await makeImage('public', 'fit-other', scopeB);
+        const layout = await makeLayout();
+
+        await refusedWith(
+          saveLayout(
+            db,
+            admin,
+            layout.id,
+            { scopeIds: [scopeA] },
+            {
+              expectedVersion: 1,
+              blocks: [gallery(randomUUID(), [other.id])],
+            },
+          ),
+          'image_out_of_scope',
+        );
+
+        expect(await storedBlocks(layout.id)).toHaveLength(0);
+        expect(await storedVersion(layout.id)).toBe(1);
+      });
+
+      it('accepts an image that shares one of the scopes of the content, and an image with no scope', async () => {
+        const scopeA = await makeScope('share-a');
+        const scopeB = await makeScope('share-b');
+        const scopeC = await makeScope('share-c');
+        const shared = await makeImage('public', 'share-shared', scopeB, scopeC);
+        const unscoped = await makeImage('public', 'share-unscoped');
+        const layout = await makeLayout();
+
+        await saveLayout(
+          db,
+          admin,
+          layout.id,
+          { scopeIds: [scopeA, scopeB] },
+          {
+            expectedVersion: 1,
+            blocks: [gallery(randomUUID(), [shared.id, unscoped.id])],
+          },
+        );
+
+        expect(await storedBlocks(layout.id)).toHaveLength(1);
+        expect(await storedVersion(layout.id)).toBe(2);
+      });
+
+      it('refuses an image with a scope on a content with no scope, and accepts one with none', async () => {
+        const scopeA = await makeScope('none-a');
+        const scoped = await makeImage('public', 'none-scoped', scopeA);
+        const unscoped = await makeImage('public', 'none-unscoped');
+        const layout = await makeLayout();
+
+        await refusedWith(
+          saveLayout(db, admin, layout.id, nobody, {
+            expectedVersion: 1,
+            blocks: [gallery(randomUUID(), [scoped.id])],
+          }),
+          'image_out_of_scope',
+        );
+        await saveLayout(db, admin, layout.id, nobody, {
+          expectedVersion: 1,
+          blocks: [gallery(randomUUID(), [unscoped.id])],
+        });
+
         expect(await storedVersion(layout.id)).toBe(2);
       });
 
@@ -1446,10 +1559,31 @@ describe.skipIf(!process.env.DATABASE_URL)('layouts module (database)', () => {
       );
 
       const typesFor = async (actor: Actor, scopeId: string) =>
-        (await getLayoutForEditing(db, actor, layoutA.id, { scopeId }, registry))?.allowedTypes;
+        (await getLayoutForEditing(db, actor, layoutA.id, { scopeIds: [scopeId] }, registry))
+          ?.allowedTypes;
       expect(await typesFor(editorA, scopeA)).toContain(type);
       expect(await typesFor(editorB, scopeB)).not.toContain(type);
       expect(await typesFor(editorA, scopeB)).not.toContain(type);
+    });
+
+    it('matches a rule for a scope when it is one of several scopes of the content', async () => {
+      const { type, registry } = freshQuote();
+      const scopeA = await makeScope('brule-multi-a');
+      const scopeB = await makeScope('brule-multi-b');
+      const scopeC = await makeScope('brule-multi-c');
+      const layoutA = await makeLayout();
+      await createBlockTypeRule(
+        db,
+        admin,
+        { contentType: 'page', blockType: type, scopeId: scopeB, minRoleToAdd: null },
+        registry,
+      );
+      const typesFor = async (scopeIds: string[]) =>
+        (await getLayoutForEditing(db, globalEditor, layoutA.id, { scopeIds }, registry))
+          ?.allowedTypes;
+      expect(await typesFor([scopeA, scopeB])).toContain(type);
+      expect(await typesFor([scopeB, scopeA])).toContain(type);
+      expect(await typesFor([scopeA, scopeC])).not.toContain(type);
     });
 
     it('stops offering a type when its last rule goes, while blocks of that type still save', async () => {

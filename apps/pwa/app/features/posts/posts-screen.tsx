@@ -200,7 +200,12 @@ export function PostsScreen({
                     {post.minRole !== 'public' && ROLE_LABELS[post.minRole]}
                   </TableCell>
                   <TableCell className="w-[180px] min-w-[180px] max-w-[180px]">
-                    {post.scopeLabel}
+                    <span
+                      className="block truncate"
+                      title={post.scopes.map((scope) => scope.label).join(', ')}
+                    >
+                      {post.scopes.map((scope) => scope.label).join(', ')}
+                    </span>
                   </TableCell>
                   <TableCell className="w-px">
                     <div className="flex justify-end gap-2 whitespace-nowrap">

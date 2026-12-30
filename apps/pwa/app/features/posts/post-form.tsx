@@ -13,7 +13,7 @@ import {
 import type { PublicationStatus } from '@hoopers-club/core/pages/types';
 import { MAX_CATEGORIES_PER_POST, MAX_TAGS_PER_POST } from '@hoopers-club/core/posts/rules';
 import { MAX_EXCERPT_LENGTH } from '@hoopers-club/core/posts/schemas';
-import type { ScopeOption, TaxonomyItem } from '@hoopers-club/core/posts/types';
+import type { TaxonomyItem } from '@hoopers-club/core/posts/types';
 import { Eye } from 'lucide-react';
 import { type FormEvent, type ReactElement, useCallback, useState } from 'react';
 import { Form, Link, useBlocker, useNavigation } from 'react-router';
@@ -21,6 +21,7 @@ import { Form, Link, useBlocker, useNavigation } from 'react-router';
 import { BackButton } from '~/components/back-button';
 import { DeleteItemButton } from '~/components/delete-item-button';
 import { FloatingSaveButton } from '~/components/floating-save-button';
+import { ScopesField } from '~/components/scopes-field';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,6 +45,7 @@ import { ImagePicker, type PickedImage } from '../layouts/image-picker';
 import { LayoutEditor } from '../layouts/layout-editor';
 import { audienceLabel, type PublicationState, suggestSlug } from '../pages/publication';
 import { PublicationBadge } from '../pages/publication-badge';
+import type { PostScopeChoices } from './post-options';
 
 /** The fields of the form, as the strings the inputs hold. */
 export type PostFormValues = {
@@ -54,8 +56,8 @@ export type PostFormValues = {
   /** `YYYY-MM-DDTHH:mm` in Paris time, or empty. */
   publicationStartDate: string;
   publicationEndDate: string;
-  /** `none` or a scope id. */
-  scope: string;
+  /** The ids of the scopes of the post; none for no scope. */
+  scopeIds: string[];
   minRole: string;
   categoryIds: string[];
   tagIds: string[];
@@ -80,15 +82,12 @@ type PostFormProps = {
   values: PostFormValues;
   layout: EditableLayout;
   actor: Actor;
-  /** The scope the layout is checked against: the scope of the post when it was loaded. */
-  layoutScopeId: string | null;
+  /** The scopes the layout is checked against: the scopes of the post when it was loaded. */
+  layoutScopeIds: string[];
   categoryOptions: TaxonomyItem[];
   tagOptions: TaxonomyItem[];
-  /** The scopes the person may choose, and whether "no scope" is one of the choices. */
-  scopeOptions: ScopeOption[];
-  canBeUnscoped: boolean;
-  /** Whether the person may change the scope of a post that exists (a manager). */
-  canChangeScope: boolean;
+  /** The scopes the person may choose, and whether they may change them (a manager, for a post that exists). */
+  scopeChoices: PostScopeChoices;
   /** The roles the person may restrict the post to. */
   roles: Role[];
   /** Whether the person may change the status and the dates (a manager). */
@@ -189,12 +188,10 @@ export function PostForm({
   values,
   layout,
   actor,
-  layoutScopeId,
+  layoutScopeIds,
   categoryOptions,
   tagOptions,
-  scopeOptions,
-  canBeUnscoped,
-  canChangeScope,
+  scopeChoices,
   roles,
   canPublish,
   publicationState = 'draft',
@@ -216,7 +213,7 @@ export function PostForm({
   // A post that exists keeps its address when the title changes: only a new post follows it.
   const [slugTouched, setSlugTouched] = useState(mode === 'edit');
   const [excerpt, setExcerpt] = useState(values.excerpt);
-  const [scope, setScope] = useState(values.scope);
+  const [scopeIds, setScopeIds] = useState(values.scopeIds);
   const [categoryIds, setCategoryIds] = useState(values.categoryIds);
   const [tagIds, setTagIds] = useState(values.tagIds);
   const [seoTitle, setSeoTitle] = useState(values.seoTitle);
@@ -235,7 +232,6 @@ export function PostForm({
 
   const addressWillChange =
     mode === 'edit' && values.publicationStatus === 'published' && slug !== values.slug;
-  const scopeLocked = mode === 'edit' && !canChangeScope;
 
   // A field the browser refuses may sit in a hidden panel: open that panel so it can be reached.
   function revealInvalid(event: FormEvent<HTMLFormElement>) {
@@ -253,10 +249,6 @@ export function PostForm({
   const roleOptions: Role[] = roles.includes(values.minRole as Role)
     ? roles
     : [...roles, values.minRole as Role];
-  const scopeLabel =
-    scope === 'none'
-      ? 'Aucun périmètre'
-      : (scopeOptions.find((item) => item.id === scope)?.label ?? '');
 
   return (
     <div className="grid gap-6">
@@ -420,33 +412,17 @@ export function PostForm({
                   </div>
                   <div className="grid content-start gap-2 sm:col-span-3 sm:col-start-7">
                     <Label htmlFor="post-scope">Périmètre</Label>
-                    {scopeLocked ? (
-                      <>
-                        <NativeSelect id="post-scope" disabled className="w-full">
-                          <option>{scopeLabel}</option>
-                        </NativeSelect>
-                        <input type="hidden" name="scope" value={scope} />
-                        <p className="text-xs text-muted-foreground">
-                          Seul un gestionnaire peut changer le périmètre d’un article.
-                        </p>
-                      </>
-                    ) : (
-                      <NativeSelect
-                        id="post-scope"
-                        name="scope"
-                        value={scope}
-                        onChange={(event) => setScope(event.target.value)}
-                        className="w-full"
-                      >
-                        {(canBeUnscoped || scope === 'none') && (
-                          <option value="none">Aucun périmètre</option>
-                        )}
-                        {scopeOptions.map((option) => (
-                          <option key={option.id} value={option.id}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                    <ScopesField
+                      id="post-scope"
+                      options={scopeChoices.options}
+                      value={scopeIds}
+                      onValueChange={setScopeIds}
+                      disabled={scopeChoices.disabled}
+                    />
+                    {scopeChoices.disabled && (
+                      <p className="text-xs text-muted-foreground">
+                        Seul un gestionnaire peut changer le périmètre d’un article.
+                      </p>
                     )}
                   </div>
                   <div className="grid content-start gap-2 sm:col-span-3">
@@ -599,7 +575,7 @@ export function PostForm({
           <LayoutEditor
             layout={layout}
             actor={actor}
-            subject={{ scopeId: layoutScopeId }}
+            subject={{ scopeIds: layoutScopeIds }}
             onDirtyChange={onLayoutDirty}
           />
         </section>

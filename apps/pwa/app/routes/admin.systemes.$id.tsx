@@ -1,6 +1,8 @@
+import { listScopes } from '@hoopers-club/core/access/queries.server';
 import { PlayError } from '@hoopers-club/core/plays/errors';
 import { deletePlay, updatePlay } from '@hoopers-club/core/plays/mutations.server';
 import { getPlayForEditing } from '@hoopers-club/core/plays/queries.server';
+import { canChangePlayScope } from '@hoopers-club/core/plays/rules';
 import { parsePlayForm } from '@hoopers-club/core/plays/schemas';
 import { useState } from 'react';
 import { data, redirect } from 'react-router';
@@ -32,12 +34,29 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
   if (!editable) throw new Response('Not Found', { status: 404, statusText: 'Not Found' });
 
+  // The person may keep a scope they manage, or add one. A scope of the play that they cannot
+  // manage stays on it: it is shown ticked and locked.
+  const manageable = (scopeId: string) =>
+    canChangePlayScope(actor, { scopeIds: [scopeId] }, { scopeIds: [scopeId] }).allowed;
+  const labels = new Map((await listScopes(database.db)).map(({ id, label }) => [id, label]));
+  const scopeOptions = [
+    ...editable.scopeOptions
+      .filter((option) => manageable(option.id) || editable.scopeIds.includes(option.id))
+      .map((option) => ({
+        ...option,
+        locked: editable.scopeIds.includes(option.id) && !manageable(option.id),
+      })),
+    ...editable.scopeIds
+      .filter((id) => !editable.scopeOptions.some((option) => option.id === id))
+      .map((id) => ({ id, label: labels.get(id) ?? 'Périmètre supprimé', locked: true })),
+  ];
+
   return {
     values: playFormValues(editable),
-    scopeOptions: editable.scopeOptions,
+    scopeOptions,
     canBeUnscoped: editable.canBeUnscoped,
     canChangeScope: editable.canChangeScope,
-    roles: selectablePlayRoles(actor, editable.scopeId),
+    roles: selectablePlayRoles(actor, editable.scopeIds),
     canPublish: editable.canPublish,
     publicationState: editable.publicationStatus,
     canDelete: editable.canDelete,

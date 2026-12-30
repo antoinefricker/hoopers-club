@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { listScopes } from '@hoopers-club/core/access/queries.server';
 import type { Actor } from '@hoopers-club/core/access/types';
 import { LayoutError } from '@hoopers-club/core/layouts/errors';
 import {
@@ -28,6 +29,7 @@ vi.mock('~/lib/storage.server', async () => {
   const { createMemoryStorage } = await import('@hoopers-club/core/media/memory-storage.server');
   return { storage: createMemoryStorage() };
 });
+vi.mock('@hoopers-club/core/access/queries.server', () => ({ listScopes: vi.fn() }));
 vi.mock('@hoopers-club/core/media/queries.server', () => ({ getImage: vi.fn() }));
 vi.mock('@hoopers-club/core/layouts/queries.server', () => ({
   getLayoutForEditing: vi.fn(),
@@ -102,7 +104,7 @@ const record = {
   publicationStatus: 'draft',
   publicationStartDate: null,
   publicationEndDate: null,
-  scopeId: null,
+  scopeIds: [],
   minRole: 'public',
   seoTitle: null,
   seoDescription: null,
@@ -112,6 +114,7 @@ const record = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(listScopes).mockResolvedValue([]);
   vi.mocked(requireRole).mockResolvedValue({ actor: admin } as never);
 });
 
@@ -218,12 +221,12 @@ describe('new post route', () => {
     const result = await newLoader({ request } as never);
 
     expect(requireRole).toHaveBeenCalledWith(request, 'editor');
-    expect(getNewLayoutForEditing).toHaveBeenCalledWith(db, admin, 'post', { scopeId: null });
+    expect(getNewLayoutForEditing).toHaveBeenCalledWith(db, admin, 'post', { scopeIds: [] });
     expect(result).toMatchObject({
       layout,
-      layoutScopeId: null,
-      values: { title: '', publicationStatus: 'draft', scope: 'none', version: 1 },
-      scopeOptions: choices.scopeOptions,
+      layoutScopeIds: [],
+      values: { title: '', publicationStatus: 'draft', scopeIds: [], version: 1 },
+      scopeChoices: { options: choices.scopeOptions, disabled: false },
     });
     expect(result.values.publicationStartDate).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     expect(result.roles).toContain('admin');
@@ -242,8 +245,14 @@ describe('new post route', () => {
       request: new Request('http://localhost:5173/admin/articles/nouveau'),
     } as never);
 
-    expect(getNewLayoutForEditing).toHaveBeenCalledWith(db, scopedEditor, 'post', { scopeId: S1 });
-    expect(result).toMatchObject({ layoutScopeId: S1, values: { scope: S1 }, canPublish: false });
+    expect(getNewLayoutForEditing).toHaveBeenCalledWith(db, scopedEditor, 'post', {
+      scopeIds: [S1],
+    });
+    expect(result).toMatchObject({
+      layoutScopeIds: [S1],
+      values: { scopeIds: [S1] },
+      canPublish: false,
+    });
   });
 
   it('creates the post with its layout and redirects to its form', async () => {
@@ -347,20 +356,22 @@ describe('edit post route', () => {
       params: { id: POST_ID },
     } as never);
 
-    expect(getLayoutForEditing).toHaveBeenCalledWith(db, admin, 'layout-1', { scopeId: null });
+    expect(getLayoutForEditing).toHaveBeenCalledWith(db, admin, 'layout-1', {
+      scopeIds: [],
+    });
     expect(result).toMatchObject({
       values: {
         title: 'Victoire',
         slug: 'victoire',
         categoryIds: ['c1'],
         version: 3,
-        scope: 'none',
+        scopeIds: [],
       },
       derivedExcerpt: 'Texte public',
       publicPath: '/blog/victoire',
       canDelete: true,
       canPublish: true,
-      canChangeScope: true,
+      scopeChoices: { options: [], disabled: false },
       notice: 'L’article a été créé.',
     });
   });

@@ -14,7 +14,8 @@ export type PageRow = {
   path: string;
   status?: 'draft' | 'published' | 'withdrawn';
   minRole?: 'public' | 'viewer' | 'member' | 'editor' | 'manager' | 'admin' | null;
-  scopeId?: string | null;
+  /** The own scopes of the page; none means it inherits. */
+  scopeIds?: string[];
   parentId?: string | null;
   start?: Date | null;
   end?: Date | null;
@@ -38,11 +39,11 @@ export async function insertPage(
   const page = await pool.query(
     `insert into pages
        (layout_id, parent_id, slug, path, position, title, publication_status,
-        publication_start_date, publication_end_date, scope_mode, scope_id, min_role)
+        publication_start_date, publication_end_date, scope_mode, min_role)
      values
        ($1, $2, $3, $4,
         coalesce((select max(position) + 1 from pages where parent_id is not distinct from $2), 0),
-        $5, $6, $7, $8, $9, $10, $11)
+        $5, $6, $7, $8, $9, $10)
      returning id`,
     [
       layout.rows[0]!.id,
@@ -53,12 +54,15 @@ export async function insertPage(
       row.status ?? 'published',
       row.start ?? null,
       row.end ?? null,
-      row.scopeId ? 'scope' : 'inherit',
-      row.scopeId ?? null,
+      row.scopeIds && row.scopeIds.length > 0 ? 'own' : 'inherit',
       row.minRole ?? null,
     ],
   );
-  return { id: page.rows[0]!.id as string, path: row.path };
+  const id = page.rows[0]!.id as string;
+  for (const scopeId of row.scopeIds ?? []) {
+    await pool.query('insert into page_scopes (page_id, scope_id) values ($1, $2)', [id, scopeId]);
+  }
+  return { id, path: row.path };
 }
 
 /**

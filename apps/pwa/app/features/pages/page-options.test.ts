@@ -1,7 +1,7 @@
 import type { Actor, Assignment } from '@hoopers-club/core/access/types';
 import { describe, expect, it } from 'vitest';
 
-import { selectablePageRoles, selectableScopeChoices } from './page-options';
+import { selectablePageRoles, selectablePageScopes } from './page-options';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
@@ -15,10 +15,10 @@ describe('selectablePageRoles', () => {
   it('stops at the role the person holds on the page', () => {
     const editorOfA = person({ role: 'editor', scopeId: A });
 
-    expect(selectablePageRoles(editorOfA, A)).toEqual(['editor', 'member', 'viewer', 'public']);
+    expect(selectablePageRoles(editorOfA, [A])).toEqual(['editor', 'member', 'viewer', 'public']);
     // On another scope they hold nothing more than a signed-in viewer.
-    expect(selectablePageRoles(editorOfA, B)).toEqual(['viewer', 'public']);
-    expect(selectablePageRoles(person({ role: 'admin', scopeId: null }), null)).toHaveLength(6);
+    expect(selectablePageRoles(editorOfA, [B])).toEqual(['viewer', 'public']);
+    expect(selectablePageRoles(person({ role: 'admin', scopeId: null }), [])).toHaveLength(6);
   });
 
   it('uses the highest role held anywhere for a page whose parent is not chosen yet', () => {
@@ -32,54 +32,66 @@ describe('selectablePageRoles', () => {
   });
 });
 
-describe('selectableScopeChoices', () => {
-  it('offers everything a global manager may choose, and "inherit" first', () => {
-    const choices = selectableScopeChoices(
+describe('selectablePageScopes', () => {
+  it('offers every scope to a global manager, who may also inherit', () => {
+    const choices = selectablePageScopes(
       person({ role: 'manager', scopeId: null }),
-      { scopeId: null },
+      { scopeIds: [], ownScopeIds: [] },
       scopes,
-      'Hériter du parent',
     );
 
-    expect(choices).toEqual([
-      { value: 'inherit', label: 'Hériter du parent' },
-      { value: 'none', label: 'Aucun périmètre' },
-      { value: A, label: 'Jeunes' },
-      { value: B, label: 'Partenaires' },
+    expect(choices).toEqual({
+      options: [
+        { id: A, label: 'Jeunes', locked: false },
+        { id: B, label: 'Partenaires', locked: false },
+      ],
+      canInherit: true,
+      disabled: false,
+    });
+  });
+
+  it('keeps a scoped manager to their scope, locks the others of the page, and bars inheriting', () => {
+    const choices = selectablePageScopes(
+      person({ role: 'manager', scopeId: A }),
+      { scopeIds: [A, B], ownScopeIds: [A, B] },
+      scopes,
+    );
+
+    expect(choices.canInherit).toBe(false);
+    expect(choices.disabled).toBe(false);
+    expect(choices.options).toEqual([
+      { id: A, label: 'Jeunes', locked: false },
+      { id: B, label: 'Partenaires', locked: true },
     ]);
   });
 
-  it('keeps a scoped manager to the scopes they manage, with no widening choice', () => {
-    const choices = selectableScopeChoices(
-      person({ role: 'manager', scopeId: A }),
-      { scopeId: A },
+  it('gives an editor nothing to change', () => {
+    const choices = selectablePageScopes(
+      person({ role: 'editor', scopeId: A }),
+      { scopeIds: [A], ownScopeIds: [A] },
       scopes,
-      'Hériter',
     );
 
-    // `inherit` and `none` can widen the audience: they need a global role. One scope is no choice.
-    expect(choices).toBeNull();
+    expect(choices.disabled).toBe(true);
+    expect(choices.canInherit).toBe(false);
+    expect(choices.options).toEqual([{ id: A, label: 'Jeunes', locked: true }]);
   });
 
-  it('gives an editor nothing to choose', () => {
-    expect(
-      selectableScopeChoices(
-        person({ role: 'editor', scopeId: null }),
-        { scopeId: null },
-        scopes,
-        'H',
-      ),
-    ).toBeNull();
-  });
-
-  it('lets a new page inherit or take a scope the person manages', () => {
-    const choices = selectableScopeChoices(
-      person({ role: 'manager', scopeId: A }, { role: 'manager', scopeId: B }),
+  it('lets a new page inherit or take scopes the person manages', () => {
+    const choices = selectablePageScopes(
+      person({ role: 'manager', scopeId: A }, { role: 'editor', scopeId: B }),
       null,
       scopes,
-      'Hériter du parent',
     );
 
-    expect(choices?.map((choice) => choice.value)).toEqual(['inherit', A, B]);
+    expect(choices.canInherit).toBe(true);
+    expect(choices.options.map((option) => option.id)).toEqual([A]);
+    expect(choices.disabled).toBe(false);
+  });
+
+  it('closes the field of a new page when no scope may be given', () => {
+    const choices = selectablePageScopes(person({ role: 'editor', scopeId: A }), null, scopes);
+
+    expect(choices.disabled).toBe(true);
   });
 });

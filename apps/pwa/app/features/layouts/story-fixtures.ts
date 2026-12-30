@@ -71,7 +71,7 @@ export const editorActor: Actor = {
   assignments: [{ role: 'editor', scopeId: null }],
 };
 
-export const storySubject = { scopeId: null };
+export const storySubject = { scopeIds: [] };
 
 export const sampleLayout: EditableLayout = {
   id: 'story-layout',

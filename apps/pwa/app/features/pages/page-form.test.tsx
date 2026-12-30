@@ -35,7 +35,7 @@ const parents = [
     title: 'Le club',
     path: 'club',
     depth: 1,
-    scopeId: null,
+    scopeIds: [] as string[],
     minRole: 'public' as const,
   },
   {
@@ -43,7 +43,7 @@ const parents = [
     title: 'Jeunes',
     path: 'club/jeunes',
     depth: 2,
-    scopeId: S1,
+    scopeIds: [S1],
     minRole: 'member' as const,
   },
 ];
@@ -55,7 +55,8 @@ const existing: PageFormValues = {
   parentId: 'root',
   publicationStatus: 'published',
   publicationStartDate: '2026-12-10T09:00',
-  scope: 'inherit',
+  scopeMode: 'inherit',
+  scopeIds: [],
   minRole: '',
   version: 7,
 };
@@ -63,7 +64,7 @@ const existing: PageFormValues = {
 type Overrides = Partial<Parameters<typeof PageForm>[0]> & { result?: PageFormResult };
 
 function renderForm(overrides: Overrides = {}) {
-  const posted: Record<string, FormDataEntryValue>[] = [];
+  const posted: Record<string, FormDataEntryValue | FormDataEntryValue[]>[] = [];
   const Stub = createRoutesStub([
     {
       path: '/admin/pages/p1',
@@ -73,27 +74,35 @@ function renderForm(overrides: Overrides = {}) {
           values={existing}
           layout={layout}
           actor={manager}
-          layoutScopeId={null}
+          layoutScopeIds={[]}
           isHome={false}
           canCreateHome={false}
           parentOptions={parents}
           canBeRoot
-          inherited={{ scopeId: null, minRole: 'public' }}
+          inherited={{ scopeIds: [], minRole: 'public' }}
           scopes={scopes}
           roles={['manager', 'editor', 'member', 'viewer', 'public']}
-          scopeChoices={[
-            { value: 'inherit', label: 'Hériter du parent' },
-            { value: 'none', label: 'Aucun périmètre' },
-            { value: S1, label: 'Jeunes' },
-            { value: S2, label: 'Partenaires' },
-          ]}
+          scopeChoices={{
+            options: [
+              { id: S1, label: 'Jeunes' },
+              { id: S2, label: 'Partenaires' },
+            ],
+            canInherit: true,
+            disabled: false,
+          }}
           canPublish
           result={undefined}
           {...overrides}
         />
       ),
       action: async ({ request }) => {
-        posted.push(Object.fromEntries(await request.formData()));
+        const body = await request.formData();
+        const entry: Record<string, FormDataEntryValue | FormDataEntryValue[]> = {};
+        for (const key of new Set(body.keys())) {
+          const all = body.getAll(key);
+          entry[key] = all.length > 1 ? all : all[0]!;
+        }
+        posted.push(entry);
         return null;
       },
     },
@@ -159,23 +168,88 @@ describe('PageForm', () => {
     });
   });
 
-  it('offers the scope choices it was given, with what "inherit" gives', () => {
-    renderForm({ parentOptions: parents });
+  it('inherits by default, and says what the parent gives', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm({ parentOptions: parents });
 
-    expect(options(screen.getByLabelText('Périmètre'))).toEqual([
+    expect(screen.getByLabelText('Périmètre')).toHaveTextContent(
       'Hériter du parent (Aucun périmètre)',
-      'Aucun périmètre',
-      'Jeunes',
-      'Partenaires',
-    ]);
+    );
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted[0]?.scopeMode).toBe('inherit');
+    expect(posted[0]).not.toHaveProperty('scopeIds');
+  });
+
+  it('names every scope the parent gives', async () => {
+    const user = userEvent.setup();
+    renderForm({
+      values: { ...existing, parentId: '' },
+      inherited: { scopeIds: [S1, S2], minRole: 'public' },
+    });
+
+    expect(screen.getByLabelText('Périmètre')).toHaveTextContent(
+      'Hériter du parent (Jeunes, Partenaires)',
+    );
+    await user.click(screen.getByLabelText('Périmètre'));
+    expect(screen.getByRole('checkbox', { name: /Hériter du parent/ })).toBeChecked();
+  });
+
+  it('posts own scopes as repeated fields once inheriting is unticked', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm();
+
+    await user.click(screen.getByLabelText('Périmètre'));
+    await user.click(screen.getByRole('checkbox', { name: /Hériter du parent/ }));
+    await user.click(screen.getByRole('checkbox', { name: 'Jeunes' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Partenaires' }));
+    await user.keyboard('{Escape}');
+    expect(screen.getByLabelText('Périmètre')).toHaveTextContent('Jeunes, Partenaires');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted[0]?.scopeMode).toBe('own');
+    expect(posted[0]?.scopeIds).toEqual([S1, S2]);
+  });
+
+  it('posts own scope mode with no scope when nothing is ticked', async () => {
+    const user = userEvent.setup();
+    const { posted } = renderForm();
+
+    await user.click(screen.getByLabelText('Périmètre'));
+    await user.click(screen.getByRole('checkbox', { name: /Hériter du parent/ }));
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    await expect.poll(() => posted[0]?.scopeMode).toBe('own');
+    expect(posted[0]).not.toHaveProperty('scopeIds');
+  });
+
+  it('hides « Hériter du parent » from someone who may not inherit', async () => {
+    const user = userEvent.setup();
+    renderForm({
+      values: { ...existing, scopeMode: 'own', scopeIds: [S1] },
+      scopeChoices: {
+        options: [{ id: S1, label: 'Jeunes' }],
+        canInherit: false,
+        disabled: false,
+      },
+    });
+
+    await user.click(screen.getByLabelText('Périmètre'));
+    expect(screen.queryByRole('checkbox', { name: /Hériter du parent/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Jeunes' })).toBeChecked();
   });
 
   it('shows the scope disabled, and posts it, when the person cannot change it', async () => {
     const user = userEvent.setup();
     const { posted } = renderForm({
       actor: editor,
-      scopeChoices: null,
-      values: { ...existing, scope: S1 },
+      scopeChoices: {
+        options: [{ id: S1, label: 'Jeunes', locked: true }],
+        canInherit: false,
+        disabled: true,
+      },
+      values: { ...existing, scopeMode: 'own', scopeIds: [S1] },
     });
 
     expect(screen.getByLabelText('Périmètre')).toBeDisabled();
@@ -184,14 +258,15 @@ describe('PageForm', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
-    await expect.poll(() => posted[0]?.scope).toBe(S1);
+    await expect.poll(() => posted[0]?.scopeIds).toBe(S1);
+    expect(posted[0]?.scopeMode).toBe('own');
   });
 
   it('limits the roles to the ones given and shows the inherited audience', () => {
     renderForm({
       roles: ['editor', 'member', 'viewer', 'public'],
       values: { ...existing, parentId: '' },
-      inherited: { scopeId: null, minRole: 'member' },
+      inherited: { scopeIds: [], minRole: 'member' },
     });
 
     expect(options(screen.getByLabelText('Visible par'))).toEqual([
@@ -259,7 +334,7 @@ describe('PageForm', () => {
 
   it('does not warn about the scope when the page has its own', async () => {
     const user = userEvent.setup();
-    renderForm({ values: { ...existing, scope: S2 } });
+    renderForm({ values: { ...existing, scopeMode: 'own', scopeIds: [S2] } });
 
     await user.selectOptions(screen.getByLabelText('Page parente'), 'jeunes');
 
@@ -356,7 +431,7 @@ describe('PageForm', () => {
       slug: 'equipes',
       parentId: 'root',
       expectedVersion: '7',
-      scope: 'inherit',
+      scopeMode: 'inherit',
       minRole: '',
     });
     expect(parseSaveLayoutInput(String(posted[0]!.layout))).toEqual({

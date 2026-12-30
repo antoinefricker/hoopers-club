@@ -35,6 +35,7 @@ const editorA = person('ea', on('editor', A));
 const memberA = person('mem', on('member', A));
 const viewer = person('viewer');
 
+const ids = (scopeId: string | null) => (scopeId === null ? [] : [scopeId]);
 const refused = (reason: PostDenialReason) => ({ allowed: false, reason });
 const allowed = { allowed: true };
 
@@ -49,8 +50,8 @@ describe('canEditPost and canCreatePost', () => {
     ['a viewer', viewer, null, refused('insufficient_role')],
     ['an admin', admin, B, allowed],
   ])('%s', (_name, actor, scopeId, decision) => {
-    expect(canEditPost(actor, { scopeId })).toEqual(decision);
-    expect(canCreatePost(actor, { scopeId })).toEqual(decision);
+    expect(canEditPost(actor, { scopeIds: ids(scopeId) })).toEqual(decision);
+    expect(canCreatePost(actor, { scopeIds: ids(scopeId) })).toEqual(decision);
   });
 });
 
@@ -63,8 +64,8 @@ describe('canPublishPost and canDeletePost', () => {
     ['a scoped manager on another scope', managerA, B, refused('out_of_scope')],
     ['an admin', admin, null, allowed],
   ])('%s', (_name, actor, scopeId, decision) => {
-    expect(canPublishPost(actor, { scopeId })).toEqual(decision);
-    expect(canDeletePost(actor, { scopeId })).toEqual(decision);
+    expect(canPublishPost(actor, { scopeIds: ids(scopeId) })).toEqual(decision);
+    expect(canDeletePost(actor, { scopeIds: ids(scopeId) })).toEqual(decision);
   });
 });
 
@@ -72,20 +73,20 @@ describe('canDeleteOwnDraft', () => {
   const draft = { createdBy: 'ea', publicationStatus: 'draft' } as const;
 
   it('lets an editor delete their own draft', () => {
-    expect(canDeleteOwnDraft(editorA, { scopeId: A }, draft)).toEqual(allowed);
+    expect(canDeleteOwnDraft(editorA, { scopeIds: [A] }, draft)).toEqual(allowed);
   });
 
   it("refuses another person's draft and a published post", () => {
-    expect(canDeleteOwnDraft(editorA, { scopeId: A }, { ...draft, createdBy: 'x' })).toEqual(
+    expect(canDeleteOwnDraft(editorA, { scopeIds: [A] }, { ...draft, createdBy: 'x' })).toEqual(
       refused('not_own_draft'),
     );
     expect(
-      canDeleteOwnDraft(editorA, { scopeId: A }, { ...draft, publicationStatus: 'published' }),
+      canDeleteOwnDraft(editorA, { scopeIds: [A] }, { ...draft, publicationStatus: 'published' }),
     ).toEqual(refused('not_own_draft'));
   });
 
   it('refuses an editor outside the scope of the draft', () => {
-    expect(canDeleteOwnDraft(editorA, { scopeId: B }, draft)).toEqual(refused('out_of_scope'));
+    expect(canDeleteOwnDraft(editorA, { scopeIds: [B] }, draft)).toEqual(refused('out_of_scope'));
   });
 });
 
@@ -105,22 +106,26 @@ describe('canChangePostScope', () => {
     ['a scoped manager from another scope', managerA, B, A, refused('out_of_scope')],
     ['an editor', editorA, A, A, refused('insufficient_role')],
   ])('%s', (_name, actor, from, to, decision) => {
-    expect(canChangePostScope(actor, { scopeId: from }, { scopeId: to })).toEqual(decision);
+    expect(canChangePostScope(actor, { scopeIds: ids(from) }, { scopeIds: ids(to) })).toEqual(
+      decision,
+    );
   });
 });
 
 describe('minimum roles', () => {
   it('caps the minimum role at the role the actor holds on the post', () => {
-    expect(canSetPostMinRole(editorA, { scopeId: A }, 'editor')).toEqual(allowed);
-    expect(canSetPostMinRole(editorA, { scopeId: A }, 'public')).toEqual(allowed);
-    expect(canSetPostMinRole(editorA, { scopeId: A }, 'manager')).toEqual(
+    expect(canSetPostMinRole(editorA, { scopeIds: [A] }, 'editor')).toEqual(allowed);
+    expect(canSetPostMinRole(editorA, { scopeIds: [A] }, 'public')).toEqual(allowed);
+    expect(canSetPostMinRole(editorA, { scopeIds: [A] }, 'manager')).toEqual(
       refused('above_own_rank'),
     );
-    expect(canSetPostMinRole(editorA, { scopeId: B }, 'member')).toEqual(refused('above_own_rank'));
+    expect(canSetPostMinRole(editorA, { scopeIds: [B] }, 'member')).toEqual(
+      refused('above_own_rank'),
+    );
   });
 
   it('needs the rank of both the old and the new role to change it', () => {
-    const subject = { scopeId: A };
+    const subject = { scopeIds: [A] };
     expect(canChangePostMinRole(editorA, subject, 'public', 'member')).toEqual(allowed);
     expect(canChangePostMinRole(editorA, subject, 'public', 'admin')).toEqual(
       refused('above_own_rank'),
@@ -135,7 +140,10 @@ describe('minimum roles', () => {
 });
 
 describe('canViewPost', () => {
-  const post = (minRole: Role, scopeId: string | null = null) => ({ minRole, scopeId });
+  const post = (minRole: Role, scopeId: string | null = null) => ({
+    minRole,
+    scopeIds: ids(scopeId),
+  });
 
   it('lets a visitor view a public post only', () => {
     expect(canViewPost(null, post('public'))).toBe(true);
@@ -228,12 +236,71 @@ describe('reachCovers', () => {
 
   it.each(viewers)('says the same as canViewPost for %s', (_name, actor) => {
     const reach = viewerReach(actor);
-    for (const scopeId of [null, A, B]) {
+    for (const scopeIds of [[], [A], [B], [A, B]]) {
       for (const minRole of roles) {
-        expect(reachCovers(reach, { scopeId, minRole })).toBe(
-          canViewPost(actor, { scopeId, minRole }),
+        expect(reachCovers(reach, { scopeIds, minRole })).toBe(
+          canViewPost(actor, { scopeIds, minRole }),
         );
       }
     }
+  });
+});
+
+describe('posts with several scopes', () => {
+  const both = { scopeIds: [A, B] };
+  const managerAB = person('mab', on('manager', A), on('manager', B));
+
+  it('lets a person who holds one of the scopes edit, publish or delete', () => {
+    expect(canEditPost(editorA, both)).toEqual(allowed);
+    expect(canPublishPost(managerA, both)).toEqual(allowed);
+    expect(canDeletePost(managerA, both)).toEqual(allowed);
+    expect(canEditPost(memberA, both)).toEqual(refused('insufficient_role'));
+    expect(canEditPost(person('eb', on('editor', B)), both)).toEqual(allowed);
+  });
+
+  it('refuses a person who holds none of the scopes', () => {
+    const other = person('other', on('editor', '33333333-3333-4333-8333-333333333333'));
+    expect(canEditPost(other, both)).toEqual(refused('out_of_scope'));
+  });
+
+  it('takes the highest role among the scopes the person holds', () => {
+    const mixed = person('mixed', on('editor', A), on('manager', B));
+    expect(canPublishPost(mixed, both)).toEqual(allowed);
+    expect(canPublishPost(mixed, { scopeIds: [A] })).toEqual(refused('out_of_scope'));
+  });
+
+  it('needs editor on every scope to create, so a scoped person gives only their own', () => {
+    expect(canCreatePost(editorA, both)).toEqual(refused('out_of_scope'));
+    expect(canCreatePost(person('eab', on('editor', A), on('editor', B)), both)).toEqual(allowed);
+    expect(canCreatePost(globalEditor, both)).toEqual(allowed);
+  });
+
+  it('lets a scoped manager add or remove only the scopes they hold', () => {
+    expect(canChangePostScope(managerA, { scopeIds: [A, B] }, { scopeIds: [A, B] })).toEqual(
+      allowed,
+    );
+    expect(canChangePostScope(managerAB, { scopeIds: [A] }, { scopeIds: [A, B] })).toEqual(allowed);
+    expect(canChangePostScope(managerA, { scopeIds: [A] }, { scopeIds: [A, B] })).toEqual(
+      refused('out_of_scope'),
+    );
+    expect(canChangePostScope(managerA, { scopeIds: [A, B] }, { scopeIds: [A] })).toEqual(
+      refused('out_of_scope'),
+    );
+    expect(canChangePostScope(managerAB, both, { scopeIds: [] })).toEqual(refused('out_of_scope'));
+    expect(canChangePostScope(globalManager, both, { scopeIds: [] })).toEqual(allowed);
+  });
+
+  it('lets a viewer read a post when any of its scopes gives them the rank', () => {
+    const post = { scopeIds: [A, B], minRole: 'member' as const };
+    expect(canViewPost(memberA, post)).toBe(true);
+    expect(canViewPost(person('mb', on('member', B)), post)).toBe(true);
+    expect(canViewPost(viewer, post)).toBe(false);
+    expect(reachCovers(viewerReach(memberA), post)).toBe(true);
+  });
+
+  it('caps the minimum role at the highest role held on the scopes', () => {
+    const mixed = person('mixed2', on('editor', A), on('manager', B));
+    expect(canSetPostMinRole(mixed, both, 'manager')).toEqual(allowed);
+    expect(canSetPostMinRole(editorA, both, 'manager')).toEqual(refused('above_own_rank'));
   });
 });

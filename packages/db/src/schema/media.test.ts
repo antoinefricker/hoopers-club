@@ -44,20 +44,20 @@ describe.skipIf(!process.env.DATABASE_URL)('media schema', () => {
     return result.rows[0].id as string;
   }
 
-  const addImage = (
+  const addImage = async (
     options: {
       mimeType?: string;
       width?: number;
       height?: number;
       sizeBytes?: number;
-      scopeId?: string | null;
+      scopeIds?: string[];
       createdBy?: string | null;
       minRole?: string;
     } = {},
-  ) =>
-    pool.query(
-      `insert into images (filename, alt_text, mime_type, size_bytes, width, height, scope_id, created_by, min_role)
-       values ($1, 'Alt', $2, $3, $4, $5, $6, $7, coalesce($8::min_role, 'viewer'))
+  ) => {
+    const result = await pool.query(
+      `insert into images (filename, alt_text, mime_type, size_bytes, width, height, created_by, min_role)
+       values ($1, 'Alt', $2, $3, $4, $5, $6, coalesce($7::min_role, 'viewer'))
        returning id, min_role`,
       [
         name('photo.jpg'),
@@ -65,11 +65,18 @@ describe.skipIf(!process.env.DATABASE_URL)('media schema', () => {
         options.sizeBytes ?? 1000,
         options.width ?? 800,
         options.height ?? 600,
-        options.scopeId ?? null,
         options.createdBy ?? null,
         options.minRole ?? null,
       ],
     );
+    for (const scopeId of options.scopeIds ?? []) {
+      await pool.query('insert into image_scopes (image_id, scope_id) values ($1, $2)', [
+        result.rows[0].id,
+        scopeId,
+      ]);
+    }
+    return result;
+  };
 
   afterAll(async () => {
     await pool.query('delete from images where filename like $1', [`%-${suffix}`]);
@@ -108,13 +115,13 @@ describe.skipIf(!process.env.DATABASE_URL)('media schema', () => {
 
   it('cannot delete a scope while an image uses it', async () => {
     const scopeId = await createScope('with-image');
-    await addImage({ scopeId });
+    await addImage({ scopeIds: [scopeId] });
 
     const constraint = await constraintOf(
       pool.query('delete from scopes where id = $1', [scopeId]),
     );
 
-    expect(constraint).toBe('images_scope_id_scopes_id_fk');
+    expect(constraint).toBe('image_scopes_scope_id_scopes_id_fk');
   });
 
   it('keeps the image when its uploader is deleted', async () => {

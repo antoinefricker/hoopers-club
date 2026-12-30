@@ -7,7 +7,7 @@ import { data, redirect } from 'react-router';
 import { emptyPostValues } from '~/features/posts/form-values';
 import { postActionError } from '~/features/posts/post-errors';
 import { PostForm } from '~/features/posts/post-form';
-import { selectablePostRoles } from '~/features/posts/post-options';
+import { selectablePostRoles, selectablePostScopes } from '~/features/posts/post-options';
 import { database } from '~/lib/db.server';
 import { requireRole } from '~/lib/session.server';
 
@@ -21,15 +21,22 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { actor } = await requireRole(request, 'editor');
   const choices = await getNewPostChoices(database.db, actor);
   // Who can only write under some scopes starts on the first one they hold.
-  const firstScope = choices.canBeUnscoped ? null : (choices.scopeOptions[0]?.id ?? null);
-  const layout = await getNewLayoutForEditing(database.db, actor, 'post', { scopeId: firstScope });
+  const firstScopes = choices.canBeUnscoped
+    ? []
+    : choices.scopeOptions.slice(0, 1).map(({ id }) => id);
+  const layout = await getNewLayoutForEditing(database.db, actor, 'post', {
+    scopeIds: firstScopes,
+  });
 
   return {
     actor,
     layout,
-    layoutScopeId: firstScope,
-    values: emptyPostValues(new Date(), firstScope ?? 'none'),
-    ...choices,
+    layoutScopeIds: firstScopes,
+    values: emptyPostValues(new Date(), firstScopes),
+    categoryOptions: choices.categoryOptions,
+    tagOptions: choices.tagOptions,
+    canPublish: choices.canPublish,
+    scopeChoices: selectablePostScopes(actor, null, [], choices.scopeOptions),
     roles: selectablePostRoles(actor, 'any'),
   };
 }
@@ -54,12 +61,10 @@ export default function NewPost({ loaderData, actionData }: Route.ComponentProps
       values={loaderData.values}
       layout={loaderData.layout}
       actor={loaderData.actor}
-      layoutScopeId={loaderData.layoutScopeId}
+      layoutScopeIds={loaderData.layoutScopeIds}
       categoryOptions={loaderData.categoryOptions}
       tagOptions={loaderData.tagOptions}
-      scopeOptions={loaderData.scopeOptions}
-      canBeUnscoped={loaderData.canBeUnscoped}
-      canChangeScope
+      scopeChoices={loaderData.scopeChoices}
       roles={loaderData.roles}
       canPublish={loaderData.canPublish}
       derivedExcerpt={null}

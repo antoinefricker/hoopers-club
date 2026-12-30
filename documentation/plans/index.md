@@ -28,3 +28,4 @@
 | 027   | [Plays: path display](027-plays-path-display-12-2026.md)                                          | Planned     |
 | 028   | [Collapsible administration menu](028-collapsible-menu-12-2026.md)                                | Done        |
 | 029   | [Layout blocks: preview and edit modes](029-layout-block-modes-12-2026.md)                        | Done        |
+| 030   | [Several scopes per page, post, play and image](030-multi-scope-12-2026.md)                       | Done        |

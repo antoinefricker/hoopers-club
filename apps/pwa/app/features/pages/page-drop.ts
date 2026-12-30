@@ -1,3 +1,4 @@
+import { sameScopes } from '@hoopers-club/core/access/rules';
 import type { PageTreeItem } from '@hoopers-club/core/pages/types';
 
 import {
@@ -59,7 +60,7 @@ export function moveEffects(
     redirects: page.publicationStatus !== 'draft',
     scopeChanges:
       page.scopeMode === 'inherit' &&
-      (oldParent?.effective.scopeId ?? null) !== (parent?.effective.scopeId ?? null),
+      !sameScopes(oldParent?.effective.scopeIds ?? [], parent?.effective.scopeIds ?? []),
     audienceChanges:
       page.minRole === null &&
       (oldParent?.effective.minRole ?? 'public') !== (parent?.effective.minRole ?? 'public'),

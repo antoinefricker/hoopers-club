@@ -1,7 +1,7 @@
 // Zod schemas shared by the form and the mutations, and the reading of the play document.
 import { z } from 'zod';
 
-import { ROLES } from '../access/types';
+import { MAX_SCOPES, ROLES } from '../access/types';
 import { MAX_TITLE_LENGTH } from '../pages/schemas';
 import { PUBLICATION_STATUSES } from '../pages/types';
 import { emptyPlayDocument } from './document';
@@ -66,8 +66,11 @@ export function documentIssues(play: Play) {
 export const playInputSchema = z.strictObject({
   title: z.string().trim().min(1).max(MAX_TITLE_LENGTH),
   publicationStatus: z.enum(PUBLICATION_STATUSES),
-  /** Null: no scope. */
-  scopeId: z.uuid().nullable(),
+  /** Any number of distinct scopes; none means no scope. */
+  scopeIds: z
+    .array(z.uuid())
+    .max(MAX_SCOPES)
+    .refine((ids) => new Set(ids).size === ids.length),
   minRole: z.enum(ROLES),
   /** The play document of the editor. */
   data: z.unknown(),
@@ -103,10 +106,10 @@ export function parseUpdatePlayInput(raw: unknown): UpdatePlayInput {
 }
 
 /** Something that reads form values by name, like `FormData`. */
-export type FormValues = { get(name: string): unknown };
+export type FormValues = { get(name: string): unknown; getAll?(name: string): unknown[] };
 
 /**
- * Reads the play form. Text fields are strings and a blank or `none` scope is no scope. The
+ * Reads the play form. Text fields are strings and the scopes are repeated `scopeIds` fields. The
  * document comes from the `data` field (JSON) when the form carries one, which is what the editor
  * sends; without it the document is `base` (the play as stored) or an empty one, with the court
  * and the extent of the form. A new play has no `expectedVersion`, so it reads as 1 and
@@ -118,7 +121,6 @@ export function parsePlayForm(form: FormValues, base?: Play): UpdatePlayInput {
     const value = form.get(name);
     return typeof value === 'string' ? value : '';
   };
-  const scope = text('scope').trim();
   const version = Number.parseInt(text('expectedVersion') || '1', 10);
 
   const court = text('court');
@@ -150,7 +152,9 @@ export function parsePlayForm(form: FormValues, base?: Play): UpdatePlayInput {
   return parseUpdatePlayInput({
     title: text('title'),
     publicationStatus: text('publicationStatus'),
-    scopeId: scope === '' || scope === 'none' ? null : scope,
+    scopeIds: (form.getAll?.('scopeIds') ?? []).filter(
+      (id): id is string => typeof id === 'string' && id !== '',
+    ),
     minRole: text('minRole'),
     data,
     expectedVersion: Number.isFinite(version) ? version : 0,

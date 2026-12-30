@@ -1,6 +1,6 @@
 // The rules that decide who may edit a layout and what it may hold. Pure functions with no
 // database and no request, built on the effective role of the access module: the highest role
-// among a user's global assignments and their assignments on the scope of the content that
+// among a user's global assignments and their assignments on any scope of the content that
 // carries the layout (with no scope, only global assignments count).
 import { atLeast, canView, effectiveRole, highestRole } from '../access/rules';
 import { type Actor, type Role, ROLES } from '../access/types';
@@ -22,12 +22,12 @@ const deny = (reason: LayoutDenialReason): LayoutDecision => ({ allowed: false, 
 
 /** The role of the actor on the content that carries the layout. */
 function roleOn(actor: Actor | null, subject: LayoutSubject): Role {
-  return effectiveRole(actor?.assignments ?? null, subject.scopeId);
+  return effectiveRole(actor?.assignments ?? null, subject.scopeIds);
 }
 
 /**
- * Editing a layout needs `editor` or above on the scope of the content that carries it, so a
- * scoped editor edits content in their scope only, and content with no scope needs a global role.
+ * Editing a layout needs `editor` or above on a scope of the content that carries it, so a
+ * scoped editor edits content in their scopes only, and content with no scope needs a global role.
  */
 export function canEditLayout(actor: Actor, subject: LayoutSubject): LayoutDecision {
   if (atLeast(roleOn(actor, subject), 'editor')) return allow;
@@ -49,7 +49,7 @@ export type BlockTypeRule = {
 
 /**
  * The block types the actor may add to this layout, from the rules of its content type. A type is
- * allowed when at least one rule matches the scope of the content (content with no scope only
+ * allowed when at least one rule matches a scope of the content (content with no scope only
  * matches rules with no scope) and the actor's role on it. Rules only add, so none can take away
  * what another allows. Someone who cannot edit the layout may add nothing. The result lists each
  * type once, in the order of the rules.
@@ -64,7 +64,7 @@ export function allowedBlockTypes(
   const role = roleOn(actor, subject);
   const types = new Set<string>();
   for (const rule of rules) {
-    const scopeMatches = rule.scopeId === null || rule.scopeId === subject.scopeId;
+    const scopeMatches = rule.scopeId === null || subject.scopeIds.includes(rule.scopeId);
     const roleMatches = rule.minRoleToAdd === null || atLeast(role, rule.minRoleToAdd);
     if (scopeMatches && roleMatches) types.add(rule.blockType);
   }

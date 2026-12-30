@@ -6,7 +6,7 @@ import { desc, eq, inArray } from 'drizzle-orm';
 import { type Executor } from '../access/queries.server';
 import type { Actor } from '../access/types';
 import { loadPageIndex } from '../pages/queries.server';
-import { toPostRecord } from '../posts/queries.server';
+import { recordsOf } from '../posts/queries.server';
 import type { PostRecord } from '../posts/types';
 import { MenuError } from './errors';
 import {
@@ -87,7 +87,7 @@ async function loadPostRecords(
     .select()
     .from(posts)
     .where(inArray(posts.id, [...ids]));
-  for (const row of rows) found.set(row.id, toPostRecord(row));
+  for (const post of await recordsOf(db, rows)) found.set(post.id, post);
   return found;
 }
 
@@ -159,7 +159,8 @@ export async function getMenuForEditing(
     .orderBy(desc(posts.createdAt), desc(posts.id))
     .limit(RECENT_POST_CHOICES);
   const choices = new Map(used);
-  for (const row of recent) if (!choices.has(row.id)) choices.set(row.id, toPostRecord(row));
+  for (const post of await recordsOf(db, recent))
+    if (!choices.has(post.id)) choices.set(post.id, post);
   const postChoices: PostChoice[] = [...choices.values()].map((post) => ({
     id: post.id,
     title: post.title,

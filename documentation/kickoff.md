@@ -162,9 +162,9 @@ The Access module defines access rights to the site's pages and publications. It
 5. `viewer`
 6. `public` (unauthenticated)
 
-Scopes are named and created by an administrator in the global configuration. A scope has two unique texts, each unique whatever its case: a name, its identifier, which is always a slug (lower case letters, digits and single hyphens, such as `equipe-jeunes`), and a label, the text shown to people (`Équipe Jeunes`). The administrator types the label and the name follows it as a slug, which can be changed. A scope is applied to content: on a page, children inherit their parent's scope and a child can override it (`inherit`, `none` or a specific scope); a post carries its scope directly. A scope cannot be deleted while content or assignments still use it; the admin lists what blocks the deletion, and there is no automatic cascade.
+Scopes are named and created by an administrator in the global configuration. A scope has two unique texts, each unique whatever its case: a name, its identifier, which is always a slug (lower case letters, digits and single hyphens, such as `equipe-jeunes`), and a label, the text shown to people (`Équipe Jeunes`). The administrator types the label and the name follows it as a slug, which can be changed. A scope is applied to content: a page, a post, a play or an image carries one or several scopes (up to 20, stored in a link table per content: `page_scopes`, `post_scopes`, `play_scopes`, `image_scopes`). On a page, children inherit their parent's scopes, or replace them with their own list (`inherit` or `own`; an own list left empty means no scope); the other contents carry their scopes directly. A scope cannot be deleted while content or assignments still use it; the admin lists what blocks the deletion, and there is no automatic cascade.
 
-A user has zero or more assignments, each a `{role, scope}` pair. A null scope applies globally, for example `{ role: manager, scope: null }`; `{ role: editor, scope: 'partners' }` makes the user an editor on content in the `partners` scope. Only `admin`, `manager`, `editor` and `member` are stored: `viewer` is implicit for every account (so every signed-in user is at least `viewer` everywhere, and the role can never be assigned or invited) and `public` is a visitor. An `admin` is always global (a database check enforces it), while `manager`, `editor` and `member` can be global or scoped, and the same role on the same scope is given once. The effective rank on a piece of content is the highest role among the user's assignments that have no scope or that match the content's effective scope; on content without a scope, only global assignments count.
+A user has zero or more assignments, each a `{role, scope}` pair. A null scope applies globally, for example `{ role: manager, scope: null }`; `{ role: editor, scope: 'partners' }` makes the user an editor on content in the `partners` scope. Only `admin`, `manager`, `editor` and `member` are stored: `viewer` is implicit for every account (so every signed-in user is at least `viewer` everywhere, and the role can never be assigned or invited) and `public` is a visitor. An `admin` is always global (a database check enforces it), while `manager`, `editor` and `member` can be global or scoped, and the same role on the same scope is given once. The effective rank on a piece of content is the highest role among the user's assignments that have no scope or that match any of the content's effective scopes (one is enough); on content without a scope, only global assignments count.
 
 ### Viewing
 
@@ -181,8 +181,8 @@ Edit rights come from the user's effective rank, set globally and not per page.
 - `editor` creates and edits content within its scope and can delete their own drafts.
 - `manager` also publishes, withdraws and deletes content, and manages role assignments and invitations, within its scope. An `editor` never manages assignments, even for the role they hold. With a global assignment it also edits menus.
 - `admin` also manages scopes, layouts and settings globally, and can do everything.
-- A scoped user can create a page only under a parent whose effective scope they hold; a top-level page needs a global role. On a post they must choose one of their own scopes (not `none`).
-- Changing an element's scope needs `manager` or above, and only to a scope the user holds. Moving a page under another parent shows a warning when its inherited scope would change.
+- A scoped user can create a page only under a parent whose effective scope they hold; a top-level page needs a global role. On a post, a play or an image they must choose at least one scope, and only scopes where they hold the role.
+- Changing an element's scopes needs `manager` or above on the element, and only adds or removes scopes the user holds as a manager; the other scopes of the element stay. Ending with no scope (or `inherit` on a page) needs a global `manager`. An image can be used by a page, a post or a layout only when it has no scope or shares at least one scope with it. Moving a page under another parent shows a warning when its inherited scope would change.
 
 ### Assigning roles
 
@@ -267,7 +267,7 @@ Pages have the following information:
 - `publicationStartDate`: publication start date; it is required when the post is published, and the creation form fills it with the current time
 - `publicationEndDate`: publication end date
 - `publicationStatus`: publication status (draft / published / withdrawn)
-- `scope`: `inherit` (default), `none` or a scope (see the Access module)
+- `scope`: `inherit` (default) or `own` with a list of scopes, empty for none (see the Access module)
 - `minRole`: minimum role to view the page (inherited from the parent unless overridden; the default at the root is `public`)
 - `slug`: URL segment, unique among siblings; the top-level slugs `blog`, `admin`, `auth`, `api`, `sitemap.xml`, `rss.xml`, `healthz`, `compte` and `medias` are reserved (the last two are existing routes)
 - `parentId`: parent page (maximum depth of 3 levels)
@@ -301,7 +301,7 @@ Posts have the following information:
 - `publicationStartDate`: publication start date
 - `publicationEndDate`: publication end date
 - `publicationStatus`: publication status (draft / published / withdrawn)
-- `scope`: `none` (default) or a scope (see the Access module)
+- `scopes`: a list of scopes, empty by default (see the Access module)
 - `minRole`: minimum role to view the post (default `public`)
 - `slug`: URL segment, unique
 - `notifySubscribers`: send a push notification when the post is published (default off, see Push notifications)

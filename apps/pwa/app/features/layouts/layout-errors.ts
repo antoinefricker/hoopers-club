@@ -10,6 +10,8 @@ const messages: Record<Exclude<LayoutErrorCode, 'forbidden'>, string> = {
   invalid_block_data: 'Le contenu d’un des blocs n’est pas valide.',
   too_many_blocks: 'Une mise en page ne peut pas contenir plus de 50 blocs.',
   duplicate_block_id: 'Deux blocs ont le même identifiant : rechargez la page et recommencez.',
+  image_out_of_scope:
+    'Une galerie utilise une image réservée à d’autres périmètres que ceux de ce contenu.',
   image_not_allowed:
     'Une galerie utilise une image qui n’existe plus, que vous ne pouvez pas voir ou qui est visible par un rôle supérieur à celui du bloc.',
   locked_block: 'Un bloc réservé à un rôle supérieur au vôtre ne peut pas être modifié.',

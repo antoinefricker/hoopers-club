@@ -1,9 +1,16 @@
 // The rules that decide who may do what with a post and who may read it. Pure functions with no
 // database and no request, built on the effective role of the access module: the highest role
-// among a user's global assignments and their assignments on the post's scope (with no scope,
+// among a user's global assignments and their assignments on any of the post's scopes (with no scope,
 // only global assignments count). Publication (draft, dates) is the rule of the pages,
 // `isPubliclyVisible`, which posts reuse as it is.
-import { atLeast, canView, effectiveRole, highestRole } from '../access/rules';
+import {
+  atLeast,
+  canView,
+  effectiveRole,
+  highestRole,
+  mayChangeScopes,
+  mayGiveScopes,
+} from '../access/rules';
 import { type Actor, type Role, ROLES } from '../access/types';
 import type { PostAudience, PostNode, PostSubject, ViewerReach } from './types';
 
@@ -26,9 +33,9 @@ const deny = (reason: PostDenialReason): PostDecision => ({ allowed: false, reas
 export const MAX_CATEGORIES_PER_POST = 3;
 export const MAX_TAGS_PER_POST = 10;
 
-/** The role of the actor on a post whose scope is in `subject`. */
+/** The role of the actor on a post whose scopes are in `subject`. */
 function roleOn(actor: Actor | null, subject: PostSubject): Role {
-  return effectiveRole(actor?.assignments ?? null, subject.scopeId);
+  return effectiveRole(actor?.assignments ?? null, subject.scopeIds);
 }
 
 /** The denial for an actor who lacks `minimum` on the subject. */
@@ -40,15 +47,21 @@ function lackOf(actor: Actor, subject: PostSubject, minimum: Role): PostDecision
 }
 
 /**
- * Creating or editing a post needs `editor` on its scope. A post with no scope needs a global
- * role, so a scoped person must choose one of their own scopes.
+ * Editing a post needs `editor` on one of its scopes. A post with no scope needs a global role.
  */
 export function canEditPost(actor: Actor, subject: PostSubject): PostDecision {
   return lackOf(actor, subject, 'editor');
 }
 
+/**
+ * Creating a post needs `editor` on every scope it is given, so a scoped person gives at least
+ * one of their own scopes and only those. A post with no scope needs a global role.
+ */
 export function canCreatePost(actor: Actor, subject: PostSubject): PostDecision {
-  return canEditPost(actor, subject);
+  if (mayGiveScopes(actor, 'editor', subject.scopeIds)) return allow;
+  return atLeast(highestRole(actor.assignments), 'editor')
+    ? deny('out_of_scope')
+    : deny('insufficient_role');
 }
 
 /** Changing the status of a post (publishing, withdrawing) needs `manager` on its scope. */
@@ -75,14 +88,14 @@ export function canDeleteOwnDraft(
 }
 
 /**
- * Changing the scope of a post needs `manager` on the current scope, and only to a scope the
- * actor holds as a manager. Having no scope can widen the audience, so it needs a global
- * `manager`.
+ * Changing the scopes of a post needs `manager` on its current scopes, and only adds or removes
+ * the scopes the actor holds as a manager: the others stay as they are. Ending with no scope can
+ * widen the audience, so it needs a global `manager`.
  */
 export function canChangePostScope(actor: Actor, from: PostSubject, to: PostSubject): PostDecision {
   const current = lackOf(actor, from, 'manager');
   if (!current.allowed) return current;
-  return lackOf(actor, to, 'manager');
+  return mayChangeScopes(actor, from.scopeIds, to.scopeIds) ? allow : deny('out_of_scope');
 }
 
 /** A post can be restricted up to the role the actor holds on it, so nobody locks themselves out. */
@@ -108,7 +121,7 @@ export function canChangePostMinRole(
 
 /** Whether a viewer (a visitor when null) has the rank a post needs. */
 export function canViewPost(viewer: Actor | null, post: PostAudience): boolean {
-  return canView(roleOn(viewer, { scopeId: post.scopeId }), post.minRole);
+  return canView(roleOn(viewer, { scopeIds: post.scopeIds }), post.minRole);
 }
 
 /** Only a global `manager` or `admin` manages the categories and tags, like the menus. */
@@ -145,8 +158,11 @@ export function rolesAtOrBelow(role: Role): Role[] {
  * built from the same reach, and the tests compare the two.
  */
 export function reachCovers(reach: ViewerReach, post: PostAudience): boolean {
-  const scoped = post.scopeId
-    ? reach.scopes.find((candidate) => candidate.scopeId === post.scopeId)
-    : undefined;
-  return atLeast(scoped?.role ?? reach.globalRole, post.minRole);
+  const roles = [
+    reach.globalRole,
+    ...reach.scopes
+      .filter((candidate) => post.scopeIds.includes(candidate.scopeId))
+      .map((candidate) => candidate.role),
+  ];
+  return roles.some((role) => atLeast(role, post.minRole));
 }

@@ -263,12 +263,12 @@ test.describe('the administration', () => {
     const own = await insertPost(database, {
       title: `Le mien ${runId}`,
       slug: `mien-${runId}`,
-      scopeId: mine.id,
+      scopeIds: [mine.id],
     });
     const foreign = await insertPost(database, {
       title: `Pas le mien ${runId}`,
       slug: `autre-${runId}`,
-      scopeId: theirs.id,
+      scopeIds: [theirs.id],
     });
 
     await signIn(page, editor);
@@ -277,11 +277,14 @@ test.describe('the administration', () => {
     await expect(page.getByText(foreign.title)).toHaveCount(0);
 
     await page.goto('/admin/articles/nouveau');
+    await openTab(page, 'Publication et accès');
+    // The new post starts on the scope of the editor, the only one they may choose.
     const scope = page.getByLabel('Périmètre');
-    await expect(scope.locator('option', { hasText: 'Aucun périmètre' })).toHaveCount(0);
-    // The only choice left is the scope of the editor.
-    await expect(scope.locator('option')).toHaveCount(1);
-    await expect(scope.locator('option', { hasText: mine.name })).toHaveCount(1);
+    await expect(scope).toHaveText(mine.name);
+    await scope.click();
+    const choices = page.getByRole('group', { name: 'Périmètres' }).getByRole('checkbox');
+    await expect(choices).toHaveCount(1);
+    await expect(choices.first()).toBeChecked();
   });
 
   test('a second save of the same post shows the conflict', async ({

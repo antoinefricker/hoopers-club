@@ -8,10 +8,10 @@ export const CONTENT_TYPES = ['page', 'post'] as const;
 export type ContentType = (typeof CONTENT_TYPES)[number];
 
 /**
- * What the rules need to know about the content that carries a layout: its effective scope, or
- * null when the content has none (then only global assignments count).
+ * What the rules need to know about the content that carries a layout: its effective scopes, none
+ * when the content has no scope (then only global assignments count).
  */
-export type LayoutSubject = { scopeId: string | null };
+export type LayoutSubject = { scopeIds: string[] };
 
 /** What a block can use, on the server, to turn its stored data into what a viewer receives. */
 export type ResolveContext = {

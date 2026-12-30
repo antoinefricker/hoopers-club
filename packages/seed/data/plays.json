@@ -2,7 +2,7 @@
   {
     "title": "Contre-attaque en trois lignes",
     "status": "published",
-    "scope": "2026-u13-m",
+    "scopes": ["2026-u13-m"],
     "minRole": "member",
     "document": {
       "branches": [
@@ -109,7 +109,7 @@
   {
     "title": "Horns : entrée et écran",
     "status": "published",
-    "scope": "2026-coachs",
+    "scopes": ["2026-coachs"],
     "minRole": "editor",
     "document": {
       "branches": [
@@ -392,7 +392,7 @@
   {
     "title": "Pick and roll côté fort",
     "status": "published",
-    "scope": "2026-sf1",
+    "scopes": ["2026-sf1", "2026-sm1"],
     "minRole": "member",
     "document": {
       "branches": [
@@ -528,7 +528,7 @@
   {
     "title": "Remise en jeu latérale",
     "status": "draft",
-    "scope": null,
+    "scopes": [],
     "minRole": "editor",
     "document": {
       "branches": [
@@ -675,7 +675,7 @@
   {
     "title": "Remise en jeu sous le panier : option écran",
     "status": "published",
-    "scope": "2026-sm1",
+    "scopes": ["2026-sm1"],
     "minRole": "member",
     "document": {
       "branches": [
@@ -785,7 +785,7 @@
   {
     "title": "Tous les problèmes du dessin",
     "status": "draft",
-    "scope": null,
+    "scopes": [],
     "minRole": "editor",
     "document": {
       "balls": [
@@ -944,7 +944,7 @@
   {
     "title": "Échauffement : passes à deux ballons",
     "status": "published",
-    "scope": null,
+    "scopes": [],
     "minRole": "public",
     "document": {
       "balls": [

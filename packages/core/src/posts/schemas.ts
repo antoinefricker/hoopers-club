@@ -1,7 +1,7 @@
 // Zod schemas shared by the form and the mutations, and the reading of the post form.
 import { z } from 'zod';
 
-import { ROLES } from '../access/types';
+import { MAX_SCOPES, ROLES } from '../access/types';
 import { parseSaveLayoutInput } from '../layouts/schemas';
 import type { SaveLayoutInput } from '../layouts/types';
 import { parseParisDateTime } from '../pages/dates';
@@ -45,8 +45,11 @@ export const postInputSchema = z.strictObject({
   publicationStatus: z.enum(PUBLICATION_STATUSES),
   publicationStartDate: z.date().nullable(),
   publicationEndDate: z.date().nullable(),
-  /** Null: no scope. */
-  scopeId: z.uuid().nullable(),
+  /** Any number of distinct scopes; none means no scope. */
+  scopeIds: z
+    .array(z.uuid())
+    .max(MAX_SCOPES)
+    .refine((ids) => new Set(ids).size === ids.length),
   minRole: z.enum(ROLES),
   categoryIds: idList,
   tagIds: idList,
@@ -120,8 +123,8 @@ export type ParsedPostForm = {
 };
 
 /**
- * Reads the post form. Text fields are strings, a blank scope is none, the dates are
- * `datetime-local` values in Paris time, and the categories and tags are repeated fields. A new
+ * Reads the post form. Text fields are strings, the scopes, categories and tags are repeated fields, the dates are
+ * `datetime-local` values in Paris time. A new
  * post has no `expectedVersion`, so it reads as 1 and `createPost` ignores it. Anything that does
  * not match gives `invalid_input`; the layout field is read by `parseSaveLayoutInput`.
  */
@@ -139,7 +142,6 @@ export function parsePostForm(form: FormValues): ParsedPostForm {
   const list = (name: string) =>
     form.getAll(name).filter((value): value is string => typeof value === 'string' && value !== '');
 
-  const scope = text('scope').trim();
   const raw = {
     title: text('title'),
     slug: text('slug'),
@@ -147,7 +149,7 @@ export function parsePostForm(form: FormValues): ParsedPostForm {
     publicationStatus: text('publicationStatus') || 'draft',
     publicationStartDate: date('publicationStartDate'),
     publicationEndDate: date('publicationEndDate'),
-    scopeId: scope === '' || scope === 'none' ? null : scope,
+    scopeIds: list('scopeIds'),
     minRole: text('minRole') || 'public',
     categoryIds: list('categoryIds'),
     tagIds: list('tagIds'),

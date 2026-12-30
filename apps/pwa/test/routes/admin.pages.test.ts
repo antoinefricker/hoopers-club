@@ -79,7 +79,7 @@ const form = (extra: Record<string, string> = {}) => ({
   slug: 'equipes',
   parentId: '',
   publicationStatus: 'draft',
-  scope: 'inherit',
+  scopeMode: 'inherit',
   minRole: '',
   seoTitle: '',
   seoDescription: '',
@@ -263,7 +263,7 @@ describe('pages list route', () => {
 describe('new page route', () => {
   beforeEach(() => {
     vi.mocked(listParentOptions).mockResolvedValue([
-      { id: 'root', title: 'Le club', path: 'club', depth: 1, scopeId: null, minRole: 'public' },
+      { id: 'root', title: 'Le club', path: 'club', depth: 1, scopeIds: [], minRole: 'public' },
     ]);
     vi.mocked(findPageByPath).mockResolvedValue(null);
     vi.mocked(getNewLayoutForEditing).mockResolvedValue(layout);
@@ -275,7 +275,7 @@ describe('new page route', () => {
     const result = await newLoader({ request } as never);
 
     expect(requireRole).toHaveBeenCalledWith(request, 'editor');
-    expect(getNewLayoutForEditing).toHaveBeenCalledWith(db, admin, 'page', { scopeId: null });
+    expect(getNewLayoutForEditing).toHaveBeenCalledWith(db, admin, 'page', { scopeIds: [] });
     expect(result).toMatchObject({
       actor: admin,
       layout,
@@ -286,7 +286,11 @@ describe('new page route', () => {
       roles: ['admin', 'manager', 'editor', 'member', 'viewer', 'public'],
       scopes: [{ id: S1, label: 'Jeunes' }],
     });
-    expect(result.scopeChoices?.map((choice) => choice.value)).toEqual(['inherit', 'none', S1]);
+    expect(result.scopeChoices).toEqual({
+      options: [{ id: S1, label: 'Jeunes' }],
+      canInherit: true,
+      disabled: false,
+    });
   });
 
   it('does not offer the home page once it exists', async () => {
@@ -302,20 +306,29 @@ describe('new page route', () => {
   it('gives a scoped editor the scope of their first parent for the blocks, no root, and no status', async () => {
     vi.mocked(requireRole).mockResolvedValue({ actor: scopedEditor } as never);
     vi.mocked(listParentOptions).mockResolvedValue([
-      { id: 'jeunes', title: 'Jeunes', path: 'jeunes', depth: 1, scopeId: S1, minRole: 'public' },
+      {
+        id: 'jeunes',
+        title: 'Jeunes',
+        path: 'jeunes',
+        depth: 1,
+        scopeIds: [S1],
+        minRole: 'public',
+      },
     ]);
 
     const result = await newLoader({
       request: new Request('http://localhost:5173/admin/pages/nouvelle'),
     } as never);
 
-    expect(getNewLayoutForEditing).toHaveBeenCalledWith(db, scopedEditor, 'page', { scopeId: S1 });
+    expect(getNewLayoutForEditing).toHaveBeenCalledWith(db, scopedEditor, 'page', {
+      scopeIds: [S1],
+    });
     expect(result).toMatchObject({
       canBeRoot: false,
       canCreateHome: false,
       canPublish: false,
-      layoutScopeId: S1,
-      scopeChoices: null,
+      layoutScopeIds: [S1],
+      scopeChoices: { options: [], canInherit: true, disabled: true },
     });
   });
 
@@ -387,7 +400,7 @@ describe('edit page route', () => {
     path: 'equipes',
     title: 'Équipes',
     scopeMode: 'inherit',
-    scopeId: null,
+    scopeIds: [],
     minRole: null,
     publicationStatus: 'draft',
     publicationStartDate: null,
@@ -399,8 +412,8 @@ describe('edit page route', () => {
   };
   const editable = {
     page,
-    effective: { scopeId: null, minRole: 'public' },
-    inherited: { scopeId: null, minRole: 'public' },
+    effective: { scopeIds: [], minRole: 'public' },
+    inherited: { scopeIds: [], minRole: 'public' },
     depth: 1,
     hasChildren: false,
     canPublish: true,
@@ -421,7 +434,9 @@ describe('edit page route', () => {
 
     expect(requireRole).toHaveBeenCalledWith(expect.any(Request), 'editor');
     expect(getPageForEditing).toHaveBeenCalledWith(db, admin, PAGE_ID);
-    expect(getLayoutForEditing).toHaveBeenCalledWith(db, admin, 'layout-1', { scopeId: null });
+    expect(getLayoutForEditing).toHaveBeenCalledWith(db, admin, 'layout-1', {
+      scopeIds: [],
+    });
     expect(result).toMatchObject({
       actor: admin,
       layout,

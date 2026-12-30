@@ -8,12 +8,14 @@ import { z } from 'zod';
 
 import { FOREIGN_KEY_VIOLATION, isConstraintViolation, UNIQUE_VIOLATION } from '../access/errors';
 import type { Executor } from '../access/queries.server';
+import { sameScopes } from '../access/rules';
 import type { Actor } from '../access/types';
 import { LayoutError } from '../layouts/errors';
 import { createLayout, deleteLayout, saveLayout } from '../layouts/mutations.server';
 import { getLayoutForEditing } from '../layouts/queries.server';
 import type { EditableLayout, SaveLayoutInput } from '../layouts/types';
 import { getImage } from '../media/queries.server';
+import { imageUsableIn } from '../media/rules';
 import { PageError } from './errors';
 import { loadPageIndex, toPageRecord } from './queries.server';
 import {
@@ -39,9 +41,9 @@ import {
   type UpdatePageInput,
 } from './schemas';
 import { type PageIndex, reorderable } from './tree';
-import type { PageRecord } from './types';
+import type { PageRecord, PageScopeChoice, PageSubject } from './types';
 
-const { pages, redirects } = schema;
+const { pages, pageScopes, redirects } = schema;
 
 /** A database, or a transaction of one: both can open a (nested) transaction. */
 type Transactional = Executor & Pick<Database, 'transaction'>;
@@ -79,10 +81,15 @@ function mapInputFailure(error: unknown): never {
 }
 
 /** The SEO image must exist and be public: it is shown to everyone, and by its public address. */
-async function requirePublicImage(db: Executor, imageId: string | null) {
+async function requirePublicImage(
+  db: Executor,
+  imageId: string | null,
+  scopeIds: readonly string[],
+) {
   if (imageId === null) return;
   const image = await getImage(db, imageId);
   if (!image || image.minRole !== 'public') throw new PageError('seo_image_not_public');
+  if (!imageUsableIn(image, scopeIds)) throw new PageError('seo_image_out_of_scope');
 }
 
 function requireOrderedDates(
@@ -110,6 +117,19 @@ function checkPlacement(parent: PageRecord | undefined, parentDepth: number, slu
   const check = validateSlug(slug, { atRoot: parent === undefined });
   if (!check.valid) throw new PageError(check.reason);
   if (parent) requireAllowed(canHaveChild(parent, parentDepth));
+}
+
+/** Replaces the own scopes of a page: only a page in `own` mode keeps rows. */
+async function writePageScopes(tx: Executor, pageId: string, scope: PageScopeChoice) {
+  await tx.delete(pageScopes).where(eq(pageScopes.pageId, pageId));
+  if (scope.mode === 'own' && scope.scopeIds.length > 0) {
+    await tx.insert(pageScopes).values(scope.scopeIds.map((scopeId) => ({ pageId, scopeId })));
+  }
+}
+
+/** The own scopes a page records for a scope choice: none unless the mode is `own`. */
+function ownScopeIds(scope: PageScopeChoice): string[] {
+  return scope.mode === 'own' ? scope.scopeIds : [];
 }
 
 /** The position that puts a page last among the pages of `parentId`. */
@@ -144,25 +164,25 @@ export async function createPage(
     const parent = input.parentId ? index.byId.get(input.parentId) : undefined;
     if (input.parentId && !parent) throw new PageError('invalid_parent');
     const parentChain = parent ? index.chainOf(parent.id) : [];
-    const parentSubject = parent ? { scopeId: resolveEffective(parentChain).scopeId } : null;
+    const parentSubject = parent ? { scopeIds: resolveEffective(parentChain).scopeIds } : null;
 
     requireAllowed(canCreatePage(actor, parentSubject));
     checkPlacement(parent, parentChain.length, input.slug);
     requireOrderedDates(input);
-    await requirePublicImage(tx, input.seoImageId);
 
     const subject = {
-      scopeId: resolveEffective([
-        { scopeMode: input.scope.mode, scopeId: input.scope.scopeId, minRole: input.minRole },
+      scopeIds: resolveEffective([
+        { scopeMode: input.scope.mode, scopeIds: ownScopeIds(input.scope), minRole: input.minRole },
         ...parentChain,
-      ]).scopeId,
+      ]).scopeIds,
     };
+    await requirePublicImage(tx, input.seoImageId, subject.scopeIds);
     const home = input.slug === '';
     // The home page is shown to everyone, so only a global manager creates it.
-    if (home) requireAllowed(canPublish(actor, { scopeId: null }));
+    if (home) requireAllowed(canPublish(actor, { scopeIds: [] }));
     if (input.publicationStatus !== 'draft') requireAllowed(canPublish(actor, subject));
     if (input.scope.mode !== 'inherit') {
-      requireAllowed(canChangeScope(actor, parentSubject ?? { scopeId: null }, input.scope));
+      requireAllowed(canChangeScope(actor, parentSubject ?? { scopeIds: [] }, input.scope));
     }
     if (input.minRole !== null) requireAllowed(canSetMinRole(actor, subject, input.minRole));
 
@@ -186,7 +206,6 @@ export async function createPage(
           publicationStartDate: input.publicationStartDate,
           publicationEndDate: input.publicationEndDate,
           scopeMode: input.scope.mode,
-          scopeId: input.scope.scopeId,
           minRole: input.minRole,
           seoTitle: input.seoTitle,
           seoDescription: input.seoDescription,
@@ -194,6 +213,7 @@ export async function createPage(
           createdBy: actor.userId,
         })
         .returning();
+      await writePageScopes(tx, row!.id, input.scope);
       // The page wins over an old redirect that used its path.
       await tx.delete(redirects).where(eq(redirects.fromPath, path));
 
@@ -203,7 +223,7 @@ export async function createPage(
             expectedVersion: layout.version,
           })
         : layout;
-      return { page: toPageRecord(row!), layout: saved };
+      return { page: toPageRecord(row!, ownScopeIds(input.scope)), layout: saved };
     } catch (error) {
       if (error instanceof LayoutError || error instanceof PageError) throw error;
       return mapInputFailure(error);
@@ -243,7 +263,7 @@ export async function updatePage(
     if (!page) throw new PageError('not_found');
 
     const current = index.effectiveOf(page.id);
-    const currentSubject = { scopeId: current.scopeId };
+    const currentSubject = { scopeIds: current.scopeIds };
     requireAllowed(canEditPage(actor, currentSubject));
     if (page.version !== input.expectedVersion) throw new PageError('conflict');
 
@@ -253,7 +273,7 @@ export async function updatePage(
     const subtree = index.subtreeIds(page.id);
     if (parent && subtree.has(parent.id)) throw new PageError('invalid_parent');
     const parentChain = parent ? index.chainOf(parent.id) : [];
-    const parentSubject = parent ? { scopeId: resolveEffective(parentChain).scopeId } : null;
+    const parentSubject = parent ? { scopeIds: resolveEffective(parentChain).scopeIds } : null;
 
     if (home && (input.slug !== '' || input.parentId !== null)) throw new PageError('home_page');
     if (!home && input.slug === '') throw new PageError('invalid_slug');
@@ -270,20 +290,22 @@ export async function updatePage(
       !sameDate(input.publicationEndDate, page.publicationEndDate);
     if (statusChanged) requireAllowed(canPublish(actor, currentSubject));
 
-    const scopeChanged =
-      input.scope.mode !== page.scopeMode || input.scope.scopeId !== page.scopeId;
+    const nextOwn = ownScopeIds(input.scope);
+    const scopeChanged = input.scope.mode !== page.scopeMode || !sameScopes(nextOwn, page.scopeIds);
     if (scopeChanged) requireAllowed(canChangeScope(actor, currentSubject, input.scope));
 
     // Who may view the page changes with its own role, with its scope and with a move (the role
     // is inherited). Compare the effective audience before and after, so that nobody opens up a
     // page restricted above their rank, or restricts one above it, whatever the field they use.
     const nextEffective = resolveEffective([
-      { scopeMode: input.scope.mode, scopeId: input.scope.scopeId, minRole: input.minRole },
+      { scopeMode: input.scope.mode, scopeIds: nextOwn, minRole: input.minRole },
       ...parentChain,
     ]);
     requireAllowed(canChangeMinRole(actor, current, nextEffective));
 
-    if (input.seoImageId !== page.seoImageId) await requirePublicImage(tx, input.seoImageId);
+    if (input.seoImageId !== page.seoImageId || scopeChanged || moved) {
+      await requirePublicImage(tx, input.seoImageId, nextEffective.scopeIds);
+    }
 
     // New paths for the page and its descendants.
     const newPath = pathOf(parent, input.slug);
@@ -303,7 +325,6 @@ export async function updatePage(
           publicationStartDate: input.publicationStartDate,
           publicationEndDate: input.publicationEndDate,
           scopeMode: input.scope.mode,
-          scopeId: input.scope.scopeId,
           minRole: input.minRole,
           seoTitle: input.seoTitle,
           seoDescription: input.seoDescription,
@@ -313,11 +334,12 @@ export async function updatePage(
         })
         .where(eq(pages.id, page.id))
         .returning();
+      if (scopeChanged) await writePageScopes(tx, page.id, input.scope);
 
       await recordRedirects(tx, renames);
 
       const layout = await saveLayoutOf(tx, actor, page, currentSubject, layoutInput);
-      return { page: toPageRecord(row!), layout };
+      return { page: toPageRecord(row!, nextOwn), layout };
     } catch (error) {
       if (error instanceof LayoutError || error instanceof PageError) throw error;
       return mapInputFailure(error);
@@ -387,7 +409,7 @@ async function saveLayoutOf(
   tx: Transactional,
   actor: Actor,
   page: PageRecord,
-  subject: { scopeId: string | null },
+  subject: PageSubject,
   layoutInput: SaveLayoutInput | undefined,
 ): Promise<EditableLayout> {
   if (layoutInput) return saveLayout(tx, actor, page.layoutId, subject, layoutInput);
@@ -424,7 +446,7 @@ export async function repositionPage(
     if (!page) throw new PageError('not_found');
 
     const current = index.effectiveOf(page.id);
-    const currentSubject = { scopeId: current.scopeId };
+    const currentSubject = { scopeIds: current.scopeIds };
     requireAllowed(canEditPage(actor, currentSubject));
     if (page.path === '') throw new PageError('home_page');
 
@@ -448,13 +470,13 @@ export async function repositionPage(
     let renames: ReturnType<typeof planRenames> = [];
     if (moved) {
       const parentChain = parent ? index.chainOf(parent.id) : [];
-      const parentSubject = parent ? { scopeId: resolveEffective(parentChain).scopeId } : null;
+      const parentSubject = parent ? { scopeIds: resolveEffective(parentChain).scopeIds } : null;
       // The page and what is under it must still fit in 3 levels under the new parent.
       checkPlacement(parent, parentChain.length + index.height(page.id) - 1, page.slug);
       requireAllowed(canMovePage(actor, page, currentSubject, parentSubject));
       // The role is inherited, so a move changes who may view the page: the same rule as in the form.
       const next = resolveEffective([
-        { scopeMode: page.scopeMode, scopeId: page.scopeId, minRole: page.minRole },
+        { scopeMode: page.scopeMode, scopeIds: page.scopeIds, minRole: page.minRole },
         ...parentChain,
       ]);
       requireAllowed(canChangeMinRole(actor, current, next));
@@ -509,7 +531,7 @@ export async function deletePage(db: Transactional, actor: Actor, pageId: string
     const page = index.byId.get(pageId);
     if (!page) throw new PageError('not_found');
 
-    const subject = { scopeId: index.effectiveOf(page.id).scopeId };
+    const subject = { scopeIds: index.effectiveOf(page.id).scopeIds };
     const asManager = canDeletePage(actor, subject, page);
     if (!asManager.allowed && !canDeleteDraft(actor, subject, page).allowed) {
       requireAllowed(asManager);

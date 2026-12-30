@@ -188,8 +188,8 @@ test.describe('drawing and publishing a play', () => {
       label: 'scoped-editor',
       roles: [{ role: 'editor', scope: mine }],
     });
-    const hidden = await insertPlay(database, { title: `Cachée ${runId}`, scopeId: other.id });
-    const visible = await insertPlay(database, { title: `Visible ${runId}`, scopeId: mine.id });
+    const hidden = await insertPlay(database, { title: `Cachée ${runId}`, scopeIds: [other.id] });
+    const visible = await insertPlay(database, { title: `Visible ${runId}`, scopeIds: [mine.id] });
 
     await signIn(page, editor);
     await page.goto('/admin/systemes');

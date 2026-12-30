@@ -16,8 +16,7 @@ const item = (overrides: Partial<PostListItem> = {}): PostListItem => ({
   publicationStatus: 'published',
   publicationStartDate: new Date('2026-12-01T10:00:00Z'),
   publicationEndDate: null,
-  scopeId: null,
-  scopeLabel: null,
+  scopes: [],
   minRole: 'public',
   categories: [],
   tags: [],
@@ -85,8 +84,7 @@ describe('PostsScreen', () => {
             { id: 'c2', slug: 'matchs', label: 'Matchs' },
           ],
           minRole: 'member',
-          scopeId: 's1',
-          scopeLabel: 'Jeunes',
+          scopes: [{ id: 's1', label: 'Jeunes' }],
         }),
       ],
     });
@@ -106,8 +104,13 @@ describe('PostsScreen', () => {
   it('shows nothing for a public audience, no scope or a published state, and the scope as plain text otherwise', () => {
     renderScreen({
       posts: [
-        item({ id: '1', title: 'Alpha', minRole: 'public', scopeLabel: null }),
-        item({ id: '2', title: 'Bravo', minRole: 'member', scopeLabel: 'Jeunes' }),
+        item({ id: '1', title: 'Alpha', minRole: 'public', scopes: [] }),
+        item({
+          id: '2',
+          title: 'Bravo',
+          minRole: 'member',
+          scopes: [{ id: 's1', label: 'Jeunes' }],
+        }),
       ],
     });
 
@@ -118,6 +121,24 @@ describe('PostsScreen', () => {
     expect(scope.closest('[data-slot="badge"]')).toBeNull();
     const audience = within(row('Bravo')).getByText('Membre');
     expect(audience.closest('[data-slot="badge"]')).toBeNull();
+  });
+
+  it('lists several scopes as names separated by commas, with the full list as a tooltip', () => {
+    renderScreen({
+      posts: [
+        item({
+          title: 'Alpha',
+          scopes: [
+            { id: 's1', label: 'Jeunes' },
+            { id: 's2', label: 'Partenaires' },
+          ],
+        }),
+      ],
+    });
+
+    const scope = within(row('Alpha')).getByText('Jeunes, Partenaires');
+    expect(scope).toHaveAttribute('title', 'Jeunes, Partenaires');
+    expect(scope.closest('[data-slot="badge"]')).toBeNull();
   });
 
   it('tells draft, withdrawn, scheduled and expired posts apart, with masculine labels', () => {

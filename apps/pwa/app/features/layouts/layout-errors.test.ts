@@ -13,6 +13,7 @@ const CODES: LayoutErrorCode[] = [
   'too_many_blocks',
   'duplicate_block_id',
   'image_not_allowed',
+  'image_out_of_scope',
   'locked_block',
   'duplicate_rule',
   'invalid_rule',

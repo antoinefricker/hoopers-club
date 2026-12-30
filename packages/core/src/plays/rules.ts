@@ -1,8 +1,15 @@
 // The rules that decide who may do what with a play and who may read it. Pure functions with no
 // database and no request, built on the effective role of the access module: the highest role
-// among a user's global assignments and their assignments on the play's scope (with no scope,
+// among a user's global assignments and their assignments on any of the play's scopes (with no scope,
 // only global assignments count). They follow the rules of the posts, without the dates.
-import { atLeast, canView, effectiveRole, highestRole } from '../access/rules';
+import {
+  atLeast,
+  canView,
+  effectiveRole,
+  highestRole,
+  mayChangeScopes,
+  mayGiveScopes,
+} from '../access/rules';
 import type { Actor, Role } from '../access/types';
 import { reachCovers, viewerReach } from '../posts/rules';
 import type { PlayAudience, PlayNode, PlaySubject } from './types';
@@ -26,7 +33,7 @@ const allow: PlayDecision = { allowed: true };
 const deny = (reason: PlayDenialReason): PlayDecision => ({ allowed: false, reason });
 
 function roleOn(actor: Actor | null, subject: PlaySubject): Role {
-  return effectiveRole(actor?.assignments ?? null, subject.scopeId);
+  return effectiveRole(actor?.assignments ?? null, subject.scopeIds);
 }
 
 function lackOf(actor: Actor, subject: PlaySubject, minimum: Role): PlayDecision {
@@ -36,12 +43,21 @@ function lackOf(actor: Actor, subject: PlaySubject, minimum: Role): PlayDecision
     : deny('insufficient_role');
 }
 
-/** Creating or editing a play needs `editor` on its scope (a global role for no scope). */
+/** Editing a play needs `editor` on one of its scopes (a global role for no scope). */
 export function canEditPlay(actor: Actor, subject: PlaySubject): PlayDecision {
   return lackOf(actor, subject, 'editor');
 }
 
-export const canCreatePlay = canEditPlay;
+/**
+ * Creating a play needs `editor` on every scope it is given, so a scoped person gives at least
+ * one of their own scopes and only those (a global role for no scope).
+ */
+export function canCreatePlay(actor: Actor, subject: PlaySubject): PlayDecision {
+  if (mayGiveScopes(actor, 'editor', subject.scopeIds)) return allow;
+  return atLeast(highestRole(actor.assignments), 'editor')
+    ? deny('out_of_scope')
+    : deny('insufficient_role');
+}
 
 /** Changing the status of a play (publishing, withdrawing) needs `manager` on its scope. */
 export function canPublishPlay(actor: Actor, subject: PlaySubject): PlayDecision {
@@ -66,11 +82,14 @@ export function canDeleteOwnDraft(
     : deny('not_own_draft');
 }
 
-/** Changing the scope needs `manager` on the current scope and on the new one. */
+/**
+ * Changing the scopes needs `manager` on the current scopes, and only adds or removes the scopes
+ * the actor holds as a manager: the others stay. Ending with no scope needs a global `manager`.
+ */
 export function canChangePlayScope(actor: Actor, from: PlaySubject, to: PlaySubject): PlayDecision {
   const current = lackOf(actor, from, 'manager');
   if (!current.allowed) return current;
-  return lackOf(actor, to, 'manager');
+  return mayChangeScopes(actor, from.scopeIds, to.scopeIds) ? allow : deny('out_of_scope');
 }
 
 /** A play can be restricted up to the role the actor holds on it, so nobody locks themselves out. */
@@ -92,7 +111,7 @@ export function canChangePlayMinRole(
 
 /** Whether a viewer (a visitor when null) has the rank a play needs. */
 export function canViewPlay(viewer: Actor | null, play: PlayAudience): boolean {
-  return canView(roleOn(viewer, { scopeId: play.scopeId }), play.minRole);
+  return canView(roleOn(viewer, { scopeIds: play.scopeIds }), play.minRole);
 }
 
 /** Whether a viewer sees a play on the public site: it is published and its audience reaches them. */

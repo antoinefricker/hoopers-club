@@ -2,13 +2,13 @@ import type { Role } from '@hoopers-club/core/access/types';
 import { MAX_TITLE_LENGTH } from '@hoopers-club/core/pages/schemas';
 import type { PublicationStatus } from '@hoopers-club/core/pages/types';
 import type { Play } from '@hoopers-club/core/plays/engine/index';
-import type { ScopeOption } from '@hoopers-club/core/plays/types';
 import { type FormEvent, type ReactElement, useMemo, useState } from 'react';
 import { Form, useBlocker, useNavigation } from 'react-router';
 
 import { BackButton } from '~/components/back-button';
 import { DeleteItemButton } from '~/components/delete-item-button';
 import { FloatingSaveButton } from '~/components/floating-save-button';
+import { type ScopeChoice, ScopesField } from '~/components/scopes-field';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,8 +43,8 @@ export type PlayFormValues = {
   /** The drawing: its court, its variants and its animation. */
   document: Play;
   publicationStatus: PublicationStatus;
-  /** `none` or a scope id. */
-  scope: string;
+  /** The ids of the scopes of the play; none means no scope. */
+  scopeIds: string[];
   minRole: string;
   /** The version of the play when it was loaded; 1 for a new play. */
   version: number;
@@ -57,7 +57,7 @@ type PlayFormProps = {
   mode: 'create' | 'edit';
   values: PlayFormValues;
   /** The scopes the person may choose, and whether "no scope" is one of the choices. */
-  scopeOptions: ScopeOption[];
+  scopeOptions: ScopeChoice[];
   canBeUnscoped: boolean;
   /** Whether the person may change the scope of a play that exists (a manager). */
   canChangeScope: boolean;
@@ -139,7 +139,7 @@ function PlayFormBody({
 
   // A play that exists opens with every panel closed; a new play starts on its required fields.
   const [tab, setTab] = useState<PlayTab | ''>(mode === 'edit' ? '' : 'play');
-  const [scope, setScope] = useState(values.scope);
+  const [scopeIds, setScopeIds] = useState(values.scopeIds);
   const [formDirty, setFormDirty] = useState(false);
   // A new system starts by asking for its court and its starting lineup.
   const [choosingCourt, setChoosingCourt] = useState(mode === 'create');
@@ -166,10 +166,6 @@ function PlayFormBody({
   const roleOptions: Role[] = roles.includes(values.minRole as Role)
     ? roles
     : [...roles, values.minRole as Role];
-  const scopeLabel =
-    scope === 'none'
-      ? 'Aucun périmètre'
-      : (scopeOptions.find((item) => item.id === scope)?.label ?? '');
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
@@ -276,33 +272,22 @@ function PlayFormBody({
                   </div>
                   <div className="grid content-start gap-2 sm:col-span-3 sm:col-start-7">
                     <Label htmlFor="play-scope">Périmètre</Label>
-                    {scopeLocked ? (
-                      <>
-                        <NativeSelect id="play-scope" disabled className="w-full">
-                          <option>{scopeLabel}</option>
-                        </NativeSelect>
-                        <input type="hidden" name="scope" value={scope} />
-                        <p className="text-xs text-muted-foreground">
-                          Seul un gestionnaire peut changer le périmètre d’un système.
-                        </p>
-                      </>
-                    ) : (
-                      <NativeSelect
-                        id="play-scope"
-                        name="scope"
-                        value={scope}
-                        onChange={(event) => setScope(event.target.value)}
-                        className="w-full"
-                      >
-                        {(canBeUnscoped || scope === 'none') && (
-                          <option value="none">Aucun périmètre</option>
-                        )}
-                        {scopeOptions.map((option) => (
-                          <option key={option.id} value={option.id}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                    <ScopesField
+                      id="play-scope"
+                      options={scopeOptions}
+                      value={scopeIds}
+                      onValueChange={setScopeIds}
+                      disabled={scopeLocked}
+                    />
+                    {scopeLocked && (
+                      <p className="text-xs text-muted-foreground">
+                        Seul un gestionnaire peut changer le périmètre d’un système.
+                      </p>
+                    )}
+                    {!scopeLocked && !canBeUnscoped && scopeIds.length === 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        Choisissez au moins un périmètre.
+                      </p>
                     )}
                   </div>
                   <div className="grid content-start gap-2 sm:col-span-3">

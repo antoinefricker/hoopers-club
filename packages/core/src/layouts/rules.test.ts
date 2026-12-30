@@ -48,7 +48,7 @@ describe('canEditLayout', () => {
     ['a member on a scope', member, A, refused('insufficient_role')],
     ['a viewer', viewer, null, refused('insufficient_role')],
   ])('%s', (_label, actor, scopeId, expected) => {
-    expect(canEditLayout(actor, { scopeId })).toEqual(expected);
+    expect(canEditLayout(actor, { scopeIds: scopeId === null ? [] : [scopeId] })).toEqual(expected);
   });
 });
 
@@ -62,33 +62,35 @@ describe('selectableMinRoles', () => {
     ['an editor on content with no scope', editorA, null, ['public', 'viewer']],
     ['a viewer', viewer, null, ['public', 'viewer']],
   ])('%s', (_label, actor, scopeId, expected) => {
-    expect(selectableMinRoles(actor, { scopeId })).toEqual(expected);
+    expect(selectableMinRoles(actor, { scopeIds: scopeId === null ? [] : [scopeId] })).toEqual(
+      expected,
+    );
   });
 });
 
 describe('canSetBlockMinRole', () => {
   it('lets an editor choose up to editor and refuses manager', () => {
     for (const role of ['public', 'viewer', 'member', 'editor'] as const) {
-      expect(canSetBlockMinRole(globalEditor, { scopeId: null }, role)).toEqual(allowed);
+      expect(canSetBlockMinRole(globalEditor, { scopeIds: [] }, role)).toEqual(allowed);
     }
-    expect(canSetBlockMinRole(globalEditor, { scopeId: null }, 'manager')).toEqual(
+    expect(canSetBlockMinRole(globalEditor, { scopeIds: [] }, 'manager')).toEqual(
       refused('above_own_rank'),
     );
-    expect(canSetBlockMinRole(globalEditor, { scopeId: null }, 'admin')).toEqual(
+    expect(canSetBlockMinRole(globalEditor, { scopeIds: [] }, 'admin')).toEqual(
       refused('above_own_rank'),
     );
   });
 
   it('counts the role on the content, not the highest role anywhere', () => {
-    expect(canSetBlockMinRole(editorA, { scopeId: A }, 'editor')).toEqual(allowed);
-    expect(canSetBlockMinRole(editorA, { scopeId: B }, 'editor')).toEqual(
+    expect(canSetBlockMinRole(editorA, { scopeIds: [A] }, 'editor')).toEqual(allowed);
+    expect(canSetBlockMinRole(editorA, { scopeIds: [B] }, 'editor')).toEqual(
       refused('above_own_rank'),
     );
-    expect(canSetBlockMinRole(editorA, { scopeId: B }, 'viewer')).toEqual(allowed);
+    expect(canSetBlockMinRole(editorA, { scopeIds: [B] }, 'viewer')).toEqual(allowed);
   });
 
   it('lets an admin choose any role', () => {
-    expect(canSetBlockMinRole(admin, { scopeId: null }, 'admin')).toEqual(allowed);
+    expect(canSetBlockMinRole(admin, { scopeIds: [] }, 'admin')).toEqual(allowed);
   });
 });
 
@@ -102,31 +104,39 @@ describe('isBlockLocked', () => {
     ['an editor block for a scoped editor on another scope', editorA, B, 'editor', true],
     ['an editor block for a scoped editor on their scope', editorA, A, 'editor', false],
   ])('%s', (_label, actor, scopeId, minRole, locked) => {
-    expect(isBlockLocked(actor, { scopeId }, { minRole })).toBe(locked);
+    expect(isBlockLocked(actor, { scopeIds: scopeId === null ? [] : [scopeId] }, { minRole })).toBe(
+      locked,
+    );
   });
 });
 
 describe('canViewBlock', () => {
   it('shows a visitor only the public blocks', () => {
-    expect(canViewBlock(null, { scopeId: null }, { minRole: 'public' })).toBe(true);
-    expect(canViewBlock(null, { scopeId: null }, { minRole: 'viewer' })).toBe(false);
-    expect(canViewBlock(null, { scopeId: null }, { minRole: 'editor' })).toBe(false);
+    expect(canViewBlock(null, { scopeIds: [] }, { minRole: 'public' })).toBe(true);
+    expect(canViewBlock(null, { scopeIds: [] }, { minRole: 'viewer' })).toBe(false);
+    expect(canViewBlock(null, { scopeIds: [] }, { minRole: 'editor' })).toBe(false);
   });
 
   it('shows a viewer the public and viewer blocks', () => {
-    expect(canViewBlock(viewer, { scopeId: null }, { minRole: 'public' })).toBe(true);
-    expect(canViewBlock(viewer, { scopeId: null }, { minRole: 'viewer' })).toBe(true);
-    expect(canViewBlock(viewer, { scopeId: null }, { minRole: 'member' })).toBe(false);
+    expect(canViewBlock(viewer, { scopeIds: [] }, { minRole: 'public' })).toBe(true);
+    expect(canViewBlock(viewer, { scopeIds: [] }, { minRole: 'viewer' })).toBe(true);
+    expect(canViewBlock(viewer, { scopeIds: [] }, { minRole: 'member' })).toBe(false);
+  });
+
+  it('evaluates the role on any one of the scopes of the content', () => {
+    expect(canViewBlock(editorA, { scopeIds: [B, A] }, { minRole: 'editor' })).toBe(true);
+    expect(canEditLayout(editorA, { scopeIds: [B, A] })).toEqual(allowed);
+    expect(canEditLayout(editorA, { scopeIds: [B] })).toEqual(refused('out_of_scope'));
   });
 
   it('evaluates the role on the scope of the content', () => {
-    expect(canViewBlock(editorA, { scopeId: A }, { minRole: 'editor' })).toBe(true);
-    expect(canViewBlock(editorA, { scopeId: B }, { minRole: 'editor' })).toBe(false);
-    expect(canViewBlock(globalEditor, { scopeId: B }, { minRole: 'editor' })).toBe(true);
+    expect(canViewBlock(editorA, { scopeIds: [A] }, { minRole: 'editor' })).toBe(true);
+    expect(canViewBlock(editorA, { scopeIds: [B] }, { minRole: 'editor' })).toBe(false);
+    expect(canViewBlock(globalEditor, { scopeIds: [B] }, { minRole: 'editor' })).toBe(true);
   });
 
   it('shows an admin every block', () => {
-    expect(canViewBlock(admin, { scopeId: A }, { minRole: 'admin' })).toBe(true);
+    expect(canViewBlock(admin, { scopeIds: [A] }, { minRole: 'admin' })).toBe(true);
   });
 });
 
@@ -157,70 +167,83 @@ describe('allowedBlockTypes', () => {
     minRoleToAdd: Role | null = null,
   ): BlockTypeRule => ({ blockType, scopeId, minRoleToAdd });
 
+  it('matches a rule with a scope when it is one of several scopes of the content', () => {
+    const rules = [rule('gallery', B)];
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [A, B] })).toEqual(['gallery']);
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [B, A] })).toEqual(['gallery']);
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [A] })).toEqual([]);
+  });
+
+  it('takes the role from any one of the scopes of the content', () => {
+    const rules = [rule('gallery', null, 'manager')];
+    expect(allowedBlockTypes(rules, managerA, { scopeIds: [B, A] })).toEqual(['gallery']);
+    expect(allowedBlockTypes(rules, editorA, { scopeIds: [A, B] })).toEqual([]);
+  });
+
   it('allows a type with no scope and no role to every editor', () => {
     const rules = [rule('markdown')];
-    expect(allowedBlockTypes(rules, globalEditor, { scopeId: null })).toEqual(['markdown']);
-    expect(allowedBlockTypes(rules, editorA, { scopeId: A })).toEqual(['markdown']);
-    expect(allowedBlockTypes(rules, globalManager, { scopeId: B })).toEqual(['markdown']);
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [] })).toEqual(['markdown']);
+    expect(allowedBlockTypes(rules, editorA, { scopeIds: [A] })).toEqual(['markdown']);
+    expect(allowedBlockTypes(rules, globalManager, { scopeIds: [B] })).toEqual(['markdown']);
   });
 
   it('allows nothing to someone who cannot edit the layout', () => {
     const rules = [rule('markdown')];
-    expect(allowedBlockTypes(rules, member, { scopeId: null })).toEqual([]);
-    expect(allowedBlockTypes(rules, viewer, { scopeId: null })).toEqual([]);
-    expect(allowedBlockTypes(rules, editorA, { scopeId: B })).toEqual([]);
+    expect(allowedBlockTypes(rules, member, { scopeIds: [] })).toEqual([]);
+    expect(allowedBlockTypes(rules, viewer, { scopeIds: [] })).toEqual([]);
+    expect(allowedBlockTypes(rules, editorA, { scopeIds: [B] })).toEqual([]);
   });
 
   it('limits a rule with a scope to content in that scope', () => {
     const rules = [rule('gallery', A)];
-    expect(allowedBlockTypes(rules, globalEditor, { scopeId: A })).toEqual(['gallery']);
-    expect(allowedBlockTypes(rules, globalEditor, { scopeId: B })).toEqual([]);
-    expect(allowedBlockTypes(rules, globalEditor, { scopeId: null })).toEqual([]);
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [A] })).toEqual(['gallery']);
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [B] })).toEqual([]);
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [] })).toEqual([]);
   });
 
   it('limits a rule with a role to people who hold it on that content', () => {
     const rules = [rule('gallery', null, 'manager')];
-    expect(allowedBlockTypes(rules, globalManager, { scopeId: null })).toEqual(['gallery']);
-    expect(allowedBlockTypes(rules, admin, { scopeId: null })).toEqual(['gallery']);
-    expect(allowedBlockTypes(rules, globalEditor, { scopeId: null })).toEqual([]);
+    expect(allowedBlockTypes(rules, globalManager, { scopeIds: [] })).toEqual(['gallery']);
+    expect(allowedBlockTypes(rules, admin, { scopeIds: [] })).toEqual(['gallery']);
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [] })).toEqual([]);
   });
 
   it('does not count a role held only on another scope', () => {
     const rules = [rule('gallery', null, 'manager')];
-    expect(allowedBlockTypes(rules, managerA, { scopeId: A })).toEqual(['gallery']);
-    expect(allowedBlockTypes(rules, managerA, { scopeId: B })).toEqual([]);
+    expect(allowedBlockTypes(rules, managerA, { scopeIds: [A] })).toEqual(['gallery']);
+    expect(allowedBlockTypes(rules, managerA, { scopeIds: [B] })).toEqual([]);
     // An editor on B and a manager on A: on content in B they are only an editor.
     const mixed = person('mixed', on('editor', B), on('manager', A));
-    expect(allowedBlockTypes(rules, mixed, { scopeId: B })).toEqual([]);
+    expect(allowedBlockTypes(rules, mixed, { scopeIds: [B] })).toEqual([]);
   });
 
   it('needs both the scope and the role when a rule has both', () => {
     const rules = [rule('gallery', A, 'manager')];
-    expect(allowedBlockTypes(rules, managerA, { scopeId: A })).toEqual(['gallery']);
-    expect(allowedBlockTypes(rules, editorA, { scopeId: A })).toEqual([]);
-    expect(allowedBlockTypes(rules, globalManager, { scopeId: B })).toEqual([]);
+    expect(allowedBlockTypes(rules, managerA, { scopeIds: [A] })).toEqual(['gallery']);
+    expect(allowedBlockTypes(rules, editorA, { scopeIds: [A] })).toEqual([]);
+    expect(allowedBlockTypes(rules, globalManager, { scopeIds: [B] })).toEqual([]);
   });
 
   it('adds up two rules for the same type and lists it once', () => {
     const rules = [rule('gallery', A), rule('gallery', B), rule('gallery', null, 'manager')];
-    expect(allowedBlockTypes(rules, globalEditor, { scopeId: A })).toEqual(['gallery']);
-    expect(allowedBlockTypes(rules, globalEditor, { scopeId: B })).toEqual(['gallery']);
-    expect(allowedBlockTypes(rules, globalEditor, { scopeId: null })).toEqual([]);
-    expect(allowedBlockTypes(rules, globalManager, { scopeId: null })).toEqual(['gallery']);
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [A] })).toEqual(['gallery']);
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [B] })).toEqual(['gallery']);
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [] })).toEqual([]);
+    expect(allowedBlockTypes(rules, globalManager, { scopeIds: [] })).toEqual(['gallery']);
   });
 
   it('never lets a rule take away what another rule allows', () => {
     const rules = [rule('markdown'), rule('markdown', A, 'admin')];
-    expect(allowedBlockTypes(rules, globalEditor, { scopeId: A })).toEqual(['markdown']);
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [A] })).toEqual(['markdown']);
   });
 
   it('leaves out a type that no rule matches and keeps the order of the rules', () => {
     const rules = [rule('separator'), rule('gallery', B), rule('markdown')];
-    expect(allowedBlockTypes(rules, globalEditor, { scopeId: A })).toEqual([
+    expect(allowedBlockTypes(rules, globalEditor, { scopeIds: [A] })).toEqual([
       'separator',
       'markdown',
     ]);
-    expect(allowedBlockTypes([], globalEditor, { scopeId: A })).toEqual([]);
+    expect(allowedBlockTypes([], globalEditor, { scopeIds: [A] })).toEqual([]);
   });
 });
 

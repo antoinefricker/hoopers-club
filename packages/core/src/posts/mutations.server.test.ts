@@ -26,12 +26,14 @@ import { getPostForEditing } from './queries.server';
 const {
   categories,
   images,
+  imageScopes,
   layoutBlocks,
   layouts,
   menuItems,
   menus,
   postCategories,
   posts,
+  postScopes,
   roleAssignments,
   postTags,
   scopes,
@@ -94,7 +96,7 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
       .returning({ id: scopes.id });
     return created!.id;
   }
-  async function makeImage(minRole: Role, name: string) {
+  async function makeImage(minRole: Role, name: string, ...imageScopeIds: string[]) {
     const [image] = await db
       .insert(images)
       .values({
@@ -107,6 +109,11 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
         minRole,
       })
       .returning();
+    if (imageScopeIds.length > 0) {
+      await db
+        .insert(imageScopes)
+        .values(imageScopeIds.map((scopeId) => ({ imageId: image!.id, scopeId })));
+    }
     return image!;
   }
 
@@ -118,7 +125,7 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
     publicationStatus: 'draft',
     publicationStartDate: null,
     publicationEndDate: null,
-    scopeId: null,
+    scopeIds: [],
     minRole: 'public',
     categoryIds: [],
     tagIds: [],
@@ -220,14 +227,52 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
         code: 'forbidden',
         reason: 'out_of_scope',
       });
-      const { post } = await createPost(db, scoped, input('c-scoped-post', { scopeId }));
-      expect(post.scopeId).toBe(scopeId);
+      const { post } = await createPost(
+        db,
+        scoped,
+        input('c-scoped-post', { scopeIds: [scopeId] }),
+      );
+      expect(post.scopeIds).toEqual([scopeId]);
       const otherScope = await makeScope('c-other');
       expect(
-        await failure(createPost(db, scoped, input('c-other-post', { scopeId: otherScope }))),
+        await failure(createPost(db, scoped, input('c-other-post', { scopeIds: [otherScope] }))),
       ).toMatchObject({
         code: 'forbidden',
       });
+    });
+
+    it('keeps several scopes, and refuses a scope the person does not hold', async () => {
+      const scopeA = await makeScope('c-multi-a');
+      const scopeB = await makeScope('c-multi-b');
+      const scopeC = await makeScope('c-multi-c');
+      const both = await person('c-multi', on('editor', scopeA), on('editor', scopeB));
+      const { post } = await createPost(db, both, input('c-multi', { scopeIds: [scopeA, scopeB] }));
+      expect([...post.scopeIds].sort()).toEqual([scopeA, scopeB].sort());
+      const stored = await db.select().from(postScopes).where(eq(postScopes.postId, post.id));
+      expect(stored.map((row) => row.scopeId).sort()).toEqual([scopeA, scopeB].sort());
+
+      // One scope held is not enough: every scope given must be held.
+      expect(
+        await failure(createPost(db, both, input('c-multi-bad', { scopeIds: [scopeA, scopeC] }))),
+      ).toMatchObject({ code: 'forbidden', reason: 'out_of_scope' });
+      expect(
+        await db
+          .select()
+          .from(posts)
+          .where(eq(posts.slug, label('c-multi-bad'))),
+      ).toHaveLength(0);
+    });
+
+    it('refuses a repeated scope and more than 20 scopes', async () => {
+      const admin = await person('c-dup', on('admin'));
+      const scopeId = await makeScope('c-dup-scope');
+      expect(
+        await failure(createPost(db, admin, input('c-dup', { scopeIds: [scopeId, scopeId] }))),
+      ).toMatchObject({ code: 'invalid_input' });
+      const many = Array.from({ length: 21 }, () => randomUUID());
+      expect(
+        await failure(createPost(db, admin, input('c-many', { scopeIds: many }))),
+      ).toMatchObject({ code: 'invalid_input' });
     });
 
     it('caps the minimum role at the rank of the person', async () => {
@@ -430,10 +475,12 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
     it('needs manager to change the status or the dates, and not for the rest', async () => {
       const { admin, post } = await fresh('u-status');
       const scopeId = await makeScope('u-status-scope');
-      await updatePost(db, admin, post.id, next(post, { scopeId }));
+      await updatePost(db, admin, post.id, next(post, { scopeIds: [scopeId] }));
       const [current] = await db.select().from(posts).where(eq(posts.id, post.id));
       const editor = await person('u-status-editor', on('editor', scopeId));
-      const base = { ...next({ slug: current!.slug, version: current!.version }, { scopeId }) };
+      const base = {
+        ...next({ slug: current!.slug, version: current!.version }, { scopeIds: [scopeId] }),
+      };
       expect(
         await failure(
           updatePost(db, editor, post.id, {
@@ -453,18 +500,88 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
       const scopeB = await makeScope('u-move-b');
       const manager = await person('u-move-manager', on('manager', scopeA));
       const admin = await person('u-move-admin', on('admin'));
-      const { post } = await createPost(db, admin, input('u-move', { scopeId: scopeA }));
-      const body = next(post, { scopeId: scopeB });
+      const { post } = await createPost(db, admin, input('u-move', { scopeIds: [scopeA] }));
+      const body = next(post, { scopeIds: [scopeB] });
       expect(await failure(updatePost(db, manager, post.id, body))).toMatchObject({
         code: 'forbidden',
         reason: 'out_of_scope',
       });
       expect(
-        await failure(updatePost(db, manager, post.id, next(post, { scopeId: null }))),
+        await failure(updatePost(db, manager, post.id, next(post, { scopeIds: [] }))),
       ).toMatchObject({
         code: 'forbidden',
       });
-      expect((await updatePost(db, admin, post.id, body)).post.scopeId).toBe(scopeB);
+      expect((await updatePost(db, admin, post.id, body)).post.scopeIds).toEqual([scopeB]);
+    });
+
+    it('lets a scoped editor of one scope edit a post that has two', async () => {
+      const scopeA = await makeScope('u-two-a');
+      const scopeB = await makeScope('u-two-b');
+      const admin = await person('u-two-admin', on('admin'));
+      const editor = await person('u-two-editor', on('editor', scopeA));
+      const { post } = await createPost(db, admin, input('u-two', { scopeIds: [scopeA, scopeB] }));
+      const body = next(post, { scopeIds: [scopeA, scopeB], title: 'Deux périmètres' });
+      expect((await updatePost(db, editor, post.id, body)).post.title).toBe('Deux périmètres');
+      const stored = await db.select().from(postScopes).where(eq(postScopes.postId, post.id));
+      expect(stored).toHaveLength(2);
+    });
+
+    it('keeps the scope a scoped manager does not hold, and refuses to add or remove it', async () => {
+      const scopeA = await makeScope('u-keep-a');
+      const scopeB = await makeScope('u-keep-b');
+      const scopeC = await makeScope('u-keep-c');
+      const admin = await person('u-keep-admin', on('admin'));
+      const manager = await person('u-keep-manager', on('manager', scopeA), on('manager', scopeC));
+      const { post } = await createPost(db, admin, input('u-keep', { scopeIds: [scopeA, scopeB] }));
+
+      // The scope B stays as it is: saving with the same scopes is allowed.
+      const saved = await updatePost(
+        db,
+        manager,
+        post.id,
+        next(post, { scopeIds: [scopeA, scopeB], title: 'Gardé' }),
+      );
+      expect(saved.post.title).toBe('Gardé');
+      const current = (await getPostForEditing(db, admin, post.id))!.post;
+      expect([...current.scopeIds].sort()).toEqual([scopeA, scopeB].sort());
+
+      // Removing the scope the manager does not hold is refused.
+      expect(
+        await failure(updatePost(db, manager, post.id, next(current, { scopeIds: [scopeA] }))),
+      ).toMatchObject({ code: 'forbidden', reason: 'out_of_scope' });
+      // So is adding a scope they do not hold, as is removing the last one they hold.
+      const other = await makeScope('u-keep-d');
+      expect(
+        await failure(
+          updatePost(db, manager, post.id, next(current, { scopeIds: [scopeA, scopeB, other] })),
+        ),
+      ).toMatchObject({ code: 'forbidden', reason: 'out_of_scope' });
+
+      // Adding and removing a scope they hold works, and B is still there.
+      const moved = await updatePost(
+        db,
+        manager,
+        post.id,
+        next(current, { scopeIds: [scopeB, scopeC] }),
+      );
+      expect([...moved.post.scopeIds].sort()).toEqual([scopeB, scopeC].sort());
+      const stored = await db.select().from(postScopes).where(eq(postScopes.postId, post.id));
+      expect(stored.map((row) => row.scopeId).sort()).toEqual([scopeB, scopeC].sort());
+    });
+
+    it('needs a global manager to end with no scope', async () => {
+      const scopeA = await makeScope('u-none-a');
+      const admin = await person('u-none-admin', on('admin'));
+      const manager = await person('u-none-manager', on('manager', scopeA));
+      const { post } = await createPost(db, admin, input('u-none', { scopeIds: [scopeA] }));
+      expect(
+        await failure(updatePost(db, manager, post.id, next(post, { scopeIds: [] }))),
+      ).toMatchObject({ code: 'forbidden', reason: 'out_of_scope' });
+      const cleared = await updatePost(db, admin, post.id, next(post, { scopeIds: [] }));
+      expect(cleared.post.scopeIds).toEqual([]);
+      expect(await db.select().from(postScopes).where(eq(postScopes.postId, post.id))).toHaveLength(
+        0,
+      );
     });
 
     it('does not let an editor open up or restrict a post above their rank', async () => {
@@ -513,6 +630,71 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
         code: 'seo_image_not_public',
       });
       expect((await db.select().from(posts).where(eq(posts.id, post.id)))[0]!.version).toBe(1);
+    });
+
+    it('refuses a SEO image that shares no scope with the post, and accepts one that does or that has none', async () => {
+      const admin = await person('img-admin', on('admin'));
+      const scopeA = await makeScope('o-seo-a');
+      const scopeB = await makeScope('o-seo-b');
+      const inA = await makeImage('public', 'o-in-a', scopeA);
+      const inB = await makeImage('public', 'o-in-b', scopeB);
+      const unscoped = await makeImage('public', 'o-unscoped');
+
+      // Creating.
+      expect(
+        await failure(
+          createPost(db, admin, input('o-other', { scopeIds: [scopeA], seoImageId: inB.id })),
+        ),
+      ).toMatchObject({ code: 'seo_image_out_of_scope' });
+      expect(
+        await failure(createPost(db, admin, input('o-none', { seoImageId: inA.id }))),
+      ).toMatchObject({ code: 'seo_image_out_of_scope' });
+      const same = await createPost(
+        db,
+        admin,
+        input('o-same', { scopeIds: [scopeA], seoImageId: inA.id }),
+      );
+      expect(same.post.seoImageId).toBe(inA.id);
+      await createPost(db, admin, input('o-free', { scopeIds: [scopeA], seoImageId: unscoped.id }));
+      await createPost(db, admin, input('o-global', { seoImageId: unscoped.id }));
+      const multi = await createPost(
+        db,
+        admin,
+        input('o-multi', { scopeIds: [scopeA, scopeB], seoImageId: inB.id }),
+      );
+
+      // Updating the image.
+      const keep = { scopeIds: [scopeA], seoImageId: inA.id };
+      expect(
+        await failure(
+          updatePost(db, admin, same.post.id, next(same.post, { ...keep, seoImageId: inB.id })),
+        ),
+      ).toMatchObject({ code: 'seo_image_out_of_scope' });
+      expect(
+        (
+          await updatePost(
+            db,
+            admin,
+            same.post.id,
+            next(same.post, { ...keep, seoImageId: unscoped.id }),
+          )
+        ).post.seoImageId,
+      ).toBe(unscoped.id);
+
+      // Changing the scopes so the existing image no longer fits.
+      expect(
+        await failure(
+          updatePost(
+            db,
+            admin,
+            multi.post.id,
+            next(multi.post, { scopeIds: [scopeA], seoImageId: inB.id }),
+          ),
+        ),
+      ).toMatchObject({ code: 'seo_image_out_of_scope' });
+      expect((await db.select().from(posts).where(eq(posts.id, multi.post.id)))[0]!.version).toBe(
+        1,
+      );
     });
 
     it('does not roll the layout back on a failed save, nor save it on a refused post', async () => {
@@ -579,12 +761,16 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
       const admin = await person('d-admin2', on('admin'));
       const manager = await person('d-manager', on('manager', scopeId));
       const editor = await person('d-editor', on('editor', scopeId));
-      const theirs = await createPost(db, editor, input('d-own', { scopeId }));
-      const others = await createPost(db, admin, input('d-others', { scopeId }));
+      const theirs = await createPost(db, editor, input('d-own', { scopeIds: [scopeId] }));
+      const others = await createPost(db, admin, input('d-others', { scopeIds: [scopeId] }));
       const published = await createPost(
         db,
         admin,
-        input('d-pub', { scopeId, publicationStatus: 'published', publicationStartDate: start }),
+        input('d-pub', {
+          scopeIds: [scopeId],
+          publicationStatus: 'published',
+          publicationStartDate: start,
+        }),
       );
 
       expect(await failure(deletePost(db, editor, others.post.id))).toMatchObject({
@@ -707,7 +893,7 @@ describe.skipIf(!process.env.DATABASE_URL)('post mutations (database)', () => {
       // `deleteScope` reads the assignments of the actor from the database.
       await db.insert(roleAssignments).values({ userId: admin.userId, role: 'admin' });
       const scopeId = await makeScope('s-used');
-      await createPost(db, admin, input('s-post', { scopeId }));
+      await createPost(db, admin, input('s-post', { scopeIds: [scopeId] }));
       const error = await failure(deleteScope(db, admin.userId, scopeId));
       expect(error).toMatchObject({ code: 'scope_in_use', blockers: { posts: 1 } });
       expect(await db.select().from(scopes).where(eq(scopes.id, scopeId))).toHaveLength(1);

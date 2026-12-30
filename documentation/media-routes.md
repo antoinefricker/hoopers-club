@@ -31,7 +31,7 @@ Every answer has an empty body.
 
 A refusal never reveals anything about the image: no redirect, no presigned URL, no size. `401` and `403` are only given for an image that exists, so the two answers tell a visitor "this id exists and is restricted", which is the price of using the standard statuses. Ids are random UUIDs and cannot be guessed.
 
-The rank is the one of the access module: the highest role among the user's global assignments and their assignments on the image's scope, compared with the image's `minRole` (see "Access module" in [kickoff](kickoff.md)). An editor of scope A cannot read an `editor` image of scope B, and a global role counts everywhere.
+The rank is the one of the access module: the highest role among the user's global assignments and their assignments on any of the image's scopes, compared with the image's `minRole` (see "Access module" in [kickoff](kickoff.md)). An editor of scope A cannot read an `editor` image of scope B, and a global role counts everywhere.
 
 The presigned URL lives 60 seconds: long enough for the browser to follow the redirect, short enough that a copied link is of no use. Do not cache the redirect.
 
@@ -102,7 +102,7 @@ The page needs the `editor` role or above (global or on a scope). A visitor is r
 | `q`             | Optional. Matches the file name or the alternative text, partially and whatever the case. Trimmed.                                                    |
 | `page`          | Optional, 1-based, 24 images per page. Anything that is not a positive integer means the first page.                                                  |
 | `minRole`       | Optional. Keeps the images whose minimum role is this one. Only the levels up to the highest role of the user count: anything else means every level. |
-| `scope`         | Optional. `global` keeps the images with no scope, a scope id keeps the images of that scope. Anything else means every scope.                        |
+| `scope`         | Optional. `global` keeps the images with no scope, a scope id keeps the images that have that scope. Anything else means every scope.                 |
 | `visibleBy`     | Optional. Keeps the images that someone holding this role could view (the images of this level and below). Same levels as `minRole`.                  |
 
 The list holds the images the user may view, newest first. For each image the page also says whether the user may edit it, change its visibility and delete it, and how many blocks of layouts use it (`usage.blocks`) and how many of those are public (`usage.publicBlocks`). The screen shows "Utilisée dans N blocs", and a warning for a public image that only restricted blocks use. The screen only offers what the rules allow, and every action checks the rules again.
@@ -111,11 +111,11 @@ The list holds the images the user may view, newest first. For each image the pa
 
 The form posts `multipart/form-data` (the upload) or an URL-encoded form (the rest). The field `intent` picks the action. A success answers `200` with `{ ok: true, intent, message }`, a failure answers the status below with `{ ok: false, message }`, the message being French and meant for the person.
 
-| `intent` | Fields                                                                                          | Who                                                                                                                                                                       |
-| -------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `upload` | `file` (one image), `altText`, `minRole`, `scopeId` (`global`, empty or missing means no scope) | `editor` or above on the chosen scope. An editor may upload straight as `public`. A scoped editor must pick one of their scopes.                                          |
-| `update` | `id`, and any of `altText`, `minRole`, `scopeId` (a field that is left out stays as it is)      | `editor` or above on the image's scope for the alternative text. `minRole` and `scopeId` need `manager` on the current scope and, when the scope changes, on the new one. |
-| `delete` | `id`                                                                                            | A `manager` on the image's scope, or an `editor` for the images they uploaded themselves.                                                                                 |
+| `intent` | Fields                                                                                      | Who                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `upload` | `file` (one image), `altText`, `minRole`, `scopeIds` (repeated; none means no scope)        | `editor` or above on the chosen scope. An editor may upload straight as `public`. A scoped editor must pick one of their scopes.                                            |
+| `update` | `id`, and any of `altText`, `minRole`, `scopeIds` (a field that is left out stays as it is) | `editor` or above on the image's scope for the alternative text. `minRole` and `scopeIds` need `manager` on the current scopes and, when the scope changes, on the new one. |
+| `delete` | `id`                                                                                        | A `manager` on the image's scope, or an `editor` for the images they uploaded themselves.                                                                                   |
 
 An upload carries one file. The screen sends several files one request after the other, so a refused file does not lose the others.
 
@@ -149,15 +149,15 @@ An unknown `intent`, or an upload without a file, also answers `400`. Anything u
 # upload a public image as an editor
 curl -b editor.jar -H "Origin: $APP" \
   -F intent=upload -F "file=@photo.png;type=image/png" \
-  -F "altText=Le gymnase" -F minRole=public -F scopeId=global $APP/admin/medias   # 200
+  -F "altText=Le gymnase" -F minRole=public $APP/admin/medias   # 200
 
 # a text file renamed photo.jpg
 curl -b editor.jar -H "Origin: $APP" -F intent=upload -F "file=@texte.jpg;type=image/jpeg" \
-  -F altText=x -F minRole=viewer -F scopeId=global $APP/admin/medias               # 415
+  -F altText=x -F minRole=viewer $APP/admin/medias               # 415
 
 # above the limit
 curl -b editor.jar -H "Origin: $APP" -F intent=upload -F "file=@big.jpg;type=image/jpeg" \
-  -F altText=x -F minRole=viewer -F scopeId=global $APP/admin/medias               # 413
+  -F altText=x -F minRole=viewer $APP/admin/medias               # 413
 
 # no file
 curl -b editor.jar -H "Origin: $APP" -F intent=upload -F altText=x -F minRole=viewer \

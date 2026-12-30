@@ -1,8 +1,15 @@
 // The rules that decide who may do what with a page and when it is visible. Pure functions with
 // no database and no request, built on the effective role of the access module: the highest role
-// among a user's global assignments and their assignments on the effective scope of the page
-// (with no scope, only global assignments count).
-import { atLeast, canView, effectiveRole, highestRole } from '../access/rules';
+// among a user's global assignments and their assignments on any one of the effective scopes of
+// the page (with no scope, only global assignments count).
+import {
+  atLeast,
+  canView,
+  effectiveRole,
+  highestRole,
+  mayChangeScopes,
+  sameScopes,
+} from '../access/rules';
 import type { Actor, Role } from '../access/types';
 import type { EffectivePage, PageNode, PageScopeChoice, PageSubject } from './types';
 
@@ -46,9 +53,9 @@ export const RESERVED_SLUGS = [
   'medias',
 ] as const;
 
-/** The role of the actor on a page whose effective scope is in `subject`. */
+/** The role of the actor on a page whose effective scopes are in `subject`. */
 function roleOn(actor: Actor | null, subject: PageSubject): Role {
-  return effectiveRole(actor?.assignments ?? null, subject.scopeId);
+  return effectiveRole(actor?.assignments ?? null, subject.scopeIds);
 }
 
 /** The denial for an actor who lacks `minimum` on the subject. */
@@ -60,21 +67,22 @@ function lackOf(actor: Actor, subject: PageSubject, minimum: Role): PageDecision
 }
 
 /**
- * The effective scope and minimum role of a page. The chain goes from the page up to its root: the
- * first page whose scope mode is not `inherit` decides the scope (`none` means no scope), and the
- * first with a role decides the role. At the root, `inherit` means no scope and the role is `public`.
+ * The effective scopes and minimum role of a page. The chain goes from the page up to its root: the
+ * first page whose scope mode is not `inherit` decides the scopes (its own list, which replaces
+ * the parent's, and is empty for no scope), and the first with a role decides the role. At the
+ * root, `inherit` means no scope and the role is `public`.
  */
 export function resolveEffective(
-  chain: readonly Pick<PageNode, 'scopeMode' | 'scopeId' | 'minRole'>[],
+  chain: readonly Pick<PageNode, 'scopeMode' | 'scopeIds' | 'minRole'>[],
 ): EffectivePage {
-  let scopeId: string | null = null;
+  let scopeIds: string[] = [];
   for (const page of chain) {
     if (page.scopeMode === 'inherit') continue;
-    scopeId = page.scopeMode === 'scope' ? page.scopeId : null;
+    scopeIds = page.scopeIds;
     break;
   }
   const minRole = chain.find((page) => page.minRole !== null)?.minRole ?? 'public';
-  return { scopeId, minRole };
+  return { scopeIds, minRole };
 }
 
 /**
@@ -106,7 +114,7 @@ export function canEditPage(actor: Actor, subject: PageSubject): PageDecision {
  * and no scope, so it needs a global role.
  */
 export function canCreatePage(actor: Actor, parent: PageSubject | null): PageDecision {
-  return canEditPage(actor, parent ?? { scopeId: null });
+  return canEditPage(actor, parent ?? { scopeIds: [] });
 }
 
 /** Changing the status of a page (publishing, withdrawing) needs `manager`. */
@@ -141,8 +149,9 @@ export function canDeleteDraft(
 }
 
 /**
- * Changing the scope of a page needs `manager` on the page, and only to a scope the actor holds
- * as a manager. `inherit` and `none` can widen the audience, so they need a global `manager`.
+ * Changing the scopes of a page needs `manager` on the page, and only changes the scopes the actor
+ * holds as a manager: the others stay as they are. `inherit` and an empty list can widen the
+ * audience, so they need a global `manager`.
  */
 export function canChangeScope(
   actor: Actor,
@@ -151,8 +160,8 @@ export function canChangeScope(
 ): PageDecision {
   const current = lackOf(actor, subject, 'manager');
   if (!current.allowed) return current;
-  if (to.mode === 'scope') return lackOf(actor, { scopeId: to.scopeId }, 'manager');
-  return lackOf(actor, { scopeId: null }, 'manager');
+  if (to.mode === 'inherit') return lackOf(actor, { scopeIds: [] }, 'manager');
+  return mayChangeScopes(actor, subject.scopeIds, to.scopeIds) ? allow : deny('out_of_scope');
 }
 
 /** A page can be restricted up to the role the actor holds on it, so nobody locks themselves out. */
@@ -194,15 +203,15 @@ export function canMovePage(
 }
 
 /**
- * Whether a move changes the scope the page inherits, so the screen can warn about it. A page with
- * its own scope keeps it, and so do its descendants.
+ * Whether a move changes the scopes the page inherits, so the screen can warn about it. A page
+ * with its own scopes keeps them, and so do its descendants.
  */
 export function scopeChangesOnMove(
   page: Pick<PageNode, 'scopeMode'>,
-  fromParentScopeId: string | null,
-  toParentScopeId: string | null,
+  fromParentScopeIds: readonly string[],
+  toParentScopeIds: readonly string[],
 ): boolean {
-  return page.scopeMode === 'inherit' && fromParentScopeId !== toParentScopeId;
+  return page.scopeMode === 'inherit' && !sameScopes(fromParentScopeIds, toParentScopeIds);
 }
 
 /**

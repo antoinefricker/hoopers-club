@@ -12,7 +12,7 @@ const valid = {
   publicationStatus: 'draft',
   publicationStartDate: null,
   publicationEndDate: null,
-  scopeId: null,
+  scopeIds: [],
   minRole: 'public',
   categoryIds: [],
   tagIds: [],
@@ -53,7 +53,7 @@ describe('parsePostInput', () => {
     ['an SEO description that is too long', { seoDescription: 'a'.repeat(201) }],
     ['an unknown status', { publicationStatus: 'archived' }],
     ['an unknown role', { minRole: 'superuser' }],
-    ['a scope that is not an id', { scopeId: 'nope' }],
+    ['a scope that is not an id', { scopeIds: ['nope'] }],
     ['an unknown field', { extra: true }],
     ['a category that is not an id', { categoryIds: ['nope'] }],
   ])('refuses %s', (_name, change) => {
@@ -113,6 +113,32 @@ describe('parseTaxonomyInput', () => {
   });
 });
 
+describe('the scopes of a post input', () => {
+  it('keeps the scopes in order, and an empty list means no scope', () => {
+    expect(parsePostInput({ ...valid, scopeIds: [ID(2), ID(1)] }).scopeIds).toEqual([ID(2), ID(1)]);
+    expect(parsePostInput({ ...valid, scopeIds: [] }).scopeIds).toEqual([]);
+  });
+
+  it.each<[string, unknown]>([
+    ['a repeated scope', [ID(1), ID(1)]],
+    ['a scope that is not an id', ['nope']],
+    ['a single scopeId instead of a list', ID(1)],
+    ['more than 20 scopes', Array.from({ length: 21 }, (_, i) => ID(i + 1))],
+    ['null', null],
+  ])('refuses %s', (_name, scopeIds) => {
+    expect(codeOf(() => parsePostInput({ ...valid, scopeIds }))).toBe('invalid_input');
+  });
+
+  it('accepts 20 scopes', () => {
+    const scopeIds = Array.from({ length: 20 }, (_, i) => ID(i + 1));
+    expect(parsePostInput({ ...valid, scopeIds }).scopeIds).toHaveLength(20);
+  });
+
+  it('refuses the former scopeId field', () => {
+    expect(codeOf(() => parsePostInput({ ...valid, scopeId: null }))).toBe('invalid_input');
+  });
+});
+
 describe('parsePostForm', () => {
   const form = (values: Record<string, string | string[]>) => ({
     get: (name: string) => {
@@ -131,7 +157,7 @@ describe('parsePostForm', () => {
       title: 'Titre',
       slug: 'titre',
       publicationStatus: 'draft',
-      scopeId: null,
+      scopeIds: [],
       minRole: 'public',
       categoryIds: [],
       tagIds: [],
@@ -140,14 +166,14 @@ describe('parsePostForm', () => {
     expect(layout).toBeUndefined();
   });
 
-  it('reads the dates in Paris time, the scope, the lists and the version', () => {
+  it('reads the dates in Paris time, the scopes, the lists and the version', () => {
     const { input } = parsePostForm(
       form({
         title: 'Titre',
         slug: 'titre',
         publicationStatus: 'published',
         publicationStartDate: '2026-07-01T12:00',
-        scope: ID(1),
+        scopeIds: [ID(1), ID(5)],
         minRole: 'member',
         categoryIds: [ID(2), ID(3)],
         tagIds: [ID(4)],
@@ -156,7 +182,7 @@ describe('parsePostForm', () => {
     );
     expect(input.publicationStartDate?.toISOString()).toBe('2026-07-01T10:00:00.000Z');
     expect(input).toMatchObject({
-      scopeId: ID(1),
+      scopeIds: [ID(1), ID(5)],
       minRole: 'member',
       categoryIds: [ID(2), ID(3)],
       tagIds: [ID(4)],
@@ -164,8 +190,20 @@ describe('parsePostForm', () => {
     });
   });
 
-  it('reads the scope none as no scope', () => {
-    expect(parsePostForm(form({ title: 'T', slug: 't', scope: 'none' })).input.scopeId).toBeNull();
+  it('reads no scopeIds field as no scope, and ignores blank values', () => {
+    expect(parsePostForm(form({ title: 'T', slug: 't' })).input.scopeIds).toEqual([]);
+    expect(parsePostForm(form({ title: 'T', slug: 't', scopeIds: [''] })).input.scopeIds).toEqual(
+      [],
+    );
+  });
+
+  it('refuses a scope that is repeated or not an id', () => {
+    expect(
+      codeOf(() => parsePostForm(form({ title: 'T', slug: 't', scopeIds: [ID(1), ID(1)] }))),
+    ).toBe('invalid_input');
+    expect(codeOf(() => parsePostForm(form({ title: 'T', slug: 't', scopeIds: ['none'] })))).toBe(
+      'invalid_input',
+    );
   });
 
   it('refuses a date that is not a date', () => {

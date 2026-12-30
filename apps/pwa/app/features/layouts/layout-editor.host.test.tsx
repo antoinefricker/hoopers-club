@@ -34,7 +34,7 @@ describe('LayoutEditor inside a form', () => {
         path: '/page',
         Component: () => (
           <Form method="post">
-            <LayoutEditor layout={layout} actor={actor} subject={{ scopeId: null }} />
+            <LayoutEditor layout={layout} actor={actor} subject={{ scopeIds: [] }} />
             <button type="submit">Enregistrer</button>
           </Form>
         ),

@@ -11,8 +11,8 @@ import { data, redirect } from 'react-router';
 import { pageFormValues } from '~/features/pages/form-values';
 import { pageActionError, pageErrorMessage, pageErrorStatus } from '~/features/pages/page-errors';
 import { PageForm } from '~/features/pages/page-form';
-import { selectablePageRoles, selectableScopeChoices } from '~/features/pages/page-options';
-import { publicationState, scopeLabel } from '~/features/pages/publication';
+import { selectablePageRoles, selectablePageScopes } from '~/features/pages/page-options';
+import { publicationState } from '~/features/pages/publication';
 import { database } from '~/lib/db.server';
 import { requireRole } from '~/lib/session.server';
 import { storage } from '~/lib/storage.server';
@@ -39,7 +39,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const { page, effective } = editable;
   const layout = await getLayoutForEditing(database.db, actor, page.layoutId, {
-    scopeId: effective.scopeId,
+    scopeIds: effective.scopeIds,
   });
   if (!layout) throw new Response('Not Found', { status: 404, statusText: 'Not Found' });
 
@@ -48,7 +48,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     page.seoImageId ? getImage(database.db, page.seoImageId) : null,
   ]);
   const scopeList = scopes.map((scope) => ({ id: scope.id, label: scope.label }));
-  const names = new Map(scopeList.map((scope) => [scope.id, scope.label]));
   const seoImage = image
     ? { id: image.id, altText: image.altText, src: imageUrl(storage, image, '320') }
     : null;
@@ -57,19 +56,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     actor,
     values: pageFormValues(page, seoImage),
     layout,
-    layoutScopeId: effective.scopeId,
+    layoutScopeIds: effective.scopeIds,
     isHome: page.path === '',
     publicPath: `/${page.path}`,
     parentOptions: editable.parentOptions,
     canBeRoot: editable.canBeRoot,
     inherited: editable.inherited,
     scopes: scopeList,
-    roles: selectablePageRoles(actor, effective.scopeId),
-    scopeChoices: selectableScopeChoices(
+    roles: selectablePageRoles(actor, effective.scopeIds),
+    scopeChoices: selectablePageScopes(
       actor,
-      { scopeId: effective.scopeId },
+      { scopeIds: effective.scopeIds, ownScopeIds: page.scopeIds },
       scopeList,
-      `Hériter du parent (${scopeLabel(editable.inherited.scopeId, names)})`,
     ),
     canPublish: editable.canPublish,
     canDelete: editable.canDelete,
@@ -106,7 +104,7 @@ export default function EditPage({ loaderData, actionData }: Route.ComponentProp
       values={loaderData.values}
       layout={loaderData.layout}
       actor={loaderData.actor}
-      layoutScopeId={loaderData.layoutScopeId}
+      layoutScopeIds={loaderData.layoutScopeIds}
       isHome={loaderData.isHome}
       canCreateHome={false}
       parentOptions={loaderData.parentOptions}

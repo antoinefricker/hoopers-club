@@ -11,7 +11,7 @@ import { stubBlockRects } from '../../../test/block-rects';
 import { LayoutEditor } from './layout-editor';
 
 const editor: Actor = { userId: 'u1', assignments: [{ role: 'editor', scopeId: null }] };
-const subject = { scopeId: null };
+const subject = { scopeIds: [] };
 
 const text = (
   id: string,

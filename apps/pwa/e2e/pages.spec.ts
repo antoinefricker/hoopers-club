@@ -335,12 +335,12 @@ test.describe('scopes and ranks', () => {
     const mine = await insertPage(database, {
       title: `Dans mon périmètre ${runId}`,
       path: `a-${runId}`,
-      scopeId: scope.id,
+      scopeIds: [scope.id],
     });
     const theirs = await insertPage(database, {
       title: `Dans un autre périmètre ${runId}`,
       path: `b-${runId}`,
-      scopeId: other.id,
+      scopeIds: [other.id],
     });
     const global = await insertPage(database, { title: `Globale ${runId}`, path: `c-${runId}` });
     await signIn(page, editor);
@@ -468,7 +468,7 @@ test.describe('block types', () => {
     const { id } = await insertPage(database, {
       title: `Blocs ${runId}`,
       path: `blocs-${runId}`,
-      scopeId: scope.id,
+      scopeIds: [scope.id],
     });
 
     // Take the separator away from every page, so that the new rule is what brings it back.

@@ -25,6 +25,7 @@ import type { PageNode } from './types';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
+const C = '33333333-3333-4333-8333-333333333333';
 
 const person = (userId: string, ...assignments: Assignment[]): Actor => ({ userId, assignments });
 const on = (role: Assignment['role'], scopeId: string | null = null): Assignment => ({
@@ -53,12 +54,18 @@ describe('canEditPage and canCreatePage', () => {
     ['a member', member, null, refused('insufficient_role')],
     ['a viewer', viewer, A, refused('insufficient_role')],
   ])('%s edits: %j', (_label, actor, scopeId, expected) => {
-    expect(canEditPage(actor, { scopeId })).toEqual(expected);
+    expect(canEditPage(actor, { scopeIds: scopeId === null ? [] : [scopeId] })).toEqual(expected);
+  });
+
+  it('lets a scoped editor edit a page that has several scopes, one of which is theirs', () => {
+    expect(canEditPage(editorA, { scopeIds: [A, B] })).toEqual(allowed);
+    expect(canEditPage(editorA, { scopeIds: [B, A] })).toEqual(allowed);
+    expect(canEditPage(editorA, { scopeIds: [B, C] })).toEqual(refused('out_of_scope'));
   });
 
   it('lets a scoped editor create under a parent in their scope and not at the root', () => {
-    expect(canCreatePage(editorA, { scopeId: A })).toEqual(allowed);
-    expect(canCreatePage(editorA, { scopeId: B })).toEqual(refused('out_of_scope'));
+    expect(canCreatePage(editorA, { scopeIds: [A] })).toEqual(allowed);
+    expect(canCreatePage(editorA, { scopeIds: [B] })).toEqual(refused('out_of_scope'));
     expect(canCreatePage(editorA, null)).toEqual(refused('out_of_scope'));
   });
 
@@ -68,7 +75,7 @@ describe('canEditPage and canCreatePage', () => {
 
   it('refuses a viewer and a member everywhere', () => {
     expect(canCreatePage(viewer, null)).toEqual(refused('insufficient_role'));
-    expect(canCreatePage(member, { scopeId: A })).toEqual(refused('insufficient_role'));
+    expect(canCreatePage(member, { scopeIds: [A] })).toEqual(refused('insufficient_role'));
   });
 });
 
@@ -80,7 +87,7 @@ describe('canPublish', () => {
     ['a scoped manager cannot on another scope', managerA, B, refused('out_of_scope')],
     ['an admin can', admin, A, allowed],
   ])('%s', (_label, actor, scopeId, expected) => {
-    expect(canPublish(actor, { scopeId })).toEqual(expected);
+    expect(canPublish(actor, { scopeIds: scopeId === null ? [] : [scopeId] })).toEqual(expected);
   });
 });
 
@@ -92,81 +99,105 @@ describe('canDeletePage and canDeleteDraft', () => {
   });
 
   it('lets a manager delete a page and refuses an editor', () => {
-    expect(canDeletePage(managerA, { scopeId: A }, { path: 'club' })).toEqual(allowed);
-    expect(canDeletePage(editorA, { scopeId: A }, { path: 'club' })).toEqual(
+    expect(canDeletePage(managerA, { scopeIds: [A] }, { path: 'club' })).toEqual(allowed);
+    expect(canDeletePage(editorA, { scopeIds: [A] }, { path: 'club' })).toEqual(
       refused('insufficient_role'),
     );
   });
 
   it('keeps the home page from everyone below a global admin', () => {
-    expect(canDeletePage(globalManager, { scopeId: null }, { path: '' })).toEqual(
+    expect(canDeletePage(globalManager, { scopeIds: [] }, { path: '' })).toEqual(
       refused('home_page'),
     );
-    expect(canDeletePage(admin, { scopeId: null }, { path: '' })).toEqual(allowed);
+    expect(canDeletePage(admin, { scopeIds: [] }, { path: '' })).toEqual(allowed);
   });
 
   it('lets an editor delete their own draft only', () => {
-    expect(canDeleteDraft(editorA, { scopeId: A }, draft('ea'))).toEqual(allowed);
-    expect(canDeleteDraft(editorA, { scopeId: A }, draft('someone'))).toEqual(
+    expect(canDeleteDraft(editorA, { scopeIds: [A] }, draft('ea'))).toEqual(allowed);
+    expect(canDeleteDraft(editorA, { scopeIds: [A] }, draft('someone'))).toEqual(
       refused('not_own_draft'),
     );
     expect(
-      canDeleteDraft(editorA, { scopeId: A }, { ...draft('ea'), publicationStatus: 'published' }),
+      canDeleteDraft(
+        editorA,
+        { scopeIds: [A] },
+        { ...draft('ea'), publicationStatus: 'published' },
+      ),
     ).toEqual(refused('not_own_draft'));
-    expect(canDeleteDraft(editorA, { scopeId: B }, draft('ea'))).toEqual(refused('out_of_scope'));
-    expect(canDeleteDraft(globalEditor, { scopeId: null }, draft('ge', ''))).toEqual(
+    expect(canDeleteDraft(editorA, { scopeIds: [B] }, draft('ea'))).toEqual(
+      refused('out_of_scope'),
+    );
+    expect(canDeleteDraft(globalEditor, { scopeIds: [] }, draft('ge', ''))).toEqual(
       refused('home_page'),
     );
   });
 });
 
 describe('canChangeScope', () => {
+  const own = (...scopeIds: string[]) => ({ mode: 'own' as const, scopeIds });
+  const inheritChoice = { mode: 'inherit' as const, scopeIds: [] };
+  const managerAB = person('mab', on('manager', A), on('manager', B));
+  const managerAEditorB = person('mae', on('manager', A), on('editor', B));
+
   it('needs a manager', () => {
-    expect(canChangeScope(globalEditor, { scopeId: null }, { mode: 'scope', scopeId: A })).toEqual(
+    expect(canChangeScope(globalEditor, { scopeIds: [] }, own(A))).toEqual(
       refused('insufficient_role'),
     );
   });
 
-  it('lets a scoped manager change the scope only to one they hold', () => {
-    expect(canChangeScope(managerA, { scopeId: A }, { mode: 'scope', scopeId: A })).toEqual(
-      allowed,
-    );
-    expect(canChangeScope(managerA, { scopeId: A }, { mode: 'scope', scopeId: B })).toEqual(
+  it('lets a scoped manager change the scopes only to ones they hold', () => {
+    expect(canChangeScope(managerA, { scopeIds: [A] }, own(A))).toEqual(allowed);
+    expect(canChangeScope(managerA, { scopeIds: [A] }, own(B))).toEqual(refused('out_of_scope'));
+  });
+
+  it('lets a manager of two scopes swap one for the other', () => {
+    expect(canChangeScope(managerAB, { scopeIds: [A] }, own(B))).toEqual(allowed);
+    expect(canChangeScope(managerAB, { scopeIds: [A] }, own(A, B))).toEqual(allowed);
+  });
+
+  it('refuses to add a scope the manager does not hold', () => {
+    expect(canChangeScope(managerA, { scopeIds: [A] }, own(A, B))).toEqual(refused('out_of_scope'));
+    expect(canChangeScope(managerAEditorB, { scopeIds: [A] }, own(A, B))).toEqual(
       refused('out_of_scope'),
     );
   });
 
-  it('needs a global role for inherit and none', () => {
-    expect(canChangeScope(managerA, { scopeId: A }, { mode: 'none', scopeId: null })).toEqual(
-      refused('out_of_scope'),
-    );
-    expect(canChangeScope(managerA, { scopeId: A }, { mode: 'inherit', scopeId: null })).toEqual(
-      refused('out_of_scope'),
-    );
-    expect(canChangeScope(globalManager, { scopeId: A }, { mode: 'none', scopeId: null })).toEqual(
-      allowed,
-    );
-    expect(canChangeScope(admin, { scopeId: null }, { mode: 'inherit', scopeId: null })).toEqual(
-      allowed,
-    );
+  it('refuses to remove a scope the manager does not hold, and keeps it when it stays', () => {
+    expect(canChangeScope(managerA, { scopeIds: [A, B] }, own(A))).toEqual(refused('out_of_scope'));
+    // B is not a scope of this manager: it stays as it is, so the save is allowed.
+    expect(canChangeScope(managerA, { scopeIds: [A, B] }, own(A, B))).toEqual(allowed);
+    expect(canChangeScope(managerAB, { scopeIds: [A, B] }, own(A))).toEqual(allowed);
   });
 
-  it('needs the manager role on the page itself', () => {
-    expect(canChangeScope(managerA, { scopeId: B }, { mode: 'scope', scopeId: A })).toEqual(
+  it('does not depend on the order of the scopes', () => {
+    expect(canChangeScope(managerA, { scopeIds: [A, B] }, own(B, A))).toEqual(allowed);
+  });
+
+  it('needs a global role for inherit and an empty list', () => {
+    expect(canChangeScope(managerA, { scopeIds: [A] }, own())).toEqual(refused('out_of_scope'));
+    expect(canChangeScope(managerA, { scopeIds: [A] }, inheritChoice)).toEqual(
       refused('out_of_scope'),
     );
+    expect(canChangeScope(managerAB, { scopeIds: [A, B] }, own())).toEqual(refused('out_of_scope'));
+    expect(canChangeScope(globalManager, { scopeIds: [A] }, own())).toEqual(allowed);
+    expect(canChangeScope(admin, { scopeIds: [] }, inheritChoice)).toEqual(allowed);
+  });
+
+  it('needs the manager role on the page itself, on any of its scopes', () => {
+    expect(canChangeScope(managerA, { scopeIds: [B] }, own(A))).toEqual(refused('out_of_scope'));
+    expect(canChangeScope(managerA, { scopeIds: [B, A] }, own(B, A))).toEqual(allowed);
   });
 });
 
 describe('canSetMinRole', () => {
   it('goes up to the role the actor holds on the page', () => {
-    expect(canSetMinRole(globalEditor, { scopeId: null }, 'editor')).toEqual(allowed);
-    expect(canSetMinRole(globalEditor, { scopeId: null }, 'manager')).toEqual(
+    expect(canSetMinRole(globalEditor, { scopeIds: [] }, 'editor')).toEqual(allowed);
+    expect(canSetMinRole(globalEditor, { scopeIds: [] }, 'manager')).toEqual(
       refused('above_own_rank'),
     );
-    expect(canSetMinRole(editorA, { scopeId: A }, 'editor')).toEqual(allowed);
-    expect(canSetMinRole(editorA, { scopeId: B }, 'editor')).toEqual(refused('above_own_rank'));
-    expect(canSetMinRole(editorA, { scopeId: B }, 'viewer')).toEqual(allowed);
+    expect(canSetMinRole(editorA, { scopeIds: [A] }, 'editor')).toEqual(allowed);
+    expect(canSetMinRole(editorA, { scopeIds: [B] }, 'editor')).toEqual(refused('above_own_rank'));
+    expect(canSetMinRole(editorA, { scopeIds: [B] }, 'viewer')).toEqual(allowed);
   });
 });
 
@@ -175,7 +206,7 @@ describe('canChangeMinRole', () => {
     minRole: 'public' | 'viewer' | 'member' | 'editor' | 'manager',
     scopeId: string | null = null,
   ) => ({
-    scopeId,
+    scopeIds: scopeId === null ? [] : [scopeId],
     minRole,
   });
 
@@ -226,29 +257,35 @@ describe('canChangeMinRole', () => {
 describe('canMovePage', () => {
   it('needs the edit right on the page and on the new parent', () => {
     const page = { path: 'club' };
-    expect(canMovePage(editorA, page, { scopeId: A }, { scopeId: A })).toEqual(allowed);
-    expect(canMovePage(editorA, page, { scopeId: A }, { scopeId: B })).toEqual(
+    expect(canMovePage(editorA, page, { scopeIds: [A] }, { scopeIds: [A] })).toEqual(allowed);
+    expect(canMovePage(editorA, page, { scopeIds: [A] }, { scopeIds: [B] })).toEqual(
       refused('out_of_scope'),
     );
-    expect(canMovePage(editorA, page, { scopeId: B }, { scopeId: A })).toEqual(
+    expect(canMovePage(editorA, page, { scopeIds: [B] }, { scopeIds: [A] })).toEqual(
       refused('out_of_scope'),
     );
-    expect(canMovePage(editorA, page, { scopeId: A }, null)).toEqual(refused('out_of_scope'));
-    expect(canMovePage(globalEditor, page, { scopeId: A }, null)).toEqual(allowed);
+    expect(canMovePage(editorA, page, { scopeIds: [A] }, null)).toEqual(refused('out_of_scope'));
+    expect(canMovePage(globalEditor, page, { scopeIds: [A] }, null)).toEqual(allowed);
   });
 
   it('never moves the home page', () => {
-    expect(canMovePage(admin, { path: '' }, { scopeId: null }, null)).toEqual(refused('home_page'));
+    expect(canMovePage(admin, { path: '' }, { scopeIds: [] }, null)).toEqual(refused('home_page'));
   });
 });
 
 describe('scopeChangesOnMove', () => {
-  it('only matters for a page that inherits its scope', () => {
-    expect(scopeChangesOnMove({ scopeMode: 'inherit' }, A, B)).toBe(true);
-    expect(scopeChangesOnMove({ scopeMode: 'inherit' }, A, null)).toBe(true);
-    expect(scopeChangesOnMove({ scopeMode: 'inherit' }, A, A)).toBe(false);
-    expect(scopeChangesOnMove({ scopeMode: 'scope' }, A, B)).toBe(false);
-    expect(scopeChangesOnMove({ scopeMode: 'none' }, A, B)).toBe(false);
+  it('only matters for a page that inherits its scopes', () => {
+    expect(scopeChangesOnMove({ scopeMode: 'inherit' }, [A], [B])).toBe(true);
+    expect(scopeChangesOnMove({ scopeMode: 'inherit' }, [A], [])).toBe(true);
+    expect(scopeChangesOnMove({ scopeMode: 'inherit' }, [A], [A])).toBe(false);
+    expect(scopeChangesOnMove({ scopeMode: 'own' }, [A], [B])).toBe(false);
+  });
+
+  it('compares the scope sets, whatever their order', () => {
+    expect(scopeChangesOnMove({ scopeMode: 'inherit' }, [A, B], [B, A])).toBe(false);
+    expect(scopeChangesOnMove({ scopeMode: 'inherit' }, [A, B], [A])).toBe(true);
+    expect(scopeChangesOnMove({ scopeMode: 'inherit' }, [A], [A, B])).toBe(true);
+    expect(scopeChangesOnMove({ scopeMode: 'inherit' }, [], [])).toBe(false);
   });
 });
 
@@ -265,30 +302,34 @@ describe('canHaveChild', () => {
 });
 
 describe('resolveEffective', () => {
-  type Level = Pick<PageNode, 'scopeMode' | 'scopeId' | 'minRole'>;
-  const inherit: Level = { scopeMode: 'inherit', scopeId: null, minRole: null };
-  const scoped = (scopeId: string): Level => ({ scopeMode: 'scope', scopeId, minRole: null });
-  const none: Level = { scopeMode: 'none', scopeId: null, minRole: null };
+  type Level = Pick<PageNode, 'scopeMode' | 'scopeIds' | 'minRole'>;
+  const inherit: Level = { scopeMode: 'inherit', scopeIds: [], minRole: null };
+  const scoped = (...scopeIds: string[]): Level => ({ scopeMode: 'own', scopeIds, minRole: null });
+  const none: Level = { scopeMode: 'own', scopeIds: [], minRole: null };
   const role = (minRole: PageNode['minRole']): Level => ({ ...inherit, minRole });
 
   it('defaults to no scope and the public role', () => {
-    expect(resolveEffective([inherit])).toEqual({ scopeId: null, minRole: 'public' });
+    expect(resolveEffective([inherit])).toEqual({ scopeIds: [], minRole: 'public' });
     expect(resolveEffective([inherit, inherit, inherit])).toEqual({
-      scopeId: null,
+      scopeIds: [],
       minRole: 'public',
     });
   });
 
-  it.each<[string, Level[], string | null]>([
-    ['its own scope', [scoped(A)], A],
-    ['the parent scope when it inherits', [inherit, scoped(A)], A],
-    ['the grandparent scope through two inherits', [inherit, inherit, scoped(A)], A],
-    ['its own scope over the parent', [scoped(B), scoped(A)], B],
-    ['none over a parent scope', [none, scoped(A)], null],
-    ['the parent none over the grandparent scope', [inherit, none, scoped(A)], null],
-    ['a scope under a none parent', [scoped(A), none], A],
-  ])('resolves the scope: %s', (_label, chain, expected) => {
-    expect(resolveEffective(chain).scopeId).toBe(expected);
+  it.each<[string, Level[], string[]]>([
+    ['its own scope', [scoped(A)], [A]],
+    ['the parent scope when it inherits', [inherit, scoped(A)], [A]],
+    ['the grandparent scope through two inherits', [inherit, inherit, scoped(A)], [A]],
+    ['its own scope over the parent', [scoped(B), scoped(A)], [B]],
+    ['no scope over a parent scope', [none, scoped(A)], []],
+    ['the parent without scope over the grandparent scope', [inherit, none, scoped(A)], []],
+    ['a scope under a parent without scope', [scoped(A), none], [A]],
+    ['all the own scopes', [scoped(A, B)], [A, B]],
+    ['the whole parent set when it inherits', [inherit, scoped(A, B)], [A, B]],
+    ['its own list replacing the parent set', [scoped(B), scoped(A, B)], [B]],
+    ['its own list replacing a smaller parent set', [scoped(A, B), scoped(A)], [A, B]],
+  ])('resolves the scopes: %s', (_label, chain, expected) => {
+    expect(resolveEffective(chain).scopeIds).toEqual(expected);
   });
 
   it.each<[string, Level[], string]>([
@@ -300,9 +341,9 @@ describe('resolveEffective', () => {
     expect(resolveEffective(chain).minRole).toBe(expected);
   });
 
-  it('resolves the scope and the role independently', () => {
+  it('resolves the scopes and the role independently', () => {
     expect(resolveEffective([role('member'), scoped(A), role('admin')])).toEqual({
-      scopeId: A,
+      scopeIds: [A],
       minRole: 'member',
     });
   });
@@ -353,12 +394,18 @@ describe('isPubliclyVisible', () => {
 
 describe('canViewPage', () => {
   it('compares the viewer role on the effective scope with the page role', () => {
-    expect(canViewPage(null, { scopeId: null, minRole: 'public' })).toBe(true);
-    expect(canViewPage(null, { scopeId: null, minRole: 'viewer' })).toBe(false);
-    expect(canViewPage(viewer, { scopeId: null, minRole: 'viewer' })).toBe(true);
-    expect(canViewPage(viewer, { scopeId: null, minRole: 'member' })).toBe(false);
-    expect(canViewPage(editorA, { scopeId: A, minRole: 'editor' })).toBe(true);
-    expect(canViewPage(editorA, { scopeId: B, minRole: 'editor' })).toBe(false);
+    expect(canViewPage(null, { scopeIds: [], minRole: 'public' })).toBe(true);
+    expect(canViewPage(null, { scopeIds: [], minRole: 'viewer' })).toBe(false);
+    expect(canViewPage(viewer, { scopeIds: [], minRole: 'viewer' })).toBe(true);
+    expect(canViewPage(viewer, { scopeIds: [], minRole: 'member' })).toBe(false);
+    expect(canViewPage(editorA, { scopeIds: [A], minRole: 'editor' })).toBe(true);
+    expect(canViewPage(editorA, { scopeIds: [B], minRole: 'editor' })).toBe(false);
+  });
+
+  it('lets someone who holds the role on any one of several scopes view the page', () => {
+    expect(canViewPage(editorA, { scopeIds: [A, B], minRole: 'editor' })).toBe(true);
+    expect(canViewPage(editorA, { scopeIds: [B, A], minRole: 'editor' })).toBe(true);
+    expect(canViewPage(editorA, { scopeIds: [B], minRole: 'editor' })).toBe(false);
   });
 });
 

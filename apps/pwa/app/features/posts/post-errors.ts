@@ -19,6 +19,8 @@ const messages: Record<Exclude<PostErrorCode, 'forbidden'>, string> = {
     "L'adresse ne peut contenir que des lettres minuscules, des chiffres et des tirets simples (60 caractères au maximum).",
   invalid_publication_dates:
     'Un article publié a besoin d’une date de début, et la date de fin doit être après la date de début.',
+  seo_image_out_of_scope:
+    "L'image de partage est réservée à d'autres périmètres que ceux de cet article.",
   seo_image_not_public: "L'image de partage doit être une image visible par tout le monde.",
   invalid_category: "Une des catégories choisies n'existe plus.",
   invalid_tag: "Une des étiquettes choisies n'existe plus.",

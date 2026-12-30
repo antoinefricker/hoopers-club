@@ -13,7 +13,7 @@ Tables `pages` and `redirects` (`packages/db/src/schema/pages.ts`, migration `00
 | `title`                                          | At most 120 characters.                                                                                              |
 | `publication_status`                             | `draft`, `published` or `withdrawn`.                                                                                 |
 | `publication_start_date`, `publication_end_date` | Optional, `timestamptz`. The end must be after the start.                                                            |
-| `scope_mode`, `scope_id`                         | `inherit`, `none` or `scope`; `scope_id` is set exactly when the mode is `scope` (check constraint).                 |
+| `scope_mode`                                     | `inherit` or `own`. The own scopes are the rows of `page_scopes` (none with `own` means no scope).                   |
 | `min_role`                                       | Nullable: null inherits the role of the parent.                                                                      |
 | `seo_title`, `seo_description`, `seo_image_id`   | At most 70 and 200 characters (60 and 160 recommended); the image must be public.                                    |
 | `version`                                        | Optimistic concurrency, beside the layout version.                                                                   |
@@ -33,7 +33,7 @@ Tables `pages` and `redirects` (`packages/db/src/schema/pages.ts`, migration `00
 
 They are computed, not stored (`resolveEffective(chain)`, the chain going from the page up to its root):
 
-- the scope is the first page whose `scope_mode` is not `inherit` (`none` means no scope); at the root `inherit` means no scope;
+- the scopes are those of the first page whose `scope_mode` is not `inherit` (its own list replaces the parent's; an empty list means no scope); at the root `inherit` means no scope;
 - the minimum role is the first non-null `min_role`; at the root it is `public`.
 
 Storing them would force a rewrite of every descendant on each change.
@@ -60,7 +60,7 @@ Dates are typed in Europe/Paris time in `datetime-local` fields and stored in UT
 | Edit a page and its layout      | `editor` on the effective scope of the page.                                                                                                                                                                                                              |
 | Change the status and the dates | `manager` on the page. Others see the fields disabled.                                                                                                                                                                                                    |
 | Delete a page                   | `manager` on the page, or an `editor` for their own draft. A page with children is refused.                                                                                                                                                               |
-| Change the scope                | `manager` on the page, to a scope they hold as a manager. `inherit` and `none` need a global `manager`, since they can widen the audience.                                                                                                                |
+| Change the scope                | `manager` on the page, adding or removing only scopes they hold as a manager (the others stay). `inherit` and an empty list need a global `manager`, since they can widen the audience.                                                                   |
 | Set `minRole`                   | Up to the person's own role on the page, so nobody locks themselves out. The restriction in force must not be above that role either: nobody opens up a page restricted above their rank. A move changes the inherited role, so it follows the same rule. |
 | Move a page                     | The edit right on the page and on the new parent, by the form or by dragging it in the list. The form and the list warn when the inherited scope changes.                                                                                                 |
 | Create or delete the home page  | Create: a global `manager`. Delete: a global `admin`.                                                                                                                                                                                                     |

@@ -8,7 +8,7 @@ import type { PostFormValues } from './post-form';
  * The values of an empty form: a draft with no scope, to be published from now (a published post
  * needs a start date, so the form proposes the current time).
  */
-export function emptyPostValues(now: Date, scope: string): PostFormValues {
+export function emptyPostValues(now: Date, scopeIds: string[] = []): PostFormValues {
   return {
     title: '',
     slug: '',
@@ -16,7 +16,7 @@ export function emptyPostValues(now: Date, scope: string): PostFormValues {
     publicationStatus: 'draft',
     publicationStartDate: formatParisDateTime(now),
     publicationEndDate: '',
-    scope,
+    scopeIds,
     minRole: 'public',
     categoryIds: [],
     tagIds: [],
@@ -41,7 +41,7 @@ export function postFormValues(
     publicationStatus: post.publicationStatus,
     publicationStartDate: formatParisDateTime(post.publicationStartDate),
     publicationEndDate: formatParisDateTime(post.publicationEndDate),
-    scope: post.scopeId ?? 'none',
+    scopeIds: post.scopeIds,
     minRole: post.minRole,
     categoryIds: categories.map((item) => item.id),
     tagIds: tags.map((item) => item.id),

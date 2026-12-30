@@ -54,7 +54,6 @@ const form = (extra: Record<string, string> = {}) => ({
   court: 'fiba',
   extent: 'full',
   publicationStatus: 'draft',
-  scope: 'none',
   minRole: 'public',
   expectedVersion: '3',
   ...extra,
@@ -76,7 +75,7 @@ const record = {
   schemaVersion: 1,
   data: document,
   publicationStatus: 'published',
-  scopeId: null,
+  scopeIds: [],
   minRole: 'public',
   createdBy: 'admin-1',
   version: 3,
@@ -199,7 +198,7 @@ describe('new play route', () => {
       context: {},
     } as never);
 
-    expect(result.values.scope).toBe(S1);
+    expect(result.values.scopeIds).toEqual([S1]);
     expect(result.values.publicationStatus).toBe('draft');
     expect(result.roles).toEqual(['editor', 'member', 'viewer', 'public']);
   });
@@ -217,7 +216,7 @@ describe('new play route', () => {
     expect(input).toMatchObject({
       title: 'Horns',
       publicationStatus: 'draft',
-      scopeId: null,
+      scopeIds: [],
       minRole: 'public',
       data: { court: 'nba', extent: 'half', players: [] },
     });
@@ -262,6 +261,28 @@ describe('edit play route', () => {
     expect(result.publicationState).toBe('published');
     expect(result.canChangeScope).toBe(true);
     expect(result.notice).toBeUndefined();
+  });
+
+  it('locks the scopes of the play that the person cannot manage', async () => {
+    const OTHER = '99999999-9999-4999-8999-999999999999';
+    vi.mocked(requireRole).mockResolvedValue({
+      actor: { userId: 'm-1', assignments: [{ role: 'manager', scopeId: S1 }] },
+    } as never);
+    vi.mocked(getPlayForEditing).mockResolvedValue({
+      ...record,
+      ...choices,
+      scopeIds: [S1, OTHER],
+      canChangeScope: true,
+      canDelete: true,
+      issues: [],
+    } as never);
+
+    const result = await editLoader(args as never);
+
+    expect(result.scopeOptions).toEqual([
+      { id: S1, label: 'Jeunes', locked: false },
+      { id: OTHER, label: 'Périmètre supprimé', locked: true },
+    ]);
   });
 
   it('shows a notice after a creation', async () => {

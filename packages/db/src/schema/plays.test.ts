@@ -76,14 +76,48 @@ describe.skipIf(!process.env.DATABASE_URL)('plays schema', () => {
   });
 
   it('refuses a scope that does not exist', async () => {
+    const id = await addPlay();
     expect(
       await constraintOf(
-        pool.query(
-          `insert into plays (title, court, extent, data, scope_id)
-           values ($1, 'fiba', 'full', '{}'::jsonb, $2)`,
-          [`Orphan ${suffix}`, randomUUID()],
-        ),
+        pool.query('insert into play_scopes (play_id, scope_id) values ($1, $2)', [
+          id,
+          randomUUID(),
+        ]),
       ),
-    ).toBe('plays_scope_id_scopes_id_fk');
+    ).toBe('play_scopes_scope_id_scopes_id_fk');
+  });
+
+  it('holds several scopes, once each, keeps a scope in use and frees them with the play', async () => {
+    const id = await addPlay();
+    const scopeIds: string[] = [];
+    for (const n of [1, 2]) {
+      const { rows } = await pool.query(
+        'insert into scopes (name, label) values ($1, $1) returning id',
+        [`scope-${suffix}-${n}`],
+      );
+      scopeIds.push(rows[0].id);
+      await pool.query('insert into play_scopes (play_id, scope_id) values ($1, $2)', [
+        id,
+        rows[0].id,
+      ]);
+    }
+    try {
+      expect(
+        await constraintOf(
+          pool.query('insert into play_scopes (play_id, scope_id) values ($1, $2)', [
+            id,
+            scopeIds[0],
+          ]),
+        ),
+      ).toBe('play_scopes_play_id_scope_id_pk');
+      expect(
+        await constraintOf(pool.query('delete from scopes where id = $1', [scopeIds[0]])),
+      ).toBe('play_scopes_scope_id_scopes_id_fk');
+      await pool.query('delete from plays where id = $1', [id]);
+      const { rows } = await pool.query('select 1 from play_scopes where play_id = $1', [id]);
+      expect(rows).toHaveLength(0);
+    } finally {
+      await pool.query('delete from scopes where name like $1', [`scope-${suffix}-%`]);
+    }
   });
 });

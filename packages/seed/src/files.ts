@@ -48,7 +48,8 @@ export const imagesFileSchema = z.array(
     file: text,
     altText: text,
     minRole: role,
-    scope: text.nullable(),
+    /** The names of the scopes of the image; none means an image for everybody. */
+    scopes: z.array(text),
   }),
 );
 
@@ -81,7 +82,7 @@ export type SeedPage = {
   status: 'draft' | 'published' | 'withdrawn';
   publicationStartDate: string | null;
   publicationEndDate: string | null;
-  scope: { mode: 'inherit' | 'none' } | { mode: 'scope'; name: string };
+  scope: { mode: 'inherit' } | { mode: 'own'; names: string[] };
   minRole: (typeof ROLES)[number] | null;
   seo: { title: string | null; description: string | null; image: string | null };
   blocks: SeedBlock[];
@@ -97,8 +98,7 @@ const pageSchema: z.ZodType<SeedPage> = z.lazy(() =>
     publicationEndDate: isoDate.nullable(),
     scope: z.discriminatedUnion('mode', [
       z.strictObject({ mode: z.literal('inherit') }),
-      z.strictObject({ mode: z.literal('none') }),
-      z.strictObject({ mode: z.literal('scope'), name: text }),
+      z.strictObject({ mode: z.literal('own'), names: z.array(text) }),
     ]),
     minRole: role.nullable(),
     seo: z.strictObject({
@@ -153,8 +153,8 @@ export const postsFileSchema = z.array(
     status: z.enum(['draft', 'published', 'withdrawn']),
     publicationStartDate: isoDate.nullable(),
     publicationEndDate: isoDate.nullable(),
-    /** The name of a scope, or null for no scope. */
-    scope: text.nullable(),
+    /** The names of the scopes of the post; none means a post for everybody. */
+    scopes: z.array(text),
     /** A post has no parent to inherit from: the minimum role is always set. */
     minRole: role,
     seo: z.strictObject({
@@ -178,8 +178,8 @@ export const playsFileSchema = z.array(
   z.strictObject({
     title: text,
     status: z.enum(['draft', 'published', 'withdrawn']),
-    /** The name of a scope, or null for no scope. */
-    scope: text.nullable(),
+    /** The names of the scopes of the play; none means a play for everybody. */
+    scopes: z.array(text),
     minRole: role,
     document: z.record(z.string(), z.unknown()),
   }),

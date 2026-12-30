@@ -90,7 +90,7 @@
     "status": "published",
     "publicationStartDate": null,
     "publicationEndDate": null,
-    "scope": { "mode": "none" },
+    "scope": { "mode": "own", "names": [] },
     "minRole": null,
     "seo": { "title": null, "description": null, "image": null },
     "blocks": [{ "type": "markdown", "minRole": "public", "file": "content/nos-equipes/0.md" }],
@@ -101,7 +101,7 @@
         "status": "published",
         "publicationStartDate": null,
         "publicationEndDate": null,
-        "scope": { "mode": "scope", "name": "2026-sm1" },
+        "scope": { "mode": "own", "names": ["2026-sm1"] },
         "minRole": null,
         "seo": { "title": null, "description": null, "image": null },
         "blocks": [
@@ -110,7 +110,11 @@
             "minRole": "public",
             "file": "content/nos-equipes/senior-masculins-1/0.md"
           },
-          { "type": "gallery", "minRole": "public", "images": ["senior-masculins-1.png"] }
+          {
+            "type": "gallery",
+            "minRole": "public",
+            "images": ["senior-masculins-1.png", "terrain-des-equipes-seniors.jpg"]
+          }
         ],
         "children": []
       },
@@ -120,7 +124,7 @@
         "status": "published",
         "publicationStartDate": null,
         "publicationEndDate": null,
-        "scope": { "mode": "scope", "name": "2026-sf1" },
+        "scope": { "mode": "own", "names": ["2026-sf1"] },
         "minRole": null,
         "seo": { "title": null, "description": null, "image": null },
         "blocks": [
@@ -129,7 +133,11 @@
             "minRole": "public",
             "file": "content/nos-equipes/senior-feminines/0.md"
           },
-          { "type": "gallery", "minRole": "public", "images": ["senior-feminines-1.png"] }
+          {
+            "type": "gallery",
+            "minRole": "public",
+            "images": ["senior-feminines-1.png", "terrain-des-equipes-seniors.jpg"]
+          }
         ],
         "children": []
       },
@@ -139,7 +147,7 @@
         "status": "published",
         "publicationStartDate": null,
         "publicationEndDate": null,
-        "scope": { "mode": "scope", "name": "2026-u13-m" },
+        "scope": { "mode": "own", "names": ["2026-u13-m"] },
         "minRole": null,
         "seo": { "title": null, "description": null, "image": null },
         "blocks": [
@@ -175,7 +183,7 @@
     "status": "published",
     "publicationStartDate": null,
     "publicationEndDate": null,
-    "scope": { "mode": "scope", "name": "2026-coachs" },
+    "scope": { "mode": "own", "names": ["2026-coachs"] },
     "minRole": "editor",
     "seo": { "title": null, "description": null, "image": null },
     "blocks": [{ "type": "markdown", "minRole": "public", "file": "content/coin-des-coachs/0.md" }],
