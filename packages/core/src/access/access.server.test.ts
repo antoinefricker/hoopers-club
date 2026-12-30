@@ -37,9 +37,11 @@ const {
   invitations,
   invitationAssignments,
   images,
+  imageScopes,
   layoutBlockTypes,
   layouts,
   pages,
+  pageScopes,
 } = schema;
 
 // These tests write to the local database, so they only run when DATABASE_URL is set.
@@ -121,16 +123,20 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
   });
 
   /** An image of the library on a scope, named so that the cleanup finds it. */
-  const insertImage = (filename: string, scopeId: string) =>
-    db.insert(images).values({
-      filename,
-      altText: 'Alt',
-      mimeType: 'image/png',
-      sizeBytes: 10,
-      width: 1,
-      height: 1,
-      scopeId,
-    });
+  const insertImage = async (filename: string, scopeId: string) => {
+    const [image] = await db
+      .insert(images)
+      .values({
+        filename,
+        altText: 'Alt',
+        mimeType: 'image/png',
+        sizeBytes: 10,
+        width: 1,
+        height: 1,
+      })
+      .returning();
+    await db.insert(imageScopes).values({ imageId: image!.id, scopeId });
+  };
 
   /** A rule that lets a block type be added in a scope, named so that the cleanup finds it. */
   const insertRule = (scopeId: string, contentType: 'page' | 'post') =>
@@ -410,10 +416,10 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
             path: `counted-${name}-${suffix}`,
             position: 0,
             title: 'Page',
-            scopeMode: 'scope',
-            scopeId,
+            scopeMode: 'own',
           })
           .returning();
+        await db.insert(pageScopes).values({ pageId: page!.id, scopeId });
         created.push({ layoutId: layout!.id, pageId: page!.id });
       }
 
@@ -685,10 +691,10 @@ describe.skipIf(!process.env.DATABASE_URL)('access module (database)', () => {
           path: `has-pages-${suffix}`,
           position: 0,
           title: 'Page',
-          scopeMode: 'scope',
-          scopeId,
+          scopeMode: 'own',
         })
         .returning();
+      await db.insert(pageScopes).values({ pageId: page!.id, scopeId });
 
       try {
         const error = await deleteScope(db, admin, scopeId).catch((e: unknown) => e);

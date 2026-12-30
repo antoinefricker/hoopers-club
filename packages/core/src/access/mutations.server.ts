@@ -46,10 +46,10 @@ const {
   scopes,
   invitations,
   invitationAssignments,
-  images,
+  imageScopes,
   layoutBlockTypes,
-  pages,
-  posts,
+  pageScopes,
+  postScopes,
 } = schema;
 
 export const INVITATION_VALIDITY_DAYS = 7;
@@ -172,18 +172,30 @@ export async function deleteScope(db: Database, actorId: string, scopeId: string
           .innerJoin(invitationAssignments, eq(invitationAssignments.invitationId, invitations.id))
           .where(and(eq(invitationAssignments.scopeId, scopeId), isNull(invitations.acceptedAt)))
       ).length,
-      images: (await tx.select({ id: images.id }).from(images).where(eq(images.scopeId, scopeId)))
-        .length,
+      images: (
+        await tx
+          .select({ id: imageScopes.imageId })
+          .from(imageScopes)
+          .where(eq(imageScopes.scopeId, scopeId))
+      ).length,
       blockTypeRules: (
         await tx
           .select({ id: layoutBlockTypes.id })
           .from(layoutBlockTypes)
           .where(eq(layoutBlockTypes.scopeId, scopeId))
       ).length,
-      pages: (await tx.select({ id: pages.id }).from(pages).where(eq(pages.scopeId, scopeId)))
-        .length,
-      posts: (await tx.select({ id: posts.id }).from(posts).where(eq(posts.scopeId, scopeId)))
-        .length,
+      pages: (
+        await tx
+          .select({ id: pageScopes.pageId })
+          .from(pageScopes)
+          .where(eq(pageScopes.scopeId, scopeId))
+      ).length,
+      posts: (
+        await tx
+          .select({ id: postScopes.postId })
+          .from(postScopes)
+          .where(eq(postScopes.scopeId, scopeId))
+      ).length,
     };
     if (Object.values(blockers).some((count) => count > 0)) {
       throw new AccessError('scope_in_use', blockers);

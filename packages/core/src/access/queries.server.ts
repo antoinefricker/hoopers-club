@@ -32,9 +32,9 @@ const {
   scopes,
   invitations,
   invitationAssignments,
-  images,
+  imageScopes,
   layoutBlockTypes,
-  pages,
+  pageScopes,
 } = schema;
 
 /** What the queries need from the database: a client or a transaction. */
@@ -245,17 +245,17 @@ function scopeSummaries(db: Executor, where: SQL | undefined) {
       createdAt: scopes.createdAt,
       assignmentCount: sql<number>`count(distinct ${roleAssignments.id})::int`,
       invitationCount: sql<number>`(count(distinct ${invitations.id}) filter (where ${invitations.acceptedAt} is null))::int`,
-      imageCount: sql<number>`count(distinct ${images.id})::int`,
+      imageCount: sql<number>`count(distinct ${imageScopes.imageId})::int`,
       blockTypeRuleCount: sql<number>`count(distinct ${layoutBlockTypes.id})::int`,
-      pageCount: sql<number>`count(distinct ${pages.id})::int`,
+      pageCount: sql<number>`count(distinct ${pageScopes.pageId})::int`,
     })
     .from(scopes)
     .leftJoin(roleAssignments, eq(roleAssignments.scopeId, scopes.id))
     .leftJoin(invitationAssignments, eq(invitationAssignments.scopeId, scopes.id))
     .leftJoin(invitations, eq(invitations.id, invitationAssignments.invitationId))
-    .leftJoin(images, eq(images.scopeId, scopes.id))
+    .leftJoin(imageScopes, eq(imageScopes.scopeId, scopes.id))
     .leftJoin(layoutBlockTypes, eq(layoutBlockTypes.scopeId, scopes.id))
-    .leftJoin(pages, eq(pages.scopeId, scopes.id))
+    .leftJoin(pageScopes, eq(pageScopes.scopeId, scopes.id))
     .where(where)
     .groupBy(scopes.id)
     .orderBy(sql`lower(${scopes.label})`, asc(scopes.id));

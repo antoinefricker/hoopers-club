@@ -17,6 +17,7 @@ import {
   effectiveRole,
   highestRole,
   mayChangeScopes,
+  mayGiveScopes,
   roleRank,
   sameScopes,
 } from './rules';
@@ -187,6 +188,47 @@ describe('mayChangeScopes', () => {
 
     expect(mayChangeScopes(actor, [S1, S2], [])).toBe(true);
     expect(mayChangeScopes(actor, [], [S1, S2])).toBe(true);
+  });
+});
+
+describe('mayGiveScopes', () => {
+  it('lets a scoped person give only scopes they hold the role on, and at least one', () => {
+    const actor = person('a', editorOn(S1), editorOn(S2));
+
+    expect(mayGiveScopes(actor, 'editor', [S1])).toBe(true);
+    expect(mayGiveScopes(actor, 'editor', [S1, S2])).toBe(true);
+    expect(mayGiveScopes(actor, 'editor', [])).toBe(false);
+  });
+
+  it('refuses a list that holds a scope the actor does not hold', () => {
+    const actor = person('a', editorOn(S1));
+
+    expect(mayGiveScopes(actor, 'editor', [S2])).toBe(false);
+    expect(mayGiveScopes(actor, 'editor', [S1, S2])).toBe(false);
+  });
+
+  it('needs the role asked for on every scope', () => {
+    const actor = person('a', editorOn(S1), managerOn(S2));
+
+    expect(mayGiveScopes(actor, 'editor', [S1, S2])).toBe(true);
+    expect(mayGiveScopes(actor, 'manager', [S2])).toBe(true);
+    expect(mayGiveScopes(actor, 'manager', [S1, S2])).toBe(false);
+    expect(mayGiveScopes(person('a', memberOn(S1)), 'editor', [S1])).toBe(false);
+  });
+
+  it('needs a global role to give no scope', () => {
+    expect(mayGiveScopes(person('a', globalEditor), 'editor', [])).toBe(true);
+    expect(mayGiveScopes(person('a', globalEditor), 'manager', [])).toBe(false);
+    expect(mayGiveScopes(person('a', editorOn(S1)), 'editor', [])).toBe(false);
+  });
+
+  it('lets a global role give any scopes', () => {
+    expect(mayGiveScopes(person('a', globalEditor), 'editor', [S1, S2])).toBe(true);
+    expect(mayGiveScopes(person('a', admin), 'manager', [S1, S2])).toBe(true);
+  });
+
+  it('refuses a mix where the global role is too low and a scope is missing', () => {
+    expect(mayGiveScopes(person('a', globalMember, editorOn(S1)), 'editor', [S1, S2])).toBe(false);
   });
 });
 

@@ -75,6 +75,15 @@ export function sameScopes(a: readonly string[], b: readonly string[]): boolean 
 }
 
 /**
+ * Whether the actor may give a new content these scopes: they must hold `role` on every one of
+ * them, so a scoped person gives only their own, or hold it globally when the list is empty.
+ */
+export function mayGiveScopes(actor: Actor, role: Role, scopeIds: readonly string[]): boolean {
+  if (scopeIds.length === 0) return atLeast(effectiveRole(actor.assignments, null), role);
+  return scopeIds.every((id) => atLeast(effectiveRole(actor.assignments, id), role));
+}
+
+/**
  * Whether the actor may change the scopes of a content from `current` to `next`: they must hold
  * `manager` on the content as it stands, and on every scope the change adds or removes, so the
  * scopes they do not hold stay as they are. Ending with no scope at all needs a global manager.
